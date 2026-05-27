@@ -1,0 +1,35 @@
+# dependencies
+node_modules
+
+# build output
+.output
+.vercel
+dist
+
+# tanstack/nitro generated
+.nitro
+.tanstack
+.vinxi
+
+# environment
+.env
+.env.local
+.env.*.local
+
+# IDE
+.vscode
+.idea
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
+
+# test
+coverage
+playwright-report
+test-results
+
+# misc
+*.log

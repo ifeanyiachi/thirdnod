@@ -1,0 +1,27 @@
+{
+  "version": "7",
+  "dialect": "postgresql",
+  "entries": [
+    {
+      "idx": 0,
+      "version": "7",
+      "when": 1779370317562,
+      "tag": "0000_wakeful_clint_barton",
+      "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1748000000000,
+      "tag": "0001_asset_nullable_file_url",
+      "breakpoints": true
+    }
+    ,{
+      "idx": 2,
+      "version": "7",
+      "when": 1748200000000,
+      "tag": "0002_content_restructure",
+      "breakpoints": true
+    }
+  ]
+}

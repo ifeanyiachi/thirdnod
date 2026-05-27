@@ -1,0 +1,736 @@
+import { createFileRoute, useNavigate } from '@tanstack/react-router'
+import { useRef, useState, useEffect, useCallback } from 'react'
+import {
+  Camera,
+  Check,
+  Loader2,
+  Trash2,
+  User,
+  X,
+} from 'lucide-react'
+
+import {
+  getSettingsData,
+  updateProfile,
+  checkUsernameAvailability,
+  uploadProfileImage,
+  updatePrivacySetting,
+  updateNotificationPreference,
+  deleteAccount,
+} from '@/lib/settings.functions'
+import { signOut } from '@/lib/auth-client'
+import { COUNTRY_OPTIONS } from '@/lib/country'
+import { DashboardSidebar } from '@/components/dashboard/sidebar'
+import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs'
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
+import { cn } from '@/lib/utils'
+
+type SettingsTab = 'profile' | 'privacy' | 'notifications' | 'account'
+
+export const Route = createFileRoute('/_protected/settings')({
+  validateSearch: (search: Record<string, unknown>) => ({
+    tab: (
+      ['profile', 'privacy', 'notifications', 'account'].includes(
+        search.tab as string,
+      )
+        ? search.tab
+        : 'profile'
+    ) as SettingsTab,
+  }),
+  loader: () => getSettingsData(),
+  component: SettingsPage,
+})
+
+function SettingsPage() {
+  const data = Route.useLoaderData()
+  const { tab } = Route.useSearch()
+  const { user } = Route.useRouteContext()
+  const navigate = useNavigate()
+
+  const profileHandle = user.name.toLowerCase().replace(/\s+/g, '')
+  const profileUrl = `joynotes.app/u/${profileHandle}`
+
+  function handleTabChange(value: string | number | null) {
+    if (typeof value === 'string') {
+      navigate({
+        to: '/settings',
+        search: { tab: value as SettingsTab },
+      })
+    }
+  }
+
+  return (
+    <div className="flex h-screen overflow-hidden">
+      <DashboardSidebar
+        activePage="settings"
+        profileUrl={profileUrl}
+        userName={user.name}
+        userImage={user.image}
+      />
+      <main className="flex flex-1 flex-col overflow-y-auto px-8 pb-8 pt-7">
+        <h1 className="text-xl font-semibold tracking-tight text-foreground">
+          Settings
+        </h1>
+
+        <Tabs
+          value={tab}
+          onValueChange={handleTabChange}
+          className="mt-6"
+        >
+          <TabsList variant="line">
+            <TabsTrigger value="profile">Profile</TabsTrigger>
+            <TabsTrigger value="privacy">Privacy</TabsTrigger>
+            <TabsTrigger value="notifications">Notifications</TabsTrigger>
+            <TabsTrigger value="account">Account</TabsTrigger>
+          </TabsList>
+
+          <TabsContent value="profile" className="mt-6">
+            <ProfileTab data={data} />
+          </TabsContent>
+          <TabsContent value="privacy" className="mt-6">
+            <PrivacyTab data={data} />
+          </TabsContent>
+          <TabsContent value="notifications" className="mt-6">
+            <NotificationsTab data={data} />
+          </TabsContent>
+          <TabsContent value="account" className="mt-6">
+            <AccountTab data={data} />
+          </TabsContent>
+        </Tabs>
+      </main>
+    </div>
+  )
+}
+
+type SettingsData = Awaited<ReturnType<typeof getSettingsData>>
+
+/* ─── Profile Tab ──────────────────────────────────────────────────────────── */
+
+function ProfileTab({ data }: { data: SettingsData }) {
+  const [displayName, setDisplayName] = useState(data.profile.displayName ?? '')
+  const [username, setUsername] = useState(data.profile.username ?? '')
+  const [bio, setBio] = useState(data.profile.bio ?? '')
+  const [avatarUrl, setAvatarUrl] = useState(data.profile.image)
+  const [saving, setSaving] = useState(false)
+  const [saved, setSaved] = useState(false)
+  const [uploadingAvatar, setUploadingAvatar] = useState(false)
+  const [usernameStatus, setUsernameStatus] = useState<
+    'idle' | 'checking' | 'available' | 'taken'
+  >('idle')
+  const fileInputRef = useRef<HTMLInputElement>(null)
+
+  const originalDisplayName = data.profile.displayName ?? ''
+  const originalUsername = data.profile.username ?? ''
+  const originalBio = data.profile.bio ?? ''
+  const hasChanges =
+    displayName !== originalDisplayName ||
+    username !== originalUsername ||
+    bio !== originalBio
+
+  const checkUsername = useCallback(
+    (() => {
+      let timer: ReturnType<typeof setTimeout>
+      return (value: string) => {
+        clearTimeout(timer)
+        if (!value || value === originalUsername) {
+          setUsernameStatus('idle')
+          return
+        }
+        setUsernameStatus('checking')
+        timer = setTimeout(async () => {
+          try {
+            const result = await checkUsernameAvailability({
+              data: { username: value },
+            })
+            setUsernameStatus(result.available ? 'available' : 'taken')
+          } catch {
+            setUsernameStatus('idle')
+          }
+        }, 500)
+      }
+    })(),
+    [originalUsername],
+  )
+
+  async function handleAvatarUpload(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0]
+    if (!file) return
+    setUploadingAvatar(true)
+    try {
+      const formData = new FormData()
+      formData.append('file', file)
+      const result = await uploadProfileImage({ data: formData })
+      setAvatarUrl(result.publicUrl)
+    } catch {
+      // upload failed silently
+    } finally {
+      setUploadingAvatar(false)
+      if (fileInputRef.current) fileInputRef.current.value = ''
+    }
+  }
+
+  async function handleSave() {
+    setSaving(true)
+    try {
+      await updateProfile({
+        data: {
+          displayName: displayName.trim(),
+          username: username.trim(),
+          bio: bio.trim(),
+        },
+      })
+      setSaved(true)
+      setTimeout(() => setSaved(false), 2000)
+    } catch {
+      // save failed
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  const countryName =
+    COUNTRY_OPTIONS.find((c) => c.code === data.profile.countryCode)?.name ??
+    data.profile.countryCode
+
+  return (
+    <div className="max-w-lg space-y-8">
+      <div className="flex items-center gap-5">
+        <div className="relative">
+          <div className="flex h-20 w-20 items-center justify-center overflow-hidden rounded-full bg-muted ring-2 ring-border">
+            {avatarUrl ? (
+              <img
+                src={avatarUrl}
+                alt=""
+                className="h-full w-full object-cover"
+              />
+            ) : (
+              <User className="size-8 text-muted-foreground" />
+            )}
+          </div>
+          <button
+            type="button"
+            onClick={() => fileInputRef.current?.click()}
+            disabled={uploadingAvatar}
+            className="absolute -bottom-1 -right-1 flex h-7 w-7 items-center justify-center rounded-full border-2 border-background bg-foreground text-background transition-colors hover:bg-foreground/80"
+          >
+            {uploadingAvatar ? (
+              <Loader2 className="size-3.5 animate-spin" />
+            ) : (
+              <Camera className="size-3.5" />
+            )}
+          </button>
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept="image/jpeg,image/png,image/webp"
+            className="hidden"
+            onChange={handleAvatarUpload}
+          />
+        </div>
+        <div>
+          <p className="text-sm font-medium text-foreground">Profile photo</p>
+          <p className="text-xs text-muted-foreground">
+            JPG, PNG or WebP. Max 5MB.
+          </p>
+        </div>
+      </div>
+
+      <div className="space-y-4">
+        <div className="space-y-1.5">
+          <Label htmlFor="displayName">Display name</Label>
+          <Input
+            id="displayName"
+            value={displayName}
+            onChange={(e) => setDisplayName(e.target.value)}
+            maxLength={100}
+            placeholder="How you want to be known"
+          />
+        </div>
+
+        <div className="space-y-1.5">
+          <Label htmlFor="username">Username</Label>
+          <div className="relative">
+            <Input
+              id="username"
+              value={username}
+              onChange={(e) => {
+                const val = e.target.value.toLowerCase()
+                setUsername(val)
+                checkUsername(val)
+              }}
+              maxLength={50}
+              placeholder="yourname"
+              className={cn(
+                usernameStatus === 'taken' && 'border-red-500 focus:border-red-500 focus:ring-red-500/20',
+                usernameStatus === 'available' && 'border-emerald-500 focus:border-emerald-500 focus:ring-emerald-500/20',
+              )}
+            />
+            {usernameStatus === 'checking' && (
+              <Loader2 className="absolute right-3 top-1/2 size-4 -translate-y-1/2 animate-spin text-muted-foreground" />
+            )}
+            {usernameStatus === 'available' && (
+              <Check className="absolute right-3 top-1/2 size-4 -translate-y-1/2 text-emerald-500" />
+            )}
+            {usernameStatus === 'taken' && (
+              <X className="absolute right-3 top-1/2 size-4 -translate-y-1/2 text-red-500" />
+            )}
+          </div>
+          {usernameStatus === 'taken' && (
+            <p className="text-xs text-red-500">Username is already taken</p>
+          )}
+          {username && usernameStatus !== 'taken' && (
+            <p className="text-xs text-muted-foreground">
+              joynotes.app/u/{username}
+            </p>
+          )}
+        </div>
+
+        <div className="space-y-1.5">
+          <Label htmlFor="bio">Bio</Label>
+          <textarea
+            id="bio"
+            value={bio}
+            onChange={(e) => setBio(e.target.value)}
+            rows={3}
+            placeholder="A short bio about yourself"
+            className="w-full rounded-md border border-border bg-background px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus:border-ring focus:outline-none focus:ring-1 focus:ring-ring/50"
+          />
+        </div>
+
+        <div className="space-y-1.5">
+          <Label>Email</Label>
+          <Input value={data.profile.email} disabled className="opacity-60" />
+        </div>
+
+        {data.profile.countryCode && (
+          <div className="space-y-1.5">
+            <Label>Country</Label>
+            <p className="text-sm text-muted-foreground">
+              {countryFlag(data.profile.countryCode)} {countryName}
+            </p>
+          </div>
+        )}
+      </div>
+
+      <Button
+        variant="brand"
+        disabled={!hasChanges || saving || usernameStatus === 'taken'}
+        onClick={handleSave}
+        className="gap-2"
+      >
+        {saving ? (
+          <Loader2 className="size-4 animate-spin" />
+        ) : saved ? (
+          <Check className="size-4" />
+        ) : null}
+        {saved ? 'Saved' : 'Save changes'}
+      </Button>
+    </div>
+  )
+}
+
+/* ─── Privacy Tab ──────────────────────────────────────────────────────────── */
+
+const PRIVACY_TOGGLES: {
+  field: Parameters<typeof updatePrivacySetting>[0]['data']['field']
+  label: string
+  description: string
+  isBoolean?: boolean
+}[] = [
+  {
+    field: 'profileVisibility',
+    label: 'Public profile',
+    description: 'Make your profile visible at your public URL',
+  },
+  {
+    field: 'receivedNotesVisibility',
+    label: 'Received notes wall',
+    description: 'Show notes you\'ve received on your public profile',
+  },
+  {
+    field: 'sentNotesVisibility',
+    label: 'Sent notes wall',
+    description: 'Show notes you\'ve sent on your public profile',
+  },
+  {
+    field: 'winsVisibility',
+    label: 'Wins feed',
+    description: 'Show your wins on your public profile',
+  },
+  {
+    field: 'sendMeNoteEnabled',
+    label: '"Send me a note" button',
+    description: 'Allow others to send you a note from your profile',
+    isBoolean: true,
+  },
+]
+
+function PrivacyTab({ data }: { data: SettingsData }) {
+  const [privacy, setPrivacy] = useState(data.privacy)
+
+  async function handleToggle(
+    field: (typeof PRIVACY_TOGGLES)[number]['field'],
+    isBoolean?: boolean,
+  ) {
+    const currentValue = privacy[field]
+    const newValue = isBoolean
+      ? !currentValue
+      : currentValue === 'public'
+        ? 'private'
+        : 'public'
+
+    setPrivacy((prev) => ({ ...prev, [field]: newValue }))
+
+    try {
+      await updatePrivacySetting({
+        data: { field, value: newValue as string | boolean },
+      })
+    } catch {
+      setPrivacy((prev) => ({ ...prev, [field]: currentValue }))
+    }
+  }
+
+  return (
+    <div className="max-w-lg space-y-1">
+      {PRIVACY_TOGGLES.map((toggle) => {
+        const isOn = toggle.isBoolean
+          ? privacy[toggle.field] === true
+          : privacy[toggle.field] === 'public'
+
+        return (
+          <div
+            key={toggle.field}
+            className="flex items-center justify-between rounded-lg px-1 py-3"
+          >
+            <div className="mr-4">
+              <p className="text-sm font-medium text-foreground">
+                {toggle.label}
+              </p>
+              <p className="text-xs text-muted-foreground">
+                {toggle.description}
+              </p>
+            </div>
+            <Toggle
+              checked={isOn}
+              onChange={() => handleToggle(toggle.field, toggle.isBoolean)}
+            />
+          </div>
+        )
+      })}
+    </div>
+  )
+}
+
+/* ─── Notifications Tab ────────────────────────────────────────────────────── */
+
+const NOTIFICATION_EVENT_LABELS: Record<
+  string,
+  { label: string; description: string }
+> = {
+  note_received: {
+    label: 'Note received',
+    description: 'When someone sends you a note',
+  },
+  reaction: {
+    label: 'Reactions',
+    description: 'When someone reacts to your note',
+  },
+  response: {
+    label: 'Responses',
+    description: 'When someone responds to your note',
+  },
+  group_invite: {
+    label: 'Group invite',
+    description: "When you're invited to a group note",
+  },
+  group_published: {
+    label: 'Group published',
+    description: 'When a group note you contributed to is published',
+  },
+  schedule_sent: {
+    label: 'Scheduled send',
+    description: 'When your scheduled note is sent',
+  },
+  delivery_update: {
+    label: 'Delivery update',
+    description: 'Updates on physical note delivery',
+  },
+  gift_delivered: {
+    label: 'Gift delivered',
+    description: 'When a gift is delivered',
+  },
+  win_reaction: {
+    label: 'Win reaction',
+    description: 'When someone reacts to your win',
+  },
+}
+
+function NotificationsTab({ data }: { data: SettingsData }) {
+  const [notifications, setNotifications] = useState(data.notifications)
+
+  async function handleToggle(
+    eventType: string,
+    channel: 'inApp' | 'email',
+  ) {
+    const idx = notifications.findIndex((n) => n.eventType === eventType)
+    if (idx === -1) return
+
+    const current = notifications[idx]
+    const key = channel === 'inApp' ? 'inAppEnabled' : 'emailEnabled'
+    const newValue = !current[key]
+
+    setNotifications((prev) => {
+      const next = [...prev]
+      next[idx] = { ...current, [key]: newValue }
+      return next
+    })
+
+    try {
+      await updateNotificationPreference({
+        data: { eventType, channel, enabled: newValue },
+      })
+    } catch {
+      setNotifications((prev) => {
+        const next = [...prev]
+        next[idx] = current
+        return next
+      })
+    }
+  }
+
+  return (
+    <div className="max-w-2xl">
+      <div className="mb-3 flex items-center gap-4 px-1">
+        <div className="flex-1" />
+        <span className="w-16 text-center text-xs font-medium text-muted-foreground">
+          In-app
+        </span>
+        <span className="w-16 text-center text-xs font-medium text-muted-foreground">
+          Email
+        </span>
+      </div>
+      <div className="space-y-1">
+        {notifications.map((notif) => {
+          const meta = NOTIFICATION_EVENT_LABELS[notif.eventType]
+          if (!meta) return null
+          return (
+            <div
+              key={notif.eventType}
+              className="flex items-center gap-4 rounded-lg px-1 py-3"
+            >
+              <div className="min-w-0 flex-1">
+                <p className="text-sm font-medium text-foreground">
+                  {meta.label}
+                </p>
+                <p className="text-xs text-muted-foreground">
+                  {meta.description}
+                </p>
+              </div>
+              <div className="flex w-16 justify-center">
+                <Toggle
+                  checked={notif.inAppEnabled ?? true}
+                  onChange={() => handleToggle(notif.eventType, 'inApp')}
+                />
+              </div>
+              <div className="flex w-16 justify-center">
+                <Toggle
+                  checked={notif.emailEnabled ?? true}
+                  onChange={() => handleToggle(notif.eventType, 'email')}
+                />
+              </div>
+            </div>
+          )
+        })}
+      </div>
+    </div>
+  )
+}
+
+/* ─── Account Tab ──────────────────────────────────────────────────────────── */
+
+function AccountTab({ data }: { data: SettingsData }) {
+  const [showDeleteConfirm, setShowDeleteConfirm] = useState(false)
+  const [deleteInput, setDeleteInput] = useState('')
+  const [deleting, setDeleting] = useState(false)
+
+  async function handleDelete() {
+    setDeleting(true)
+    try {
+      await deleteAccount({ data: { confirmation: 'DELETE' } })
+      await signOut()
+      window.location.href = '/login'
+    } catch {
+      setDeleting(false)
+    }
+  }
+
+  return (
+    <div className="max-w-lg space-y-8">
+      {data.connectedAccounts.length > 0 && (
+        <div className="space-y-3">
+          <h3 className="text-sm font-semibold text-foreground">
+            Connected accounts
+          </h3>
+          <div className="space-y-2">
+            {data.connectedAccounts.map((account) => (
+              <div
+                key={account.providerId}
+                className="flex items-center gap-3 rounded-lg border border-border px-4 py-3"
+              >
+                <div className="flex h-8 w-8 items-center justify-center rounded-full bg-muted">
+                  {account.providerId === 'google' ? (
+                    <GoogleIcon />
+                  ) : (
+                    <span className="text-xs font-medium capitalize">
+                      {account.providerId[0]}
+                    </span>
+                  )}
+                </div>
+                <div>
+                  <p className="text-sm font-medium capitalize text-foreground">
+                    {account.providerId}
+                  </p>
+                  <p className="text-xs text-muted-foreground">
+                    {account.accountId}
+                  </p>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      <div className="space-y-3 rounded-lg border border-red-200 p-4 dark:border-red-900/50">
+        <h3 className="text-sm font-semibold text-red-600 dark:text-red-400">
+          Danger zone
+        </h3>
+        <p className="text-xs leading-relaxed text-muted-foreground">
+          Deleting your account is permanent. Your sent notes will remain
+          visible but will be attributed to &ldquo;A JoyNotes User&rdquo;.
+        </p>
+        <Button
+          variant="destructive"
+          size="sm"
+          onClick={() => setShowDeleteConfirm(true)}
+        >
+          <Trash2 className="size-3.5" />
+          Delete account
+        </Button>
+      </div>
+
+      {showDeleteConfirm && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50">
+          <div className="mx-4 w-full max-w-sm rounded-xl bg-background p-6 shadow-lg">
+            <h3 className="text-base font-semibold text-foreground">
+              Delete your account?
+            </h3>
+            <p className="mt-2 text-sm text-muted-foreground">
+              This action cannot be undone. Type{' '}
+              <span className="font-mono font-semibold text-foreground">
+                DELETE
+              </span>{' '}
+              to confirm.
+            </p>
+            <Input
+              value={deleteInput}
+              onChange={(e) => setDeleteInput(e.target.value)}
+              placeholder="Type DELETE"
+              className="mt-4"
+              autoFocus
+            />
+            <div className="mt-4 flex justify-end gap-2">
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => {
+                  setShowDeleteConfirm(false)
+                  setDeleteInput('')
+                }}
+              >
+                Cancel
+              </Button>
+              <Button
+                variant="destructive"
+                size="sm"
+                disabled={deleteInput !== 'DELETE' || deleting}
+                onClick={handleDelete}
+              >
+                {deleting ? (
+                  <Loader2 className="size-3.5 animate-spin" />
+                ) : (
+                  <Trash2 className="size-3.5" />
+                )}
+                Delete forever
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  )
+}
+
+/* ─── Shared Components ────────────────────────────────────────────────────── */
+
+function Toggle({
+  checked,
+  onChange,
+}: {
+  checked: boolean
+  onChange: () => void
+}) {
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={checked}
+      onClick={onChange}
+      className={cn(
+        'relative inline-flex h-5 w-9 shrink-0 cursor-pointer items-center rounded-full transition-colors',
+        checked ? 'bg-foreground' : 'bg-muted-foreground/30',
+      )}
+      style={checked ? { backgroundColor: 'oklch(0.61 0.17 25)' } : undefined}
+    >
+      <span
+        className={cn(
+          'pointer-events-none block h-3.5 w-3.5 rounded-full bg-white shadow-sm transition-transform',
+          checked ? 'translate-x-[18px]' : 'translate-x-[3px]',
+        )}
+      />
+    </button>
+  )
+}
+
+function GoogleIcon() {
+  return (
+    <svg className="size-4" viewBox="0 0 24 24">
+      <path
+        d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92a5.06 5.06 0 01-2.2 3.32v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.1z"
+        fill="#4285F4"
+      />
+      <path
+        d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"
+        fill="#34A853"
+      />
+      <path
+        d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z"
+        fill="#FBBC05"
+      />
+      <path
+        d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"
+        fill="#EA4335"
+      />
+    </svg>
+  )
+}
+
+function countryFlag(code: string): string {
+  return String.fromCodePoint(
+    ...code
+      .toUpperCase()
+      .split('')
+      .map((c) => 0x1f1e6 + c.charCodeAt(0) - 65),
+  )
+}
