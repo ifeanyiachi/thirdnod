@@ -1,20 +1,20 @@
+import { z } from 'zod/v4'
 import { createServerFn } from '@tanstack/react-start'
 import { eq, and, ne } from 'drizzle-orm'
-import { PutObjectCommand } from '@aws-sdk/client-s3'
-import sharp from 'sharp'
 import { ensureSession } from './auth.functions'
 import { db } from './db'
 import {
   users,
   accounts,
+  sessions,
   userProfileSettings,
   notificationPreferences,
 } from './db/schema'
-import { optimizeImage, sanitizeFilename, replaceExtension } from './upload.functions'
-import { getR2Client, getR2Bucket, getR2PublicUrl } from './r2'
+import { ALLOWED_AVATAR_TYPES, MAX_AVATAR_SIZE_MB } from './constants'
+import { sanitizeFilename, replaceExtension, resizeSquare, storeInR2 } from './services/storage'
 
 const NOTIFICATION_EVENTS = [
-  'note_received',
+  'nod_received',
   'reaction',
   'response',
   'group_invite',
@@ -24,8 +24,6 @@ const NOTIFICATION_EVENTS = [
   'gift_delivered',
   'win_reaction',
 ] as const
-
-type NotificationEvent = (typeof NOTIFICATION_EVENTS)[number]
 
 export const getSettingsData = createServerFn({ method: 'GET' }).handler(
   async () => {
@@ -71,10 +69,10 @@ export const getSettingsData = createServerFn({ method: 'GET' }).handler(
     const profile = profileRows[0]!
     const privacy = privacyRows[0] ?? {
       profileVisibility: 'public' as const,
-      receivedNotesVisibility: 'public' as const,
-      sentNotesVisibility: 'public' as const,
+      receivedNodsVisibility: 'public' as const,
+      sentNodsVisibility: 'public' as const,
       winsVisibility: 'public' as const,
-      sendMeNoteEnabled: true,
+      sendMeNodEnabled: true,
     }
 
     const notifMap = new Map(
@@ -97,10 +95,14 @@ export const getSettingsData = createServerFn({ method: 'GET' }).handler(
   },
 )
 
+const updateProfileSchema = z.object({
+  displayName: z.string().max(100).optional(),
+  username: z.string().max(50).optional(),
+  bio: z.string().max(500).optional(),
+})
+
 export const updateProfile = createServerFn({ method: 'POST' })
-  .inputValidator(
-    (data: { displayName?: string; username?: string; bio?: string }) => data,
-  )
+  .inputValidator((data: unknown) => updateProfileSchema.parse(data))
   .handler(async ({ data }) => {
     const session = await ensureSession()
     const userId = session.user.id
@@ -133,8 +135,12 @@ export const updateProfile = createServerFn({ method: 'POST' })
     return { ok: true }
   })
 
+const checkUsernameSchema = z.object({
+  username: z.string().max(50),
+})
+
 export const checkUsernameAvailability = createServerFn({ method: 'GET' })
-  .inputValidator((data: { username: string }) => data)
+  .inputValidator((data: unknown) => checkUsernameSchema.parse(data))
   .handler(async ({ data }) => {
     const session = await ensureSession()
     const normalized = data.username.toLowerCase().trim()
@@ -151,12 +157,6 @@ export const checkUsernameAvailability = createServerFn({ method: 'GET' })
     return { available: !existing }
   })
 
-const ALLOWED_TYPES = [
-  'image/jpeg',
-  'image/png',
-  'image/webp',
-]
-const MAX_AVATAR_MB = 5
 
 export const uploadProfileImage = createServerFn({ method: 'POST' })
   .inputValidator((formData: FormData) => formData)
@@ -165,36 +165,19 @@ export const uploadProfileImage = createServerFn({ method: 'POST' })
 
     const file = formData.get('file') as File | null
     if (!file) throw new Error('Missing file')
-    if (!ALLOWED_TYPES.includes(file.type)) {
+    if (!ALLOWED_AVATAR_TYPES.includes(file.type)) {
       throw new Error(`File type not allowed: ${file.type}`)
     }
-    if (file.size > MAX_AVATAR_MB * 1024 * 1024) {
-      throw new Error(`File too large (max ${MAX_AVATAR_MB}MB)`)
+    if (file.size > MAX_AVATAR_SIZE_MB * 1024 * 1024) {
+      throw new Error(`File too large (max ${MAX_AVATAR_SIZE_MB}MB)`)
     }
 
     const rawBuffer = Buffer.from(await file.arrayBuffer())
+    const resized = await resizeSquare(rawBuffer, 512)
 
-    const resized = await sharp(rawBuffer)
-      .resize({ width: 512, height: 512, fit: 'cover' })
-      .webp({ quality: 90, effort: 4 })
-      .toBuffer()
-
-    const baseName = sanitizeFilename(
-      replaceExtension(file.name, '.webp'),
-    )
-    const key = `avatars/${Date.now()}-${baseName}`
-
-    await getR2Client().send(
-      new PutObjectCommand({
-        Bucket: getR2Bucket(),
-        Key: key,
-        Body: resized,
-        ContentType: 'image/webp',
-        CacheControl: 'public, max-age=31536000, immutable',
-      }),
-    )
-
-    const publicUrl = `${getR2PublicUrl()}/${key}`
+    const baseName = sanitizeFilename(replaceExtension(file.name, '.webp'))
+    const key = `avatars/${crypto.randomUUID()}-${baseName}`
+    const publicUrl = await storeInR2(key, resized, 'image/webp')
 
     await db
       .update(users)
@@ -204,106 +187,71 @@ export const uploadProfileImage = createServerFn({ method: 'POST' })
     return { publicUrl }
   })
 
-type PrivacyField =
-  | 'profileVisibility'
-  | 'receivedNotesVisibility'
-  | 'sentNotesVisibility'
-  | 'winsVisibility'
-  | 'sendMeNoteEnabled'
+
+const updatePrivacySettingSchema = z.discriminatedUnion('field', [
+  z.object({ field: z.literal('profileVisibility'), value: z.enum(['public', 'private']) }),
+  z.object({ field: z.literal('receivedNodsVisibility'), value: z.enum(['public', 'private']) }),
+  z.object({ field: z.literal('sentNodsVisibility'), value: z.enum(['public', 'private']) }),
+  z.object({ field: z.literal('winsVisibility'), value: z.enum(['public', 'private']) }),
+  z.object({ field: z.literal('sendMeNodEnabled'), value: z.boolean() }),
+])
 
 export const updatePrivacySetting = createServerFn({ method: 'POST' })
-  .inputValidator(
-    (data: { field: PrivacyField; value: string | boolean }) => data,
-  )
+  .inputValidator((data: unknown) => updatePrivacySettingSchema.parse(data))
   .handler(async ({ data }) => {
     const session = await ensureSession()
     const userId = session.user.id
 
-    const validFields: PrivacyField[] = [
-      'profileVisibility',
-      'receivedNotesVisibility',
-      'sentNotesVisibility',
-      'winsVisibility',
-      'sendMeNoteEnabled',
-    ]
-    if (!validFields.includes(data.field)) throw new Error('Invalid field')
-
-    const [existing] = await db
-      .select({ id: userProfileSettings.id })
-      .from(userProfileSettings)
-      .where(eq(userProfileSettings.userId, userId))
-      .limit(1)
-
-    if (existing) {
-      await db
-        .update(userProfileSettings)
-        .set({ [data.field]: data.value, updatedAt: new Date() })
-        .where(eq(userProfileSettings.userId, userId))
-    } else {
-      await db.insert(userProfileSettings).values({
-        userId,
-        [data.field]: data.value,
+    await db
+      .insert(userProfileSettings)
+      .values({ userId, [data.field]: data.value })
+      .onConflictDoUpdate({
+        target: userProfileSettings.userId,
+        set: { [data.field]: data.value, updatedAt: new Date() },
       })
-    }
 
     return { ok: true }
   })
 
+const updateNotificationPreferenceSchema = z.object({
+  eventType: z.enum(NOTIFICATION_EVENTS),
+  channel: z.enum(['inApp', 'email']),
+  enabled: z.boolean(),
+})
+
 export const updateNotificationPreference = createServerFn({ method: 'POST' })
-  .inputValidator(
-    (data: {
-      eventType: string
-      channel: 'inApp' | 'email'
-      enabled: boolean
-    }) => data,
+  .inputValidator((data: unknown) =>
+    updateNotificationPreferenceSchema.parse(data),
   )
   .handler(async ({ data }) => {
     const session = await ensureSession()
     const userId = session.user.id
-
-    if (!NOTIFICATION_EVENTS.includes(data.eventType as NotificationEvent)) {
-      throw new Error('Invalid event type')
-    }
 
     const columnName =
       data.channel === 'inApp' ? 'inAppEnabled' : 'emailEnabled'
 
-    const [existing] = await db
-      .select({ id: notificationPreferences.id })
-      .from(notificationPreferences)
-      .where(
-        and(
-          eq(notificationPreferences.userId, userId),
-          eq(
-            notificationPreferences.eventType,
-            data.eventType as NotificationEvent,
-          ),
-        ),
-      )
-      .limit(1)
-
-    if (existing) {
-      await db
-        .update(notificationPreferences)
-        .set({ [columnName]: data.enabled, updatedAt: new Date() })
-        .where(eq(notificationPreferences.id, existing.id))
-    } else {
-      await db.insert(notificationPreferences).values({
+    await db
+      .insert(notificationPreferences)
+      .values({
         userId,
-        eventType: data.eventType as NotificationEvent,
+        eventType: data.eventType,
         [columnName]: data.enabled,
       })
-    }
+      .onConflictDoUpdate({
+        target: [notificationPreferences.userId, notificationPreferences.eventType],
+        set: { [columnName]: data.enabled, updatedAt: new Date() },
+      })
 
     return { ok: true }
   })
 
+const deleteAccountSchema = z.object({
+  confirmation: z.literal('DELETE'),
+})
+
 export const deleteAccount = createServerFn({ method: 'POST' })
-  .inputValidator((data: { confirmation: string }) => data)
-  .handler(async ({ data }) => {
-    if (data.confirmation !== 'DELETE') {
-      throw new Error('Type DELETE to confirm')
-    }
+  .inputValidator((data: unknown) => deleteAccountSchema.parse(data))
+  .handler(async ({ data: _data }) => {
     const session = await ensureSession()
 
     await db
@@ -314,6 +262,8 @@ export const deleteAccount = createServerFn({ method: 'POST' })
         updatedAt: new Date(),
       })
       .where(eq(users.id, session.user.id))
+
+    await db.delete(sessions).where(eq(sessions.userId, session.user.id))
 
     return { ok: true }
   })

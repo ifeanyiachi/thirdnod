@@ -12,15 +12,17 @@ import {
   unique,
 } from 'drizzle-orm/pg-core'
 import { giftCardTxStatusEnum } from './enums'
+import { encryptedText } from './custom-types'
 import { users } from './users'
-import { notes } from './notes'
-import { groupNotes } from './group-notes'
+import { nods } from './nods'
+import { groupNods } from './group-nods'
+import { orders } from './orders'
 
 export const giftCardProviders = pgTable('gift_card_providers', {
   id: uuid().primaryKey().defaultRandom(),
   name: varchar({ length: 100 }).notNull(),
   apiBaseUrl: varchar('api_base_url', { length: 500 }),
-  apiKeyEncrypted: text('api_key_encrypted'),
+  apiKeyEncrypted: encryptedText('api_key_encrypted'),
   status: varchar({ length: 20 }).default('active'),
   lastHealthCheck: timestamp('last_health_check'),
   totalTransactions: integer('total_transactions').default(0),
@@ -89,10 +91,10 @@ export const giftCardTransactions = pgTable(
     buyerId: uuid('buyer_id')
       .notNull()
       .references(() => users.id),
-    recipientEmail: varchar('recipient_email', { length: 255 }),
-    noteId: uuid('note_id').references(() => notes.id),
-    groupNoteId: uuid('group_note_id').references(() => groupNotes.id),
-    orderId: uuid('order_id'),
+    recipientEmail: encryptedText('recipient_email'),
+    nodId: uuid('nod_id').references(() => nods.id),
+    groupNodId: uuid('group_nod_id').references(() => groupNods.id),
+    orderId: uuid('order_id').references(() => orders.id),
     giftCardProductId: uuid('gift_card_product_id')
       .notNull()
       .references(() => giftCardProducts.id),
@@ -115,7 +117,7 @@ export const giftCardTransactions = pgTable(
   },
   (t) => [
     index('idx_gift_tx_buyer').on(t.buyerId),
-    index('idx_gift_tx_note').on(t.noteId),
+    index('idx_gift_tx_nod').on(t.nodId),
     index('idx_gift_tx_order').on(t.orderId),
     index('idx_gift_tx_provider').on(t.providerId),
     index('idx_gift_tx_status').on(t.status),

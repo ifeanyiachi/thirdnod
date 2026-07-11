@@ -9,10 +9,11 @@ import {
   index,
 } from 'drizzle-orm/pg-core'
 import { physicalDeliveryStatusEnum } from './enums'
+import { encryptedText } from './custom-types'
 import { users } from './users'
 import { orders } from './orders'
-import { notes } from './notes'
-import { groupNotes } from './group-notes'
+import { nods } from './nods'
+import { groupNods } from './group-nods'
 
 export const deliveryPartners = pgTable('delivery_partners', {
   id: uuid().primaryKey().defaultRandom(),
@@ -20,7 +21,7 @@ export const deliveryPartners = pgTable('delivery_partners', {
   contactEmail: varchar('contact_email', { length: 255 }),
   contactPhone: varchar('contact_phone', { length: 50 }),
   apiBaseUrl: varchar('api_base_url', { length: 500 }),
-  apiKeyEncrypted: text('api_key_encrypted'),
+  apiKeyEncrypted: encryptedText('api_key_encrypted'),
   isActive: boolean('is_active').default(true),
   createdAt: timestamp('created_at').defaultNow(),
   updatedAt: timestamp('updated_at').defaultNow(),
@@ -33,8 +34,8 @@ export const physicalDeliveryOrders = pgTable(
     orderId: uuid('order_id')
       .notNull()
       .references(() => orders.id),
-    noteId: uuid('note_id').references(() => notes.id),
-    groupNoteId: uuid('group_note_id').references(() => groupNotes.id),
+    nodId: uuid('nod_id').references(() => nods.id),
+    groupNodId: uuid('group_nod_id').references(() => groupNods.id),
     deliveryPartnerId: uuid('delivery_partner_id').references(
       () => deliveryPartners.id,
     ),
@@ -51,7 +52,7 @@ export const physicalDeliveryOrders = pgTable(
   },
   (t) => [
     index('idx_physical_delivery_order').on(t.orderId),
-    index('idx_physical_delivery_note').on(t.noteId),
+    index('idx_physical_delivery_nod').on(t.nodId),
     index('idx_physical_delivery_status').on(t.status),
     index('idx_physical_delivery_partner').on(t.deliveryPartnerId),
     index('idx_physical_delivery_assigned').on(t.assignedToUserId),

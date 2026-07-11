@@ -1,39 +1,43 @@
+import type { PhysicalDeliveryType } from '@/lib/schemas/enums'
+
+export type { PhysicalDeliveryType } from '@/lib/schemas/enums'
+
 export type DeliveryAddress = {
-  streetAddress: string
-  city: string
+  address: string
   state: string
   country: string
-  postalCode: string
 }
-
-export type PhysicalDeliveryType = 'printed' | 'handwritten'
 
 export type RecipientDetails = {
   recipientName: string
   email: string
+  sendToEmail: boolean
   phoneNumber: string
+  isWhatsApp: boolean
   instagramHandle: string
   twitterHandle: string
   facebookProfile: string
   sendPhysicalCopy: boolean
   physicalType: PhysicalDeliveryType | null
   deliveryAddress: DeliveryAddress
+  saveAsContact: boolean
 }
 
 export const EMPTY_RECIPIENT: RecipientDetails = {
   recipientName: '',
   email: '',
+  sendToEmail: false,
   phoneNumber: '',
+  isWhatsApp: false,
   instagramHandle: '',
   twitterHandle: '',
   facebookProfile: '',
   sendPhysicalCopy: false,
   physicalType: null,
+  saveAsContact: false,
   deliveryAddress: {
-    streetAddress: '',
-    city: '',
+    address: '',
     state: '',
     country: '',
-    postalCode: '',
   },
 }

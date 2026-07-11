@@ -1,3 +1,4 @@
+import { z } from 'zod/v4'
 import { createServerFn } from '@tanstack/react-start'
 import {
   eq,
@@ -5,6 +6,7 @@ import {
   asc,
   count,
   and,
+  or,
   isNull,
   ilike,
   inArray,
@@ -17,26 +19,33 @@ import {
   productImages,
   productCategories,
   productCategoryAssignments,
+  vendors,
 } from './db/schema'
 
+const getShopProductsSchema = z.object({
+  search: z.string().optional(),
+  categoryId: z.string().uuid().optional(),
+  country: z.string().optional(),
+})
+
 export const getShopProducts = createServerFn({ method: 'GET' })
-  .inputValidator(
-    (data: { search?: string; categoryId?: string; country?: string }) => data,
-  )
+  .inputValidator((data: unknown) => getShopProductsSchema.parse(data))
   .handler(async ({ data }) => {
     const conditions: ReturnType<typeof eq>[] = [
       isNull(products.deletedAt),
       eq(products.status, 'active'),
       sql`${products.stockQuantity} > 0`,
+      or(eq(vendors.isActive, true), isNull(products.vendorId))!,
     ]
 
     if (data.search) {
-      conditions.push(ilike(products.name, `%${data.search}%`))
+      const escaped = data.search.replace(/[%_\\]/g, '\\$&')
+      conditions.push(ilike(products.name, `%${escaped}%`))
     }
 
     if (data.country) {
       conditions.push(
-        sql`(${products.countryAvailability} @> ${JSON.stringify([data.country])}::jsonb OR ${products.countryAvailability} = '[]'::jsonb)`,
+        or(eq(vendors.countryCode, data.country), isNull(products.vendorId))!,
       )
     }
 
@@ -54,14 +63,19 @@ export const getShopProducts = createServerFn({ method: 'GET' })
       .select({
         id: products.id,
         name: products.name,
+        description: products.description,
         slug: products.slug,
         basePrice: products.basePrice,
         salePrice: products.salePrice,
-        currencyCode: products.currencyCode,
+        currencyCode: sql<string>`coalesce(${vendors.currencyCode}, 'NGN')`,
         stockQuantity: products.stockQuantity,
         isFeatured: products.isFeatured,
+        productType: products.productType,
+        isCustomAmount: products.isCustomAmount,
+        customAmountMax: products.customAmountMax,
       })
       .from(products)
+      .leftJoin(vendors, eq(products.vendorId, vendors.id))
       .where(and(...conditions))
       .orderBy(
         desc(products.isFeatured),
@@ -113,18 +127,24 @@ export const getShopProducts = createServerFn({ method: 'GET' })
     }))
   })
 
+const getShopProductSchema = z.object({
+  slug: z.string(),
+  country: z.string().optional(),
+})
+
 export const getShopProduct = createServerFn({ method: 'GET' })
-  .inputValidator((data: { slug: string; country?: string }) => data)
+  .inputValidator((data: unknown) => getShopProductSchema.parse(data))
   .handler(async ({ data }) => {
     const conditions: ReturnType<typeof eq>[] = [
       eq(products.slug, data.slug),
       eq(products.status, 'active'),
       isNull(products.deletedAt),
+      or(eq(vendors.isActive, true), isNull(products.vendorId))!,
     ]
 
     if (data.country) {
       conditions.push(
-        sql`(${products.countryAvailability} @> ${JSON.stringify([data.country])}::jsonb OR ${products.countryAvailability} = '[]'::jsonb)`,
+        or(eq(vendors.countryCode, data.country), isNull(products.vendorId))!,
       )
     }
 
@@ -136,13 +156,17 @@ export const getShopProduct = createServerFn({ method: 'GET' })
         description: products.description,
         basePrice: products.basePrice,
         salePrice: products.salePrice,
-        currencyCode: products.currencyCode,
+        currencyCode: sql<string>`coalesce(${vendors.currencyCode}, 'NGN')`,
         weightGrams: products.weightGrams,
         stockQuantity: products.stockQuantity,
         lowStockThreshold: products.lowStockThreshold,
         isFeatured: products.isFeatured,
+        productType: products.productType,
+        isCustomAmount: products.isCustomAmount,
+        customAmountMax: products.customAmountMax,
       })
       .from(products)
+      .leftJoin(vendors, eq(products.vendorId, vendors.id))
       .where(and(...conditions))
       .limit(1)
 
@@ -199,8 +223,12 @@ export const getShopProduct = createServerFn({ method: 'GET' })
     }
   })
 
+const getShopCategoriesSchema = z.object({
+  country: z.string().optional(),
+})
+
 export const getShopCategories = createServerFn({ method: 'GET' })
-  .inputValidator((data: { country?: string }) => data)
+  .inputValidator((data: unknown) => getShopCategoriesSchema.parse(data))
   .handler(async ({ data }) => {
     const categories = await db
       .select({
@@ -222,13 +250,14 @@ export const getShopCategories = createServerFn({ method: 'GET' })
     const countConditions = [
       inArray(productCategoryAssignments.categoryId, categoryIds),
       eq(products.status, 'active'),
+      or(eq(vendors.isActive, true), isNull(products.vendorId))!,
       isNull(products.deletedAt),
       sql`${products.stockQuantity} > 0`,
     ]
 
     if (data.country) {
       countConditions.push(
-        sql`(${products.countryAvailability} @> ${JSON.stringify([data.country])}::jsonb OR ${products.countryAvailability} = '[]'::jsonb)`,
+        or(eq(vendors.countryCode, data.country), isNull(products.vendorId))!,
       )
     }
 
@@ -239,6 +268,7 @@ export const getShopCategories = createServerFn({ method: 'GET' })
       })
       .from(productCategoryAssignments)
       .innerJoin(products, eq(products.id, productCategoryAssignments.productId))
+      .leftJoin(vendors, eq(products.vendorId, vendors.id))
       .where(and(...countConditions))
       .groupBy(productCategoryAssignments.categoryId)
 

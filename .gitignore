@@ -33,3 +33,15 @@ test-results
 
 # misc
 *.log
+
+# playwright MCP artifacts
+.playwright-mcp/
+
+# root-level screenshots & temp docs
+/*.png
+/*.md
+!README.md
+/*.txt
+
+# claude
+.claude/worktrees/

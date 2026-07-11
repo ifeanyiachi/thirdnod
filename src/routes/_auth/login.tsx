@@ -1,6 +1,6 @@
-import { createFileRoute, Link, useNavigate } from '@tanstack/react-router'
+import { createFileRoute, Link } from '@tanstack/react-router'
 import { useState } from 'react'
-import { signIn } from '@/lib/auth-client'
+import { authClient, signIn } from '@/lib/auth-client'
 import { Button } from '@/components/ui/button'
 import {
   Card,
@@ -10,16 +10,24 @@ import {
   CardHeader,
   CardTitle,
 } from '@/components/ui/card'
-import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
 import { Separator } from '@/components/ui/separator'
 
+const inputClass =
+  'w-full rounded-lg border border-border bg-transparent px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground/50 focus:outline-none focus:ring-1 focus:ring-border'
+
 export const Route = createFileRoute('/_auth/login')({
+  validateSearch: (search: Record<string, unknown>): { redirect?: string } => {
+    const raw = search.redirect as string | undefined
+    if (raw && raw.startsWith('/') && !raw.startsWith('//')) {
+      return { redirect: raw }
+    }
+    return {}
+  },
   component: LoginPage,
 })
 
 function LoginPage() {
-  const navigate = useNavigate()
+  const { redirect: redirectTo } = Route.useSearch()
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [error, setError] = useState('')
@@ -30,32 +38,42 @@ function LoginPage() {
     setError('')
     setLoading(true)
 
-    const result = await signIn.email(
-      { email, password },
-      {
-        onError: (ctx) => {
-          setError(ctx.error.message)
-          setLoading(false)
-        },
-        onSuccess: () => {
-          navigate({ to: '/dashboard' })
-        },
-      },
-    )
+    const maxAttempts = 3
+    for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+      const { error: signInError } = await authClient.signIn.email({
+        email,
+        password,
+      })
 
-    if (!result.error) {
+      if (!signInError) {
+        window.location.replace(redirectTo ?? '/nods')
+        return
+      }
+
+      const isServerError = !signInError.status || signInError.status >= 500
+      if (isServerError && attempt < maxAttempts) {
+        await new Promise((r) => setTimeout(r, attempt * 250))
+        continue
+      }
+
+      setError(
+        isServerError
+          ? 'Unable to reach the server. Please try again in a moment.'
+          : signInError.message || 'Invalid email or password',
+      )
       setLoading(false)
+      return
     }
   }
 
   async function handleGoogleSignIn() {
-    await signIn.social({ provider: 'google', callbackURL: '/dashboard' })
+    await signIn.social({ provider: 'google', callbackURL: redirectTo ?? '/nods' })
   }
 
   return (
     <>
       <div className="mb-8 text-center">
-        <h1 className="text-lg font-bold tracking-tight">JoyNotes</h1>
+        <h1 className="font-heading text-lg font-normal tracking-tight">Thirdnod</h1>
         <p className="mt-1 text-xs text-muted-foreground">
           Share appreciation with the world
         </p>
@@ -76,8 +94,8 @@ function LoginPage() {
               </div>
             )}
             <div className="grid gap-1.5">
-              <Label htmlFor="email">Email</Label>
-              <Input
+              <label htmlFor="email" className="text-sm font-medium text-foreground">Email</label>
+              <input
                 id="email"
                 type="email"
                 placeholder="you@example.com"
@@ -85,11 +103,12 @@ function LoginPage() {
                 onChange={(e) => setEmail(e.target.value)}
                 required
                 autoComplete="email"
+                className={inputClass}
               />
             </div>
             <div className="grid gap-1.5">
               <div className="flex items-center justify-between">
-                <Label htmlFor="password">Password</Label>
+                <label htmlFor="password" className="text-sm font-medium text-foreground">Password</label>
                 <Link
                   to="/forgot-password"
                   className="text-xs text-muted-foreground hover:text-foreground"
@@ -97,13 +116,14 @@ function LoginPage() {
                   Forgot password?
                 </Link>
               </div>
-              <Input
+              <input
                 id="password"
                 type="password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 required
                 autoComplete="current-password"
+                className={inputClass}
               />
             </div>
             <Button type="submit" disabled={loading}>
@@ -149,6 +169,7 @@ function LoginPage() {
             Don&apos;t have an account?{' '}
             <Link
               to="/signup"
+              search={redirectTo ? { redirect: redirectTo } : {}}
               className="font-medium text-foreground hover:underline"
             >
               Sign up

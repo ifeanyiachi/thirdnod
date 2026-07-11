@@ -11,6 +11,7 @@ import {
 } from 'drizzle-orm/pg-core'
 import { discountTypeEnum } from './enums'
 import { users } from './users'
+import { orders } from './orders'
 
 export const discountCodes = pgTable(
   'discount_codes',
@@ -50,11 +51,11 @@ export const discountUsage = pgTable(
     id: uuid().primaryKey().defaultRandom(),
     discountCodeId: uuid('discount_code_id')
       .notNull()
-      .references(() => discountCodes.id, { onDelete: 'cascade' }),
+      .references(() => discountCodes.id, { onDelete: 'restrict' }),
     userId: uuid('user_id')
       .notNull()
       .references(() => users.id),
-    orderId: uuid('order_id'),
+    orderId: uuid('order_id').references(() => orders.id),
     createdAt: timestamp('created_at').defaultNow(),
   },
   (t) => [

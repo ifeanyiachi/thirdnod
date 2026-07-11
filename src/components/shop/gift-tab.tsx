@@ -19,7 +19,7 @@ export function GiftTab({
       <div className="mt-5 flex min-h-[340px] flex-col items-center justify-center gap-4 rounded-2xl border border-border bg-white">
         <Gift className="size-10 text-muted-foreground/40" />
         <p className="text-sm text-muted-foreground">
-          Add a special gift to your note
+          Add a special gift to your nod
         </p>
         <Button variant="brand" onClick={onBrowse}>
           Browse gifts
@@ -61,6 +61,8 @@ export function GiftTab({
                   <img
                     src={item.imageUrl}
                     alt={item.productName}
+                    loading="lazy"
+                    decoding="async"
                     className="h-full w-full object-cover"
                   />
                 ) : (

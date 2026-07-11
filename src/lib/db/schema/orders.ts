@@ -8,6 +8,7 @@ import {
   timestamp,
   jsonb,
   index,
+  unique,
 } from 'drizzle-orm/pg-core'
 import {
   orderStatusEnum,
@@ -16,12 +17,13 @@ import {
   cartItemTypeEnum,
 } from './enums'
 import { users } from './users'
-import { notes } from './notes'
-import { groupNotes } from './group-notes'
+import { nods } from './nods'
+import { groupNods } from './group-nods'
 import { workspaces } from './workspaces'
 import { products } from './shop'
 import { productVariants } from './shop'
 import { giftCardProducts } from './gift-cards'
+import { discountCodes } from './discounts'
 
 export const orders = pgTable(
   'orders',
@@ -30,8 +32,8 @@ export const orders = pgTable(
     userId: uuid('user_id')
       .notNull()
       .references(() => users.id),
-    noteId: uuid('note_id').references(() => notes.id),
-    groupNoteId: uuid('group_note_id').references(() => groupNotes.id),
+    nodId: uuid('nod_id').references(() => nods.id),
+    groupNodId: uuid('group_nod_id').references(() => groupNods.id),
     workspaceId: uuid('workspace_id').references(() => workspaces.id),
     orderNumber: varchar('order_number', { length: 20 }).unique().notNull(),
     subtotal: decimal({ precision: 10, scale: 2 }).notNull(),
@@ -45,21 +47,27 @@ export const orders = pgTable(
     }).default('0'),
     total: decimal({ precision: 10, scale: 2 }).notNull(),
     currencyCode: varchar('currency_code', { length: 3 }).notNull(),
-    discountCodeId: uuid('discount_code_id'),
+    discountCodeId: uuid('discount_code_id').references(() => discountCodes.id),
     shippingAddress: jsonb('shipping_address'),
     status: orderStatusEnum().default('pending'),
     paymentStatus: paymentStatusEnum('payment_status').default('pending'),
+    storeCreditApplied: decimal('store_credit_applied', {
+      precision: 12,
+      scale: 2,
+    }).default('0'),
     notesInternal: text('notes_internal'),
     createdAt: timestamp('created_at').defaultNow(),
     updatedAt: timestamp('updated_at').defaultNow(),
   },
   (t) => [
     index('idx_orders_user').on(t.userId),
-    index('idx_orders_note').on(t.noteId),
+    index('idx_orders_nod').on(t.nodId),
     index('idx_orders_number').on(t.orderNumber),
     index('idx_orders_status').on(t.status),
     index('idx_orders_payment_status').on(t.paymentStatus),
     index('idx_orders_created').on(t.createdAt),
+    index('idx_orders_discount_code').on(t.discountCodeId),
+    index('idx_orders_workspace').on(t.workspaceId),
   ],
 )
 
@@ -77,6 +85,10 @@ export const orderItems = pgTable(
       () => giftCardProducts.id,
     ),
     giftCardValue: decimal('gift_card_value', { precision: 10, scale: 2 }),
+    storeCreditAmount: decimal('store_credit_amount', {
+      precision: 10,
+      scale: 2,
+    }),
     quantity: integer().notNull(),
     unitPrice: decimal('unit_price', { precision: 10, scale: 2 }).notNull(),
     totalPrice: decimal('total_price', { precision: 10, scale: 2 }).notNull(),
@@ -94,6 +106,8 @@ export const orderItems = pgTable(
     index('idx_order_items_order').on(t.orderId),
     index('idx_order_items_type').on(t.itemType),
     index('idx_order_items_fulfillment').on(t.fulfillmentStatus),
+    index('idx_order_items_product').on(t.productId),
+    index('idx_order_items_variant').on(t.variantId),
   ],
 )
 
@@ -135,16 +149,18 @@ export const carts = pgTable(
     id: uuid().primaryKey().defaultRandom(),
     userId: uuid('user_id')
       .notNull()
-      .references(() => users.id, { onDelete: 'cascade' }),
-    noteId: uuid('note_id').references(() => notes.id),
-    groupNoteId: uuid('group_note_id').references(() => groupNotes.id),
-    discountCodeId: uuid('discount_code_id'),
+      .references(() => users.id, { onDelete: 'restrict' }),
+    nodId: uuid('nod_id').references(() => nods.id),
+    groupNodId: uuid('group_nod_id').references(() => groupNods.id),
+    discountCodeId: uuid('discount_code_id').references(() => discountCodes.id),
     createdAt: timestamp('created_at').defaultNow(),
     updatedAt: timestamp('updated_at').defaultNow(),
   },
   (t) => [
+    unique('uq_cart_user_nod').on(t.userId, t.nodId).nullsNotDistinct(),
     index('idx_carts_user').on(t.userId),
-    index('idx_carts_note').on(t.noteId),
+    index('idx_carts_nod').on(t.nodId),
+    index('idx_carts_discount_code').on(t.discountCodeId),
   ],
 )
 
@@ -162,6 +178,10 @@ export const cartItems = pgTable(
       () => giftCardProducts.id,
     ),
     giftCardValue: decimal('gift_card_value', { precision: 10, scale: 2 }),
+    storeCreditAmount: decimal('store_credit_amount', {
+      precision: 10,
+      scale: 2,
+    }),
     quantity: integer().notNull().default(1),
     unitPrice: decimal('unit_price', { precision: 10, scale: 2 }).notNull(),
     createdAt: timestamp('created_at').defaultNow(),

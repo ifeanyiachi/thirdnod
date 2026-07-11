@@ -12,7 +12,7 @@ export const adminRoleEnum = pgEnum('admin_role', [
   'support_agent',
 ])
 
-export const noteStatusEnum = pgEnum('note_status', [
+export const nodStatusEnum = pgEnum('nod_status', [
   'draft',
   'scheduled',
   'pending_checkout',
@@ -21,7 +21,7 @@ export const noteStatusEnum = pgEnum('note_status', [
   'deleted',
 ])
 
-export const noteTypeEnum = pgEnum('note_type', ['individual', 'group'])
+export const nodTypeEnum = pgEnum('nod_type', ['individual', 'group'])
 
 export const deliveryChannelEnum = pgEnum('delivery_channel', [
   'email',
@@ -71,6 +71,7 @@ export const paymentStatusEnum = pgEnum('payment_status', [
 export const paymentProviderEnum = pgEnum('payment_provider', [
   'paystack',
   'stripe',
+  'store_credit',
 ])
 
 export const giftCardTxStatusEnum = pgEnum('gift_card_tx_status', [
@@ -116,7 +117,7 @@ export const moderationActionEnum = pgEnum('moderation_action', [
 ])
 
 export const notificationTypeEnum = pgEnum('notification_type', [
-  'note_received',
+  'nod_received',
   'reaction',
   'response',
   'group_invite',
@@ -125,6 +126,15 @@ export const notificationTypeEnum = pgEnum('notification_type', [
   'delivery_update',
   'gift_delivered',
   'win_reaction',
+  'recognition_received',
+  'recognition_value_tagged',
+  'budget_low',
+  'milestone_upcoming',
+  'reward_redeemed',
+  'points_received',
+  'points_voted',
+  'allowance_granted',
+  'redemption_status',
 ])
 
 export const claimMethodEnum = pgEnum('claim_method', [
@@ -143,7 +153,8 @@ export const winVisibilityEnum = pgEnum('win_visibility', [
 export const cartItemTypeEnum = pgEnum('cart_item_type', [
   'gift_card',
   'shop_product',
-  'physical_note',
+  'physical_nod',
+  'store_credit',
 ])
 
 export const discountTypeEnum = pgEnum('discount_type', [
@@ -159,6 +170,81 @@ export const stockChangeReasonEnum = pgEnum('stock_change_reason', [
   'return',
 ])
 
+export const milestoneTypeEnum = pgEnum('milestone_type', [
+  'birthday',
+  'work_anniversary',
+])
+
+export const milestoneEventStatusEnum = pgEnum('milestone_event_status', [
+  'pending',
+  'auto_posted',
+  'notified',
+  'completed',
+  'skipped',
+])
+
+export const rewardTypeEnum = pgEnum('reward_type', [
+  'gift_card',
+  'donation',
+  'shop_product',
+  'store_item',
+])
+
+export const donationStatusEnum = pgEnum('donation_status', [
+  'pending',
+  'completed',
+  'failed',
+  'refunded',
+])
+
+export const integrationTypeEnum = pgEnum('integration_type', [
+  'slack',
+  'microsoft_teams',
+  'whatsapp',
+])
+
+export const recognitionModeEnum = pgEnum('recognition_mode', [
+  'cash',
+  'points',
+  'hybrid',
+])
+
+export const voteCostModeEnum = pgEnum('vote_cost_mode', [
+  'allowance',
+  'free_capped',
+  'free',
+])
+
+export const pointsTxTypeEnum = pgEnum('points_tx_type', [
+  'allowance_grant',
+  'given',
+  'received',
+  'vote_given',
+  'vote_received',
+  'redeemed',
+  'refund',
+  'adjustment',
+  'expired',
+])
+
+export const pointsBalanceTypeEnum = pgEnum('points_balance_type', [
+  'allowance',
+  'redeemable',
+])
+
+export const storeFulfillmentModeEnum = pgEnum('store_fulfillment_mode', [
+  'auto',
+  'approval',
+])
+
+export const storeRedemptionStatusEnum = pgEnum('store_redemption_status', [
+  'pending_approval',
+  'approved',
+  'fulfilled',
+  'rejected',
+  'cancelled',
+])
+
 export const workspaceRoleEnum = pgEnum('workspace_role', [
   'workspace_admin',
   'manager',
@@ -170,4 +256,51 @@ export const workspaceInviteStatusEnum = pgEnum('workspace_invite_status', [
   'accepted',
   'declined',
   'expired',
+])
+
+export const subscriptionPlanEnum = pgEnum('subscription_plan', [
+  'free',
+  'basic',
+  'premium',
+])
+
+export const subscriptionStatusEnum = pgEnum('subscription_status', [
+  'active',
+  'inactive',
+  'past_due',
+  'cancelled',
+])
+
+export const giftBudgetPeriodEnum = pgEnum('gift_budget_period', [
+  'monthly',
+  'quarterly',
+  'annual',
+])
+
+export const giftModeEnum = pgEnum('gift_mode', [
+  'none',
+  'individual',
+  'collective',
+])
+
+export const productTypeEnum = pgEnum('product_type', [
+  'physical',
+  'digital',
+  'store_credit',
+])
+
+export const storeCreditTxTypeEnum = pgEnum('store_credit_tx_type', [
+  'purchase_self',
+  'gift_claimed',
+  'checkout_spend',
+  'refund',
+  'admin_adjustment',
+  'expired',
+])
+
+export const giftLinkStatusEnum = pgEnum('gift_link_status', [
+  'pending',
+  'claimed',
+  'expired',
+  'cancelled',
 ])

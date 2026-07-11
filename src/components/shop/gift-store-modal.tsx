@@ -1,12 +1,12 @@
-import { useEffect, useState, useCallback } from 'react'
-import { X, Search, Package, ShoppingBag, Globe } from 'lucide-react'
+import { useEffect, useState, useCallback, useRef, useLayoutEffect } from 'react'
+import { Search, Package, ChevronDown } from 'lucide-react'
 import { getShopProducts, getShopCategories } from '@/lib/shop.functions'
 import { getUserCountry, saveUserCountry } from '@/lib/country.functions'
-import { getCurrencyForCountry, COUNTRY_OPTIONS } from '@/lib/country'
-import { ProductCard } from './product-card'
+import { getCurrencyForCountry } from '@/lib/country'
+import { ProductCard, type ProductCardItem } from './product-card'
 import { ProductDetail } from './product-detail'
 import { CountryPicker } from './country-picker'
-import { Input } from '@/components/ui/input'
+import { Dialog, DialogContent } from '@/components/ui/dialog'
 import { Skeleton } from '@/components/ui/skeleton'
 import { cn, formatPrice } from '@/lib/utils'
 import type { GiftItem } from '@/lib/gift-cart.types'
@@ -38,6 +38,13 @@ export function GiftStoreModal({
   const [detectedCountry, setDetectedCountry] = useState<string | null>(null)
   const [countryResolved, setCountryResolved] = useState(false)
 
+  const [showMoreDropdown, setShowMoreDropdown] = useState(false)
+  const [visibleChipCount, setVisibleChipCount] = useState<number | null>(null)
+  const chipContainerRef = useRef<HTMLDivElement>(null)
+  const chipMeasureRef = useRef<HTMLDivElement>(null)
+  const moreDropdownRef = useRef<HTMLDivElement>(null)
+  const lastContainerWidth = useRef<number>(0)
+
   const cartItemCount = giftItems.reduce((sum, i) => sum + i.quantity, 0)
   const cartTotal = giftItems.reduce(
     (sum, i) => sum + Number(i.unitPrice) * i.quantity,
@@ -46,16 +53,84 @@ export function GiftStoreModal({
   const cartCurrency =
     giftItems[0]?.currencyCode ?? getCurrencyForCountry(countryCode)
 
+  const allChips = [{ id: null, name: 'All' }, ...categories]
+  const moreButtonWidth = 80
+  const chipGap = 8
+
+  const measureChips = useCallback((force?: boolean) => {
+    const measure = chipMeasureRef.current
+    const container = chipContainerRef.current
+    if (!measure || !container || allChips.length <= 1) {
+      setVisibleChipCount(null)
+      return
+    }
+
+    const containerWidth = container.getBoundingClientRect().width
+    if (!force && lastContainerWidth.current > 0 && Math.abs(containerWidth - lastContainerWidth.current) < 20) {
+      return
+    }
+    lastContainerWidth.current = containerWidth
+
+    const chips = Array.from(measure.children) as HTMLElement[]
+    let usedWidth = 0
+    let fitCount = 0
+
+    for (let i = 0; i < chips.length; i++) {
+      const chipWidth = chips[i].getBoundingClientRect().width
+      const nextWidth = usedWidth + (i > 0 ? chipGap : 0) + chipWidth
+      const needsMore = i < chips.length - 1
+      const spaceForMore = needsMore ? chipGap + moreButtonWidth : 0
+
+      if (nextWidth + spaceForMore > containerWidth) break
+      usedWidth = nextWidth
+      fitCount++
+    }
+
+    if (fitCount >= allChips.length) {
+      setVisibleChipCount(null)
+    } else {
+      setVisibleChipCount(Math.max(1, fitCount))
+    }
+  }, [allChips.length])
+
+  useLayoutEffect(() => {
+    measureChips(true)
+  }, [measureChips])
+
   useEffect(() => {
-    getUserCountry().then((res) => {
-      if (!res.detected) {
-        setCountryCode(res.countryCode)
-        setCountryResolved(true)
-      } else {
-        setDetectedCountry(res.countryCode)
-        setShowCountryPicker(true)
+    const container = chipContainerRef.current
+    if (!container) return
+    const observer = new ResizeObserver(() => measureChips())
+    observer.observe(container)
+    return () => observer.disconnect()
+  }, [measureChips])
+
+  useEffect(() => {
+    if (!showMoreDropdown) return
+    const handleClickOutside = (e: MouseEvent) => {
+      if (moreDropdownRef.current && !moreDropdownRef.current.contains(e.target as Node)) {
+        setShowMoreDropdown(false)
       }
-    })
+    }
+    document.addEventListener('mousedown', handleClickOutside)
+    return () => document.removeEventListener('mousedown', handleClickOutside)
+  }, [showMoreDropdown])
+
+  useEffect(() => {
+    getUserCountry()
+      .then((res) => {
+        if (!res.detected) {
+          setCountryCode(res.countryCode)
+          setCountryResolved(true)
+        } else {
+          setDetectedCountry(res.countryCode)
+          setShowCountryPicker(true)
+        }
+      })
+      .catch(() => {
+        setCountryCode(null)
+        setCountryResolved(true)
+      })
   }, [])
 
   const handleCountryConfirm = async (code: string) => {
@@ -100,21 +175,19 @@ export function GiftStoreModal({
     return () => clearTimeout(timeout)
   }, [search, activeCategoryId, countryCode, countryResolved, fetchProducts])
 
-  useEffect(() => {
-    const handleEscape = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        if (showCountryPicker) return
-        if (view === 'detail') {
-          setView('grid')
-          setSelectedSlug(null)
-        } else {
-          onClose()
-        }
+  const handleOpenChange = useCallback(
+    (open: boolean) => {
+      if (open) return
+      if (showCountryPicker) return
+      if (view === 'detail') {
+        setView('grid')
+        setSelectedSlug(null)
+      } else {
+        onClose()
       }
-    }
-    window.addEventListener('keydown', handleEscape)
-    return () => window.removeEventListener('keydown', handleEscape)
-  }, [view, onClose, showCountryPicker])
+    },
+    [view, onClose, showCountryPicker],
+  )
 
   const handleSelectProduct = (slug: string) => {
     setSelectedSlug(slug)
@@ -126,168 +199,215 @@ export function GiftStoreModal({
     setSelectedSlug(null)
   }
 
-  const countryName =
-    COUNTRY_OPTIONS.find((c) => c.code === countryCode)?.name ?? countryCode
+  const handleDirectAdd = (product: ProductCardItem) => {
+    const price = product.salePrice && Number(product.salePrice) < Number(product.basePrice)
+      ? product.salePrice
+      : product.basePrice
+    onAddItem({
+      id: crypto.randomUUID(),
+      productId: product.id,
+      productName: product.name,
+      productSlug: product.slug,
+      imageUrl: product.imageUrl,
+      currencyCode: product.currencyCode,
+      variantId: null,
+      variantName: null,
+      unitPrice: price,
+      originalPrice: product.salePrice ? product.basePrice : null,
+      quantity: 1,
+    })
+  }
 
   return (
-    <div className="fixed inset-0 z-50 flex flex-col bg-background">
-      {view === 'grid' && (
-        <>
-          <div className="flex shrink-0 items-center gap-3 border-b px-6 py-3">
-            <h2 className="text-lg font-bold">Gift Store</h2>
-            {countryCode && (
-              <button
-                type="button"
-                onClick={() => {
-                  setDetectedCountry(countryCode)
-                  setShowCountryPicker(true)
-                }}
-                className="flex items-center gap-1.5 rounded-full border border-border px-2.5 py-1 text-xs font-medium text-muted-foreground transition-colors hover:border-foreground/30 hover:text-foreground"
-              >
-                <Globe className="size-3" />
-                {countryName}
-              </button>
-            )}
-            <div className="flex-1" />
-            <button
-              type="button"
-              onClick={onClose}
-              className="rounded-lg p-1.5 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-            >
-              <X className="size-5" />
-            </button>
-          </div>
+    <Dialog open={true} onOpenChange={handleOpenChange}>
+      <DialogContent className="flex h-[90%] w-[90%] max-w-none flex-col overflow-hidden rounded-2xl bg-background p-0 shadow-2xl">
+        {view === 'grid' && (
+          <>
+            {/* Header */}
+            <div className="flex shrink-0 items-center gap-4 border-b px-6 py-3.5">
+              <span className="text-sm text-muted-foreground">Shopping</span>
 
-          <div className="flex shrink-0 flex-col gap-3 border-b px-6 py-3">
-            <div className="relative">
-              <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-              <Input
-                placeholder="Search gifts..."
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                className="pl-9"
-              />
-            </div>
+              <div className="relative w-56 shrink-0">
+                <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+                <input
+                  type="text"
+                  placeholder="Search gifts..."
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  className="w-full rounded-lg border border-border bg-transparent py-2 pl-9 pr-3 text-sm text-foreground placeholder:text-muted-foreground/50 focus:outline-none focus:ring-1 focus:ring-border"
+                />
+              </div>
 
-            {categories.length > 0 && (
-              <div className="flex gap-2 overflow-x-auto pb-1">
+              {/* Category chips — inline with search */}
+              {categories.length > 0 && (
+                <div ref={chipContainerRef} className="flex min-w-0 flex-1 items-center gap-2">
+                  {/* Hidden measurer */}
+                  <div
+                    ref={chipMeasureRef}
+                    className="pointer-events-none invisible fixed -top-[9999px] left-0 flex gap-2 whitespace-nowrap"
+                    aria-hidden="true"
+                  >
+                    {allChips.map((chip) => (
+                      <span
+                        key={chip.id ?? '_all'}
+                        className="shrink-0 rounded-full border px-4 py-1 text-xs font-medium"
+                      >
+                        {chip.name}
+                      </span>
+                    ))}
+                  </div>
+
+                  {/* Visible chips */}
+                  {(visibleChipCount !== null
+                    ? allChips.slice(0, visibleChipCount)
+                    : allChips
+                  ).map((chip) => (
+                    <button
+                      key={chip.id ?? '_all'}
+                      type="button"
+                      onClick={() => setActiveCategoryId(chip.id)}
+                      className={cn(
+                        'shrink-0 rounded-full border px-4 py-1 text-xs font-medium transition-colors',
+                        activeCategoryId === chip.id
+                          ? 'border-foreground bg-foreground text-background'
+                          : 'border-border text-muted-foreground hover:border-foreground/30 hover:text-foreground',
+                      )}
+                    >
+                      {chip.name}
+                    </button>
+                  ))}
+
+                  {/* More dropdown */}
+                  {visibleChipCount !== null && visibleChipCount < allChips.length && (
+                    <div ref={moreDropdownRef} className="relative shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => setShowMoreDropdown((v) => !v)}
+                        className={cn(
+                          'flex items-center gap-1 rounded-full border px-4 py-1 text-xs font-medium transition-colors',
+                          allChips.slice(visibleChipCount).some((c) => c.id === activeCategoryId)
+                            ? 'border-foreground bg-foreground text-background'
+                            : 'border-border text-muted-foreground hover:border-foreground/30 hover:text-foreground',
+                        )}
+                      >
+                        More
+                        <ChevronDown className="size-3" />
+                      </button>
+                      {showMoreDropdown && (
+                        <div className="absolute right-0 top-full z-50 mt-1.5 min-w-[160px] rounded-lg border border-border bg-background py-1 shadow-lg">
+                          {allChips.slice(visibleChipCount).map((chip) => (
+                            <button
+                              key={chip.id ?? '_all'}
+                              type="button"
+                              onClick={() => {
+                                setActiveCategoryId(chip.id)
+                                setShowMoreDropdown(false)
+                              }}
+                              className={cn(
+                                'w-full px-3 py-1.5 text-left text-xs transition-colors',
+                                activeCategoryId === chip.id
+                                  ? 'bg-muted font-medium text-foreground'
+                                  : 'text-muted-foreground hover:bg-muted/50 hover:text-foreground',
+                              )}
+                            >
+                              {chip.name}
+                            </button>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </div>
+              )}
+
+              <div className="ml-auto flex shrink-0 items-center gap-4">
+                <div className="flex items-center gap-2">
+                  <span className="text-sm text-muted-foreground">
+                    {cartItemCount} item{cartItemCount !== 1 ? 's' : ''}
+                  </span>
+                  <span className="text-base font-bold text-foreground">
+                    {formatPrice(cartTotal.toString(), cartCurrency)}
+                  </span>
+                </div>
                 <button
                   type="button"
-                  onClick={() => setActiveCategoryId(null)}
-                  className={cn(
-                    'shrink-0 rounded-full border px-3 py-1 text-xs font-medium transition-colors',
-                    activeCategoryId === null
-                      ? 'border-foreground bg-foreground text-background'
-                      : 'border-border text-muted-foreground hover:border-foreground/30 hover:text-foreground',
-                  )}
+                  onClick={onClose}
+                  className="rounded-full px-8 py-2 text-sm font-medium text-white transition-opacity hover:opacity-90"
+                  style={{ backgroundColor: 'var(--brand)' }}
                 >
-                  All
+                  Continue
                 </button>
-                {categories.map((cat) => (
-                  <button
-                    key={cat.id}
-                    type="button"
-                    onClick={() => setActiveCategoryId(cat.id)}
-                    className={cn(
-                      'shrink-0 rounded-full border px-3 py-1 text-xs font-medium transition-colors',
-                      activeCategoryId === cat.id
-                        ? 'border-foreground bg-foreground text-background'
-                        : 'border-border text-muted-foreground hover:border-foreground/30 hover:text-foreground',
-                    )}
-                  >
-                    {cat.name}
-                    {cat.productCount > 0 && (
-                      <span className="ml-1 opacity-60">{cat.productCount}</span>
-                    )}
-                  </button>
-                ))}
               </div>
-            )}
-          </div>
-
-          <div className="flex-1 overflow-y-auto p-6">
-            {loading ? (
-              <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
-                {Array.from({ length: 8 }).map((_, i) => (
-                  <div key={i} className="flex flex-col gap-2">
-                    <Skeleton className="aspect-square rounded-xl" />
-                    <Skeleton className="h-4 w-3/4" />
-                    <Skeleton className="h-4 w-1/2" />
-                  </div>
-                ))}
-              </div>
-            ) : products.length === 0 ? (
-              <div className="flex flex-col items-center justify-center gap-3 py-20">
-                <Package className="size-12 text-muted-foreground/30" />
-                <p className="text-sm text-muted-foreground">
-                  {search || activeCategoryId
-                    ? 'No gifts match your search'
-                    : 'No gifts available yet'}
-                </p>
-              </div>
-            ) : (
-              <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
-                {products.map((product) => (
-                  <ProductCard
-                    key={product.id}
-                    slug={product.slug}
-                    name={product.name}
-                    primaryImageUrl={product.primaryImageUrl}
-                    basePrice={product.basePrice}
-                    salePrice={product.salePrice}
-                    currencyCode={product.currencyCode}
-                    isFeatured={product.isFeatured}
-                    variantCount={product.variantCount}
-                    onSelect={handleSelectProduct}
-                  />
-                ))}
-              </div>
-            )}
-          </div>
-        </>
-      )}
-
-      {view === 'detail' && selectedSlug && (
-        <ProductDetail
-          slug={selectedSlug}
-          onBack={handleBack}
-          onAddItem={onAddItem}
-          country={countryCode ?? undefined}
-        />
-      )}
-
-      {cartItemCount > 0 && (
-        <div className="shrink-0 border-t bg-background px-6 py-3">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2 text-sm">
-              <ShoppingBag className="size-4" />
-              <span className="font-medium">
-                {cartItemCount} gift{cartItemCount !== 1 ? 's' : ''} selected
-              </span>
             </div>
-            <div className="flex items-center gap-4">
-              <span className="text-sm font-semibold">
-                Total: {formatPrice(cartTotal.toString(), cartCurrency)}
-              </span>
-              <button
-                type="button"
-                onClick={onClose}
-                className="rounded-lg px-4 py-1.5 text-sm font-medium text-white transition-colors"
-                style={{ backgroundColor: 'oklch(0.61 0.17 25)' }}
-              >
-                Done
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
 
-      {showCountryPicker && (
-        <CountryPicker
-          detectedCountryCode={detectedCountry}
-          onConfirm={handleCountryConfirm}
-        />
-      )}
-    </div>
+            {/* Product grid */}
+            <div className="flex-1 overflow-y-auto px-6 py-6">
+              {loading ? (
+                <div className="grid grid-cols-2 gap-5 sm:grid-cols-3 lg:grid-cols-4">
+                  {Array.from({ length: 8 }).map((_, i) => (
+                    <div key={i} className="flex flex-col gap-3">
+                      <Skeleton className="aspect-square rounded-xl" />
+                      <div className="flex justify-between">
+                        <Skeleton className="h-4 w-1/2" />
+                        <Skeleton className="h-4 w-1/4" />
+                      </div>
+                      <Skeleton className="h-3 w-full" />
+                      <Skeleton className="h-7 w-24" />
+                    </div>
+                  ))}
+                </div>
+              ) : products.length === 0 ? (
+                <div className="flex flex-col items-center justify-center gap-3 py-20">
+                  <Package className="size-12 text-muted-foreground/30" />
+                  <p className="text-sm text-muted-foreground">
+                    {search || activeCategoryId
+                      ? 'No gifts match your search'
+                      : 'No gifts available yet'}
+                  </p>
+                </div>
+              ) : (
+                <div className="grid grid-cols-2 gap-x-5 gap-y-0 sm:grid-cols-3 lg:grid-cols-4">
+                  {products.map((product) => (
+                    <div key={product.id} className="border-b border-border/40 py-5">
+                      <ProductCard
+                        id={product.id}
+                        slug={product.slug}
+                        name={product.name}
+                        description={product.description}
+                        primaryImageUrl={product.primaryImageUrl}
+                        basePrice={product.basePrice}
+                        salePrice={product.salePrice}
+                        currencyCode={product.currencyCode}
+                        variantCount={product.variantCount}
+                        productType={product.productType}
+                        isCustomAmount={product.isCustomAmount}
+                        onSelect={handleSelectProduct}
+                        onAddToCart={handleDirectAdd}
+                      />
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          </>
+        )}
+
+        {view === 'detail' && selectedSlug && (
+          <ProductDetail
+            key={selectedSlug}
+            slug={selectedSlug}
+            onBack={handleBack}
+            onAddItem={onAddItem}
+            country={countryCode ?? undefined}
+          />
+        )}
+        {showCountryPicker && (
+          <CountryPicker
+            detectedCountryCode={detectedCountry}
+            onConfirm={handleCountryConfirm}
+          />
+        )}
+      </DialogContent>
+    </Dialog>
   )
 }

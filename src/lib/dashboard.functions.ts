@@ -1,13 +1,30 @@
+import { z } from 'zod/v4'
 import { createServerFn } from '@tanstack/react-start'
-import { eq, ne, and, or, desc, count, sql, isNull } from 'drizzle-orm'
+import { eq, ne, and, or, desc, count, sql, isNull, isNotNull } from 'drizzle-orm'
 import { ensureSession } from './auth.functions'
+import type { NodCustomization } from './nod.types'
 import { db } from './db'
+import { summarize } from './utils'
 import {
-  notes,
-  noteRecipients,
+  nods,
+  nodRecipients,
   giftCardTransactions,
   users,
 } from './db/schema'
+
+export const getUserUsername = createServerFn({ method: 'GET' })
+  .inputValidator((data: unknown) => z.string().uuid().parse(data))
+  .handler(async ({ data: userId }) => {
+    const session = await ensureSession()
+    if (session.user.id !== userId) throw new Error('Forbidden')
+
+    const [row] = await db
+      .select({ username: users.username })
+      .from(users)
+      .where(eq(users.id, userId))
+      .limit(1)
+    return row?.username ?? null
+  })
 
 export const getDashboardData = createServerFn({ method: 'GET' }).handler(
   async () => {
@@ -15,14 +32,15 @@ export const getDashboardData = createServerFn({ method: 'GET' }).handler(
     const userId = session.user.id
     const userEmail = session.user.email
 
-    const [stats, sentNotes, drafts, receivedNotes] = await Promise.all([
+    const [stats, sentNods, drafts, receivedNods, archivedNods] = await Promise.all([
       getStats(userId),
-      getSentNotes(userId),
+      getSentNods(userId),
       getDrafts(userId),
-      getReceivedNotes(userId, userEmail),
+      getReceivedNods(userId, userEmail),
+      getArchivedNods(userId),
     ])
 
-    return { stats, sentNotes, drafts, receivedNotes }
+    return { stats, sentNods, drafts, receivedNods, archivedNods }
   },
 )
 
@@ -31,22 +49,24 @@ async function getStats(userId: string) {
     await Promise.all([
       db
         .select({ value: count() })
-        .from(notes)
+        .from(nods)
         .where(
           and(
-            eq(notes.senderId, userId),
-            ne(notes.status, 'draft'),
-            isNull(notes.deletedAt),
+            eq(nods.senderId, userId),
+            ne(nods.status, 'draft'),
+            isNull(nods.deletedAt),
+            isNull(nods.workspaceId),
           ),
         ),
       db
         .select({ value: count() })
-        .from(noteRecipients)
-        .innerJoin(notes, eq(notes.id, noteRecipients.noteId))
+        .from(nodRecipients)
+        .innerJoin(nods, eq(nods.id, nodRecipients.nodId))
         .where(
           and(
-            eq(noteRecipients.claimedByUserId, userId),
-            eq(notes.status, 'published'),
+            eq(nodRecipients.claimedByUserId, userId),
+            eq(nods.status, 'published'),
+            isNull(nods.workspaceId),
           ),
         ),
       db
@@ -56,45 +76,63 @@ async function getStats(userId: string) {
     ])
 
   return {
-    notesSent: sentResult?.value ?? 0,
-    notesReceived: receivedResult?.value ?? 0,
+    nodsSent: sentResult?.value ?? 0,
+    nodsReceived: receivedResult?.value ?? 0,
     giftCardsSent: giftCardsResult?.value ?? 0,
   }
 }
 
-async function getSentNotes(userId: string) {
+async function getSentNods(userId: string) {
   const rows = await db
     .select({
-      id: notes.id,
-      status: notes.status,
-      summary: notes.summary,
-      messageBody: notes.messageBody,
-      publishedAt: notes.publishedAt,
-      createdAt: notes.createdAt,
-      recipientName: noteRecipients.recipientName,
+      id: nods.id,
+      slug: nods.slug,
+      status: nods.status,
+      summary: nods.summary,
+      messageBody: nods.messageBody,
+      customization: nods.customization,
+      audioUrl: nods.audioUrl,
+      publishedAt: nods.publishedAt,
+      createdAt: nods.createdAt,
+      recipientName: nodRecipients.recipientName,
       hasGiftCard: sql<boolean>`EXISTS (
         SELECT 1 FROM gift_card_transactions
-        WHERE gift_card_transactions.note_id = ${notes.id}
+        WHERE gift_card_transactions.nod_id = ${nods.id}
       )`,
+      reactionCount: sql<number>`(
+        SELECT count(*) FROM nod_reactions
+        WHERE nod_reactions.nod_id = ${nods.id}
+      )`.mapWith(Number),
+      responseCount: sql<number>`(
+        SELECT count(*) FROM nod_responses
+        WHERE nod_responses.nod_id = ${nods.id}
+      )`.mapWith(Number),
     })
-    .from(notes)
-    .leftJoin(noteRecipients, eq(noteRecipients.noteId, notes.id))
+    .from(nods)
+    .leftJoin(nodRecipients, eq(nodRecipients.nodId, nods.id))
     .where(
       and(
-        eq(notes.senderId, userId),
-        ne(notes.status, 'draft'),
-        isNull(notes.deletedAt),
+        eq(nods.senderId, userId),
+        ne(nods.status, 'draft'),
+        isNull(nods.deletedAt),
+        isNull(nods.workspaceId),
+        isNull(nods.archivedAt),
       ),
     )
-    .orderBy(desc(notes.createdAt))
+    .orderBy(desc(nods.createdAt))
     .limit(20)
 
   return rows.map((r) => ({
     id: r.id,
+    slug: r.slug,
     recipientName: r.recipientName ?? 'Someone special',
-    summary: r.summary ?? r.messageBody?.slice(0, 80) ?? '',
+    summary: summarize(r.summary, r.messageBody),
     status: r.status,
     hasGiftCard: r.hasGiftCard,
+    hasAudio: !!r.audioUrl,
+    customization: r.customization as NodCustomization,
+    reactionCount: r.reactionCount,
+    responseCount: r.responseCount,
     date: r.publishedAt ?? r.createdAt,
   }))
 }
@@ -102,63 +140,130 @@ async function getSentNotes(userId: string) {
 async function getDrafts(userId: string) {
   const rows = await db
     .select({
-      id: notes.id,
-      summary: notes.summary,
-      messageBody: notes.messageBody,
-      updatedAt: notes.updatedAt,
-      recipientName: noteRecipients.recipientName,
+      id: nods.id,
+      summary: nods.summary,
+      messageBody: nods.messageBody,
+      customization: nods.customization,
+      audioUrl: nods.audioUrl,
+      updatedAt: nods.updatedAt,
+      recipientName: nodRecipients.recipientName,
     })
-    .from(notes)
-    .leftJoin(noteRecipients, eq(noteRecipients.noteId, notes.id))
+    .from(nods)
+    .leftJoin(nodRecipients, eq(nodRecipients.nodId, nods.id))
     .where(
       and(
-        eq(notes.senderId, userId),
-        eq(notes.status, 'draft'),
-        isNull(notes.deletedAt),
+        eq(nods.senderId, userId),
+        eq(nods.status, 'draft'),
+        isNull(nods.deletedAt),
+        isNull(nods.workspaceId),
       ),
     )
-    .orderBy(desc(notes.updatedAt))
+    .orderBy(desc(nods.updatedAt))
     .limit(10)
 
   return rows.map((r) => ({
     id: r.id,
     recipientName: r.recipientName ?? 'Untitled draft',
-    summary: r.summary ?? r.messageBody?.slice(0, 80) ?? '',
+    summary: summarize(r.summary, r.messageBody),
+    hasAudio: !!r.audioUrl,
+    customization: r.customization as NodCustomization,
     updatedAt: r.updatedAt,
   }))
 }
 
-async function getReceivedNotes(userId: string, userEmail: string) {
+async function getReceivedNods(userId: string, userEmail: string) {
   const rows = await db
     .select({
-      id: noteRecipients.id,
-      noteId: noteRecipients.noteId,
+      id: nodRecipients.id,
+      nodId: nodRecipients.nodId,
       senderName: users.name,
-      summary: notes.summary,
-      messageBody: notes.messageBody,
-      publishedAt: notes.publishedAt,
+      summary: nods.summary,
+      messageBody: nods.messageBody,
+      customization: nods.customization,
+      audioUrl: nods.audioUrl,
+      publishedAt: nods.publishedAt,
+      slug: nods.slug,
+      reactionCount: sql<number>`(
+        SELECT count(*) FROM nod_reactions
+        WHERE nod_reactions.nod_id = ${nods.id}
+      )`.mapWith(Number),
+      responseCount: sql<number>`(
+        SELECT count(*) FROM nod_responses
+        WHERE nod_responses.nod_id = ${nods.id}
+      )`.mapWith(Number),
     })
-    .from(noteRecipients)
-    .innerJoin(notes, eq(notes.id, noteRecipients.noteId))
-    .innerJoin(users, eq(users.id, notes.senderId))
+    .from(nodRecipients)
+    .innerJoin(nods, eq(nods.id, nodRecipients.nodId))
+    .innerJoin(users, eq(users.id, nods.senderId))
     .where(
       and(
         or(
-          eq(noteRecipients.claimedByUserId, userId),
-          eq(noteRecipients.email, userEmail),
+          eq(nodRecipients.claimedByUserId, userId),
+          eq(nodRecipients.email, userEmail),
         ),
-        eq(notes.status, 'published'),
-        isNull(notes.deletedAt),
+        eq(nods.status, 'published'),
+        isNull(nods.deletedAt),
+        isNull(nods.workspaceId),
+        isNull(nods.archivedAt),
       ),
     )
-    .orderBy(desc(notes.publishedAt))
+    .orderBy(desc(nods.publishedAt))
     .limit(20)
 
   return rows.map((r) => ({
     id: r.id,
-    noteId: r.noteId,
+    nodId: r.nodId,
+    slug: r.slug,
     senderName: r.senderName,
-    summary: r.summary ?? r.messageBody?.slice(0, 80) ?? '',
+    summary: summarize(r.summary, r.messageBody),
+    hasAudio: !!r.audioUrl,
+    customization: r.customization as NodCustomization,
     publishedAt: r.publishedAt,
+    reactionCount: r.reactionCount,
+    responseCount: r.responseCount,
+  }))
+}
+
+async function getArchivedNods(userId: string) {
+  const rows = await db
+    .select({
+      id: nods.id,
+      slug: nods.slug,
+      status: nods.status,
+      summary: nods.summary,
+      messageBody: nods.messageBody,
+      customization: nods.customization,
+      audioUrl: nods.audioUrl,
+      publishedAt: nods.publishedAt,
+      archivedAt: nods.archivedAt,
+      recipientName: nodRecipients.recipientName,
+      hasGiftCard: sql<boolean>`EXISTS (
+        SELECT 1 FROM gift_card_transactions
+        WHERE gift_card_transactions.nod_id = ${nods.id}
+      )`,
+    })
+    .from(nods)
+    .leftJoin(nodRecipients, eq(nodRecipients.nodId, nods.id))
+    .where(
+      and(
+        eq(nods.senderId, userId),
+        isNull(nods.deletedAt),
+        isNull(nods.workspaceId),
+        isNotNull(nods.archivedAt),
+      ),
+    )
+    .orderBy(desc(nods.archivedAt))
+    .limit(50)
+
+  return rows.map((r) => ({
+    id: r.id,
+    slug: r.slug,
+    recipientName: r.recipientName ?? 'Someone special',
+    summary: summarize(r.summary, r.messageBody),
+    status: r.status,
+    hasGiftCard: r.hasGiftCard,
+    hasAudio: !!r.audioUrl,
+    customization: r.customization as NodCustomization,
+    date: r.publishedAt ?? r.archivedAt,
   }))
 }

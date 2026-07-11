@@ -10,8 +10,13 @@ import {
   jsonb,
   index,
   unique,
+  type AnyPgColumn,
 } from 'drizzle-orm/pg-core'
-import { productStatusEnum, stockChangeReasonEnum } from './enums'
+import {
+  productStatusEnum,
+  productTypeEnum,
+  stockChangeReasonEnum,
+} from './enums'
 import { users } from './users'
 
 export const productCategories = pgTable(
@@ -21,30 +26,40 @@ export const productCategories = pgTable(
     name: varchar({ length: 100 }).notNull(),
     description: text(),
     imageUrl: varchar('image_url', { length: 500 }),
-    parentId: uuid('parent_id'),
+    parentId: uuid('parent_id').references((): AnyPgColumn => productCategories.id),
     displayOrder: integer('display_order').default(0),
+    isSystemCategory: boolean('is_system_category').default(false),
     isActive: boolean('is_active').default(true),
     createdAt: timestamp('created_at').defaultNow(),
     updatedAt: timestamp('updated_at').defaultNow(),
   },
   (t) => [
+    unique('uq_category_name').on(t.name),
     index('idx_categories_parent').on(t.parentId),
     index('idx_categories_active').on(t.isActive),
   ],
 )
 
-export const vendors = pgTable('vendors', {
-  id: uuid().primaryKey().defaultRandom(),
-  name: varchar({ length: 255 }).notNull(),
-  contactName: varchar('contact_name', { length: 255 }),
-  contactEmail: varchar('contact_email', { length: 255 }),
-  contactPhone: varchar('contact_phone', { length: 50 }),
-  address: jsonb(),
-  notes: text(),
-  isActive: boolean('is_active').default(true),
-  createdAt: timestamp('created_at').defaultNow(),
-  updatedAt: timestamp('updated_at').defaultNow(),
-})
+export const vendors = pgTable(
+  'vendors',
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    name: varchar({ length: 255 }).notNull(),
+    countryCode: varchar('country_code', { length: 2 }).notNull(),
+    currencyCode: varchar('currency_code', { length: 3 }).notNull().default('NGN'),
+    contactName: varchar('contact_name', { length: 255 }),
+    contactEmail: varchar('contact_email', { length: 255 }),
+    contactPhone: varchar('contact_phone', { length: 50 }),
+    address: jsonb(),
+    notes: text(),
+    isActive: boolean('is_active').default(true),
+    createdAt: timestamp('created_at').defaultNow(),
+    updatedAt: timestamp('updated_at').defaultNow(),
+  },
+  (t) => [
+    index('idx_vendors_country').on(t.countryCode),
+  ],
+)
 
 export const products = pgTable(
   'products',
@@ -54,23 +69,20 @@ export const products = pgTable(
     description: text(),
     slug: varchar({ length: 255 }).unique().notNull(),
     sku: varchar({ length: 100 }).unique(),
-    vendorId: uuid('vendor_id').references(() => vendors.id, {
-      onDelete: 'set null',
-    }),
+    vendorId: uuid('vendor_id').references(() => vendors.id),
     basePrice: decimal('base_price', { precision: 10, scale: 2 }).notNull(),
     salePrice: decimal('sale_price', { precision: 10, scale: 2 }),
-    currencyCode: varchar('currency_code', { length: 3 })
-      .notNull()
-      .default('NGN'),
     weightGrams: integer('weight_grams'),
     widthCm: decimal('width_cm', { precision: 6, scale: 2 }),
     heightCm: decimal('height_cm', { precision: 6, scale: 2 }),
     depthCm: decimal('depth_cm', { precision: 6, scale: 2 }),
+    productType: productTypeEnum('product_type').default('physical'),
+    isCustomAmount: boolean('is_custom_amount').default(false),
+    customAmountMax: decimal('custom_amount_max', { precision: 10, scale: 2 }),
     status: productStatusEnum().default('draft'),
     stockQuantity: integer('stock_quantity').default(0),
     lowStockThreshold: integer('low_stock_threshold').default(10),
     metadata: jsonb().default({}),
-    countryAvailability: jsonb('country_availability').default([]),
     isFeatured: boolean('is_featured').default(false),
     displayOrder: integer('display_order').default(0),
     deletedAt: timestamp('deleted_at'),
@@ -99,7 +111,10 @@ export const productCategoryAssignments = pgTable(
       .references(() => productCategories.id, { onDelete: 'cascade' }),
     createdAt: timestamp('created_at').defaultNow(),
   },
-  (t) => [unique('uq_product_category').on(t.productId, t.categoryId)],
+  (t) => [
+    unique('uq_product_category').on(t.productId, t.categoryId),
+    index('idx_product_category_assignments_category_id').on(t.categoryId),
+  ],
 )
 
 export const productImages = pgTable(

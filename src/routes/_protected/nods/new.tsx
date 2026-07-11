@@ -1,0 +1,708 @@
+import { useClickOutside } from '@/lib/hooks/use-click-outside'
+import { useLoadFonts } from '@/lib/hooks/use-load-fonts'
+import { createFileRoute, Link, useNavigate } from '@tanstack/react-router'
+import { useEffect, useRef, useState } from 'react'
+import {
+  ArrowLeft,
+  Check,
+  Sparkles,
+} from 'lucide-react'
+import { FloatingChatButton } from '@/components/ai-chat/floating-chat-button'
+import { getActiveAssets } from '@/lib/assets.functions'
+import { saveNod, getNod, getSuccessHeadings } from '@/lib/nods.functions'
+import { uploadNodAudio } from '@/lib/upload.functions'
+import { Button } from '@/components/ui/button'
+import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs'
+import { GiftStoreModal } from '@/components/shop/gift-store-modal'
+import { GiftTab } from '@/components/shop/gift-tab'
+import { RecipientTab } from '@/components/nods/recipient-tab'
+import { AudioRecorder } from '@/components/nods/audio-recorder'
+import { HuggingHeartIllustration } from '@/components/nods/illustrations'
+import { NodCheckout, CheckoutSummary } from '@/components/nods/nod-checkout'
+import { SuccessModal } from '@/components/nods/success-modal'
+import { CardPreview } from '@/components/nods/card-preview'
+import type { Background, Swatch, AppFont } from '@/components/nods/nod-editor.types'
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '@/components/ui/dialog'
+import { Spinner } from '@/components/ui/spinner'
+import { cn } from '@/lib/utils'
+import { getActiveCart, clearCart, syncNodGiftCart } from '@/lib/cart.functions'
+import type { GiftItem } from '@/lib/gift-cart.types'
+import {
+  EMPTY_RECIPIENT,
+  type RecipientDetails,
+  type DeliveryAddress,
+} from '@/lib/recipient.types'
+
+export const Route = createFileRoute('/_protected/nods/new')({
+  validateSearch: (search: Record<string, unknown>) => ({
+    draftId: typeof search.draftId === 'string' ? search.draftId : undefined,
+    fromCart: search.fromCart === true || search.fromCart === 'true' ? true : undefined,
+    recipientName: typeof search.recipientName === 'string' ? search.recipientName : undefined,
+    recipientEmail: typeof search.recipientEmail === 'string' ? search.recipientEmail : undefined,
+  }),
+  loaderDeps: ({ search }) => ({ draftId: search.draftId, fromCart: search.fromCart }),
+  loader: async ({ deps }) => {
+    const [assets, draft, cartData, successHeadings] = await Promise.all([
+      getActiveAssets(),
+      deps.draftId ? getNod({ data: deps.draftId }) : null,
+      deps.fromCart ? getActiveCart() : null,
+      getSuccessHeadings(),
+    ])
+    return { ...assets, draft, cartData, successHeadings }
+  },
+  component: NewNotePage,
+})
+
+type NoteTab = 'message' | 'recipient' | 'gift'
+
+const NOTE_TABS: { label: string; value: NoteTab }[] = [
+  { label: 'Your message', value: 'message' },
+  { label: 'Recipient details', value: 'recipient' },
+  { label: 'Add a gift', value: 'gift' },
+]
+
+function NewNotePage() {
+  const { backgrounds, swatches, fonts: fontList, draft, cartData, successHeadings, defaults } = Route.useLoaderData()
+  const { recipientName: prefillName, recipientEmail: prefillEmail } = Route.useSearch()
+
+  const initBg = draft?.nod.customization.backgroundId
+    ? backgrounds.find((b) => b.id === draft.nod.customization.backgroundId) ?? null
+    : defaults.background
+      ? backgrounds.find((b) => b.id === defaults.background!.id) ?? null
+      : null
+  const initSwatch = draft?.nod.customization.swatchId
+    ? swatches.find((s) => s.id === draft.nod.customization.swatchId) ?? null
+    : defaults.swatch
+      ? swatches.find((s) => s.id === defaults.swatch!.id) ?? null
+      : null
+  const initFont = draft?.nod.customization.fontId
+    ? fontList.find((f) => f.id === draft.nod.customization.fontId) ?? null
+    : defaults.font
+      ? fontList.find((f) => f.id === defaults.font!.id) ?? null
+      : null
+  const initRecipient: RecipientDetails = draft?.recipient
+    ? {
+        recipientName: draft.recipient.recipientName ?? '',
+        email: draft.recipient.email ?? '',
+        sendToEmail: !!(draft.recipient.email),
+        phoneNumber: draft.recipient.phoneNumber ?? '',
+        isWhatsApp: false,
+        instagramHandle: draft.recipient.instagramHandle ?? '',
+        twitterHandle: draft.recipient.twitterHandle ?? '',
+        facebookProfile: draft.recipient.facebookProfile ?? '',
+        sendPhysicalCopy: draft.recipient.sendPhysicalCopy ?? false,
+        physicalType: draft.recipient.physicalType ?? null,
+        deliveryAddress: draft.recipient.deliveryAddress
+          ? {
+              address: (draft.recipient.deliveryAddress as Record<string, string>).address
+                ?? (draft.recipient.deliveryAddress as Record<string, string>).streetAddress
+                ?? '',
+              state: (draft.recipient.deliveryAddress as Record<string, string>).state ?? '',
+              country: (draft.recipient.deliveryAddress as Record<string, string>).country ?? '',
+            }
+          : { address: '', state: '', country: '' },
+        saveAsContact: false,
+      }
+    : prefillName || prefillEmail
+      ? {
+          ...EMPTY_RECIPIENT,
+          recipientName: prefillName ?? '',
+          email: prefillEmail ?? '',
+        }
+      : EMPTY_RECIPIENT
+
+  const [activeTab, setActiveTab] = useState<NoteTab>(
+    cartData?.items?.length ? 'gift' : 'message',
+  )
+  const [message, setMessage] = useState(draft?.nod.messageBody ?? '')
+  const [selectedBg, setSelectedBg] = useState<Background | null>(initBg)
+  const [selectedSwatch, setSelectedSwatch] = useState<Swatch | null>(initSwatch)
+  const [selectedFont, setSelectedFont] = useState<AppFont | null>(initFont)
+
+  const [giftStoreOpen, setGiftStoreOpen] = useState(false)
+  const [giftItems, setGiftItems] = useState<GiftItem[]>(cartData?.items ?? [])
+  const [hasCart] = useState(!!cartData?.cartId)
+  const [recipient, setRecipient] = useState<RecipientDetails>(initRecipient)
+
+  const [audioBlob, setAudioBlob] = useState<Blob | null>(null)
+  const [audioUrl, setAudioUrl] = useState<string | null>(draft?.nod.audioUrl ?? null)
+  const [audioDuration, setAudioDuration] = useState<number | null>(
+    draft?.nod.audioDurationSecs ?? null,
+  )
+
+  const [savedNodId, setSavedNodId] = useState<string | null>(draft?.nod.id ?? null)
+  const [saving, setSaving] = useState(false)
+  const [publishing, setPublishing] = useState(false)
+  const [savedAt, setSavedAt] = useState<Date | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  const [confirmSendOpen, setConfirmSendOpen] = useState(false)
+  const [showCheckout, setShowCheckout] = useState(false)
+  const [checkoutTotals, setCheckoutTotals] = useState({ shippingCost: 0, discountAmount: 0 })
+  const [successData, setSuccessData] = useState<{ slug: string; recipientName: string; heading: string } | null>(null)
+  const [linkCopied, setLinkCopied] = useState(false)
+  const navigate = useNavigate()
+
+  const [chatOpen, setChatOpen] = useState(false)
+
+  const handleRecipientChange = (update: Partial<RecipientDetails>) => {
+    setRecipient((prev) => ({ ...prev, ...update }))
+  }
+
+  const handleAddressChange = (update: Partial<DeliveryAddress>) => {
+    setRecipient((prev) => ({
+      ...prev,
+      deliveryAddress: { ...prev.deliveryAddress, ...update },
+    }))
+  }
+
+  function handleCopyNoteLink() {
+    if (!successData) return
+    navigator.clipboard.writeText(`${window.location.origin}/n/${successData.slug}`)
+    setLinkCopied(true)
+    setTimeout(() => setLinkCopied(false), 2000)
+  }
+
+  const handleAddGiftItem = (item: GiftItem) => {
+    setGiftItems((prev) => {
+      const existing = prev.find(
+        (i) => i.productId === item.productId && i.variantId === item.variantId,
+      )
+      if (existing) {
+        return prev.map((i) =>
+          i.id === existing.id ? { ...i, quantity: i.quantity + 1 } : i,
+        )
+      }
+      return [...prev, item]
+    })
+  }
+
+  const handleRemoveGiftItem = (id: string) => {
+    setGiftItems((prev) => prev.filter((i) => i.id !== id))
+  }
+
+  const handleUpdateGiftItemQuantity = (id: string, quantity: number) => {
+    if (quantity <= 0) {
+      setGiftItems((prev) => prev.filter((i) => i.id !== id))
+      return
+    }
+    setGiftItems((prev) =>
+      prev.map((i) => (i.id === id ? { ...i, quantity } : i)),
+    )
+  }
+
+  useLoadFonts(fontList)
+
+  const handleSave = async (publish: boolean) => {
+    setError(null)
+    if (publish) setPublishing(true)
+    else setSaving(true)
+
+    try {
+      let uploadedAudioUrl = audioUrl
+      if (audioBlob && !audioUrl) {
+        const formData = new FormData()
+        formData.append('file', audioBlob, 'recording.webm')
+        const { publicUrl } = await uploadNodAudio({ data: formData })
+        uploadedAudioUrl = publicUrl
+        setAudioUrl(publicUrl)
+        setAudioBlob(null)
+      }
+
+      const result = await saveNod({
+        data: {
+          nodId: savedNodId ?? undefined,
+          messageBody: message,
+          summary: message.trim().slice(0, 150),
+          audioUrl: uploadedAudioUrl ?? undefined,
+          audioDurationSecs: audioDuration ?? undefined,
+          customization: {
+            backgroundId: selectedBg?.id,
+            swatchId: selectedSwatch?.id,
+            fontId: selectedFont?.id,
+          },
+          recipient,
+          publish,
+        },
+      })
+
+      setSavedNodId(result.nodId)
+
+      if (publish) {
+        if (hasCart) clearCart()
+        if (giftItems.length > 0) {
+          navigate({ to: '/n/$nodId', params: { nodId: result.slug ?? result.nodId } })
+        } else {
+          const headings = successHeadings.length > 0 ? successHeadings : ['Thank you for being kind & loving']
+          setSuccessData({
+            slug: result.slug ?? result.nodId,
+            recipientName: recipient.recipientName.trim(),
+            heading: headings[Math.floor(Math.random() * headings.length)],
+          })
+        }
+      } else {
+        setSavedAt(new Date())
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to save nod')
+    } finally {
+      setSaving(false)
+      setPublishing(false)
+    }
+  }
+
+  const handleContinueToPayment = async () => {
+    setError(null)
+    setSaving(true)
+
+    try {
+      let uploadedAudioUrl = audioUrl
+      if (audioBlob && !audioUrl) {
+        const formData = new FormData()
+        formData.append('file', audioBlob, 'recording.webm')
+        const { publicUrl } = await uploadNodAudio({ data: formData })
+        uploadedAudioUrl = publicUrl
+        setAudioUrl(publicUrl)
+        setAudioBlob(null)
+      }
+
+      const result = await saveNod({
+        data: {
+          nodId: savedNodId ?? undefined,
+          messageBody: message,
+          summary: message.trim().slice(0, 150),
+          audioUrl: uploadedAudioUrl ?? undefined,
+          audioDurationSecs: audioDuration ?? undefined,
+          customization: {
+            backgroundId: selectedBg?.id,
+            swatchId: selectedSwatch?.id,
+            fontId: selectedFont?.id,
+          },
+          recipient,
+          publish: false,
+        },
+      })
+
+      setSavedNodId(result.nodId)
+
+      await syncNodGiftCart({
+        data: {
+          nodId: result.nodId,
+          items: giftItems.map((item) => ({
+            productId: item.productId,
+            variantId: item.variantId,
+            quantity: item.quantity,
+          })),
+        },
+      })
+
+      setShowCheckout(true)
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to prepare checkout')
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  const recipientValid =
+    recipient.recipientName.trim().length > 0 &&
+    (!recipient.sendPhysicalCopy || (
+      recipient.physicalType !== null &&
+      recipient.deliveryAddress.address.trim().length > 0 &&
+      recipient.deliveryAddress.state.trim().length > 0 &&
+      recipient.deliveryAddress.country.trim().length > 0
+    ))
+
+  const canSend = message.trim().length > 0 && recipientValid
+
+  const [mobileView, setMobileView] = useState<'form' | 'preview'>('form')
+
+  return (
+    <div className="flex h-screen flex-col overflow-hidden">
+      {/* Sub-header */}
+      <div className="flex shrink-0 flex-col border-b border-border px-4 py-2 md:h-14 md:flex-row md:items-center md:justify-between md:px-6 md:py-0">
+        <div className="flex items-center gap-3 md:gap-4">
+          <Link to="/nods">
+            <Button
+              variant="outline"
+              size="sm"
+              className="h-8 gap-1.5 rounded-full px-3.5 text-xs font-medium"
+            >
+              <ArrowLeft className="size-3.5" />
+              <span className="hidden md:inline">Go back</span>
+            </Button>
+          </Link>
+
+          <h1 className="font-heading text-base font-normal tracking-tight text-foreground md:text-2xl">
+            Send a new nod
+            {recipient.recipientName.trim() && (
+              <span className="hidden text-muted-foreground md:inline"> to {recipient.recipientName.trim()}</span>
+            )}
+          </h1>
+        </div>
+
+        <div className="mt-2 flex items-center gap-2 md:mt-0">
+          {error && (
+            <span className="text-xs text-destructive">{error}</span>
+          )}
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => handleSave(false)}
+            disabled={saving || publishing}
+            className="h-8 rounded-full px-3 text-xs font-medium md:h-9 md:px-5 md:text-sm"
+          >
+            {saving ? (
+              <><Spinner size="sm" className="mr-1.5" />Saving...</>
+            ) : savedAt ? (
+              <><Check className="mr-1.5 size-3.5" />Saved</>
+            ) : (
+              'Save draft'
+            )}
+          </Button>
+          {!showCheckout && (
+            <Button
+              variant={canSend ? 'brand' : 'outline'}
+              size="sm"
+              onClick={() => {
+                if (giftItems.length > 0) {
+                  handleContinueToPayment()
+                } else {
+                  setConfirmSendOpen(true)
+                }
+              }}
+              disabled={!canSend || saving || publishing}
+              className={cn(
+                'h-8 rounded-full px-3 text-xs font-medium md:h-9 md:px-5 md:text-sm',
+                (!canSend || publishing) && 'cursor-default opacity-60',
+              )}
+            >
+              {publishing ? (
+                <><Spinner size="sm" className="mr-1.5" />Sending...</>
+              ) : giftItems.length > 0 ? (
+                'Continue to payment'
+              ) : (
+                'Send now'
+              )}
+            </Button>
+          )}
+        </div>
+      </div>
+
+      {/* Mobile form/preview toggle */}
+      <div className="flex shrink-0 items-center gap-1 border-b border-border bg-muted/30 px-4 py-1.5 md:hidden">
+        <button
+          type="button"
+          onClick={() => setMobileView('form')}
+          className={cn(
+            'rounded-full px-4 py-1.5 text-xs font-medium transition-colors',
+            mobileView === 'form'
+              ? 'bg-white text-foreground shadow-sm'
+              : 'text-muted-foreground',
+          )}
+        >
+          Form
+        </button>
+        <button
+          type="button"
+          onClick={() => setMobileView('preview')}
+          className={cn(
+            'rounded-full px-4 py-1.5 text-xs font-medium transition-colors',
+            mobileView === 'preview'
+              ? 'bg-white text-foreground shadow-sm'
+              : 'text-muted-foreground',
+          )}
+        >
+          Preview
+        </button>
+      </div>
+
+      {/* Two-column layout */}
+      <div className="flex flex-1 overflow-hidden">
+        {/* Left pane — form or checkout */}
+        <div className={cn(
+          'flex w-full min-h-0 flex-col overflow-hidden px-4 pt-5 pb-4 md:w-[44%] md:shrink-0 md:px-8 md:pt-7',
+          mobileView === 'preview' && 'hidden md:flex',
+        )}>
+          {showCheckout ? (
+            <NodCheckout
+              nodId={savedNodId!}
+              giftItems={giftItems}
+              recipient={recipient}
+              onBack={() => setShowCheckout(false)}
+              onOrderPlaced={() => handleSave(true)}
+              onCheckoutUpdate={setCheckoutTotals}
+            />
+          ) : (
+            <>
+              <Tabs value={activeTab} onValueChange={(v) => setActiveTab(v as NoteTab)} className="flex min-h-0 flex-1 flex-col">
+                <TabsList variant="pill" className="shrink-0 self-start">
+                  {NOTE_TABS.map((tab) => (
+                    <TabsTrigger key={tab.value} value={tab.value}>
+                      {tab.label}
+                    </TabsTrigger>
+                  ))}
+                </TabsList>
+
+                <TabsContent value="message" className="flex min-h-0 flex-1 flex-col">
+                  <div className="flex-1 overflow-y-auto">
+                    <MessageTab
+                      message={message}
+                      onMessageChange={setMessage}
+                    />
+                  </div>
+
+                  <div className="shrink-0 space-y-3 pt-3">
+                    <div className="flex items-center gap-3">
+                      <MessageSuggestions
+                        onSelect={(suggestion) => {
+                          setMessage((prev) =>
+                            prev ? `${prev}\n\n${suggestion}` : suggestion,
+                          )
+                        }}
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setChatOpen(true)}
+                        className="flex items-center gap-1.5 text-sm text-muted-foreground transition-colors hover:text-brand"
+                      >
+                        <Sparkles className="size-3.5" />
+                        AI assist
+                      </button>
+                    </div>
+                    <AudioRecorder
+                      audioUrl={audioUrl}
+                      audioDuration={audioDuration}
+                      onRecorded={(blob, dur) => {
+                        setAudioBlob(blob)
+                        setAudioUrl(null)
+                        setAudioDuration(dur)
+                      }}
+                      onClear={() => {
+                        setAudioBlob(null)
+                        setAudioUrl(null)
+                        setAudioDuration(null)
+                      }}
+                    />
+                  </div>
+                </TabsContent>
+
+                <TabsContent value="recipient" className="min-h-0 flex-1 overflow-y-auto">
+                  <RecipientTab
+                    recipient={recipient}
+                    onChange={handleRecipientChange}
+                    onAddressChange={handleAddressChange}
+                  />
+                </TabsContent>
+                <TabsContent value="gift" className="min-h-0 flex-1 overflow-y-auto">
+                  <GiftTab
+                    items={giftItems}
+                    onBrowse={() => setGiftStoreOpen(true)}
+                    onRemoveItem={handleRemoveGiftItem}
+                    onUpdateQuantity={handleUpdateGiftItemQuantity}
+                  />
+                </TabsContent>
+              </Tabs>
+              {giftStoreOpen && (
+                <GiftStoreModal
+                  onClose={() => setGiftStoreOpen(false)}
+                  onAddItem={handleAddGiftItem}
+                  giftItems={giftItems}
+                />
+              )}
+            </>
+          )}
+
+          <Dialog open={confirmSendOpen} onOpenChange={setConfirmSendOpen}>
+            <DialogContent className="bg-white p-8 text-center">
+              <HuggingHeartIllustration size="sm" />
+              <DialogHeader>
+                <DialogTitle className="mt-4 text-center">
+                  Send without a gift?
+                </DialogTitle>
+                <DialogDescription className="mt-2 text-center">
+                  You haven't added any gifts to your nod. You can still send it as a heartfelt message.
+                </DialogDescription>
+              </DialogHeader>
+              <DialogFooter className="mt-6 flex gap-3">
+                <Button
+                  variant="outline"
+                  className="flex-1 rounded-full"
+                  onClick={() => setConfirmSendOpen(false)}
+                >
+                  Add a gift
+                </Button>
+                <Button
+                  variant="brand"
+                  className="flex-1 rounded-full"
+                  onClick={() => {
+                    setConfirmSendOpen(false)
+                    handleSave(true)
+                  }}
+                >
+                  Send anyway
+                </Button>
+              </DialogFooter>
+            </DialogContent>
+          </Dialog>
+
+          {successData && (
+            <SuccessModal
+              heading={successData.heading}
+              recipientName={successData.recipientName}
+              noteUrl={`${typeof window !== 'undefined' ? window.location.origin : ''}/n/${successData.slug}`}
+              linkCopied={linkCopied}
+              onCopyLink={handleCopyNoteLink}
+              onSendAnother={() => { window.location.href = '/nods/new' }}
+              onGoHome={() => navigate({ to: '/dashboard' })}
+            />
+          )}
+        </div>
+
+        {/* Right pane — live preview or checkout summary */}
+        <div className={cn(
+          'flex flex-1 items-center justify-center overflow-hidden bg-muted/40 p-4 md:p-5',
+          mobileView === 'form' && 'hidden md:flex',
+        )}>
+          {showCheckout ? (
+            <CheckoutSummary
+              giftItems={giftItems}
+              shippingCost={checkoutTotals.shippingCost}
+              discountAmount={checkoutTotals.discountAmount}
+            />
+          ) : (
+          <CardPreview
+            message={message}
+            backgrounds={backgrounds}
+            swatches={swatches}
+            fonts={fontList}
+            selectedBg={selectedBg}
+            selectedSwatch={selectedSwatch}
+            selectedFont={selectedFont}
+            onBgChange={setSelectedBg}
+            onSwatchChange={setSelectedSwatch}
+            onFontChange={setSelectedFont}
+            audioUrl={audioUrl}
+            audioDuration={audioDuration}
+            hasAudioBlob={!!audioBlob}
+            emptyIllustration
+          />
+          )}
+        </div>
+      </div>
+
+      <FloatingChatButton
+        placement="nodCreation"
+        open={chatOpen}
+        onOpenChange={setChatOpen}
+        nodContext={{
+          message,
+          recipientName: recipient.recipientName,
+          giftItems,
+        }}
+        onApplyMessage={(text) => {
+          setMessage(text)
+          setActiveTab('message')
+        }}
+        onAddGiftItem={handleAddGiftItem}
+      />
+    </div>
+  )
+}
+
+/* ─── Message Tab ─────────────────────────────────────────────────────────── */
+
+const MESSAGE_SUGGESTIONS = [
+  "What's your favorite memory together?",
+  "What do you admire most?",
+  "What made you think of them today?",
+  "What do you wish you said sooner?",
+]
+
+function MessageTab({
+  message,
+  onMessageChange,
+}: {
+  message: string
+  onMessageChange: (v: string) => void
+}) {
+  const textareaRef = useRef<HTMLTextAreaElement>(null)
+
+  useEffect(() => {
+    const el = textareaRef.current
+    if (!el) return
+    el.style.height = 'auto'
+    el.style.height = Math.max(320, el.scrollHeight) + 'px'
+  }, [message])
+
+  return (
+    <div className="pt-8">
+      <div className="flex items-baseline justify-between">
+        <label className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground/60">
+          Message
+        </label>
+        <span
+          className={cn(
+            'text-[11px] tabular-nums transition-colors',
+            message.length > 2700
+              ? 'text-amber-500'
+              : 'text-muted-foreground/40',
+            message.length === 0 && 'invisible',
+          )}
+        >
+          {message.length.toLocaleString()} / 3,000
+        </span>
+      </div>
+      <textarea
+        ref={textareaRef}
+        value={message}
+        onChange={(e) => onMessageChange(e.target.value)}
+        maxLength={3000}
+        placeholder="What do you want to say?"
+        className="mt-1 w-full resize-none bg-transparent text-[15px] leading-relaxed text-foreground placeholder:text-muted-foreground/30 focus:outline-none"
+      />
+    </div>
+  )
+}
+
+function MessageSuggestions({ onSelect }: { onSelect: (suggestion: string) => void }) {
+  const [open, setOpen] = useState(false)
+  const ref = useRef<HTMLDivElement>(null)
+
+  useClickOutside(ref, () => setOpen(false))
+
+  return (
+    <div className="relative" ref={ref}>
+      <button
+        type="button"
+        onClick={() => setOpen(!open)}
+        className="flex items-center gap-1.5 text-sm text-muted-foreground transition-colors hover:text-foreground"
+      >
+        <span className="text-brand">✦</span>
+        Need inspiration?
+      </button>
+
+      {open && (
+        <div className="absolute bottom-full left-0 z-10 mb-2 w-72 rounded-xl border border-border/60 bg-background p-3 shadow-lg">
+          <p className="mb-2.5 text-xs font-medium text-muted-foreground">Try a prompt</p>
+          <div className="flex flex-col gap-1.5">
+            {MESSAGE_SUGGESTIONS.map((suggestion) => (
+              <button
+                key={suggestion}
+                type="button"
+                onClick={() => {
+                  onSelect(suggestion)
+                  setOpen(false)
+                }}
+                className="rounded-lg border border-border/40 px-3 py-2 text-left text-sm text-muted-foreground transition-colors hover:border-brand/30 hover:bg-brand/5 hover:text-foreground"
+              >
+                {suggestion}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+    </div>
+  )
+}
+
+

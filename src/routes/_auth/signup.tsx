@@ -1,6 +1,6 @@
-import { createFileRoute, Link, useNavigate } from '@tanstack/react-router'
+import { createFileRoute, Link } from '@tanstack/react-router'
 import { useState } from 'react'
-import { signIn, signUp } from '@/lib/auth-client'
+import { authClient, signIn } from '@/lib/auth-client'
 import { Button } from '@/components/ui/button'
 import {
   Card,
@@ -10,16 +10,24 @@ import {
   CardHeader,
   CardTitle,
 } from '@/components/ui/card'
-import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
 import { Separator } from '@/components/ui/separator'
 
+const inputClass =
+  'w-full rounded-lg border border-border bg-transparent px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground/50 focus:outline-none focus:ring-1 focus:ring-border'
+
 export const Route = createFileRoute('/_auth/signup')({
+  validateSearch: (search: Record<string, unknown>): { redirect?: string } => {
+    const raw = search.redirect as string | undefined
+    if (raw && raw.startsWith('/') && !raw.startsWith('//')) {
+      return { redirect: raw }
+    }
+    return {}
+  },
   component: SignupPage,
 })
 
 function SignupPage() {
-  const navigate = useNavigate()
+  const { redirect: redirectTo } = Route.useSearch()
   const [name, setName] = useState('')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
@@ -41,30 +49,51 @@ function SignupPage() {
       return
     }
 
+    if (!/[A-Z]/.test(password) || !/[a-z]/.test(password) || !/\d/.test(password)) {
+      setError('Password must include uppercase, lowercase, and a number')
+      return
+    }
+
     setLoading(true)
 
-    await signUp.email(
-      { email, password, name },
-      {
-        onError: (ctx) => {
-          setError(ctx.error.message)
-          setLoading(false)
-        },
-        onSuccess: () => {
-          navigate({ to: '/dashboard' })
-        },
-      },
-    )
+    const maxAttempts = 3
+    for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+      const { error: signUpError } = await authClient.signUp.email({
+        email,
+        password,
+        name,
+        callbackURL: redirectTo ?? '/nods',
+      })
+
+      if (!signUpError) {
+        window.location.href = `/verify-email?callbackURL=${encodeURIComponent(redirectTo ?? '/nods')}`
+        return
+      }
+
+      const isServerError = !signUpError.status || signUpError.status >= 500
+      if (isServerError && attempt < maxAttempts) {
+        await new Promise((r) => setTimeout(r, attempt * 250))
+        continue
+      }
+
+      setError(
+        isServerError
+          ? 'Unable to reach the server. Please try again in a moment.'
+          : signUpError.message || 'Unable to create account. Please try again or use a different email.',
+      )
+      setLoading(false)
+      return
+    }
   }
 
   async function handleGoogleSignIn() {
-    await signIn.social({ provider: 'google', callbackURL: '/dashboard' })
+    await signIn.social({ provider: 'google', callbackURL: redirectTo ?? '/nods' })
   }
 
   return (
     <>
       <div className="mb-8 text-center">
-        <h1 className="text-lg font-bold tracking-tight">JoyNotes</h1>
+        <h1 className="font-heading text-lg font-normal tracking-tight">Thirdnod</h1>
         <p className="mt-1 text-xs text-muted-foreground">
           Share appreciation with the world
         </p>
@@ -74,7 +103,7 @@ function SignupPage() {
         <CardHeader>
           <CardTitle>Create an account</CardTitle>
           <CardDescription>
-            Get started with JoyNotes in seconds
+            Get started with Thirdnod in seconds
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -85,8 +114,8 @@ function SignupPage() {
               </div>
             )}
             <div className="grid gap-1.5">
-              <Label htmlFor="name">Full name</Label>
-              <Input
+              <label htmlFor="name" className="text-sm font-medium text-foreground">Full name</label>
+              <input
                 id="name"
                 type="text"
                 placeholder="Jane Doe"
@@ -94,11 +123,12 @@ function SignupPage() {
                 onChange={(e) => setName(e.target.value)}
                 required
                 autoComplete="name"
+                className={inputClass}
               />
             </div>
             <div className="grid gap-1.5">
-              <Label htmlFor="email">Email</Label>
-              <Input
+              <label htmlFor="email" className="text-sm font-medium text-foreground">Email</label>
+              <input
                 id="email"
                 type="email"
                 placeholder="you@example.com"
@@ -106,11 +136,12 @@ function SignupPage() {
                 onChange={(e) => setEmail(e.target.value)}
                 required
                 autoComplete="email"
+                className={inputClass}
               />
             </div>
             <div className="grid gap-1.5">
-              <Label htmlFor="password">Password</Label>
-              <Input
+              <label htmlFor="password" className="text-sm font-medium text-foreground">Password</label>
+              <input
                 id="password"
                 type="password"
                 placeholder="At least 8 characters"
@@ -119,11 +150,12 @@ function SignupPage() {
                 required
                 minLength={8}
                 autoComplete="new-password"
+                className={inputClass}
               />
             </div>
             <div className="grid gap-1.5">
-              <Label htmlFor="confirmPassword">Confirm password</Label>
-              <Input
+              <label htmlFor="confirmPassword" className="text-sm font-medium text-foreground">Confirm password</label>
+              <input
                 id="confirmPassword"
                 type="password"
                 value={confirmPassword}
@@ -131,6 +163,7 @@ function SignupPage() {
                 required
                 minLength={8}
                 autoComplete="new-password"
+                className={inputClass}
               />
             </div>
             <Button type="submit" disabled={loading}>
@@ -176,6 +209,7 @@ function SignupPage() {
             Already have an account?{' '}
             <Link
               to="/login"
+              search={redirectTo ? { redirect: redirectTo } : {}}
               className="font-medium text-foreground hover:underline"
             >
               Sign in

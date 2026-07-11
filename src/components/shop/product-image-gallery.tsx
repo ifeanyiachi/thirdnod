@@ -46,11 +46,13 @@ export function ProductImageGallery({ images }: { images: GalleryImage[] }) {
                   ? 'ring-2'
                   : 'opacity-60 hover:opacity-100',
               )}
-              style={i === selected ? { ringColor: 'oklch(0.61 0.17 25)' } : undefined}
+              style={i === selected ? { '--tw-ring-color': 'var(--brand)' } as React.CSSProperties : undefined}
             >
               <img
                 src={img.imageUrl}
                 alt={img.altText ?? ''}
+                loading="lazy"
+                decoding="async"
                 className="size-16 object-cover"
               />
             </button>

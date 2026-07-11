@@ -18,14 +18,14 @@ export const userProfileSettings = pgTable('user_profile_settings', {
     .notNull()
     .references(() => users.id, { onDelete: 'cascade' }),
   profileVisibility: visibilityEnum('profile_visibility').default('public'),
-  receivedNotesVisibility: visibilityEnum('received_notes_visibility').default(
+  receivedNodsVisibility: visibilityEnum('received_nods_visibility').default(
     'public',
   ),
-  sentNotesVisibility: visibilityEnum('sent_notes_visibility').default(
+  sentNodsVisibility: visibilityEnum('sent_nods_visibility').default(
     'public',
   ),
   winsVisibility: visibilityEnum('wins_visibility').default('public'),
-  sendMeNoteEnabled: boolean('send_me_note_enabled').default(true),
+  sendMeNodEnabled: boolean('send_me_nod_enabled').default(true),
   createdAt: timestamp('created_at').defaultNow(),
   updatedAt: timestamp('updated_at').defaultNow(),
 })
@@ -78,5 +78,8 @@ export const winReactions = pgTable(
     emoji: varchar({ length: 10 }).notNull(),
     createdAt: timestamp('created_at').defaultNow(),
   },
-  (t) => [unique('uq_win_reactions').on(t.winId, t.userId, t.emoji)],
+  (t) => [
+    unique('uq_win_reactions').on(t.winId, t.userId, t.emoji),
+    index('idx_win_reactions_win_id').on(t.winId),
+  ],
 )

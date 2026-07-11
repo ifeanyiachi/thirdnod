@@ -1,0 +1,418 @@
+import { createFileRoute } from '@tanstack/react-router'
+import satori from 'satori'
+import sharp from 'sharp'
+import { eq, and, or, isNull } from 'drizzle-orm'
+import { db } from '@/lib/db'
+import {
+  nods,
+  nodRecipients,
+  designAssets,
+  fonts,
+  nodSwatches,
+} from '@/lib/db/schema'
+
+import type { NodCustomization } from '@/lib/nod.types'
+
+type NodData = {
+  messageBody: string
+  summary: string | null
+  recipientName: string | null
+  bgColor: string | null
+  fontFamily: string
+  fontFileUrl: string | null
+}
+
+const BRAND_CORAL = '#fde8da'
+const BRAND_ACCENT = '#c84b31'
+const DEFAULT_FONT_FAMILY = 'Inter'
+const OG_WIDTH = 1200
+const OG_HEIGHT = 630
+const MAX_MESSAGE_LENGTH = 200
+
+const FONT_CACHE_MAX = 20
+const fontCache = new Map<string, ArrayBuffer>()
+
+async function fetchFontData(url: string): Promise<ArrayBuffer> {
+  const cached = fontCache.get(url)
+  if (cached) return cached
+
+  const response = await fetch(url, { signal: AbortSignal.timeout(5000) })
+  if (!response.ok) throw new Error(`Failed to fetch font: ${response.status}`)
+  const buffer = await response.arrayBuffer()
+  if (fontCache.size >= FONT_CACHE_MAX) {
+    const oldest = fontCache.keys().next().value!
+    fontCache.delete(oldest)
+  }
+  fontCache.set(url, buffer)
+  return buffer
+}
+
+async function getGoogleFontUrl(family: string): Promise<string> {
+  // Google Fonts CSS API returns @font-face with the TTF/WOFF2 URL
+  // We request with a user-agent that triggers TTF responses
+  const cssUrl = `https://fonts.googleapis.com/css2?family=${encodeURIComponent(family)}:wght@400;600&display=swap`
+  const response = await fetch(cssUrl, {
+    signal: AbortSignal.timeout(5000),
+    headers: {
+      // Request TTF format (woff2 is not supported by Satori)
+      'User-Agent':
+        'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/58.0.3029.110 Safari/537.36',
+    },
+  })
+  if (!response.ok) throw new Error(`Failed to fetch Google Fonts CSS`)
+  const css = await response.text()
+
+  // Extract the first font URL from the CSS
+  const urlMatch = css.match(/src:\s*url\(([^)]+)\)/)
+  if (!urlMatch) throw new Error('Could not parse font URL from Google Fonts CSS')
+  return urlMatch[1]
+}
+
+async function loadFonts(
+  nodData: NodData,
+): Promise<{ name: string; data: ArrayBuffer; weight: 400 | 600; style: 'normal' }[]> {
+  const fonts: { name: string; data: ArrayBuffer; weight: 400 | 600; style: 'normal' }[] = []
+
+  // Always load Inter as the default / branding font
+  try {
+    const interUrl = await getGoogleFontUrl('Inter')
+    const interData = await fetchFontData(interUrl)
+    fonts.push({ name: 'Inter', data: interData, weight: 400, style: 'normal' })
+  } catch {
+    // If Inter fails to load, we still need at least one font
+    // Satori will error without any font data
+    throw new Error('Failed to load default font')
+  }
+
+  // Load the nod's custom font if it's a Google Font and different from Inter
+  if (
+    nodData.fontFileUrl &&
+    nodData.fontFamily !== DEFAULT_FONT_FAMILY
+  ) {
+    try {
+      if (nodData.fontFileUrl.startsWith('google:')) {
+        const family = nodData.fontFileUrl.slice('google:'.length)
+        const url = await getGoogleFontUrl(family)
+        const data = await fetchFontData(url)
+        fonts.push({ name: nodData.fontFamily, data, weight: 400, style: 'normal' })
+      } else {
+        // Direct URL font file
+        const data = await fetchFontData(nodData.fontFileUrl)
+        fonts.push({ name: nodData.fontFamily, data, weight: 400, style: 'normal' })
+      }
+    } catch {
+      // Fall back to Inter if custom font fails
+    }
+  }
+
+  return fonts
+}
+
+function truncateMessage(message: string, maxLength: number): string {
+  if (message.length <= maxLength) return message
+  return message.slice(0, maxLength).trimEnd() + '...'
+}
+
+function buildOgJsx(nodData: NodData) {
+  const bgColor = nodData.bgColor || BRAND_CORAL
+  const messageFontFamily = nodData.fontFamily || DEFAULT_FONT_FAMILY
+  const truncatedMessage = truncateMessage(nodData.messageBody, MAX_MESSAGE_LENGTH)
+
+  return {
+    type: 'div',
+    props: {
+      style: {
+        display: 'flex',
+        flexDirection: 'column',
+        alignItems: 'center',
+        justifyContent: 'center',
+        width: OG_WIDTH,
+        height: OG_HEIGHT,
+        backgroundColor: bgColor,
+        padding: '60px',
+        position: 'relative',
+      },
+      children: [
+        // Recipient name
+        nodData.recipientName
+          ? {
+              type: 'div',
+              props: {
+                style: {
+                  display: 'flex',
+                  fontSize: '22px',
+                  color: '#555555',
+                  fontFamily: DEFAULT_FONT_FAMILY,
+                  marginBottom: '24px',
+                },
+                children: `For ${nodData.recipientName}`,
+              },
+            }
+          : null,
+        // Message card
+        {
+          type: 'div',
+          props: {
+            style: {
+              display: 'flex',
+              flexDirection: 'column',
+              alignItems: 'center',
+              justifyContent: 'center',
+              backgroundColor: 'rgba(255, 255, 255, 0.92)',
+              borderRadius: '24px',
+              padding: '48px 56px',
+              maxWidth: '900px',
+              boxShadow: '0 4px 24px rgba(0, 0, 0, 0.08)',
+            },
+            children: [
+              // Message text
+              {
+                type: 'div',
+                props: {
+                  style: {
+                    display: 'flex',
+                    fontSize: '28px',
+                    lineHeight: '1.5',
+                    color: '#1a1a1a',
+                    fontFamily: messageFontFamily,
+                    textAlign: 'center',
+                    wordBreak: 'break-word',
+                  },
+                  children: truncatedMessage,
+                },
+              },
+              // Summary
+              nodData.summary
+                ? {
+                    type: 'div',
+                    props: {
+                      style: {
+                        display: 'flex',
+                        fontSize: '18px',
+                        color: '#888888',
+                        fontFamily: DEFAULT_FONT_FAMILY,
+                        fontStyle: 'italic',
+                        marginTop: '20px',
+                        textAlign: 'center',
+                      },
+                      children: `"${nodData.summary}"`,
+                    },
+                  }
+                : null,
+            ].filter(Boolean),
+          },
+        },
+        // Branding
+        {
+          type: 'div',
+          props: {
+            style: {
+              display: 'flex',
+              alignItems: 'center',
+              position: 'absolute',
+              bottom: '32px',
+              right: '40px',
+              fontSize: '20px',
+              fontFamily: DEFAULT_FONT_FAMILY,
+              color: BRAND_ACCENT,
+              fontWeight: 600,
+            },
+            children: [
+              // Heart icon as text
+              {
+                type: 'span',
+                props: {
+                  style: { marginRight: '6px', fontSize: '18px', color: '#ef4444' },
+                  children: '❤',
+                },
+              },
+              'Thirdnod',
+            ],
+          },
+        },
+      ].filter(Boolean),
+    },
+  }
+}
+
+function buildFallbackJsx() {
+  return {
+    type: 'div',
+    props: {
+      style: {
+        display: 'flex',
+        flexDirection: 'column',
+        alignItems: 'center',
+        justifyContent: 'center',
+        width: OG_WIDTH,
+        height: OG_HEIGHT,
+        backgroundColor: BRAND_CORAL,
+        padding: '60px',
+      },
+      children: [
+        {
+          type: 'div',
+          props: {
+            style: {
+              display: 'flex',
+              fontSize: '56px',
+              fontFamily: DEFAULT_FONT_FAMILY,
+              fontWeight: 600,
+              color: BRAND_ACCENT,
+              marginBottom: '16px',
+            },
+            children: 'Thirdnod',
+          },
+        },
+        {
+          type: 'div',
+          props: {
+            style: {
+              display: 'flex',
+              fontSize: '24px',
+              fontFamily: DEFAULT_FONT_FAMILY,
+              color: '#666666',
+            },
+            children: 'Send heartfelt nods to the people you love',
+          },
+        },
+      ],
+    },
+  }
+}
+
+async function fetchNodData(nodId: string): Promise<NodData | null> {
+  const uuidRe = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+  const identifierFilter = uuidRe.test(nodId)
+    ? or(eq(nods.slug, nodId), eq(nods.id, nodId))
+    : eq(nods.slug, nodId)
+
+  const [nod] = await db
+    .select({
+      id: nods.id,
+      messageBody: nods.messageBody,
+      summary: nods.summary,
+      customization: nods.customization,
+    })
+    .from(nods)
+    .where(
+      and(
+        identifierFilter,
+        eq(nods.status, 'published'),
+        isNull(nods.deletedAt),
+      ),
+    )
+
+  if (!nod) return null
+
+  const [recipient] = await db
+    .select({ recipientName: nodRecipients.recipientName })
+    .from(nodRecipients)
+    .where(eq(nodRecipients.nodId, nod.id))
+
+  const cust = nod.customization as NodCustomization
+
+  const [bg, _swatch, font] = await Promise.all([
+    cust.backgroundId
+      ? db
+          .select({ colorHex: designAssets.colorHex, fileUrl: designAssets.fileUrl })
+          .from(designAssets)
+          .where(eq(designAssets.id, cust.backgroundId))
+          .then((r) => r[0] ?? null)
+      : null,
+    cust.swatchId
+      ? db
+          .select({ previewUrl: nodSwatches.previewUrl })
+          .from(nodSwatches)
+          .where(eq(nodSwatches.id, cust.swatchId))
+          .then((r) => r[0] ?? null)
+      : null,
+    cust.fontId
+      ? db
+          .select({ familyName: fonts.familyName, fileUrl: fonts.fileUrl })
+          .from(fonts)
+          .where(eq(fonts.id, cust.fontId))
+          .then((r) => r[0] ?? null)
+      : null,
+  ])
+
+  return {
+    messageBody: nod.messageBody,
+    summary: nod.summary,
+    recipientName: recipient?.recipientName ?? null,
+    bgColor: bg?.colorHex ?? null,
+    fontFamily: font?.familyName ?? DEFAULT_FONT_FAMILY,
+    fontFileUrl: font?.fileUrl ?? null,
+  }
+}
+
+async function generateOgImage(nodId: string): Promise<Uint8Array> {
+  const nodData = await fetchNodData(nodId)
+
+  const jsx = nodData ? buildOgJsx(nodData) : buildFallbackJsx()
+
+  const fontData = nodData
+    ? await loadFonts(nodData)
+    : await loadFonts({
+        messageBody: '',
+        summary: null,
+        recipientName: null,
+        bgColor: null,
+        fontFamily: DEFAULT_FONT_FAMILY,
+        fontFileUrl: null,
+      })
+
+  const svg = await satori(jsx as React.ReactNode, {
+    width: OG_WIDTH,
+    height: OG_HEIGHT,
+    fonts: fontData,
+  })
+
+  const png = await sharp(Buffer.from(svg)).png({ quality: 90 }).toBuffer()
+  return new Uint8Array(png.buffer, png.byteOffset, png.byteLength)
+}
+
+export const Route = createFileRoute('/api/og/$nodId')({
+  server: {
+    handlers: {
+      GET: async ({ params }: { params: { nodId: string }; request: Request }) => {
+        try {
+          const png = await generateOgImage(params.nodId)
+
+          return new Response(png as unknown as BodyInit, {
+            headers: {
+              'Content-Type': 'image/png',
+              'Cache-Control': 'public, max-age=86400, s-maxage=604800, stale-while-revalidate=86400',
+            },
+          })
+        } catch (error) {
+          console.error('OG image generation failed:', error)
+
+          // Attempt fallback image
+          try {
+            const interUrl = await getGoogleFontUrl('Inter')
+            const interData = await fetchFontData(interUrl)
+
+            const svg = await satori(buildFallbackJsx() as React.ReactNode, {
+              width: OG_WIDTH,
+              height: OG_HEIGHT,
+              fonts: [{ name: 'Inter', data: interData, weight: 400, style: 'normal' as const }],
+            })
+
+            const pngBuf = await sharp(Buffer.from(svg)).png({ quality: 90 }).toBuffer()
+            const png = new Uint8Array(pngBuf.buffer, pngBuf.byteOffset, pngBuf.byteLength)
+
+            return new Response(png as unknown as BodyInit, {
+              headers: {
+                'Content-Type': 'image/png',
+                'Cache-Control': 'public, max-age=3600',
+              },
+            })
+          } catch {
+            return new Response('Internal Server Error', { status: 500 })
+          }
+        }
+      },
+    },
+  },
+})

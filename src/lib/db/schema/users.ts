@@ -8,6 +8,7 @@ import {
   index,
 } from 'drizzle-orm/pg-core'
 import { userStatusEnum, adminRoleEnum } from './enums'
+import { encryptedText } from './custom-types'
 
 export const users = pgTable(
   'users',
@@ -67,12 +68,12 @@ export const accounts = pgTable(
       .references(() => users.id, { onDelete: 'cascade' }),
     accountId: varchar('account_id', { length: 255 }).notNull(),
     providerId: varchar('provider_id', { length: 50 }).notNull(),
-    accessToken: text('access_token'),
-    refreshToken: text('refresh_token'),
+    accessToken: encryptedText('access_token'),
+    refreshToken: encryptedText('refresh_token'),
     accessTokenExpiresAt: timestamp('access_token_expires_at'),
     refreshTokenExpiresAt: timestamp('refresh_token_expires_at'),
     scope: text(),
-    idToken: text('id_token'),
+    idToken: encryptedText('id_token'),
     password: text(),
     createdAt: timestamp('created_at').defaultNow(),
     updatedAt: timestamp('updated_at').defaultNow(),
@@ -83,11 +84,18 @@ export const accounts = pgTable(
   ],
 )
 
-export const verifications = pgTable('verifications', {
-  id: uuid().primaryKey().defaultRandom(),
-  identifier: varchar({ length: 255 }).notNull(),
-  value: text().notNull(),
-  expiresAt: timestamp('expires_at').notNull(),
-  createdAt: timestamp('created_at').defaultNow(),
-  updatedAt: timestamp('updated_at').defaultNow(),
-})
+export const verifications = pgTable(
+  'verifications',
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    identifier: varchar({ length: 255 }).notNull(),
+    value: text().notNull(),
+    expiresAt: timestamp('expires_at').notNull(),
+    createdAt: timestamp('created_at').defaultNow(),
+    updatedAt: timestamp('updated_at').defaultNow(),
+  },
+  (t) => [
+    index('idx_verifications_identifier').on(t.identifier),
+    index('idx_verifications_expires_at').on(t.expiresAt),
+  ],
+)

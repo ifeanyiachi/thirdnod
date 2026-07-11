@@ -20,6 +20,14 @@ export function formatRelativeDate(date: Date | string | null): string {
   return d.toLocaleDateString()
 }
 
+export function summarize(summary: string | null, messageBody: string | null, maxLen = 80): string {
+  return summary ?? messageBody?.slice(0, maxLen) ?? ''
+}
+
+export function escapeLike(s: string): string {
+  return s.replace(/[%_\\]/g, (c) => `\\${c}`)
+}
+
 export function formatPrice(amount: string | number, currencyCode: string): string {
   const locale = currencyCode === 'NGN' ? 'en-NG' : 'en-US'
   return new Intl.NumberFormat(locale, {

@@ -1,3 +1,4 @@
+import { z } from 'zod/v4'
 import { createServerFn } from '@tanstack/react-start'
 import { getRequestHeaders } from '@tanstack/react-start/server'
 import { eq } from 'drizzle-orm'
@@ -19,14 +20,18 @@ export const getUserCountry = createServerFn({ method: 'GET' }).handler(
       return { countryCode: row.countryCode, detected: false as const }
     }
 
-    const headers = getRequestHeaders()
-    const detected = detectCountryFromHeaders(new Headers(headers as any))
+    const headers = getRequestHeaders() as unknown as Record<string, string>
+    const detected = detectCountryFromHeaders(new Headers(headers))
     return { countryCode: detected, detected: true as const }
   },
 )
 
+const saveUserCountrySchema = z.object({
+  countryCode: z.string().min(2).max(3),
+})
+
 export const saveUserCountry = createServerFn({ method: 'POST' })
-  .inputValidator((data: { countryCode: string }) => data)
+  .inputValidator((data: unknown) => saveUserCountrySchema.parse(data))
   .handler(async ({ data }) => {
     const session = await ensureSession()
     const code = data.countryCode.toUpperCase().slice(0, 2)

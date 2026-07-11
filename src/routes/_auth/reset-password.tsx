@@ -9,8 +9,8 @@ import {
   CardHeader,
   CardTitle,
 } from '@/components/ui/card'
-import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
+const inputClass =
+  'w-full rounded-lg border border-border bg-transparent px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground/50 focus:outline-none focus:ring-1 focus:ring-border'
 
 export const Route = createFileRoute('/_auth/reset-password')({
   validateSearch: (search: Record<string, unknown>) => ({
@@ -31,7 +31,7 @@ function ResetPasswordPage() {
     return (
       <>
         <div className="mb-8 text-center">
-          <h1 className="text-lg font-bold tracking-tight">JoyNotes</h1>
+          <h1 className="font-heading text-lg font-normal tracking-tight">Thirdnod</h1>
         </div>
         <Card>
           <CardHeader>
@@ -66,13 +66,18 @@ function ResetPasswordPage() {
       return
     }
 
+    if (!/[A-Z]/.test(password) || !/[a-z]/.test(password) || !/\d/.test(password)) {
+      setError('Password must include uppercase, lowercase, and a number')
+      return
+    }
+
     setLoading(true)
 
     await authClient.resetPassword(
       { newPassword: password, token },
       {
-        onError: (ctx) => {
-          setError(ctx.error.message)
+        onError: () => {
+          setError('Unable to reset password. The link may be invalid or expired.')
           setLoading(false)
         },
         onSuccess: () => {
@@ -85,7 +90,7 @@ function ResetPasswordPage() {
   return (
     <>
       <div className="mb-8 text-center">
-        <h1 className="text-lg font-bold tracking-tight">JoyNotes</h1>
+        <h1 className="font-heading text-lg font-normal tracking-tight">Thirdnod</h1>
       </div>
 
       <Card>
@@ -103,8 +108,8 @@ function ResetPasswordPage() {
               </div>
             )}
             <div className="grid gap-1.5">
-              <Label htmlFor="password">New password</Label>
-              <Input
+              <label htmlFor="password" className="text-sm font-medium text-foreground">New password</label>
+              <input
                 id="password"
                 type="password"
                 placeholder="At least 8 characters"
@@ -113,11 +118,12 @@ function ResetPasswordPage() {
                 required
                 minLength={8}
                 autoComplete="new-password"
+                className={inputClass}
               />
             </div>
             <div className="grid gap-1.5">
-              <Label htmlFor="confirmPassword">Confirm password</Label>
-              <Input
+              <label htmlFor="confirmPassword" className="text-sm font-medium text-foreground">Confirm password</label>
+              <input
                 id="confirmPassword"
                 type="password"
                 value={confirmPassword}
@@ -125,6 +131,7 @@ function ResetPasswordPage() {
                 required
                 minLength={8}
                 autoComplete="new-password"
+                className={inputClass}
               />
             </div>
             <Button type="submit" disabled={loading}>

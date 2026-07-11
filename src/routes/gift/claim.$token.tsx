@@ -1,0 +1,428 @@
+import { createFileRoute, Link } from '@tanstack/react-router'
+import { useState } from 'react'
+import {
+  Gift,
+  CreditCard,
+  Package,
+  Lock,
+  Check,
+  AlertTriangle,
+  X,
+} from 'lucide-react'
+import {
+  getGiftLink,
+  validateClaimPassword,
+  claimGiftLink,
+} from '@/lib/gift-link.functions'
+import { getSession } from '@/lib/auth.functions'
+import { Button, buttonVariants } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
+import { Spinner } from '@/components/ui/spinner'
+import { cn, formatPrice } from '@/lib/utils'
+
+export const Route = createFileRoute('/gift/claim/$token')({
+  loader: async ({ params }) => {
+    const [link, session] = await Promise.all([
+      getGiftLink({ data: { token: params.token } }).catch(() => null),
+      getSession(),
+    ])
+    return { link, session }
+  },
+  component: GiftClaimPage,
+})
+
+function GiftClaimPage() {
+  const { link, session } = Route.useLoaderData()
+  const { token } = Route.useParams()
+
+  const [password, setPassword] = useState('')
+  const [passwordVerified, setPasswordVerified] = useState(false)
+  const [passwordError, setPasswordError] = useState<string | null>(null)
+  const [verifying, setVerifying] = useState(false)
+
+  const [shippingAddress, setShippingAddress] = useState({
+    address: '',
+    state: '',
+    country: '',
+  })
+
+  const [claiming, setClaiming] = useState(false)
+  const [claimed, setClaimed] = useState(false)
+  const [claimError, setClaimError] = useState<string | null>(null)
+
+  if (!link) {
+    return (
+      <CenteredCard>
+        <X className="mx-auto size-10 text-muted-foreground/40" />
+        <h1 className="mt-4 font-heading text-lg font-normal text-foreground">
+          Gift Not Found
+        </h1>
+        <p className="mt-2 text-sm text-muted-foreground">
+          This gift link is invalid or has been removed.
+        </p>
+        <Link to="/" className="mt-6 inline-block text-sm text-brand hover:underline">
+          Go home
+        </Link>
+      </CenteredCard>
+    )
+  }
+
+  if (link.status === 'claimed') {
+    return (
+      <CenteredCard>
+        <Check className="mx-auto size-10 text-emerald-500" />
+        <h1 className="mt-4 font-heading text-lg font-normal text-foreground">
+          Already Claimed
+        </h1>
+        <p className="mt-2 text-sm text-muted-foreground">
+          This gift has already been claimed.
+        </p>
+        <Link to="/" className="mt-6 inline-block text-sm text-brand hover:underline">
+          Go home
+        </Link>
+      </CenteredCard>
+    )
+  }
+
+  if (link.status === 'expired' || link.expiresAt < new Date()) {
+    return (
+      <CenteredCard>
+        <AlertTriangle className="mx-auto size-10 text-amber-500" />
+        <h1 className="mt-4 font-heading text-lg font-normal text-foreground">
+          Gift Expired
+        </h1>
+        <p className="mt-2 text-sm text-muted-foreground">
+          This gift link has expired and can no longer be claimed.
+        </p>
+        <Link to="/" className="mt-6 inline-block text-sm text-brand hover:underline">
+          Go home
+        </Link>
+      </CenteredCard>
+    )
+  }
+
+  if (link.status === 'cancelled') {
+    return (
+      <CenteredCard>
+        <X className="mx-auto size-10 text-muted-foreground/40" />
+        <h1 className="mt-4 font-heading text-lg font-normal text-foreground">
+          Gift Cancelled
+        </h1>
+        <p className="mt-2 text-sm text-muted-foreground">
+          This gift has been cancelled by the sender.
+        </p>
+        <Link to="/" className="mt-6 inline-block text-sm text-brand hover:underline">
+          Go home
+        </Link>
+      </CenteredCard>
+    )
+  }
+
+  if (claimed) {
+    return (
+      <CenteredCard>
+        <div className="mx-auto flex size-12 items-center justify-center rounded-full bg-emerald-100">
+          <Check className="size-6 text-emerald-600" />
+        </div>
+        <h1 className="mt-4 font-heading text-lg font-normal text-foreground">
+          Gift Claimed!
+        </h1>
+        <p className="mt-2 text-sm text-muted-foreground">
+          The gift has been added to your account.
+        </p>
+        <Link
+          to="/"
+          className="mt-6 inline-block text-sm text-brand hover:underline"
+        >
+          Go to dashboard
+        </Link>
+      </CenteredCard>
+    )
+  }
+
+  const needsPassword = link.hasPassword && !passwordVerified
+  const needsAuth = !session
+  const storeCreditItems = link.items.filter(
+    (i) => i.itemType === 'store_credit',
+  )
+  const physicalItems = link.items.filter(
+    (i) => i.itemType !== 'store_credit',
+  )
+  const needsShipping = physicalItems.length > 0
+
+  const handleVerifyPassword = async () => {
+    setVerifying(true)
+    setPasswordError(null)
+    try {
+      const result = await validateClaimPassword({
+        data: { token, password },
+      })
+      if (result.valid) {
+        setPasswordVerified(true)
+      } else {
+        setPasswordError('Incorrect password')
+      }
+    } catch {
+      setPasswordError('Failed to verify password')
+    } finally {
+      setVerifying(false)
+    }
+  }
+
+  const handleClaim = async () => {
+    setClaiming(true)
+    setClaimError(null)
+    try {
+      await claimGiftLink({
+        data: {
+          token,
+          password: passwordVerified ? password : undefined,
+          shippingAddress: needsShipping
+            ? shippingAddress
+            : undefined,
+        },
+      })
+      setClaimed(true)
+    } catch (e) {
+      setClaimError(e instanceof Error ? e.message : 'Failed to claim gift')
+    } finally {
+      setClaiming(false)
+    }
+  }
+
+  const totalCredit = storeCreditItems.reduce(
+    (sum, i) => sum + Number(i.storeCreditAmount ?? i.totalPrice),
+    0,
+  )
+
+  return (
+    <div className="flex min-h-screen items-center justify-center bg-gradient-to-b from-[#fef0ec] to-[#faf7f4] px-4 py-12">
+      <div className="w-full max-w-md">
+        <div className="overflow-hidden rounded-2xl border border-border bg-background shadow-lg">
+          {/* Header */}
+          <div
+            className="flex flex-col items-center gap-2 px-6 py-8"
+            style={{ backgroundColor: '#fef0ec' }}
+          >
+            <div className="flex size-14 items-center justify-center rounded-full bg-background shadow-sm">
+              <Gift className="size-7 text-brand" />
+            </div>
+            <h1 className="font-heading text-xl font-normal text-foreground">
+              You&apos;ve received a gift!
+            </h1>
+            <p className="text-sm text-muted-foreground">
+              From {link.sender.name}
+            </p>
+          </div>
+
+          <div className="flex flex-col gap-6 px-6 py-6">
+            {/* Gift contents */}
+            <div className="flex flex-col gap-3">
+              <Label variant="overline">
+                Gift contents
+              </Label>
+              {storeCreditItems.length > 0 && (
+                <div className="flex items-center gap-3 rounded-lg border border-border p-3">
+                  <CreditCard className="size-5 shrink-0 text-brand" />
+                  <div className="min-w-0 flex-1">
+                    <p className="text-sm font-medium">Store Credit</p>
+                    <p className="text-xs text-muted-foreground">
+                      Digital delivery
+                    </p>
+                  </div>
+                  <span className="text-sm font-bold text-brand">
+                    {formatPrice(totalCredit.toString(), link.currencyCode)}
+                  </span>
+                </div>
+              )}
+              {physicalItems.map((item) => (
+                <div
+                  key={item.id}
+                  className="flex items-center gap-3 rounded-lg border border-border p-3"
+                >
+                  {item.imageUrl ? (
+                    <img
+                      src={item.imageUrl}
+                      alt={item.productName ?? ''}
+                      className="size-10 shrink-0 rounded-md object-cover"
+                    />
+                  ) : (
+                    <Package className="size-5 shrink-0 text-muted-foreground" />
+                  )}
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-sm font-medium">
+                      {item.productName}
+                    </p>
+                    {item.quantity > 1 && (
+                      <p className="text-xs text-muted-foreground">
+                        Qty: {item.quantity}
+                      </p>
+                    )}
+                  </div>
+                  <span className="text-sm font-medium">
+                    {formatPrice(item.totalPrice, link.currencyCode)}
+                  </span>
+                </div>
+              ))}
+            </div>
+
+            {/* Password gate */}
+            {needsPassword && (
+              <div className="flex flex-col gap-3">
+                <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                  <Lock className="size-4" />
+                  <span>This gift is password-protected</span>
+                </div>
+                <div className="flex gap-2">
+                  <Input
+                    type="password"
+                    placeholder="Enter password"
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' && password) handleVerifyPassword()
+                    }}
+                    className="flex-1"
+                  />
+                  <Button
+                    onClick={handleVerifyPassword}
+                    disabled={!password || verifying}
+                    size="default"
+                  >
+                    {verifying ? (
+                      <Spinner size="sm" />
+                    ) : (
+                      'Verify'
+                    )}
+                  </Button>
+                </div>
+                {passwordError && (
+                  <p className="text-xs text-red-500">{passwordError}</p>
+                )}
+              </div>
+            )}
+
+            {/* Auth gate */}
+            {!needsPassword && needsAuth && (
+              <div className="flex flex-col items-center gap-3 rounded-lg border border-border bg-muted/30 p-4">
+                <p className="text-sm text-muted-foreground">
+                  Sign in or create an account to claim this gift
+                </p>
+                <div className="flex gap-3">
+                  <Link
+                    to="/login"
+                    search={{ redirect: `/gift/claim/${token}` }}
+                    className={cn(buttonVariants({ variant: 'brand' }))}
+                  >
+                    Sign in
+                  </Link>
+                  <Link
+                    to="/signup"
+                    search={{ redirect: `/gift/claim/${token}` }}
+                    className={cn(buttonVariants({ variant: 'outline' }))}
+                  >
+                    Sign up
+                  </Link>
+                </div>
+              </div>
+            )}
+
+            {/* Shipping address for physical items */}
+            {!needsPassword && !needsAuth && needsShipping && (
+              <div className="flex flex-col gap-3">
+                <Label variant="overline">
+                  Shipping address
+                </Label>
+                <Input
+                  placeholder="Street address"
+                  value={shippingAddress.address}
+                  onChange={(e) =>
+                    setShippingAddress((s) => ({ ...s, address: e.target.value }))
+                  }
+                />
+                <div className="flex gap-2">
+                  <Input
+                    placeholder="State/Province"
+                    value={shippingAddress.state}
+                    onChange={(e) =>
+                      setShippingAddress((s) => ({ ...s, state: e.target.value }))
+                    }
+                    className="flex-1"
+                  />
+                  <Input
+                    placeholder="Country"
+                    value={shippingAddress.country}
+                    onChange={(e) =>
+                      setShippingAddress((s) => ({
+                        ...s,
+                        country: e.target.value,
+                      }))
+                    }
+                    className="flex-1"
+                  />
+                </div>
+              </div>
+            )}
+
+            {/* Claim button */}
+            {!needsPassword && !needsAuth && (
+              <>
+                {claimError && (
+                  <p className="text-sm text-red-500">{claimError}</p>
+                )}
+                <Button
+                  variant="brand"
+                  size="lg"
+                  className="w-full"
+                  disabled={
+                    claiming ||
+                    (needsShipping &&
+                      (!shippingAddress.address ||
+                        !shippingAddress.state ||
+                        !shippingAddress.country))
+                  }
+                  onClick={handleClaim}
+                >
+                  {claiming ? (
+                    <>
+                      <Spinner size="sm" />
+                      Claiming...
+                    </>
+                  ) : (
+                    <>
+                      <Gift className="size-4" />
+                      Claim gift
+                    </>
+                  )}
+                </Button>
+              </>
+            )}
+
+            {/* Expiry notice */}
+            <p className="text-center text-xs text-muted-foreground">
+              Expires{' '}
+              {new Date(link.expiresAt).toLocaleDateString('en-US', {
+                month: 'long',
+                day: 'numeric',
+                year: 'numeric',
+              })}
+            </p>
+          </div>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+function CenteredCard({ children }: { children: React.ReactNode }) {
+  return (
+    <div className="flex min-h-screen items-center justify-center bg-gradient-to-b from-[#fef0ec] to-[#faf7f4] px-4 py-12">
+      <div className="w-full max-w-sm text-center">
+        <div className="rounded-2xl border border-border bg-background p-8 shadow-lg">
+          {children}
+        </div>
+      </div>
+    </div>
+  )
+}

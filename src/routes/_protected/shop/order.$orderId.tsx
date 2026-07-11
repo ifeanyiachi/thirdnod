@@ -1,0 +1,209 @@
+import { createFileRoute, Link } from '@tanstack/react-router'
+import {
+  ArrowRight,
+  CheckCircle2,
+  Clock,
+  MapPin,
+  Package,
+  ShoppingBag,
+} from 'lucide-react'
+import { getOrder } from '@/lib/order.functions'
+import { AppShell } from '@/components/layout/app-shell'
+import { getCartItemCount } from '@/lib/cart.functions'
+import { Button } from '@/components/ui/button'
+import { getProfileUrl } from '@/lib/constants'
+import { formatPrice } from '@/lib/utils'
+
+type OrderData = Awaited<ReturnType<typeof getOrder>>
+type OrderItem = OrderData['items'][number]
+
+export const Route = createFileRoute('/_protected/shop/order/$orderId')({
+  loader: async ({ params }) => {
+    const [orderData, cartCount] = await Promise.all([
+      getOrder({ data: params.orderId }),
+      getCartItemCount(),
+    ])
+    return {
+      order: orderData.order,
+      items: orderData.items,
+      payment: orderData.payment,
+      cartCount,
+    }
+  },
+  component: OrderConfirmationPage,
+})
+
+function OrderConfirmationPage() {
+  const { order, items, payment, cartCount } = Route.useLoaderData()
+  const { user, workspaces, walletBalance } = Route.useRouteContext()
+
+  const profileUrl = getProfileUrl(user)
+
+  const address = order.shippingAddress
+
+  const isPending = payment?.status === 'pending'
+
+  return (
+    <AppShell
+      activePage="shop"
+      profileUrl={profileUrl}
+      userName={user.name}
+      userImage={user.image}
+      cartItemCount={cartCount}
+      walletBalance={walletBalance}
+      workspaces={workspaces}
+      pageTitle="Order Confirmation"
+    >
+      <div className="flex-1 px-4 pb-8 pt-5 md:px-8 md:pt-7">
+          {/* Success banner */}
+          <div className="mx-auto max-w-2xl">
+            <div className="flex flex-col items-center text-center">
+              {isPending ? (
+                <div className="flex size-16 items-center justify-center rounded-full bg-amber-50">
+                  <Clock className="size-8 text-amber-500" />
+                </div>
+              ) : (
+                <div className="flex size-16 items-center justify-center rounded-full bg-green-50">
+                  <CheckCircle2 className="size-8 text-green-500" />
+                </div>
+              )}
+              <h1 className="mt-4 font-heading text-2xl font-normal tracking-tight text-foreground">
+                {isPending ? 'Order Placed' : 'Order Confirmed'}
+              </h1>
+              <p className="mt-1 text-sm text-muted-foreground">
+                Order #{order.orderNumber}
+              </p>
+              {isPending && (
+                <p className="mt-2 text-sm text-amber-600">
+                  Payment is pending. You'll receive a confirmation once payment is complete.
+                </p>
+              )}
+            </div>
+
+            {/* Order details */}
+            <div className="mt-8 space-y-4">
+              {/* Items */}
+              <div className="rounded-xl border border-border bg-card p-5">
+                <div className="flex items-center gap-2 text-sm font-semibold text-foreground">
+                  <Package className="size-4" />
+                  Items
+                </div>
+                <div className="mt-3 space-y-3">
+                  {items.map((item: OrderItem) => (
+                    <div key={item.id} className="flex gap-3">
+                      <div className="size-12 shrink-0 overflow-hidden rounded-lg bg-muted">
+                        {item.imageUrl ? (
+                          <img
+                            src={item.imageUrl}
+                            alt={item.productName ?? ''}
+                            loading="lazy"
+                            decoding="async"
+                            className="size-full object-cover"
+                          />
+                        ) : (
+                          <div className="flex size-full items-center justify-center">
+                            <ShoppingBag className="size-4 text-muted-foreground/30" />
+                          </div>
+                        )}
+                      </div>
+                      <div className="flex flex-1 justify-between">
+                        <div>
+                          <p className="text-sm font-medium text-foreground">
+                            {item.productName}
+                          </p>
+                          {item.variantName && (
+                            <p className="text-xs text-muted-foreground">
+                              {item.variantName}
+                            </p>
+                          )}
+                          <p className="text-xs text-muted-foreground">
+                            Qty: {item.quantity}
+                          </p>
+                        </div>
+                        <p className="text-sm font-semibold text-foreground">
+                          {formatPrice(item.totalPrice, order.currencyCode)}
+                        </p>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              {/* Shipping address */}
+              {address && (
+                <div className="rounded-xl border border-border bg-card p-5">
+                  <div className="flex items-center gap-2 text-sm font-semibold text-foreground">
+                    <MapPin className="size-4" />
+                    Shipping Address
+                  </div>
+                  <p className="mt-2 text-sm text-muted-foreground">
+                    {address.address}
+                    <br />
+                    {address.state}, {address.country}
+                  </p>
+                </div>
+              )}
+
+              {/* Totals */}
+              <div className="rounded-xl border border-border bg-card p-5">
+                <div className="space-y-2 text-sm">
+                  <div className="flex justify-between text-muted-foreground">
+                    <span>Subtotal</span>
+                    <span>
+                      {formatPrice(order.subtotal, order.currencyCode)}
+                    </span>
+                  </div>
+                  {Number(order.shippingCost) > 0 && (
+                    <div className="flex justify-between text-muted-foreground">
+                      <span>Shipping</span>
+                      <span>
+                        {formatPrice(order.shippingCost!, order.currencyCode)}
+                      </span>
+                    </div>
+                  )}
+                  {Number(order.discountAmount) > 0 && (
+                    <div className="flex justify-between text-green-600">
+                      <span>Discount</span>
+                      <span>
+                        -{formatPrice(order.discountAmount!, order.currencyCode)}
+                      </span>
+                    </div>
+                  )}
+                  {Number(order.storeCreditApplied) > 0 && (
+                    <div className="flex justify-between text-green-600">
+                      <span>Store Credit</span>
+                      <span>
+                        -{formatPrice(order.storeCreditApplied!, order.currencyCode)}
+                      </span>
+                    </div>
+                  )}
+                  <div className="flex justify-between border-t border-border pt-2 text-base font-semibold text-foreground">
+                    <span>Total</span>
+                    <span>
+                      {formatPrice(order.total, order.currencyCode)}
+                    </span>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* Actions */}
+            <div className="mt-6 flex flex-col items-center gap-3 sm:flex-row sm:justify-center">
+              <Link to="/nods/new" search={{ fromCart: undefined, draftId: undefined, recipientName: undefined, recipientEmail: undefined }}>
+                <Button variant="brand" className="gap-2">
+                  Create a Nod
+                  <ArrowRight className="size-4" />
+                </Button>
+              </Link>
+              <Link to="/shop">
+                <Button variant="outline" className="gap-2">
+                  <ShoppingBag className="size-4" />
+                  Continue Shopping
+                </Button>
+              </Link>
+            </div>
+          </div>
+        </div>
+    </AppShell>
+  )
+}

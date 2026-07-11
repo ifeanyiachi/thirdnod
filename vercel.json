@@ -1,0 +1,8 @@
+{
+  "crons": [
+    {
+      "path": "/api/cron/group-nudges",
+      "schedule": "0 */6 * * *"
+    }
+  ]
+}

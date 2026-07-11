@@ -9,26 +9,83 @@
 // Additionally, you should also exclude this file from your linter and/or formatter to prevent it from being checked or modified.
 
 import { Route as rootRouteImport } from './routes/__root'
+import { Route as WallRouteImport } from './routes/wall'
+import { Route as OpenWorkspaceRouteImport } from './routes/open-workspace'
+import { Route as ClaimAccountRouteImport } from './routes/claim-account'
 import { Route as AdminRouteImport } from './routes/admin'
 import { Route as ProtectedRouteImport } from './routes/_protected'
 import { Route as AuthRouteImport } from './routes/_auth'
 import { Route as IndexRouteImport } from './routes/index'
-import { Route as AdminDashboardRouteImport } from './routes/admin/dashboard'
-import { Route as AdminContentRouteImport } from './routes/admin/content'
+import { Route as WorkspaceJoinTokenRouteImport } from './routes/workspace-join.$token'
+import { Route as WorkspaceInviteTokenRouteImport } from './routes/workspace-invite.$token'
+import { Route as UUsernameRouteImport } from './routes/u/$username'
+import { Route as NNodIdRouteImport } from './routes/n/$nodId'
+import { Route as GroupInviteCodeRouteImport } from './routes/group/$inviteCode'
+import { Route as AdminSplatRouteImport } from './routes/admin/$'
+import { Route as ProtectedWalletRouteImport } from './routes/_protected/wallet'
 import { Route as ProtectedSettingsRouteImport } from './routes/_protected/settings'
 import { Route as ProtectedDashboardRouteImport } from './routes/_protected/dashboard'
+import { Route as ProtectedContactsRouteImport } from './routes/_protected/contacts'
+import { Route as AuthVerifyEmailRouteImport } from './routes/_auth/verify-email'
 import { Route as AuthSignupRouteImport } from './routes/_auth/signup'
 import { Route as AuthResetPasswordRouteImport } from './routes/_auth/reset-password'
 import { Route as AuthLoginRouteImport } from './routes/_auth/login'
 import { Route as AuthForgotPasswordRouteImport } from './routes/_auth/forgot-password'
+import { Route as GroupInviteCodeIndexRouteImport } from './routes/group/$inviteCode.index'
+import { Route as ProtectedShopIndexRouteImport } from './routes/_protected/shop/index'
+import { Route as ProtectedNodsIndexRouteImport } from './routes/_protected/nods/index'
+import { Route as ProtectedGroupsIndexRouteImport } from './routes/_protected/groups/index'
+import { Route as NGroupGroupIdRouteImport } from './routes/n/group/$groupId'
+import { Route as GroupInviteCodeContributeRouteImport } from './routes/group/$inviteCode.contribute'
+import { Route as GiftClaimTokenRouteImport } from './routes/gift/claim.$token'
+import { Route as ApiWebhooksPaystackRouteImport } from './routes/api/webhooks/paystack'
+import { Route as ApiOgNodIdRouteImport } from './routes/api/og/$nodId'
+import { Route as ApiCronStaleOrdersRouteImport } from './routes/api/cron/stale-orders'
+import { Route as ApiCronPointsRouteImport } from './routes/api/cron/points'
+import { Route as ApiCronMilestonesRouteImport } from './routes/api/cron/milestones'
+import { Route as ApiCronGroupNudgesRouteImport } from './routes/api/cron/group-nudges'
+import { Route as ApiCronGiftLinkExpiryRouteImport } from './routes/api/cron/gift-link-expiry'
+import { Route as ApiCronExpiryNotificationsRouteImport } from './routes/api/cron/expiry-notifications'
+import { Route as ApiCronCreditExpiryRouteImport } from './routes/api/cron/credit-expiry'
 import { Route as ApiAuthSplatRouteImport } from './routes/api/auth/$'
-import { Route as AdminShopVendorsRouteImport } from './routes/admin/shop/vendors'
-import { Route as AdminShopShippingRouteImport } from './routes/admin/shop/shipping'
-import { Route as AdminShopCategoriesRouteImport } from './routes/admin/shop/categories'
-import { Route as ProtectedNotesNewRouteImport } from './routes/_protected/notes/new'
-import { Route as AdminShopProductsIndexRouteImport } from './routes/admin/shop/products.index'
-import { Route as AdminShopProductsProductIdRouteImport } from './routes/admin/shop/products.$productId'
+import { Route as ApiAiChatRouteImport } from './routes/api/ai/chat'
+import { Route as ProtectedWorkspaceSlugRouteImport } from './routes/_protected/workspace.$slug'
+import { Route as ProtectedShopCheckoutRouteImport } from './routes/_protected/shop/checkout'
+import { Route as ProtectedShopCartRouteImport } from './routes/_protected/shop/cart'
+import { Route as ProtectedShopSlugRouteImport } from './routes/_protected/shop/$slug'
+import { Route as ProtectedNodsNewRouteImport } from './routes/_protected/nods/new'
+import { Route as ProtectedNodsNodIdRouteImport } from './routes/_protected/nods/$nodId'
+import { Route as ProtectedGroupsNewRouteImport } from './routes/_protected/groups/new'
+import { Route as ProtectedGroupsGroupIdRouteImport } from './routes/_protected/groups/$groupId'
+import { Route as ProtectedWorkspaceSlugWallRouteImport } from './routes/_protected/workspace.$slug/wall'
+import { Route as ProtectedWorkspaceSlugTeamRouteImport } from './routes/_protected/workspace.$slug/team'
+import { Route as ProtectedWorkspaceSlugStoreRouteImport } from './routes/_protected/workspace.$slug/store'
+import { Route as ProtectedWorkspaceSlugSettingsRouteImport } from './routes/_protected/workspace.$slug/settings'
+import { Route as ProtectedWorkspaceSlugMembersRouteImport } from './routes/_protected/workspace.$slug/members'
+import { Route as ProtectedWorkspaceSlugLeaderboardRouteImport } from './routes/_protected/workspace.$slug/leaderboard'
+import { Route as ProtectedWorkspaceSlugInsightsRouteImport } from './routes/_protected/workspace.$slug/insights'
+import { Route as ProtectedWorkspaceSlugFulfillmentRouteImport } from './routes/_protected/workspace.$slug/fulfillment'
+import { Route as ProtectedWorkspaceSlugDashboardRouteImport } from './routes/_protected/workspace.$slug/dashboard'
+import { Route as ProtectedShopOrderOrderIdRouteImport } from './routes/_protected/shop/order.$orderId'
+import { Route as ProtectedGroupsGroupIdContributeRouteImport } from './routes/_protected/groups/$groupId.contribute'
+import { Route as ProtectedWorkspaceSlugNodsNewRouteImport } from './routes/_protected/workspace.$slug/nods.new'
+import { Route as ProtectedWorkspaceSlugNodsNodIdRouteImport } from './routes/_protected/workspace.$slug/nods.$nodId'
 
+const WallRoute = WallRouteImport.update({
+  id: '/wall',
+  path: '/wall',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const OpenWorkspaceRoute = OpenWorkspaceRouteImport.update({
+  id: '/open-workspace',
+  path: '/open-workspace',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ClaimAccountRoute = ClaimAccountRouteImport.update({
+  id: '/claim-account',
+  path: '/claim-account',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AdminRoute = AdminRouteImport.update({
   id: '/admin',
   path: '/admin',
@@ -47,15 +104,40 @@ const IndexRoute = IndexRouteImport.update({
   path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
-const AdminDashboardRoute = AdminDashboardRouteImport.update({
-  id: '/dashboard',
-  path: '/dashboard',
+const WorkspaceJoinTokenRoute = WorkspaceJoinTokenRouteImport.update({
+  id: '/workspace-join/$token',
+  path: '/workspace-join/$token',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const WorkspaceInviteTokenRoute = WorkspaceInviteTokenRouteImport.update({
+  id: '/workspace-invite/$token',
+  path: '/workspace-invite/$token',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const UUsernameRoute = UUsernameRouteImport.update({
+  id: '/u/$username',
+  path: '/u/$username',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const NNodIdRoute = NNodIdRouteImport.update({
+  id: '/n/$nodId',
+  path: '/n/$nodId',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const GroupInviteCodeRoute = GroupInviteCodeRouteImport.update({
+  id: '/group/$inviteCode',
+  path: '/group/$inviteCode',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AdminSplatRoute = AdminSplatRouteImport.update({
+  id: '/$',
+  path: '/$',
   getParentRoute: () => AdminRoute,
 } as any)
-const AdminContentRoute = AdminContentRouteImport.update({
-  id: '/content',
-  path: '/content',
-  getParentRoute: () => AdminRoute,
+const ProtectedWalletRoute = ProtectedWalletRouteImport.update({
+  id: '/wallet',
+  path: '/wallet',
+  getParentRoute: () => ProtectedRoute,
 } as any)
 const ProtectedSettingsRoute = ProtectedSettingsRouteImport.update({
   id: '/settings',
@@ -66,6 +148,16 @@ const ProtectedDashboardRoute = ProtectedDashboardRouteImport.update({
   id: '/dashboard',
   path: '/dashboard',
   getParentRoute: () => ProtectedRoute,
+} as any)
+const ProtectedContactsRoute = ProtectedContactsRouteImport.update({
+  id: '/contacts',
+  path: '/contacts',
+  getParentRoute: () => ProtectedRoute,
+} as any)
+const AuthVerifyEmailRoute = AuthVerifyEmailRouteImport.update({
+  id: '/verify-email',
+  path: '/verify-email',
+  getParentRoute: () => AuthRoute,
 } as any)
 const AuthSignupRoute = AuthSignupRouteImport.update({
   id: '/signup',
@@ -87,80 +179,337 @@ const AuthForgotPasswordRoute = AuthForgotPasswordRouteImport.update({
   path: '/forgot-password',
   getParentRoute: () => AuthRoute,
 } as any)
+const GroupInviteCodeIndexRoute = GroupInviteCodeIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => GroupInviteCodeRoute,
+} as any)
+const ProtectedShopIndexRoute = ProtectedShopIndexRouteImport.update({
+  id: '/shop/',
+  path: '/shop/',
+  getParentRoute: () => ProtectedRoute,
+} as any)
+const ProtectedNodsIndexRoute = ProtectedNodsIndexRouteImport.update({
+  id: '/nods/',
+  path: '/nods/',
+  getParentRoute: () => ProtectedRoute,
+} as any)
+const ProtectedGroupsIndexRoute = ProtectedGroupsIndexRouteImport.update({
+  id: '/groups/',
+  path: '/groups/',
+  getParentRoute: () => ProtectedRoute,
+} as any)
+const NGroupGroupIdRoute = NGroupGroupIdRouteImport.update({
+  id: '/n/group/$groupId',
+  path: '/n/group/$groupId',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const GroupInviteCodeContributeRoute =
+  GroupInviteCodeContributeRouteImport.update({
+    id: '/contribute',
+    path: '/contribute',
+    getParentRoute: () => GroupInviteCodeRoute,
+  } as any)
+const GiftClaimTokenRoute = GiftClaimTokenRouteImport.update({
+  id: '/gift/claim/$token',
+  path: '/gift/claim/$token',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiWebhooksPaystackRoute = ApiWebhooksPaystackRouteImport.update({
+  id: '/api/webhooks/paystack',
+  path: '/api/webhooks/paystack',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiOgNodIdRoute = ApiOgNodIdRouteImport.update({
+  id: '/api/og/$nodId',
+  path: '/api/og/$nodId',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiCronStaleOrdersRoute = ApiCronStaleOrdersRouteImport.update({
+  id: '/api/cron/stale-orders',
+  path: '/api/cron/stale-orders',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiCronPointsRoute = ApiCronPointsRouteImport.update({
+  id: '/api/cron/points',
+  path: '/api/cron/points',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiCronMilestonesRoute = ApiCronMilestonesRouteImport.update({
+  id: '/api/cron/milestones',
+  path: '/api/cron/milestones',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiCronGroupNudgesRoute = ApiCronGroupNudgesRouteImport.update({
+  id: '/api/cron/group-nudges',
+  path: '/api/cron/group-nudges',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiCronGiftLinkExpiryRoute = ApiCronGiftLinkExpiryRouteImport.update({
+  id: '/api/cron/gift-link-expiry',
+  path: '/api/cron/gift-link-expiry',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiCronExpiryNotificationsRoute =
+  ApiCronExpiryNotificationsRouteImport.update({
+    id: '/api/cron/expiry-notifications',
+    path: '/api/cron/expiry-notifications',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiCronCreditExpiryRoute = ApiCronCreditExpiryRouteImport.update({
+  id: '/api/cron/credit-expiry',
+  path: '/api/cron/credit-expiry',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiAuthSplatRoute = ApiAuthSplatRouteImport.update({
   id: '/api/auth/$',
   path: '/api/auth/$',
   getParentRoute: () => rootRouteImport,
 } as any)
-const AdminShopVendorsRoute = AdminShopVendorsRouteImport.update({
-  id: '/shop/vendors',
-  path: '/shop/vendors',
-  getParentRoute: () => AdminRoute,
+const ApiAiChatRoute = ApiAiChatRouteImport.update({
+  id: '/api/ai/chat',
+  path: '/api/ai/chat',
+  getParentRoute: () => rootRouteImport,
 } as any)
-const AdminShopShippingRoute = AdminShopShippingRouteImport.update({
-  id: '/shop/shipping',
-  path: '/shop/shipping',
-  getParentRoute: () => AdminRoute,
-} as any)
-const AdminShopCategoriesRoute = AdminShopCategoriesRouteImport.update({
-  id: '/shop/categories',
-  path: '/shop/categories',
-  getParentRoute: () => AdminRoute,
-} as any)
-const ProtectedNotesNewRoute = ProtectedNotesNewRouteImport.update({
-  id: '/notes/new',
-  path: '/notes/new',
+const ProtectedWorkspaceSlugRoute = ProtectedWorkspaceSlugRouteImport.update({
+  id: '/workspace/$slug',
+  path: '/workspace/$slug',
   getParentRoute: () => ProtectedRoute,
 } as any)
-const AdminShopProductsIndexRoute = AdminShopProductsIndexRouteImport.update({
-  id: '/shop/products/',
-  path: '/shop/products/',
-  getParentRoute: () => AdminRoute,
+const ProtectedShopCheckoutRoute = ProtectedShopCheckoutRouteImport.update({
+  id: '/shop/checkout',
+  path: '/shop/checkout',
+  getParentRoute: () => ProtectedRoute,
 } as any)
-const AdminShopProductsProductIdRoute =
-  AdminShopProductsProductIdRouteImport.update({
-    id: '/shop/products/$productId',
-    path: '/shop/products/$productId',
-    getParentRoute: () => AdminRoute,
+const ProtectedShopCartRoute = ProtectedShopCartRouteImport.update({
+  id: '/shop/cart',
+  path: '/shop/cart',
+  getParentRoute: () => ProtectedRoute,
+} as any)
+const ProtectedShopSlugRoute = ProtectedShopSlugRouteImport.update({
+  id: '/shop/$slug',
+  path: '/shop/$slug',
+  getParentRoute: () => ProtectedRoute,
+} as any)
+const ProtectedNodsNewRoute = ProtectedNodsNewRouteImport.update({
+  id: '/nods/new',
+  path: '/nods/new',
+  getParentRoute: () => ProtectedRoute,
+} as any)
+const ProtectedNodsNodIdRoute = ProtectedNodsNodIdRouteImport.update({
+  id: '/nods/$nodId',
+  path: '/nods/$nodId',
+  getParentRoute: () => ProtectedRoute,
+} as any)
+const ProtectedGroupsNewRoute = ProtectedGroupsNewRouteImport.update({
+  id: '/groups/new',
+  path: '/groups/new',
+  getParentRoute: () => ProtectedRoute,
+} as any)
+const ProtectedGroupsGroupIdRoute = ProtectedGroupsGroupIdRouteImport.update({
+  id: '/groups/$groupId',
+  path: '/groups/$groupId',
+  getParentRoute: () => ProtectedRoute,
+} as any)
+const ProtectedWorkspaceSlugWallRoute =
+  ProtectedWorkspaceSlugWallRouteImport.update({
+    id: '/wall',
+    path: '/wall',
+    getParentRoute: () => ProtectedWorkspaceSlugRoute,
+  } as any)
+const ProtectedWorkspaceSlugTeamRoute =
+  ProtectedWorkspaceSlugTeamRouteImport.update({
+    id: '/team',
+    path: '/team',
+    getParentRoute: () => ProtectedWorkspaceSlugRoute,
+  } as any)
+const ProtectedWorkspaceSlugStoreRoute =
+  ProtectedWorkspaceSlugStoreRouteImport.update({
+    id: '/store',
+    path: '/store',
+    getParentRoute: () => ProtectedWorkspaceSlugRoute,
+  } as any)
+const ProtectedWorkspaceSlugSettingsRoute =
+  ProtectedWorkspaceSlugSettingsRouteImport.update({
+    id: '/settings',
+    path: '/settings',
+    getParentRoute: () => ProtectedWorkspaceSlugRoute,
+  } as any)
+const ProtectedWorkspaceSlugMembersRoute =
+  ProtectedWorkspaceSlugMembersRouteImport.update({
+    id: '/members',
+    path: '/members',
+    getParentRoute: () => ProtectedWorkspaceSlugRoute,
+  } as any)
+const ProtectedWorkspaceSlugLeaderboardRoute =
+  ProtectedWorkspaceSlugLeaderboardRouteImport.update({
+    id: '/leaderboard',
+    path: '/leaderboard',
+    getParentRoute: () => ProtectedWorkspaceSlugRoute,
+  } as any)
+const ProtectedWorkspaceSlugInsightsRoute =
+  ProtectedWorkspaceSlugInsightsRouteImport.update({
+    id: '/insights',
+    path: '/insights',
+    getParentRoute: () => ProtectedWorkspaceSlugRoute,
+  } as any)
+const ProtectedWorkspaceSlugFulfillmentRoute =
+  ProtectedWorkspaceSlugFulfillmentRouteImport.update({
+    id: '/fulfillment',
+    path: '/fulfillment',
+    getParentRoute: () => ProtectedWorkspaceSlugRoute,
+  } as any)
+const ProtectedWorkspaceSlugDashboardRoute =
+  ProtectedWorkspaceSlugDashboardRouteImport.update({
+    id: '/dashboard',
+    path: '/dashboard',
+    getParentRoute: () => ProtectedWorkspaceSlugRoute,
+  } as any)
+const ProtectedShopOrderOrderIdRoute =
+  ProtectedShopOrderOrderIdRouteImport.update({
+    id: '/shop/order/$orderId',
+    path: '/shop/order/$orderId',
+    getParentRoute: () => ProtectedRoute,
+  } as any)
+const ProtectedGroupsGroupIdContributeRoute =
+  ProtectedGroupsGroupIdContributeRouteImport.update({
+    id: '/contribute',
+    path: '/contribute',
+    getParentRoute: () => ProtectedGroupsGroupIdRoute,
+  } as any)
+const ProtectedWorkspaceSlugNodsNewRoute =
+  ProtectedWorkspaceSlugNodsNewRouteImport.update({
+    id: '/nods/new',
+    path: '/nods/new',
+    getParentRoute: () => ProtectedWorkspaceSlugRoute,
+  } as any)
+const ProtectedWorkspaceSlugNodsNodIdRoute =
+  ProtectedWorkspaceSlugNodsNodIdRouteImport.update({
+    id: '/nods/$nodId',
+    path: '/nods/$nodId',
+    getParentRoute: () => ProtectedWorkspaceSlugRoute,
   } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/admin': typeof AdminRouteWithChildren
+  '/claim-account': typeof ClaimAccountRoute
+  '/open-workspace': typeof OpenWorkspaceRoute
+  '/wall': typeof WallRoute
   '/forgot-password': typeof AuthForgotPasswordRoute
   '/login': typeof AuthLoginRoute
   '/reset-password': typeof AuthResetPasswordRoute
   '/signup': typeof AuthSignupRoute
+  '/verify-email': typeof AuthVerifyEmailRoute
+  '/contacts': typeof ProtectedContactsRoute
   '/dashboard': typeof ProtectedDashboardRoute
   '/settings': typeof ProtectedSettingsRoute
-  '/admin/content': typeof AdminContentRoute
-  '/admin/dashboard': typeof AdminDashboardRoute
-  '/notes/new': typeof ProtectedNotesNewRoute
-  '/admin/shop/categories': typeof AdminShopCategoriesRoute
-  '/admin/shop/shipping': typeof AdminShopShippingRoute
-  '/admin/shop/vendors': typeof AdminShopVendorsRoute
+  '/wallet': typeof ProtectedWalletRoute
+  '/admin/$': typeof AdminSplatRoute
+  '/group/$inviteCode': typeof GroupInviteCodeRouteWithChildren
+  '/n/$nodId': typeof NNodIdRoute
+  '/u/$username': typeof UUsernameRoute
+  '/workspace-invite/$token': typeof WorkspaceInviteTokenRoute
+  '/workspace-join/$token': typeof WorkspaceJoinTokenRoute
+  '/groups/$groupId': typeof ProtectedGroupsGroupIdRouteWithChildren
+  '/groups/new': typeof ProtectedGroupsNewRoute
+  '/nods/$nodId': typeof ProtectedNodsNodIdRoute
+  '/nods/new': typeof ProtectedNodsNewRoute
+  '/shop/$slug': typeof ProtectedShopSlugRoute
+  '/shop/cart': typeof ProtectedShopCartRoute
+  '/shop/checkout': typeof ProtectedShopCheckoutRoute
+  '/workspace/$slug': typeof ProtectedWorkspaceSlugRouteWithChildren
+  '/api/ai/chat': typeof ApiAiChatRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
-  '/admin/shop/products/$productId': typeof AdminShopProductsProductIdRoute
-  '/admin/shop/products/': typeof AdminShopProductsIndexRoute
+  '/api/cron/credit-expiry': typeof ApiCronCreditExpiryRoute
+  '/api/cron/expiry-notifications': typeof ApiCronExpiryNotificationsRoute
+  '/api/cron/gift-link-expiry': typeof ApiCronGiftLinkExpiryRoute
+  '/api/cron/group-nudges': typeof ApiCronGroupNudgesRoute
+  '/api/cron/milestones': typeof ApiCronMilestonesRoute
+  '/api/cron/points': typeof ApiCronPointsRoute
+  '/api/cron/stale-orders': typeof ApiCronStaleOrdersRoute
+  '/api/og/$nodId': typeof ApiOgNodIdRoute
+  '/api/webhooks/paystack': typeof ApiWebhooksPaystackRoute
+  '/gift/claim/$token': typeof GiftClaimTokenRoute
+  '/group/$inviteCode/contribute': typeof GroupInviteCodeContributeRoute
+  '/n/group/$groupId': typeof NGroupGroupIdRoute
+  '/groups/': typeof ProtectedGroupsIndexRoute
+  '/nods/': typeof ProtectedNodsIndexRoute
+  '/shop/': typeof ProtectedShopIndexRoute
+  '/group/$inviteCode/': typeof GroupInviteCodeIndexRoute
+  '/groups/$groupId/contribute': typeof ProtectedGroupsGroupIdContributeRoute
+  '/shop/order/$orderId': typeof ProtectedShopOrderOrderIdRoute
+  '/workspace/$slug/dashboard': typeof ProtectedWorkspaceSlugDashboardRoute
+  '/workspace/$slug/fulfillment': typeof ProtectedWorkspaceSlugFulfillmentRoute
+  '/workspace/$slug/insights': typeof ProtectedWorkspaceSlugInsightsRoute
+  '/workspace/$slug/leaderboard': typeof ProtectedWorkspaceSlugLeaderboardRoute
+  '/workspace/$slug/members': typeof ProtectedWorkspaceSlugMembersRoute
+  '/workspace/$slug/settings': typeof ProtectedWorkspaceSlugSettingsRoute
+  '/workspace/$slug/store': typeof ProtectedWorkspaceSlugStoreRoute
+  '/workspace/$slug/team': typeof ProtectedWorkspaceSlugTeamRoute
+  '/workspace/$slug/wall': typeof ProtectedWorkspaceSlugWallRoute
+  '/workspace/$slug/nods/$nodId': typeof ProtectedWorkspaceSlugNodsNodIdRoute
+  '/workspace/$slug/nods/new': typeof ProtectedWorkspaceSlugNodsNewRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/admin': typeof AdminRouteWithChildren
+  '/claim-account': typeof ClaimAccountRoute
+  '/open-workspace': typeof OpenWorkspaceRoute
+  '/wall': typeof WallRoute
   '/forgot-password': typeof AuthForgotPasswordRoute
   '/login': typeof AuthLoginRoute
   '/reset-password': typeof AuthResetPasswordRoute
   '/signup': typeof AuthSignupRoute
+  '/verify-email': typeof AuthVerifyEmailRoute
+  '/contacts': typeof ProtectedContactsRoute
   '/dashboard': typeof ProtectedDashboardRoute
   '/settings': typeof ProtectedSettingsRoute
-  '/admin/content': typeof AdminContentRoute
-  '/admin/dashboard': typeof AdminDashboardRoute
-  '/notes/new': typeof ProtectedNotesNewRoute
-  '/admin/shop/categories': typeof AdminShopCategoriesRoute
-  '/admin/shop/shipping': typeof AdminShopShippingRoute
-  '/admin/shop/vendors': typeof AdminShopVendorsRoute
+  '/wallet': typeof ProtectedWalletRoute
+  '/admin/$': typeof AdminSplatRoute
+  '/n/$nodId': typeof NNodIdRoute
+  '/u/$username': typeof UUsernameRoute
+  '/workspace-invite/$token': typeof WorkspaceInviteTokenRoute
+  '/workspace-join/$token': typeof WorkspaceJoinTokenRoute
+  '/groups/$groupId': typeof ProtectedGroupsGroupIdRouteWithChildren
+  '/groups/new': typeof ProtectedGroupsNewRoute
+  '/nods/$nodId': typeof ProtectedNodsNodIdRoute
+  '/nods/new': typeof ProtectedNodsNewRoute
+  '/shop/$slug': typeof ProtectedShopSlugRoute
+  '/shop/cart': typeof ProtectedShopCartRoute
+  '/shop/checkout': typeof ProtectedShopCheckoutRoute
+  '/workspace/$slug': typeof ProtectedWorkspaceSlugRouteWithChildren
+  '/api/ai/chat': typeof ApiAiChatRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
-  '/admin/shop/products/$productId': typeof AdminShopProductsProductIdRoute
-  '/admin/shop/products': typeof AdminShopProductsIndexRoute
+  '/api/cron/credit-expiry': typeof ApiCronCreditExpiryRoute
+  '/api/cron/expiry-notifications': typeof ApiCronExpiryNotificationsRoute
+  '/api/cron/gift-link-expiry': typeof ApiCronGiftLinkExpiryRoute
+  '/api/cron/group-nudges': typeof ApiCronGroupNudgesRoute
+  '/api/cron/milestones': typeof ApiCronMilestonesRoute
+  '/api/cron/points': typeof ApiCronPointsRoute
+  '/api/cron/stale-orders': typeof ApiCronStaleOrdersRoute
+  '/api/og/$nodId': typeof ApiOgNodIdRoute
+  '/api/webhooks/paystack': typeof ApiWebhooksPaystackRoute
+  '/gift/claim/$token': typeof GiftClaimTokenRoute
+  '/group/$inviteCode/contribute': typeof GroupInviteCodeContributeRoute
+  '/n/group/$groupId': typeof NGroupGroupIdRoute
+  '/groups': typeof ProtectedGroupsIndexRoute
+  '/nods': typeof ProtectedNodsIndexRoute
+  '/shop': typeof ProtectedShopIndexRoute
+  '/group/$inviteCode': typeof GroupInviteCodeIndexRoute
+  '/groups/$groupId/contribute': typeof ProtectedGroupsGroupIdContributeRoute
+  '/shop/order/$orderId': typeof ProtectedShopOrderOrderIdRoute
+  '/workspace/$slug/dashboard': typeof ProtectedWorkspaceSlugDashboardRoute
+  '/workspace/$slug/fulfillment': typeof ProtectedWorkspaceSlugFulfillmentRoute
+  '/workspace/$slug/insights': typeof ProtectedWorkspaceSlugInsightsRoute
+  '/workspace/$slug/leaderboard': typeof ProtectedWorkspaceSlugLeaderboardRoute
+  '/workspace/$slug/members': typeof ProtectedWorkspaceSlugMembersRoute
+  '/workspace/$slug/settings': typeof ProtectedWorkspaceSlugSettingsRoute
+  '/workspace/$slug/store': typeof ProtectedWorkspaceSlugStoreRoute
+  '/workspace/$slug/team': typeof ProtectedWorkspaceSlugTeamRoute
+  '/workspace/$slug/wall': typeof ProtectedWorkspaceSlugWallRoute
+  '/workspace/$slug/nods/$nodId': typeof ProtectedWorkspaceSlugNodsNodIdRoute
+  '/workspace/$slug/nods/new': typeof ProtectedWorkspaceSlugNodsNewRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -168,82 +517,249 @@ export interface FileRoutesById {
   '/_auth': typeof AuthRouteWithChildren
   '/_protected': typeof ProtectedRouteWithChildren
   '/admin': typeof AdminRouteWithChildren
+  '/claim-account': typeof ClaimAccountRoute
+  '/open-workspace': typeof OpenWorkspaceRoute
+  '/wall': typeof WallRoute
   '/_auth/forgot-password': typeof AuthForgotPasswordRoute
   '/_auth/login': typeof AuthLoginRoute
   '/_auth/reset-password': typeof AuthResetPasswordRoute
   '/_auth/signup': typeof AuthSignupRoute
+  '/_auth/verify-email': typeof AuthVerifyEmailRoute
+  '/_protected/contacts': typeof ProtectedContactsRoute
   '/_protected/dashboard': typeof ProtectedDashboardRoute
   '/_protected/settings': typeof ProtectedSettingsRoute
-  '/admin/content': typeof AdminContentRoute
-  '/admin/dashboard': typeof AdminDashboardRoute
-  '/_protected/notes/new': typeof ProtectedNotesNewRoute
-  '/admin/shop/categories': typeof AdminShopCategoriesRoute
-  '/admin/shop/shipping': typeof AdminShopShippingRoute
-  '/admin/shop/vendors': typeof AdminShopVendorsRoute
+  '/_protected/wallet': typeof ProtectedWalletRoute
+  '/admin/$': typeof AdminSplatRoute
+  '/group/$inviteCode': typeof GroupInviteCodeRouteWithChildren
+  '/n/$nodId': typeof NNodIdRoute
+  '/u/$username': typeof UUsernameRoute
+  '/workspace-invite/$token': typeof WorkspaceInviteTokenRoute
+  '/workspace-join/$token': typeof WorkspaceJoinTokenRoute
+  '/_protected/groups/$groupId': typeof ProtectedGroupsGroupIdRouteWithChildren
+  '/_protected/groups/new': typeof ProtectedGroupsNewRoute
+  '/_protected/nods/$nodId': typeof ProtectedNodsNodIdRoute
+  '/_protected/nods/new': typeof ProtectedNodsNewRoute
+  '/_protected/shop/$slug': typeof ProtectedShopSlugRoute
+  '/_protected/shop/cart': typeof ProtectedShopCartRoute
+  '/_protected/shop/checkout': typeof ProtectedShopCheckoutRoute
+  '/_protected/workspace/$slug': typeof ProtectedWorkspaceSlugRouteWithChildren
+  '/api/ai/chat': typeof ApiAiChatRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
-  '/admin/shop/products/$productId': typeof AdminShopProductsProductIdRoute
-  '/admin/shop/products/': typeof AdminShopProductsIndexRoute
+  '/api/cron/credit-expiry': typeof ApiCronCreditExpiryRoute
+  '/api/cron/expiry-notifications': typeof ApiCronExpiryNotificationsRoute
+  '/api/cron/gift-link-expiry': typeof ApiCronGiftLinkExpiryRoute
+  '/api/cron/group-nudges': typeof ApiCronGroupNudgesRoute
+  '/api/cron/milestones': typeof ApiCronMilestonesRoute
+  '/api/cron/points': typeof ApiCronPointsRoute
+  '/api/cron/stale-orders': typeof ApiCronStaleOrdersRoute
+  '/api/og/$nodId': typeof ApiOgNodIdRoute
+  '/api/webhooks/paystack': typeof ApiWebhooksPaystackRoute
+  '/gift/claim/$token': typeof GiftClaimTokenRoute
+  '/group/$inviteCode/contribute': typeof GroupInviteCodeContributeRoute
+  '/n/group/$groupId': typeof NGroupGroupIdRoute
+  '/_protected/groups/': typeof ProtectedGroupsIndexRoute
+  '/_protected/nods/': typeof ProtectedNodsIndexRoute
+  '/_protected/shop/': typeof ProtectedShopIndexRoute
+  '/group/$inviteCode/': typeof GroupInviteCodeIndexRoute
+  '/_protected/groups/$groupId/contribute': typeof ProtectedGroupsGroupIdContributeRoute
+  '/_protected/shop/order/$orderId': typeof ProtectedShopOrderOrderIdRoute
+  '/_protected/workspace/$slug/dashboard': typeof ProtectedWorkspaceSlugDashboardRoute
+  '/_protected/workspace/$slug/fulfillment': typeof ProtectedWorkspaceSlugFulfillmentRoute
+  '/_protected/workspace/$slug/insights': typeof ProtectedWorkspaceSlugInsightsRoute
+  '/_protected/workspace/$slug/leaderboard': typeof ProtectedWorkspaceSlugLeaderboardRoute
+  '/_protected/workspace/$slug/members': typeof ProtectedWorkspaceSlugMembersRoute
+  '/_protected/workspace/$slug/settings': typeof ProtectedWorkspaceSlugSettingsRoute
+  '/_protected/workspace/$slug/store': typeof ProtectedWorkspaceSlugStoreRoute
+  '/_protected/workspace/$slug/team': typeof ProtectedWorkspaceSlugTeamRoute
+  '/_protected/workspace/$slug/wall': typeof ProtectedWorkspaceSlugWallRoute
+  '/_protected/workspace/$slug/nods/$nodId': typeof ProtectedWorkspaceSlugNodsNodIdRoute
+  '/_protected/workspace/$slug/nods/new': typeof ProtectedWorkspaceSlugNodsNewRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
     | '/admin'
+    | '/claim-account'
+    | '/open-workspace'
+    | '/wall'
     | '/forgot-password'
     | '/login'
     | '/reset-password'
     | '/signup'
+    | '/verify-email'
+    | '/contacts'
     | '/dashboard'
     | '/settings'
-    | '/admin/content'
-    | '/admin/dashboard'
-    | '/notes/new'
-    | '/admin/shop/categories'
-    | '/admin/shop/shipping'
-    | '/admin/shop/vendors'
+    | '/wallet'
+    | '/admin/$'
+    | '/group/$inviteCode'
+    | '/n/$nodId'
+    | '/u/$username'
+    | '/workspace-invite/$token'
+    | '/workspace-join/$token'
+    | '/groups/$groupId'
+    | '/groups/new'
+    | '/nods/$nodId'
+    | '/nods/new'
+    | '/shop/$slug'
+    | '/shop/cart'
+    | '/shop/checkout'
+    | '/workspace/$slug'
+    | '/api/ai/chat'
     | '/api/auth/$'
-    | '/admin/shop/products/$productId'
-    | '/admin/shop/products/'
+    | '/api/cron/credit-expiry'
+    | '/api/cron/expiry-notifications'
+    | '/api/cron/gift-link-expiry'
+    | '/api/cron/group-nudges'
+    | '/api/cron/milestones'
+    | '/api/cron/points'
+    | '/api/cron/stale-orders'
+    | '/api/og/$nodId'
+    | '/api/webhooks/paystack'
+    | '/gift/claim/$token'
+    | '/group/$inviteCode/contribute'
+    | '/n/group/$groupId'
+    | '/groups/'
+    | '/nods/'
+    | '/shop/'
+    | '/group/$inviteCode/'
+    | '/groups/$groupId/contribute'
+    | '/shop/order/$orderId'
+    | '/workspace/$slug/dashboard'
+    | '/workspace/$slug/fulfillment'
+    | '/workspace/$slug/insights'
+    | '/workspace/$slug/leaderboard'
+    | '/workspace/$slug/members'
+    | '/workspace/$slug/settings'
+    | '/workspace/$slug/store'
+    | '/workspace/$slug/team'
+    | '/workspace/$slug/wall'
+    | '/workspace/$slug/nods/$nodId'
+    | '/workspace/$slug/nods/new'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
     | '/admin'
+    | '/claim-account'
+    | '/open-workspace'
+    | '/wall'
     | '/forgot-password'
     | '/login'
     | '/reset-password'
     | '/signup'
+    | '/verify-email'
+    | '/contacts'
     | '/dashboard'
     | '/settings'
-    | '/admin/content'
-    | '/admin/dashboard'
-    | '/notes/new'
-    | '/admin/shop/categories'
-    | '/admin/shop/shipping'
-    | '/admin/shop/vendors'
+    | '/wallet'
+    | '/admin/$'
+    | '/n/$nodId'
+    | '/u/$username'
+    | '/workspace-invite/$token'
+    | '/workspace-join/$token'
+    | '/groups/$groupId'
+    | '/groups/new'
+    | '/nods/$nodId'
+    | '/nods/new'
+    | '/shop/$slug'
+    | '/shop/cart'
+    | '/shop/checkout'
+    | '/workspace/$slug'
+    | '/api/ai/chat'
     | '/api/auth/$'
-    | '/admin/shop/products/$productId'
-    | '/admin/shop/products'
+    | '/api/cron/credit-expiry'
+    | '/api/cron/expiry-notifications'
+    | '/api/cron/gift-link-expiry'
+    | '/api/cron/group-nudges'
+    | '/api/cron/milestones'
+    | '/api/cron/points'
+    | '/api/cron/stale-orders'
+    | '/api/og/$nodId'
+    | '/api/webhooks/paystack'
+    | '/gift/claim/$token'
+    | '/group/$inviteCode/contribute'
+    | '/n/group/$groupId'
+    | '/groups'
+    | '/nods'
+    | '/shop'
+    | '/group/$inviteCode'
+    | '/groups/$groupId/contribute'
+    | '/shop/order/$orderId'
+    | '/workspace/$slug/dashboard'
+    | '/workspace/$slug/fulfillment'
+    | '/workspace/$slug/insights'
+    | '/workspace/$slug/leaderboard'
+    | '/workspace/$slug/members'
+    | '/workspace/$slug/settings'
+    | '/workspace/$slug/store'
+    | '/workspace/$slug/team'
+    | '/workspace/$slug/wall'
+    | '/workspace/$slug/nods/$nodId'
+    | '/workspace/$slug/nods/new'
   id:
     | '__root__'
     | '/'
     | '/_auth'
     | '/_protected'
     | '/admin'
+    | '/claim-account'
+    | '/open-workspace'
+    | '/wall'
     | '/_auth/forgot-password'
     | '/_auth/login'
     | '/_auth/reset-password'
     | '/_auth/signup'
+    | '/_auth/verify-email'
+    | '/_protected/contacts'
     | '/_protected/dashboard'
     | '/_protected/settings'
-    | '/admin/content'
-    | '/admin/dashboard'
-    | '/_protected/notes/new'
-    | '/admin/shop/categories'
-    | '/admin/shop/shipping'
-    | '/admin/shop/vendors'
+    | '/_protected/wallet'
+    | '/admin/$'
+    | '/group/$inviteCode'
+    | '/n/$nodId'
+    | '/u/$username'
+    | '/workspace-invite/$token'
+    | '/workspace-join/$token'
+    | '/_protected/groups/$groupId'
+    | '/_protected/groups/new'
+    | '/_protected/nods/$nodId'
+    | '/_protected/nods/new'
+    | '/_protected/shop/$slug'
+    | '/_protected/shop/cart'
+    | '/_protected/shop/checkout'
+    | '/_protected/workspace/$slug'
+    | '/api/ai/chat'
     | '/api/auth/$'
-    | '/admin/shop/products/$productId'
-    | '/admin/shop/products/'
+    | '/api/cron/credit-expiry'
+    | '/api/cron/expiry-notifications'
+    | '/api/cron/gift-link-expiry'
+    | '/api/cron/group-nudges'
+    | '/api/cron/milestones'
+    | '/api/cron/points'
+    | '/api/cron/stale-orders'
+    | '/api/og/$nodId'
+    | '/api/webhooks/paystack'
+    | '/gift/claim/$token'
+    | '/group/$inviteCode/contribute'
+    | '/n/group/$groupId'
+    | '/_protected/groups/'
+    | '/_protected/nods/'
+    | '/_protected/shop/'
+    | '/group/$inviteCode/'
+    | '/_protected/groups/$groupId/contribute'
+    | '/_protected/shop/order/$orderId'
+    | '/_protected/workspace/$slug/dashboard'
+    | '/_protected/workspace/$slug/fulfillment'
+    | '/_protected/workspace/$slug/insights'
+    | '/_protected/workspace/$slug/leaderboard'
+    | '/_protected/workspace/$slug/members'
+    | '/_protected/workspace/$slug/settings'
+    | '/_protected/workspace/$slug/store'
+    | '/_protected/workspace/$slug/team'
+    | '/_protected/workspace/$slug/wall'
+    | '/_protected/workspace/$slug/nods/$nodId'
+    | '/_protected/workspace/$slug/nods/new'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -251,11 +767,52 @@ export interface RootRouteChildren {
   AuthRoute: typeof AuthRouteWithChildren
   ProtectedRoute: typeof ProtectedRouteWithChildren
   AdminRoute: typeof AdminRouteWithChildren
+  ClaimAccountRoute: typeof ClaimAccountRoute
+  OpenWorkspaceRoute: typeof OpenWorkspaceRoute
+  WallRoute: typeof WallRoute
+  GroupInviteCodeRoute: typeof GroupInviteCodeRouteWithChildren
+  NNodIdRoute: typeof NNodIdRoute
+  UUsernameRoute: typeof UUsernameRoute
+  WorkspaceInviteTokenRoute: typeof WorkspaceInviteTokenRoute
+  WorkspaceJoinTokenRoute: typeof WorkspaceJoinTokenRoute
+  ApiAiChatRoute: typeof ApiAiChatRoute
   ApiAuthSplatRoute: typeof ApiAuthSplatRoute
+  ApiCronCreditExpiryRoute: typeof ApiCronCreditExpiryRoute
+  ApiCronExpiryNotificationsRoute: typeof ApiCronExpiryNotificationsRoute
+  ApiCronGiftLinkExpiryRoute: typeof ApiCronGiftLinkExpiryRoute
+  ApiCronGroupNudgesRoute: typeof ApiCronGroupNudgesRoute
+  ApiCronMilestonesRoute: typeof ApiCronMilestonesRoute
+  ApiCronPointsRoute: typeof ApiCronPointsRoute
+  ApiCronStaleOrdersRoute: typeof ApiCronStaleOrdersRoute
+  ApiOgNodIdRoute: typeof ApiOgNodIdRoute
+  ApiWebhooksPaystackRoute: typeof ApiWebhooksPaystackRoute
+  GiftClaimTokenRoute: typeof GiftClaimTokenRoute
+  NGroupGroupIdRoute: typeof NGroupGroupIdRoute
 }
 
 declare module '@tanstack/react-router' {
   interface FileRoutesByPath {
+    '/wall': {
+      id: '/wall'
+      path: '/wall'
+      fullPath: '/wall'
+      preLoaderRoute: typeof WallRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/open-workspace': {
+      id: '/open-workspace'
+      path: '/open-workspace'
+      fullPath: '/open-workspace'
+      preLoaderRoute: typeof OpenWorkspaceRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/claim-account': {
+      id: '/claim-account'
+      path: '/claim-account'
+      fullPath: '/claim-account'
+      preLoaderRoute: typeof ClaimAccountRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/admin': {
       id: '/admin'
       path: '/admin'
@@ -284,19 +841,54 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/admin/dashboard': {
-      id: '/admin/dashboard'
-      path: '/dashboard'
-      fullPath: '/admin/dashboard'
-      preLoaderRoute: typeof AdminDashboardRouteImport
+    '/workspace-join/$token': {
+      id: '/workspace-join/$token'
+      path: '/workspace-join/$token'
+      fullPath: '/workspace-join/$token'
+      preLoaderRoute: typeof WorkspaceJoinTokenRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/workspace-invite/$token': {
+      id: '/workspace-invite/$token'
+      path: '/workspace-invite/$token'
+      fullPath: '/workspace-invite/$token'
+      preLoaderRoute: typeof WorkspaceInviteTokenRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/u/$username': {
+      id: '/u/$username'
+      path: '/u/$username'
+      fullPath: '/u/$username'
+      preLoaderRoute: typeof UUsernameRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/n/$nodId': {
+      id: '/n/$nodId'
+      path: '/n/$nodId'
+      fullPath: '/n/$nodId'
+      preLoaderRoute: typeof NNodIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/group/$inviteCode': {
+      id: '/group/$inviteCode'
+      path: '/group/$inviteCode'
+      fullPath: '/group/$inviteCode'
+      preLoaderRoute: typeof GroupInviteCodeRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/admin/$': {
+      id: '/admin/$'
+      path: '/$'
+      fullPath: '/admin/$'
+      preLoaderRoute: typeof AdminSplatRouteImport
       parentRoute: typeof AdminRoute
     }
-    '/admin/content': {
-      id: '/admin/content'
-      path: '/content'
-      fullPath: '/admin/content'
-      preLoaderRoute: typeof AdminContentRouteImport
-      parentRoute: typeof AdminRoute
+    '/_protected/wallet': {
+      id: '/_protected/wallet'
+      path: '/wallet'
+      fullPath: '/wallet'
+      preLoaderRoute: typeof ProtectedWalletRouteImport
+      parentRoute: typeof ProtectedRoute
     }
     '/_protected/settings': {
       id: '/_protected/settings'
@@ -311,6 +903,20 @@ declare module '@tanstack/react-router' {
       fullPath: '/dashboard'
       preLoaderRoute: typeof ProtectedDashboardRouteImport
       parentRoute: typeof ProtectedRoute
+    }
+    '/_protected/contacts': {
+      id: '/_protected/contacts'
+      path: '/contacts'
+      fullPath: '/contacts'
+      preLoaderRoute: typeof ProtectedContactsRouteImport
+      parentRoute: typeof ProtectedRoute
+    }
+    '/_auth/verify-email': {
+      id: '/_auth/verify-email'
+      path: '/verify-email'
+      fullPath: '/verify-email'
+      preLoaderRoute: typeof AuthVerifyEmailRouteImport
+      parentRoute: typeof AuthRoute
     }
     '/_auth/signup': {
       id: '/_auth/signup'
@@ -340,6 +946,118 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthForgotPasswordRouteImport
       parentRoute: typeof AuthRoute
     }
+    '/group/$inviteCode/': {
+      id: '/group/$inviteCode/'
+      path: '/'
+      fullPath: '/group/$inviteCode/'
+      preLoaderRoute: typeof GroupInviteCodeIndexRouteImport
+      parentRoute: typeof GroupInviteCodeRoute
+    }
+    '/_protected/shop/': {
+      id: '/_protected/shop/'
+      path: '/shop'
+      fullPath: '/shop/'
+      preLoaderRoute: typeof ProtectedShopIndexRouteImport
+      parentRoute: typeof ProtectedRoute
+    }
+    '/_protected/nods/': {
+      id: '/_protected/nods/'
+      path: '/nods'
+      fullPath: '/nods/'
+      preLoaderRoute: typeof ProtectedNodsIndexRouteImport
+      parentRoute: typeof ProtectedRoute
+    }
+    '/_protected/groups/': {
+      id: '/_protected/groups/'
+      path: '/groups'
+      fullPath: '/groups/'
+      preLoaderRoute: typeof ProtectedGroupsIndexRouteImport
+      parentRoute: typeof ProtectedRoute
+    }
+    '/n/group/$groupId': {
+      id: '/n/group/$groupId'
+      path: '/n/group/$groupId'
+      fullPath: '/n/group/$groupId'
+      preLoaderRoute: typeof NGroupGroupIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/group/$inviteCode/contribute': {
+      id: '/group/$inviteCode/contribute'
+      path: '/contribute'
+      fullPath: '/group/$inviteCode/contribute'
+      preLoaderRoute: typeof GroupInviteCodeContributeRouteImport
+      parentRoute: typeof GroupInviteCodeRoute
+    }
+    '/gift/claim/$token': {
+      id: '/gift/claim/$token'
+      path: '/gift/claim/$token'
+      fullPath: '/gift/claim/$token'
+      preLoaderRoute: typeof GiftClaimTokenRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/webhooks/paystack': {
+      id: '/api/webhooks/paystack'
+      path: '/api/webhooks/paystack'
+      fullPath: '/api/webhooks/paystack'
+      preLoaderRoute: typeof ApiWebhooksPaystackRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/og/$nodId': {
+      id: '/api/og/$nodId'
+      path: '/api/og/$nodId'
+      fullPath: '/api/og/$nodId'
+      preLoaderRoute: typeof ApiOgNodIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/cron/stale-orders': {
+      id: '/api/cron/stale-orders'
+      path: '/api/cron/stale-orders'
+      fullPath: '/api/cron/stale-orders'
+      preLoaderRoute: typeof ApiCronStaleOrdersRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/cron/points': {
+      id: '/api/cron/points'
+      path: '/api/cron/points'
+      fullPath: '/api/cron/points'
+      preLoaderRoute: typeof ApiCronPointsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/cron/milestones': {
+      id: '/api/cron/milestones'
+      path: '/api/cron/milestones'
+      fullPath: '/api/cron/milestones'
+      preLoaderRoute: typeof ApiCronMilestonesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/cron/group-nudges': {
+      id: '/api/cron/group-nudges'
+      path: '/api/cron/group-nudges'
+      fullPath: '/api/cron/group-nudges'
+      preLoaderRoute: typeof ApiCronGroupNudgesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/cron/gift-link-expiry': {
+      id: '/api/cron/gift-link-expiry'
+      path: '/api/cron/gift-link-expiry'
+      fullPath: '/api/cron/gift-link-expiry'
+      preLoaderRoute: typeof ApiCronGiftLinkExpiryRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/cron/expiry-notifications': {
+      id: '/api/cron/expiry-notifications'
+      path: '/api/cron/expiry-notifications'
+      fullPath: '/api/cron/expiry-notifications'
+      preLoaderRoute: typeof ApiCronExpiryNotificationsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/cron/credit-expiry': {
+      id: '/api/cron/credit-expiry'
+      path: '/api/cron/credit-expiry'
+      fullPath: '/api/cron/credit-expiry'
+      preLoaderRoute: typeof ApiCronCreditExpiryRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/auth/$': {
       id: '/api/auth/$'
       path: '/api/auth/$'
@@ -347,47 +1065,159 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiAuthSplatRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/admin/shop/vendors': {
-      id: '/admin/shop/vendors'
-      path: '/shop/vendors'
-      fullPath: '/admin/shop/vendors'
-      preLoaderRoute: typeof AdminShopVendorsRouteImport
-      parentRoute: typeof AdminRoute
+    '/api/ai/chat': {
+      id: '/api/ai/chat'
+      path: '/api/ai/chat'
+      fullPath: '/api/ai/chat'
+      preLoaderRoute: typeof ApiAiChatRouteImport
+      parentRoute: typeof rootRouteImport
     }
-    '/admin/shop/shipping': {
-      id: '/admin/shop/shipping'
-      path: '/shop/shipping'
-      fullPath: '/admin/shop/shipping'
-      preLoaderRoute: typeof AdminShopShippingRouteImport
-      parentRoute: typeof AdminRoute
-    }
-    '/admin/shop/categories': {
-      id: '/admin/shop/categories'
-      path: '/shop/categories'
-      fullPath: '/admin/shop/categories'
-      preLoaderRoute: typeof AdminShopCategoriesRouteImport
-      parentRoute: typeof AdminRoute
-    }
-    '/_protected/notes/new': {
-      id: '/_protected/notes/new'
-      path: '/notes/new'
-      fullPath: '/notes/new'
-      preLoaderRoute: typeof ProtectedNotesNewRouteImport
+    '/_protected/workspace/$slug': {
+      id: '/_protected/workspace/$slug'
+      path: '/workspace/$slug'
+      fullPath: '/workspace/$slug'
+      preLoaderRoute: typeof ProtectedWorkspaceSlugRouteImport
       parentRoute: typeof ProtectedRoute
     }
-    '/admin/shop/products/': {
-      id: '/admin/shop/products/'
-      path: '/shop/products'
-      fullPath: '/admin/shop/products/'
-      preLoaderRoute: typeof AdminShopProductsIndexRouteImport
-      parentRoute: typeof AdminRoute
+    '/_protected/shop/checkout': {
+      id: '/_protected/shop/checkout'
+      path: '/shop/checkout'
+      fullPath: '/shop/checkout'
+      preLoaderRoute: typeof ProtectedShopCheckoutRouteImport
+      parentRoute: typeof ProtectedRoute
     }
-    '/admin/shop/products/$productId': {
-      id: '/admin/shop/products/$productId'
-      path: '/shop/products/$productId'
-      fullPath: '/admin/shop/products/$productId'
-      preLoaderRoute: typeof AdminShopProductsProductIdRouteImport
-      parentRoute: typeof AdminRoute
+    '/_protected/shop/cart': {
+      id: '/_protected/shop/cart'
+      path: '/shop/cart'
+      fullPath: '/shop/cart'
+      preLoaderRoute: typeof ProtectedShopCartRouteImport
+      parentRoute: typeof ProtectedRoute
+    }
+    '/_protected/shop/$slug': {
+      id: '/_protected/shop/$slug'
+      path: '/shop/$slug'
+      fullPath: '/shop/$slug'
+      preLoaderRoute: typeof ProtectedShopSlugRouteImport
+      parentRoute: typeof ProtectedRoute
+    }
+    '/_protected/nods/new': {
+      id: '/_protected/nods/new'
+      path: '/nods/new'
+      fullPath: '/nods/new'
+      preLoaderRoute: typeof ProtectedNodsNewRouteImport
+      parentRoute: typeof ProtectedRoute
+    }
+    '/_protected/nods/$nodId': {
+      id: '/_protected/nods/$nodId'
+      path: '/nods/$nodId'
+      fullPath: '/nods/$nodId'
+      preLoaderRoute: typeof ProtectedNodsNodIdRouteImport
+      parentRoute: typeof ProtectedRoute
+    }
+    '/_protected/groups/new': {
+      id: '/_protected/groups/new'
+      path: '/groups/new'
+      fullPath: '/groups/new'
+      preLoaderRoute: typeof ProtectedGroupsNewRouteImport
+      parentRoute: typeof ProtectedRoute
+    }
+    '/_protected/groups/$groupId': {
+      id: '/_protected/groups/$groupId'
+      path: '/groups/$groupId'
+      fullPath: '/groups/$groupId'
+      preLoaderRoute: typeof ProtectedGroupsGroupIdRouteImport
+      parentRoute: typeof ProtectedRoute
+    }
+    '/_protected/workspace/$slug/wall': {
+      id: '/_protected/workspace/$slug/wall'
+      path: '/wall'
+      fullPath: '/workspace/$slug/wall'
+      preLoaderRoute: typeof ProtectedWorkspaceSlugWallRouteImport
+      parentRoute: typeof ProtectedWorkspaceSlugRoute
+    }
+    '/_protected/workspace/$slug/team': {
+      id: '/_protected/workspace/$slug/team'
+      path: '/team'
+      fullPath: '/workspace/$slug/team'
+      preLoaderRoute: typeof ProtectedWorkspaceSlugTeamRouteImport
+      parentRoute: typeof ProtectedWorkspaceSlugRoute
+    }
+    '/_protected/workspace/$slug/store': {
+      id: '/_protected/workspace/$slug/store'
+      path: '/store'
+      fullPath: '/workspace/$slug/store'
+      preLoaderRoute: typeof ProtectedWorkspaceSlugStoreRouteImport
+      parentRoute: typeof ProtectedWorkspaceSlugRoute
+    }
+    '/_protected/workspace/$slug/settings': {
+      id: '/_protected/workspace/$slug/settings'
+      path: '/settings'
+      fullPath: '/workspace/$slug/settings'
+      preLoaderRoute: typeof ProtectedWorkspaceSlugSettingsRouteImport
+      parentRoute: typeof ProtectedWorkspaceSlugRoute
+    }
+    '/_protected/workspace/$slug/members': {
+      id: '/_protected/workspace/$slug/members'
+      path: '/members'
+      fullPath: '/workspace/$slug/members'
+      preLoaderRoute: typeof ProtectedWorkspaceSlugMembersRouteImport
+      parentRoute: typeof ProtectedWorkspaceSlugRoute
+    }
+    '/_protected/workspace/$slug/leaderboard': {
+      id: '/_protected/workspace/$slug/leaderboard'
+      path: '/leaderboard'
+      fullPath: '/workspace/$slug/leaderboard'
+      preLoaderRoute: typeof ProtectedWorkspaceSlugLeaderboardRouteImport
+      parentRoute: typeof ProtectedWorkspaceSlugRoute
+    }
+    '/_protected/workspace/$slug/insights': {
+      id: '/_protected/workspace/$slug/insights'
+      path: '/insights'
+      fullPath: '/workspace/$slug/insights'
+      preLoaderRoute: typeof ProtectedWorkspaceSlugInsightsRouteImport
+      parentRoute: typeof ProtectedWorkspaceSlugRoute
+    }
+    '/_protected/workspace/$slug/fulfillment': {
+      id: '/_protected/workspace/$slug/fulfillment'
+      path: '/fulfillment'
+      fullPath: '/workspace/$slug/fulfillment'
+      preLoaderRoute: typeof ProtectedWorkspaceSlugFulfillmentRouteImport
+      parentRoute: typeof ProtectedWorkspaceSlugRoute
+    }
+    '/_protected/workspace/$slug/dashboard': {
+      id: '/_protected/workspace/$slug/dashboard'
+      path: '/dashboard'
+      fullPath: '/workspace/$slug/dashboard'
+      preLoaderRoute: typeof ProtectedWorkspaceSlugDashboardRouteImport
+      parentRoute: typeof ProtectedWorkspaceSlugRoute
+    }
+    '/_protected/shop/order/$orderId': {
+      id: '/_protected/shop/order/$orderId'
+      path: '/shop/order/$orderId'
+      fullPath: '/shop/order/$orderId'
+      preLoaderRoute: typeof ProtectedShopOrderOrderIdRouteImport
+      parentRoute: typeof ProtectedRoute
+    }
+    '/_protected/groups/$groupId/contribute': {
+      id: '/_protected/groups/$groupId/contribute'
+      path: '/contribute'
+      fullPath: '/groups/$groupId/contribute'
+      preLoaderRoute: typeof ProtectedGroupsGroupIdContributeRouteImport
+      parentRoute: typeof ProtectedGroupsGroupIdRoute
+    }
+    '/_protected/workspace/$slug/nods/new': {
+      id: '/_protected/workspace/$slug/nods/new'
+      path: '/nods/new'
+      fullPath: '/workspace/$slug/nods/new'
+      preLoaderRoute: typeof ProtectedWorkspaceSlugNodsNewRouteImport
+      parentRoute: typeof ProtectedWorkspaceSlugRoute
+    }
+    '/_protected/workspace/$slug/nods/$nodId': {
+      id: '/_protected/workspace/$slug/nods/$nodId'
+      path: '/nods/$nodId'
+      fullPath: '/workspace/$slug/nods/$nodId'
+      preLoaderRoute: typeof ProtectedWorkspaceSlugNodsNodIdRouteImport
+      parentRoute: typeof ProtectedWorkspaceSlugRoute
     }
   }
 }
@@ -397,6 +1227,7 @@ interface AuthRouteChildren {
   AuthLoginRoute: typeof AuthLoginRoute
   AuthResetPasswordRoute: typeof AuthResetPasswordRoute
   AuthSignupRoute: typeof AuthSignupRoute
+  AuthVerifyEmailRoute: typeof AuthVerifyEmailRoute
 }
 
 const AuthRouteChildren: AuthRouteChildren = {
@@ -404,20 +1235,98 @@ const AuthRouteChildren: AuthRouteChildren = {
   AuthLoginRoute: AuthLoginRoute,
   AuthResetPasswordRoute: AuthResetPasswordRoute,
   AuthSignupRoute: AuthSignupRoute,
+  AuthVerifyEmailRoute: AuthVerifyEmailRoute,
 }
 
 const AuthRouteWithChildren = AuthRoute._addFileChildren(AuthRouteChildren)
 
+interface ProtectedGroupsGroupIdRouteChildren {
+  ProtectedGroupsGroupIdContributeRoute: typeof ProtectedGroupsGroupIdContributeRoute
+}
+
+const ProtectedGroupsGroupIdRouteChildren: ProtectedGroupsGroupIdRouteChildren =
+  {
+    ProtectedGroupsGroupIdContributeRoute:
+      ProtectedGroupsGroupIdContributeRoute,
+  }
+
+const ProtectedGroupsGroupIdRouteWithChildren =
+  ProtectedGroupsGroupIdRoute._addFileChildren(
+    ProtectedGroupsGroupIdRouteChildren,
+  )
+
+interface ProtectedWorkspaceSlugRouteChildren {
+  ProtectedWorkspaceSlugDashboardRoute: typeof ProtectedWorkspaceSlugDashboardRoute
+  ProtectedWorkspaceSlugFulfillmentRoute: typeof ProtectedWorkspaceSlugFulfillmentRoute
+  ProtectedWorkspaceSlugInsightsRoute: typeof ProtectedWorkspaceSlugInsightsRoute
+  ProtectedWorkspaceSlugLeaderboardRoute: typeof ProtectedWorkspaceSlugLeaderboardRoute
+  ProtectedWorkspaceSlugMembersRoute: typeof ProtectedWorkspaceSlugMembersRoute
+  ProtectedWorkspaceSlugSettingsRoute: typeof ProtectedWorkspaceSlugSettingsRoute
+  ProtectedWorkspaceSlugStoreRoute: typeof ProtectedWorkspaceSlugStoreRoute
+  ProtectedWorkspaceSlugTeamRoute: typeof ProtectedWorkspaceSlugTeamRoute
+  ProtectedWorkspaceSlugWallRoute: typeof ProtectedWorkspaceSlugWallRoute
+  ProtectedWorkspaceSlugNodsNodIdRoute: typeof ProtectedWorkspaceSlugNodsNodIdRoute
+  ProtectedWorkspaceSlugNodsNewRoute: typeof ProtectedWorkspaceSlugNodsNewRoute
+}
+
+const ProtectedWorkspaceSlugRouteChildren: ProtectedWorkspaceSlugRouteChildren =
+  {
+    ProtectedWorkspaceSlugDashboardRoute: ProtectedWorkspaceSlugDashboardRoute,
+    ProtectedWorkspaceSlugFulfillmentRoute:
+      ProtectedWorkspaceSlugFulfillmentRoute,
+    ProtectedWorkspaceSlugInsightsRoute: ProtectedWorkspaceSlugInsightsRoute,
+    ProtectedWorkspaceSlugLeaderboardRoute:
+      ProtectedWorkspaceSlugLeaderboardRoute,
+    ProtectedWorkspaceSlugMembersRoute: ProtectedWorkspaceSlugMembersRoute,
+    ProtectedWorkspaceSlugSettingsRoute: ProtectedWorkspaceSlugSettingsRoute,
+    ProtectedWorkspaceSlugStoreRoute: ProtectedWorkspaceSlugStoreRoute,
+    ProtectedWorkspaceSlugTeamRoute: ProtectedWorkspaceSlugTeamRoute,
+    ProtectedWorkspaceSlugWallRoute: ProtectedWorkspaceSlugWallRoute,
+    ProtectedWorkspaceSlugNodsNodIdRoute: ProtectedWorkspaceSlugNodsNodIdRoute,
+    ProtectedWorkspaceSlugNodsNewRoute: ProtectedWorkspaceSlugNodsNewRoute,
+  }
+
+const ProtectedWorkspaceSlugRouteWithChildren =
+  ProtectedWorkspaceSlugRoute._addFileChildren(
+    ProtectedWorkspaceSlugRouteChildren,
+  )
+
 interface ProtectedRouteChildren {
+  ProtectedContactsRoute: typeof ProtectedContactsRoute
   ProtectedDashboardRoute: typeof ProtectedDashboardRoute
   ProtectedSettingsRoute: typeof ProtectedSettingsRoute
-  ProtectedNotesNewRoute: typeof ProtectedNotesNewRoute
+  ProtectedWalletRoute: typeof ProtectedWalletRoute
+  ProtectedGroupsGroupIdRoute: typeof ProtectedGroupsGroupIdRouteWithChildren
+  ProtectedGroupsNewRoute: typeof ProtectedGroupsNewRoute
+  ProtectedNodsNodIdRoute: typeof ProtectedNodsNodIdRoute
+  ProtectedNodsNewRoute: typeof ProtectedNodsNewRoute
+  ProtectedShopSlugRoute: typeof ProtectedShopSlugRoute
+  ProtectedShopCartRoute: typeof ProtectedShopCartRoute
+  ProtectedShopCheckoutRoute: typeof ProtectedShopCheckoutRoute
+  ProtectedWorkspaceSlugRoute: typeof ProtectedWorkspaceSlugRouteWithChildren
+  ProtectedGroupsIndexRoute: typeof ProtectedGroupsIndexRoute
+  ProtectedNodsIndexRoute: typeof ProtectedNodsIndexRoute
+  ProtectedShopIndexRoute: typeof ProtectedShopIndexRoute
+  ProtectedShopOrderOrderIdRoute: typeof ProtectedShopOrderOrderIdRoute
 }
 
 const ProtectedRouteChildren: ProtectedRouteChildren = {
+  ProtectedContactsRoute: ProtectedContactsRoute,
   ProtectedDashboardRoute: ProtectedDashboardRoute,
   ProtectedSettingsRoute: ProtectedSettingsRoute,
-  ProtectedNotesNewRoute: ProtectedNotesNewRoute,
+  ProtectedWalletRoute: ProtectedWalletRoute,
+  ProtectedGroupsGroupIdRoute: ProtectedGroupsGroupIdRouteWithChildren,
+  ProtectedGroupsNewRoute: ProtectedGroupsNewRoute,
+  ProtectedNodsNodIdRoute: ProtectedNodsNodIdRoute,
+  ProtectedNodsNewRoute: ProtectedNodsNewRoute,
+  ProtectedShopSlugRoute: ProtectedShopSlugRoute,
+  ProtectedShopCartRoute: ProtectedShopCartRoute,
+  ProtectedShopCheckoutRoute: ProtectedShopCheckoutRoute,
+  ProtectedWorkspaceSlugRoute: ProtectedWorkspaceSlugRouteWithChildren,
+  ProtectedGroupsIndexRoute: ProtectedGroupsIndexRoute,
+  ProtectedNodsIndexRoute: ProtectedNodsIndexRoute,
+  ProtectedShopIndexRoute: ProtectedShopIndexRoute,
+  ProtectedShopOrderOrderIdRoute: ProtectedShopOrderOrderIdRoute,
 }
 
 const ProtectedRouteWithChildren = ProtectedRoute._addFileChildren(
@@ -425,33 +1334,55 @@ const ProtectedRouteWithChildren = ProtectedRoute._addFileChildren(
 )
 
 interface AdminRouteChildren {
-  AdminContentRoute: typeof AdminContentRoute
-  AdminDashboardRoute: typeof AdminDashboardRoute
-  AdminShopCategoriesRoute: typeof AdminShopCategoriesRoute
-  AdminShopShippingRoute: typeof AdminShopShippingRoute
-  AdminShopVendorsRoute: typeof AdminShopVendorsRoute
-  AdminShopProductsProductIdRoute: typeof AdminShopProductsProductIdRoute
-  AdminShopProductsIndexRoute: typeof AdminShopProductsIndexRoute
+  AdminSplatRoute: typeof AdminSplatRoute
 }
 
 const AdminRouteChildren: AdminRouteChildren = {
-  AdminContentRoute: AdminContentRoute,
-  AdminDashboardRoute: AdminDashboardRoute,
-  AdminShopCategoriesRoute: AdminShopCategoriesRoute,
-  AdminShopShippingRoute: AdminShopShippingRoute,
-  AdminShopVendorsRoute: AdminShopVendorsRoute,
-  AdminShopProductsProductIdRoute: AdminShopProductsProductIdRoute,
-  AdminShopProductsIndexRoute: AdminShopProductsIndexRoute,
+  AdminSplatRoute: AdminSplatRoute,
 }
 
 const AdminRouteWithChildren = AdminRoute._addFileChildren(AdminRouteChildren)
+
+interface GroupInviteCodeRouteChildren {
+  GroupInviteCodeContributeRoute: typeof GroupInviteCodeContributeRoute
+  GroupInviteCodeIndexRoute: typeof GroupInviteCodeIndexRoute
+}
+
+const GroupInviteCodeRouteChildren: GroupInviteCodeRouteChildren = {
+  GroupInviteCodeContributeRoute: GroupInviteCodeContributeRoute,
+  GroupInviteCodeIndexRoute: GroupInviteCodeIndexRoute,
+}
+
+const GroupInviteCodeRouteWithChildren = GroupInviteCodeRoute._addFileChildren(
+  GroupInviteCodeRouteChildren,
+)
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AuthRoute: AuthRouteWithChildren,
   ProtectedRoute: ProtectedRouteWithChildren,
   AdminRoute: AdminRouteWithChildren,
+  ClaimAccountRoute: ClaimAccountRoute,
+  OpenWorkspaceRoute: OpenWorkspaceRoute,
+  WallRoute: WallRoute,
+  GroupInviteCodeRoute: GroupInviteCodeRouteWithChildren,
+  NNodIdRoute: NNodIdRoute,
+  UUsernameRoute: UUsernameRoute,
+  WorkspaceInviteTokenRoute: WorkspaceInviteTokenRoute,
+  WorkspaceJoinTokenRoute: WorkspaceJoinTokenRoute,
+  ApiAiChatRoute: ApiAiChatRoute,
   ApiAuthSplatRoute: ApiAuthSplatRoute,
+  ApiCronCreditExpiryRoute: ApiCronCreditExpiryRoute,
+  ApiCronExpiryNotificationsRoute: ApiCronExpiryNotificationsRoute,
+  ApiCronGiftLinkExpiryRoute: ApiCronGiftLinkExpiryRoute,
+  ApiCronGroupNudgesRoute: ApiCronGroupNudgesRoute,
+  ApiCronMilestonesRoute: ApiCronMilestonesRoute,
+  ApiCronPointsRoute: ApiCronPointsRoute,
+  ApiCronStaleOrdersRoute: ApiCronStaleOrdersRoute,
+  ApiOgNodIdRoute: ApiOgNodIdRoute,
+  ApiWebhooksPaystackRoute: ApiWebhooksPaystackRoute,
+  GiftClaimTokenRoute: GiftClaimTokenRoute,
+  NGroupGroupIdRoute: NGroupGroupIdRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

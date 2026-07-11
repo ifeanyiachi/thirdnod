@@ -1,9 +1,11 @@
 import { useEffect, useState } from 'react'
-import { ArrowLeft, Check, AlertTriangle, ShoppingBag } from 'lucide-react'
+import { ArrowLeft, Check, AlertTriangle, ShoppingBag, CreditCard } from 'lucide-react'
 import { getShopProduct } from '@/lib/shop.functions'
 import { ProductImageGallery } from './product-image-gallery'
+import { CreditAmountInput } from './credit-amount-input'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
+import { Label } from '@/components/ui/label'
 import { Skeleton } from '@/components/ui/skeleton'
 import { cn, formatPrice } from '@/lib/utils'
 import type { GiftItem } from '@/lib/gift-cart.types'
@@ -26,6 +28,7 @@ export function ProductDetail({
   const [error, setError] = useState<string | null>(null)
   const [selectedVariant, setSelectedVariant] = useState<string | null>(null)
   const [addedFeedback, setAddedFeedback] = useState(false)
+  const [creditAmount, setCreditAmount] = useState<number | null>(null)
 
   useEffect(() => {
     setLoading(true)
@@ -68,14 +71,23 @@ export function ProductDetail({
     )
   }
 
+  const isStoreCredit = product.productType === 'store_credit'
   const activeVariant = product.variants.find((v) => v.id === selectedVariant)
   const displayPrice = activeVariant
     ? (Number(product.basePrice) + Number(activeVariant.priceAdjustment)).toString()
     : product.basePrice
   const hasDiscount = product.salePrice && Number(product.salePrice) < Number(product.basePrice)
-  const finalPrice = hasDiscount ? product.salePrice! : displayPrice
+  const finalPrice = isStoreCredit && product.isCustomAmount && creditAmount
+    ? creditAmount.toString()
+    : hasDiscount
+      ? product.salePrice!
+      : displayPrice
 
-  const isLowStock = product.stockQuantity <= (product.lowStockThreshold ?? 10)
+  const isLowStock = (product.stockQuantity ?? 0) <= (product.lowStockThreshold ?? 10)
+
+  const canAdd = isStoreCredit
+    ? product.isCustomAmount ? creditAmount !== null : true
+    : (product.stockQuantity ?? 0) > 0 && !(activeVariant && (activeVariant.stockQuantity ?? 0) <= 0)
 
   return (
     <div className="flex flex-col overflow-y-auto">
@@ -91,7 +103,7 @@ export function ProductDetail({
       </div>
 
       <div className="grid gap-8 p-6 md:grid-cols-2">
-        <ProductImageGallery images={product.images} />
+        <ProductImageGallery images={product.images.map(i => ({ ...i, isPrimary: i.isPrimary ?? false }))} />
 
         <div className="flex flex-col gap-5">
           <div>
@@ -107,25 +119,34 @@ export function ProductDetail({
             )}
           </div>
 
-          <div className="flex items-baseline gap-3">
-            {hasDiscount ? (
-              <>
-                <span
-                  className="text-2xl font-bold"
-                  style={{ color: 'oklch(0.61 0.17 25)' }}
-                >
-                  {formatPrice(product.salePrice!, product.currencyCode)}
+          {isStoreCredit && product.isCustomAmount ? (
+            <CreditAmountInput
+              maxAmount={product.customAmountMax ? Number(product.customAmountMax) : undefined}
+              currencyCode={product.currencyCode}
+              value={creditAmount}
+              onChange={setCreditAmount}
+            />
+          ) : (
+            <div className="flex items-baseline gap-3">
+              {hasDiscount ? (
+                <>
+                  <span
+                    className="text-2xl font-bold"
+                    style={{ color: 'var(--brand)' }}
+                  >
+                    {formatPrice(product.salePrice!, product.currencyCode)}
+                  </span>
+                  <span className="text-base text-muted-foreground line-through">
+                    {formatPrice(product.basePrice, product.currencyCode)}
+                  </span>
+                </>
+              ) : (
+                <span className="text-2xl font-bold">
+                  {formatPrice(finalPrice, product.currencyCode)}
                 </span>
-                <span className="text-base text-muted-foreground line-through">
-                  {formatPrice(product.basePrice, product.currencyCode)}
-                </span>
-              </>
-            ) : (
-              <span className="text-2xl font-bold">
-                {formatPrice(finalPrice, product.currencyCode)}
-              </span>
-            )}
-          </div>
+              )}
+            </div>
+          )}
 
           {product.description && (
             <p className="text-sm leading-relaxed text-muted-foreground">
@@ -133,11 +154,11 @@ export function ProductDetail({
             </p>
           )}
 
-          {product.variants.length > 0 && (
+          {!isStoreCredit && product.variants.length > 0 && (
             <div className="flex flex-col gap-2">
-              <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+              <Label variant="overline">
                 Options
-              </p>
+              </Label>
               <div className="flex flex-wrap gap-2">
                 {product.variants.map((v) => {
                   const variantPrice = Number(product.basePrice) + Number(v.priceAdjustment)
@@ -170,26 +191,35 @@ export function ProductDetail({
             </div>
           )}
 
-          <div className="flex items-center gap-2 text-sm">
-            {isLowStock ? (
-              <>
-                <AlertTriangle className="size-4 text-amber-500" />
-                <span className="text-amber-600">
-                  Low stock — {product.stockQuantity} left
-                </span>
-              </>
-            ) : (
-              <>
-                <Check className="size-4 text-emerald-500" />
-                <span className="text-emerald-600">In stock</span>
-              </>
-            )}
-          </div>
+          {isStoreCredit ? (
+            <div className="flex items-center gap-2 text-sm">
+              <CreditCard className="size-4 text-brand" />
+              <span className="text-muted-foreground">
+                Digital delivery — no shipping required
+              </span>
+            </div>
+          ) : (
+            <div className="flex items-center gap-2 text-sm">
+              {isLowStock ? (
+                <>
+                  <AlertTriangle className="size-4 text-amber-500" />
+                  <span className="text-amber-600">
+                    Low stock — {product.stockQuantity} left
+                  </span>
+                </>
+              ) : (
+                <>
+                  <Check className="size-4 text-emerald-500" />
+                  <span className="text-emerald-600">In stock</span>
+                </>
+              )}
+            </div>
+          )}
 
           <Button
             variant="brand"
             size="lg"
-            disabled={product.stockQuantity <= 0 || (activeVariant && (activeVariant.stockQuantity ?? 0) <= 0) || addedFeedback}
+            disabled={!canAdd || addedFeedback}
             className="mt-2 w-full"
             onClick={() => {
               const primaryImage = product.images.find((i) => i.isPrimary) ?? product.images[0]
@@ -215,6 +245,13 @@ export function ProductDetail({
               <>
                 <Check className="size-4" />
                 Added!
+              </>
+            ) : isStoreCredit ? (
+              <>
+                <CreditCard className="size-4" />
+                {product.isCustomAmount && creditAmount
+                  ? `Add ${formatPrice(creditAmount.toString(), product.currencyCode)} credit`
+                  : `Add ${formatPrice(product.basePrice, product.currencyCode)} credit`}
               </>
             ) : (
               <>
