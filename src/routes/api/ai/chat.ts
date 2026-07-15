@@ -362,14 +362,14 @@ export const Route = createFileRoute('/api/ai/chat')({
             description:
               'Add a gift item to the user\'s nod. Use this when the user confirms they want to add a specific product. The client will handle applying it to the nod form.',
             inputSchema: z.object({
-              productId: z.string().uuid(),
+              productId: z.uuid(),
               productName: z.string(),
               productSlug: z.string(),
               imageUrl: z.string().nullable(),
               currencyCode: z.string(),
               unitPrice: z.string(),
               originalPrice: z.string().nullable(),
-              variantId: z.string().uuid().nullable(),
+              variantId: z.uuid().nullable(),
               variantName: z.string().nullable(),
               quantity: z.number().int().min(1).default(1),
             }),

@@ -35,7 +35,7 @@ export const Route = createFileRoute('/_protected/shop/order/$orderId')({
 
 function OrderConfirmationPage() {
   const { order, items, payment, cartCount } = Route.useLoaderData()
-  const { user, workspaces, walletBalance } = Route.useRouteContext()
+  const { user, workspaces, walletBalance, wishlistEnabled } = Route.useRouteContext()
 
   const profileUrl = getProfileUrl(user)
 
@@ -52,6 +52,7 @@ function OrderConfirmationPage() {
       cartItemCount={cartCount}
       walletBalance={walletBalance}
       workspaces={workspaces}
+      wishlistEnabled={wishlistEnabled}
       pageTitle="Order Confirmation"
     >
       <div className="flex-1 px-4 pb-8 pt-5 md:px-8 md:pt-7">

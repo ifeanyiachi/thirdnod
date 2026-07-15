@@ -42,7 +42,7 @@ export function FeaturesSection({ workspace }: { workspace: WorkspaceCtx }) {
   }
 
   return (
-    <div className="mt-10 rounded-xl border border-border bg-card p-6">
+    <div className="rounded-xl border border-border bg-card p-6">
       <h2 className="flex items-center gap-2 text-sm font-semibold text-foreground">
         <Eye className="size-4" />
         Features

@@ -97,7 +97,7 @@ function WorkspaceNewNotePage() {
         },
       })
       navigate({
-        to: '/workspace/$slug/wall',
+        to: '/workspace/$slug/feed',
         params: { slug },
       })
     } catch (err) {

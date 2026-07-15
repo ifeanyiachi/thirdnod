@@ -82,7 +82,7 @@ export async function creditWallet(params: CreditWalletParams) {
 
   const maxBalance = await getMaxBalance()
 
-  return await db.transaction(async (tx) => {
+  const result = await db.transaction(async (tx) => {
     const [wallet] = await tx
       .select()
       .from(storeCreditWallets)
@@ -138,6 +138,14 @@ export async function creditWallet(params: CreditWalletParams) {
 
     return { wallet: { id: walletId, balance: newBalance }, transaction: txRecord! }
   })
+
+  const { scheduleEvent } = await import('./event-queue')
+  await scheduleEvent('credit_expiry', result.transaction.expiresAt!, {
+    transactionId: result.transaction.id,
+    dedupeKey: result.transaction.id,
+  }).catch(() => {})
+
+  return result
 }
 
 export type DebitWalletParams = {
@@ -385,6 +393,12 @@ export const createSelfDeposit = createServerFn({ method: 'POST' })
         currencyCode: 'NGN',
         status: 'pending',
       })
+
+      const { scheduleEvent } = await import('./event-queue')
+      await scheduleEvent('stale_order_check', new Date(Date.now() + 30 * 60 * 1000), {
+        orderId: order.id,
+        dedupeKey: order.id,
+      }).catch(() => {})
 
       return {
         orderId: order.id,

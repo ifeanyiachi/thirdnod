@@ -13,7 +13,7 @@ import {
 } from './db/schema'
 
 export const getUserUsername = createServerFn({ method: 'GET' })
-  .inputValidator((data: unknown) => z.string().uuid().parse(data))
+  .inputValidator((data: unknown) => z.uuid().parse(data))
   .handler(async ({ data: userId }) => {
     const session = await ensureSession()
     if (session.user.id !== userId) throw new Error('Forbidden')

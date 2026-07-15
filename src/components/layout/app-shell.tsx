@@ -13,11 +13,12 @@ export function AppShell({
   cartItemCount,
   walletBalance,
   workspaces,
+  wishlistEnabled,
   pageTitle,
   pageDescription,
   children,
 }: {
-  activePage: 'dashboard' | 'nods' | 'shop' | 'groups' | 'contacts'
+  activePage: 'dashboard' | 'nods' | 'shop' | 'groups' | 'contacts' | 'wishlist'
   profileUrl: string
   userName: string
   userImage?: string | null
@@ -30,6 +31,7 @@ export function AppShell({
     logoUrl: string | null
     role: string | null
   }>
+  wishlistEnabled?: boolean
   pageTitle?: string
   pageDescription?: string
   children: React.ReactNode
@@ -44,6 +46,7 @@ export function AppShell({
           profileUrl={profileUrl}
           cartItemCount={cartItemCount}
           workspaces={workspaces}
+          wishlistEnabled={wishlistEnabled}
         />
       </div>
 
@@ -76,6 +79,7 @@ export function AppShell({
         userName={userName}
         userImage={userImage}
         workspaces={workspaces}
+        wishlistEnabled={wishlistEnabled}
       />
     </div>
   )

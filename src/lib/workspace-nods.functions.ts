@@ -20,19 +20,20 @@ import {
 import { generateSlug } from './slug'
 import { requireWorkspaceMember } from './workspace-auth'
 import { awardPoints } from './services/points'
+import { checkAndAwardBadges, updateStreak, checkLevelProgression } from './workspace-badges.functions'
 
 // ── Save workspace nod ────────────────────────────────────────────────────
 
 const saveWorkspaceNodSchema = z.object({
   slug: z.string(),
-  nodId: z.string().uuid().optional(),
-  recipientUserId: z.string().uuid(),
+  nodId: z.uuid().optional(),
+  recipientUserId: z.uuid(),
   messageBody: z.string().max(30000),
   summary: z.string().max(150),
   audioUrl: z.string().max(500).optional(),
   audioDurationSecs: z.number().int().min(1).max(60).optional(),
   customization: customizationSchema,
-  valueIds: z.array(z.string().uuid()).max(5).optional(),
+  valueIds: z.array(z.uuid()).max(5).optional(),
   pointsToSend: z.number().int().min(0).max(10000).optional(),
   publish: z.boolean(),
 })
@@ -196,6 +197,20 @@ export const saveWorkspaceNod = createServerFn({ method: 'POST' })
       }).catch(console.error)
     }
 
+    // Badge engine + streak hooks (fire-and-forget on publish)
+    if (data.publish) {
+      const senderTriggers = ['recognition_given_count', 'unique_recipients', 'value_tag_count', 'points_given_total']
+      const recipientTriggers = ['recognition_received_count', 'points_earned_total']
+
+      Promise.all([
+        checkAndAwardBadges(workspaceId, senderMember.id, senderTriggers),
+        checkAndAwardBadges(workspaceId, recipientMember.memberId, recipientTriggers),
+        updateStreak(senderMember.id, 'weekly_recognition'),
+        checkLevelProgression(workspaceId, senderMember.id),
+        checkLevelProgression(workspaceId, recipientMember.memberId),
+      ]).catch(console.error)
+    }
+
     return { nodId, slug: slug ?? null, status }
   })
 
@@ -208,7 +223,7 @@ const wallNodsSchema = z.object({
   search: z.string().max(200).optional(),
   time: z.enum(['all', 'week', 'month']).optional(),
   sort: z.enum(['recent', 'popular']).optional(),
-  valueId: z.string().uuid().optional(),
+  valueId: z.uuid().optional(),
   offset: z.number().int().min(0).optional(),
 })
 
@@ -362,7 +377,7 @@ export const getWorkspaceWallNods = createServerFn({ method: 'GET' })
 
 // ── Single nod ────────────────────────────────────────────────────────────
 
-const slugNodIdInput = z.object({ slug: z.string().min(1), nodId: z.string().uuid() })
+const slugNodIdInput = z.object({ slug: z.string().min(1), nodId: z.uuid() })
 
 export const getWorkspaceNod = createServerFn({ method: 'GET' })
   .inputValidator((data: unknown) => slugNodIdInput.parse(data))

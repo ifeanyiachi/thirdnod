@@ -28,7 +28,7 @@ const recipientSchema = z.object({
 })
 
 const saveNodSchema = z.object({
-  nodId: z.string().uuid().optional(),
+  nodId: z.uuid().optional(),
   messageBody: z.string().max(30000),
   summary: z.string().max(150),
   audioUrl: z.string().max(500).optional(),
@@ -141,7 +141,7 @@ export const saveNod = createServerFn({ method: 'POST' })
 import type { NodCustomization } from './nod.types'
 
 export const getNod = createServerFn({ method: 'GET' })
-  .inputValidator((data: unknown) => z.string().uuid().parse(data))
+  .inputValidator((data: unknown) => z.uuid().parse(data))
   .handler(async ({ data: nodId }) => {
     const session = await ensureSession()
     const userId = session.user.id

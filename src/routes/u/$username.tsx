@@ -1,15 +1,32 @@
 import { createFileRoute, Link } from '@tanstack/react-router'
+import { useState } from 'react'
 import {
+  Check,
+  Gift,
   Heart,
   Lock,
   MapPin,
   Calendar,
   Send,
+  ShoppingBag,
   ArrowLeft,
 } from 'lucide-react'
 import { Avatar } from '@/components/ui/avatar'
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs'
+import { Button } from '@/components/ui/button'
+import { Spinner } from '@/components/ui/spinner'
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
+  DialogFooter,
+} from '@/components/ui/dialog'
 import { getPublicProfile } from '@/lib/profile.functions'
+import { getRecipientBankDetails, initializeWishlistPurchase } from '@/lib/wishlist.functions'
+import { formatPrice } from '@/lib/utils'
+import { cn } from '@/lib/utils'
 
 export const Route = createFileRoute('/u/$username')({
   loader: ({ params }) => getPublicProfile({ data: params.username }),
@@ -222,6 +239,15 @@ function PublicProfile({ data }: { data: ProfileData }) {
             )}
           </div>
         )}
+
+        {/* Wishlist section */}
+        {data.wishlist && data.wishlist.items.length > 0 && (
+          <WishlistSection
+            wishlist={data.wishlist}
+            ownerName={data.profile.displayName ?? 'this user'}
+            isOwner={data.isOwner}
+          />
+        )}
       </div>
     </div>
   )
@@ -424,6 +450,360 @@ function NodRow({
         </div>
       </div>
     </Link>
+  )
+}
+
+/* ─── Wishlist Section ──────────────────────────────────────────────────── */
+
+type WishlistData = NonNullable<ProfileData['wishlist']>
+type WishlistItemData = WishlistData['items'][number]
+
+function WishlistSection({
+  wishlist,
+  ownerName,
+  isOwner,
+}: {
+  wishlist: WishlistData
+  ownerName: string
+  isOwner: boolean
+}) {
+  const [selectedItem, setSelectedItem] = useState<WishlistItemData | null>(null)
+  const unfulfilled = wishlist.items.filter((i) => !i.isFulfilled)
+  const fulfilled = wishlist.items.filter((i) => i.isFulfilled)
+
+  return (
+    <div className="mt-10">
+      <div className="mb-4 flex items-center gap-2">
+        <Gift className="size-5 text-brand" />
+        <h2 className="font-heading text-lg font-normal text-foreground">
+          {wishlist.title || `${ownerName}'s Wishlist`}
+        </h2>
+      </div>
+
+      {unfulfilled.length > 0 && (
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+          {unfulfilled.map((item) => (
+            <WishlistCard
+              key={item.id}
+              item={item}
+              isOwner={isOwner}
+              onSelect={() => setSelectedItem(item)}
+            />
+          ))}
+        </div>
+      )}
+
+      {fulfilled.length > 0 && (
+        <div className="mt-6">
+          <p className="mb-3 text-xs font-medium uppercase tracking-wide text-muted-foreground">
+            Fulfilled
+          </p>
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+            {fulfilled.map((item) => (
+              <WishlistCard
+                key={item.id}
+                item={item}
+                isOwner={isOwner}
+                onSelect={() => {}}
+                fulfilled
+              />
+            ))}
+          </div>
+        </div>
+      )}
+
+      {selectedItem && (
+        <FulfillItemDialog
+          item={selectedItem}
+          ownerName={ownerName}
+          open={!!selectedItem}
+          onOpenChange={(open) => { if (!open) setSelectedItem(null) }}
+        />
+      )}
+    </div>
+  )
+}
+
+function WishlistCard({
+  item,
+  isOwner,
+  onSelect,
+  fulfilled,
+}: {
+  item: WishlistItemData
+  isOwner: boolean
+  onSelect: () => void
+  fulfilled?: boolean
+}) {
+  return (
+    <button
+      type="button"
+      onClick={fulfilled ? undefined : onSelect}
+      disabled={fulfilled || isOwner}
+      className={cn(
+        'group flex flex-col overflow-hidden rounded-xl border border-border bg-white text-left transition-shadow',
+        !fulfilled && !isOwner && 'cursor-pointer hover:shadow-md',
+        fulfilled && 'opacity-50',
+      )}
+    >
+      <div className="aspect-square overflow-hidden bg-muted/30">
+        {item.imageUrl ? (
+          <img
+            src={item.imageUrl}
+            alt={item.name ?? ''}
+            loading="lazy"
+            className={cn(
+              'h-full w-full object-cover transition-transform',
+              !fulfilled && !isOwner && 'group-hover:scale-[1.03]',
+            )}
+          />
+        ) : (
+          <div className="flex h-full w-full items-center justify-center">
+            {item.itemType === 'store' ? (
+              <ShoppingBag className="size-8 text-muted-foreground/20" />
+            ) : (
+              <Gift className="size-8 text-muted-foreground/20" />
+            )}
+          </div>
+        )}
+      </div>
+      <div className="p-3">
+        <p className="truncate text-sm font-semibold text-foreground">{item.name}</p>
+        <div className="mt-1 flex items-center justify-between">
+          {item.price && (
+            <span className="text-sm font-bold text-brand">
+              {formatPrice(item.price, item.currencyCode ?? 'NGN')}
+            </span>
+          )}
+          {fulfilled && (
+            <span className="flex items-center gap-0.5 text-[10px] font-medium text-emerald-600">
+              <Check className="size-3" />
+              Fulfilled
+            </span>
+          )}
+        </div>
+      </div>
+    </button>
+  )
+}
+
+/* ─── Fulfill Item Dialog ──────────────────────────────────────────────── */
+
+function FulfillItemDialog({
+  item,
+  ownerName,
+  open,
+  onOpenChange,
+}: {
+  item: WishlistItemData
+  ownerName: string
+  open: boolean
+  onOpenChange: (open: boolean) => void
+}) {
+  if (item.itemType === 'custom') {
+    return (
+      <CustomFulfillDialog
+        item={item}
+        ownerName={ownerName}
+        open={open}
+        onOpenChange={onOpenChange}
+      />
+    )
+  }
+
+  return (
+    <StoreFulfillDialog
+      item={item}
+      ownerName={ownerName}
+      open={open}
+      onOpenChange={onOpenChange}
+    />
+  )
+}
+
+function CustomFulfillDialog({
+  item,
+  ownerName,
+  open,
+  onOpenChange,
+}: {
+  item: WishlistItemData
+  ownerName: string
+  open: boolean
+  onOpenChange: (open: boolean) => void
+}) {
+  const [step, setStep] = useState<'confirm' | 'details'>('confirm')
+  const [bankDetails, setBankDetails] = useState<{
+    bankName: string
+    accountNumber: string | null
+    accountName: string
+  } | null>(null)
+  const [loading, setLoading] = useState(false)
+  const [error, setError] = useState('')
+
+  async function handleConfirmIntent() {
+    setLoading(true)
+    setError('')
+    try {
+      const details = await getRecipientBankDetails({ data: { itemId: item.id } })
+      setBankDetails(details)
+      setStep('details')
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to load bank details')
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  function handleClose() {
+    setStep('confirm')
+    setBankDetails(null)
+    setError('')
+    onOpenChange(false)
+  }
+
+  return (
+    <Dialog open={open} onOpenChange={(v) => { if (!v) handleClose() }}>
+      <DialogContent className="max-w-sm rounded-xl bg-background" onClose={handleClose}>
+        {step === 'confirm' ? (
+          <>
+            <DialogHeader>
+              <DialogTitle className="text-base">
+                Fulfill &ldquo;{item.name}&rdquo;
+              </DialogTitle>
+              <DialogDescription>
+                You&apos;re about to see {ownerName}&apos;s bank details so you can
+                transfer {item.price ? formatPrice(item.price, item.currencyCode ?? 'NGN') : ''} directly.
+              </DialogDescription>
+            </DialogHeader>
+
+            {item.description && (
+              <p className="mt-3 text-sm text-muted-foreground">{item.description}</p>
+            )}
+
+            {error && <p className="mt-2 text-xs text-destructive">{error}</p>}
+
+            <DialogFooter className="mt-4">
+              <Button variant="outline" size="sm" onClick={handleClose}>
+                Cancel
+              </Button>
+              <Button variant="brand" size="sm" disabled={loading} onClick={handleConfirmIntent}>
+                {loading ? <Spinner size="sm" /> : <Heart className="size-3.5" />}
+                I want to fulfill this
+              </Button>
+            </DialogFooter>
+          </>
+        ) : (
+          <>
+            <DialogHeader>
+              <DialogTitle className="text-base">Bank details</DialogTitle>
+              <DialogDescription>
+                Transfer {item.price ? formatPrice(item.price, item.currencyCode ?? 'NGN') : ''} to
+                the account below. {ownerName} will mark this item as fulfilled once received.
+              </DialogDescription>
+            </DialogHeader>
+
+            {bankDetails && (
+              <div className="mt-4 space-y-3 rounded-lg border border-border p-4">
+                <div>
+                  <p className="text-xs text-muted-foreground">Bank</p>
+                  <p className="text-sm font-medium text-foreground">{bankDetails.bankName}</p>
+                </div>
+                <div>
+                  <p className="text-xs text-muted-foreground">Account number</p>
+                  <p className="text-sm font-mono font-medium text-foreground">{bankDetails.accountNumber}</p>
+                </div>
+                <div>
+                  <p className="text-xs text-muted-foreground">Account name</p>
+                  <p className="text-sm font-medium text-foreground">{bankDetails.accountName}</p>
+                </div>
+              </div>
+            )}
+
+            <DialogFooter className="mt-4">
+              <Button variant="outline" size="sm" onClick={handleClose}>
+                Done
+              </Button>
+            </DialogFooter>
+          </>
+        )}
+      </DialogContent>
+    </Dialog>
+  )
+}
+
+function StoreFulfillDialog({
+  item,
+  ownerName,
+  open,
+  onOpenChange,
+}: {
+  item: WishlistItemData
+  ownerName: string
+  open: boolean
+  onOpenChange: (open: boolean) => void
+}) {
+  const [loading, setLoading] = useState(false)
+  const [error, setError] = useState('')
+
+  async function handlePurchase() {
+    setLoading(true)
+    setError('')
+    try {
+      const callbackUrl = `${window.location.origin}/u/${window.location.pathname.split('/').pop()}?fulfilled=${item.id}`
+      const result = await initializeWishlistPurchase({
+        data: { itemId: item.id, callbackUrl },
+      })
+      window.location.href = result.authorizationUrl
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to start payment')
+      setLoading(false)
+    }
+  }
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="max-w-sm rounded-xl bg-background" onClose={() => onOpenChange(false)}>
+        <DialogHeader>
+          <DialogTitle className="text-base">
+            Purchase &ldquo;{item.name}&rdquo; for {ownerName}
+          </DialogTitle>
+          <DialogDescription>
+            This item will be purchased and shipped directly to {ownerName}.
+            You&apos;ll be redirected to Paystack to complete the payment.
+          </DialogDescription>
+        </DialogHeader>
+
+        {item.imageUrl && (
+          <img
+            src={item.imageUrl}
+            alt={item.name ?? ''}
+            className="mt-3 aspect-square w-full rounded-lg object-cover"
+          />
+        )}
+
+        <div className="mt-3 flex items-center justify-between">
+          <span className="text-sm text-muted-foreground">{item.name}</span>
+          {item.price && (
+            <span className="text-lg font-bold text-brand">
+              {formatPrice(item.price, item.currencyCode ?? 'NGN')}
+            </span>
+          )}
+        </div>
+
+        {error && <p className="mt-2 text-xs text-destructive">{error}</p>}
+
+        <DialogFooter className="mt-4">
+          <Button variant="outline" size="sm" onClick={() => onOpenChange(false)}>
+            Cancel
+          </Button>
+          <Button variant="brand" size="sm" disabled={loading} onClick={handlePurchase}>
+            {loading ? <Spinner size="sm" /> : <ShoppingBag className="size-3.5" />}
+            Pay {item.price ? formatPrice(item.price, item.currencyCode ?? 'NGN') : ''}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   )
 }
 

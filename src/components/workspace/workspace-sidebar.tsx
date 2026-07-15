@@ -3,13 +3,18 @@ import {
   LayoutDashboard,
   Heart,
   Send,
+  Star,
   Trophy,
+  Award,
   Users,
   UsersRound,
+  Users2,
   BarChart3,
   ShoppingBag,
   ClipboardList,
-  Settings,
+  Settings as SettingsIcon,
+  CircleDot,
+  Target,
   ArrowLeft,
 } from 'lucide-react'
 
@@ -32,8 +37,9 @@ const NAV_GROUPS: NavGroup[] = [
     label: 'Main',
     items: [
       { label: 'Dashboard', to: '/dashboard', icon: LayoutDashboard },
-      { label: 'Wall', to: '/wall', icon: Heart, key: 'wall' },
+      { label: 'Feed', to: '/feed', icon: Heart, key: 'wall' },
       { label: 'Send Nod', to: '/nods/new', icon: Send },
+      { label: 'Spotlight', to: '/spotlights/new', icon: Star, managerOnly: true },
     ],
   },
   {
@@ -42,6 +48,8 @@ const NAV_GROUPS: NavGroup[] = [
       { label: 'Members', to: '/members', icon: Users },
       { label: 'My Team', to: '/team', icon: UsersRound, managerOnly: true },
       { label: 'Leaderboard', to: '/leaderboard', icon: Trophy, key: 'leaderboard' },
+      { label: 'Challenges', to: '/challenges', icon: Target },
+      { label: 'Awards', to: '/awards', icon: Award },
     ],
   },
   {
@@ -55,14 +63,22 @@ const NAV_GROUPS: NavGroup[] = [
     label: 'Manage',
     items: [
       { label: 'Insights', to: '/insights', icon: BarChart3, managerOnly: true },
-      { label: 'Settings', to: '/settings', icon: Settings, adminOnly: true },
+      { label: 'Pending Spotlights', to: '/spotlights/pending', icon: CircleDot, adminOnly: true },
+      { label: 'Admin', to: '/admin', icon: SettingsIcon, adminOnly: true },
     ],
   },
 ]
 
+type MemberTeam = {
+  teamId: string
+  teamName: string
+  role: string | null
+}
+
 export function WorkspaceSidebar({
   workspace,
   memberRole,
+  memberTeams,
 }: {
   workspace: {
     name: string
@@ -74,6 +90,7 @@ export function WorkspaceSidebar({
     recognitionMode: string | null
   }
   memberRole: string
+  memberTeams?: MemberTeam[]
 }) {
   const basePath = `/workspace/${workspace.slug}`
   const isAdmin = memberRole === 'workspace_admin'
@@ -142,6 +159,32 @@ export function WorkspaceSidebar({
             </div>
           )
         })}
+
+        {memberTeams && memberTeams.length > 0 && (
+          <div className="mb-4">
+            <p className="mb-1 px-2 text-[10px] font-semibold uppercase tracking-wider text-sidebar-foreground/60">
+              My Teams
+            </p>
+            {memberTeams.map((team) => {
+              const teamLink = `${basePath}/members` as '/'
+              return (
+                <Link
+                  key={team.teamId}
+                  to={teamLink}
+                  className="flex items-center gap-2.5 rounded-md px-2 py-1.5 text-sm text-sidebar-foreground transition-colors hover:bg-sidebar-accent hover:text-sidebar-primary"
+                >
+                  <Users2 className="size-4 shrink-0" />
+                  <span className="truncate">{team.teamName}</span>
+                  {team.role === 'lead' && (
+                    <span className="ml-auto rounded-full bg-brand/10 px-1.5 py-0.5 text-[9px] font-medium text-brand">
+                      Lead
+                    </span>
+                  )}
+                </Link>
+              )
+            })}
+          </div>
+        )}
       </nav>
 
       <div className="shrink-0 border-t border-sidebar-border px-4 py-3">

@@ -89,7 +89,7 @@ function WallPage() {
     [searchParams, navigate],
   )
 
-  const handleSearch = (e: React.FormEvent) => {
+  const handleSearch = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault()
     updateFilters({ search: searchInput.trim() || undefined })
   }

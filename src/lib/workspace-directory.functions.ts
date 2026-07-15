@@ -1,25 +1,45 @@
 import { z } from 'zod/v4'
 import { createServerFn } from '@tanstack/react-start'
-import { eq, and, sql, asc } from 'drizzle-orm'
+import { eq, and, asc, count } from 'drizzle-orm'
 import { slugInput } from '@/lib/schemas'
 import { db } from './db'
-import { workspaceMembers, users } from './db/schema'
+import {
+  workspaceMembers,
+  departments,
+  orgTeams,
+  orgTeamMembers,
+  users,
+} from './db/schema'
 import {
   requireWorkspaceMember,
   requireWorkspaceAdmin,
 } from './workspace-auth'
 
-const directoryInput = z.object({ slug: z.string().min(1), department: z.string().optional(), role: z.string().optional() })
-const slugMemberIdInput = z.object({ slug: z.string().min(1), memberId: z.string().uuid() })
+const directoryInput = z.object({
+  slug: z.string().min(1),
+  departmentId: z.uuid().optional(),
+  teamId: z.uuid().optional(),
+  role: z.string().optional(),
+})
+const slugMemberIdInput = z.object({ slug: z.string().min(1), memberId: z.uuid() })
 
 export const getDirectory = createServerFn({ method: 'GET' })
   .inputValidator((data: unknown) => directoryInput.parse(data))
   .handler(async ({ data }) => {
     const { workspace } = await requireWorkspaceMember(data.slug)
 
+    let memberIdsByTeam: Set<string> | null = null
+    if (data.teamId) {
+      const teamMemberRows = await db
+        .select({ memberId: orgTeamMembers.memberId })
+        .from(orgTeamMembers)
+        .where(eq(orgTeamMembers.teamId, data.teamId))
+      memberIdsByTeam = new Set(teamMemberRows.map((r) => r.memberId))
+    }
+
     const conditions = [eq(workspaceMembers.workspaceId, workspace.id)]
-    if (data.department) {
-      conditions.push(eq(workspaceMembers.department, data.department))
+    if (data.departmentId) {
+      conditions.push(eq(workspaceMembers.departmentId, data.departmentId))
     }
     if (data.role) {
       conditions.push(
@@ -34,6 +54,8 @@ export const getDirectory = createServerFn({ method: 'GET' })
         role: workspaceMembers.role,
         jobTitle: workspaceMembers.jobTitle,
         department: workspaceMembers.department,
+        departmentId: workspaceMembers.departmentId,
+        departmentName: departments.name,
         status: workspaceMembers.status,
         managerMemberId: workspaceMembers.managerMemberId,
         joinedAt: workspaceMembers.joinedAt,
@@ -44,16 +66,24 @@ export const getDirectory = createServerFn({ method: 'GET' })
       })
       .from(workspaceMembers)
       .innerJoin(users, eq(users.id, workspaceMembers.userId))
+      .leftJoin(departments, eq(departments.id, workspaceMembers.departmentId))
       .where(and(...conditions))
       .orderBy(asc(users.name))
       .limit(500)
 
-    return rows.map((r) => ({
+    let filtered = rows
+    if (memberIdsByTeam) {
+      filtered = rows.filter((r) => memberIdsByTeam!.has(r.id))
+    }
+
+    return filtered.map((r) => ({
       id: r.id,
       userId: r.userId,
       role: r.role,
       jobTitle: r.jobTitle,
       department: r.department,
+      departmentId: r.departmentId,
+      departmentName: r.departmentName,
       status: r.status,
       managerMemberId: r.managerMemberId,
       joinedAt: r.joinedAt,
@@ -70,33 +100,67 @@ export const listDepartments = createServerFn({ method: 'GET' })
 
     const rows = await db
       .select({
-        department: workspaceMembers.department,
-        count: sql<number>`count(*)`.as('member_count'),
+        id: departments.id,
+        name: departments.name,
+        memberCount: count(workspaceMembers.id),
       })
-      .from(workspaceMembers)
-      .where(
+      .from(departments)
+      .leftJoin(
+        workspaceMembers,
         and(
+          eq(workspaceMembers.departmentId, departments.id),
           eq(workspaceMembers.workspaceId, workspace.id),
-          sql`${workspaceMembers.department} IS NOT NULL`,
         ),
       )
-      .groupBy(workspaceMembers.department)
-      .orderBy(asc(workspaceMembers.department))
+      .where(eq(departments.workspaceId, workspace.id))
+      .groupBy(departments.id, departments.name)
+      .orderBy(asc(departments.name))
 
     return rows.map((r) => ({
-      department: r.department!,
-      memberCount: Number(r.count),
+      id: r.id,
+      name: r.name,
+      memberCount: Number(r.memberCount),
+    }))
+  })
+
+export const listTeamsForFilter = createServerFn({ method: 'GET' })
+  .inputValidator((data: unknown) => slugInput.parse(data))
+  .handler(async ({ data }) => {
+    const { workspace } = await requireWorkspaceMember(data.slug)
+
+    const rows = await db
+      .select({
+        id: orgTeams.id,
+        name: orgTeams.name,
+        memberCount: count(orgTeamMembers.id),
+      })
+      .from(orgTeams)
+      .leftJoin(orgTeamMembers, eq(orgTeamMembers.teamId, orgTeams.id))
+      .where(
+        and(
+          eq(orgTeams.workspaceId, workspace.id),
+          eq(orgTeams.isArchived, false),
+        ),
+      )
+      .groupBy(orgTeams.id, orgTeams.name)
+      .orderBy(asc(orgTeams.name))
+
+    return rows.map((r) => ({
+      id: r.id,
+      name: r.name,
+      memberCount: Number(r.memberCount),
     }))
   })
 
 const updateMemberAdminProfileSchema = z.object({
   slug: z.string(),
-  memberId: z.string().uuid(),
+  memberId: z.uuid(),
   jobTitle: z.string().max(255).nullish(),
   department: z.string().max(255).nullish(),
+  departmentId: z.uuid().nullish(),
   dateOfBirth: z.string().nullish(),
   employmentStartDate: z.string().nullish(),
-  managerMemberId: z.string().uuid().nullish(),
+  managerMemberId: z.uuid().nullish(),
 })
 
 export const updateMemberAdminProfile = createServerFn({ method: 'POST' })
@@ -135,9 +199,24 @@ export const updateMemberAdminProfile = createServerFn({ method: 'POST' })
       if (!manager) throw new Error('Manager not found in this workspace')
     }
 
+    if (data.departmentId) {
+      const [dept] = await db
+        .select({ id: departments.id })
+        .from(departments)
+        .where(
+          and(
+            eq(departments.id, data.departmentId),
+            eq(departments.workspaceId, workspace.id),
+          ),
+        )
+        .limit(1)
+      if (!dept) throw new Error('Department not found in this workspace')
+    }
+
     const updates: Record<string, unknown> = { updatedAt: new Date() }
     if (data.jobTitle !== undefined) updates.jobTitle = data.jobTitle
     if (data.department !== undefined) updates.department = data.department
+    if (data.departmentId !== undefined) updates.departmentId = data.departmentId
     if (data.dateOfBirth !== undefined) updates.dateOfBirth = data.dateOfBirth
     if (data.employmentStartDate !== undefined)
       updates.employmentStartDate = data.employmentStartDate
@@ -164,11 +243,14 @@ export const getMemberAdminProfile = createServerFn({ method: 'GET' })
         id: workspaceMembers.id,
         jobTitle: workspaceMembers.jobTitle,
         department: workspaceMembers.department,
+        departmentId: workspaceMembers.departmentId,
+        departmentName: departments.name,
         managerMemberId: workspaceMembers.managerMemberId,
         dateOfBirth: workspaceMembers.dateOfBirth,
         employmentStartDate: workspaceMembers.employmentStartDate,
       })
       .from(workspaceMembers)
+      .leftJoin(departments, eq(departments.id, workspaceMembers.departmentId))
       .where(
         and(
           eq(workspaceMembers.id, data.memberId),
@@ -178,5 +260,28 @@ export const getMemberAdminProfile = createServerFn({ method: 'GET' })
       .limit(1)
 
     if (!row) throw new Error('Member not found')
-    return row
+
+    const teamRows = await db
+      .select({
+        teamId: orgTeamMembers.teamId,
+        teamName: orgTeams.name,
+        role: orgTeamMembers.role,
+      })
+      .from(orgTeamMembers)
+      .innerJoin(orgTeams, eq(orgTeams.id, orgTeamMembers.teamId))
+      .where(
+        and(
+          eq(orgTeamMembers.memberId, data.memberId),
+          eq(orgTeams.isArchived, false),
+        ),
+      )
+
+    return {
+      ...row,
+      teams: teamRows.map((t) => ({
+        teamId: t.teamId,
+        teamName: t.teamName,
+        role: t.role,
+      })),
+    }
   })

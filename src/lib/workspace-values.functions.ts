@@ -64,7 +64,7 @@ export const createValue = createServerFn({ method: 'POST' })
 
 const updateValueSchema = z.object({
   slug: z.string(),
-  valueId: z.string().uuid(),
+  valueId: z.uuid(),
   name: z.string().min(1).max(60).optional(),
   description: z.string().max(500).optional(),
   emoji: z.string().max(10).optional(),
@@ -97,7 +97,7 @@ export const updateValue = createServerFn({ method: 'POST' })
 
 const archiveValueSchema = z.object({
   slug: z.string(),
-  valueId: z.string().uuid(),
+  valueId: z.uuid(),
 })
 
 export const archiveValue = createServerFn({ method: 'POST' })
@@ -120,7 +120,7 @@ export const archiveValue = createServerFn({ method: 'POST' })
 
 const reorderValuesSchema = z.object({
   slug: z.string(),
-  valueIds: z.array(z.string().uuid()),
+  valueIds: z.array(z.uuid()),
 })
 
 export const reorderValues = createServerFn({ method: 'POST' })

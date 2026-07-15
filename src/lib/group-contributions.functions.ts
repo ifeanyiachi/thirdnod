@@ -21,19 +21,19 @@ import { env } from './env'
 import { rateLimit } from './rate-limit'
 
 const contributeSchema = z.object({
-  groupId: z.string().uuid(),
+  groupId: z.uuid(),
   messageBody: z.string().min(1).max(3000),
   summary: z.string().max(150).optional(),
   photoUrl: z.string().max(500).optional(),
   audioUrl: z.string().max(500).optional(),
   audioDurationSecs: z.number().int().min(1).max(60).optional(),
   customization: customizationSchema,
-  giftProductId: z.string().uuid().optional(),
+  giftProductId: z.uuid().optional(),
   chipInAmount: z.number().int().min(1).optional(),
 })
 
 export const getGroupNodForContribute = createServerFn({ method: 'GET' })
-  .inputValidator((data: unknown) => z.string().uuid().parse(data))
+  .inputValidator((data: unknown) => z.uuid().parse(data))
   .handler(async ({ data: groupId }) => {
     const session = await ensureSession()
     const userId = session.user.id
@@ -100,6 +100,15 @@ export const getGroupNodForContribute = createServerFn({ method: 'GET' })
         : Promise.resolve(null),
     ])
 
+    let totalPledged = 0
+    if (group.giftMode === 'collective') {
+      const pledgeRows = await db
+        .select({ chipInAmount: groupNodContributors.chipInAmount })
+        .from(groupNodContributors)
+        .where(eq(groupNodContributors.groupNodId, groupId))
+      totalPledged = pledgeRows.reduce((sum, r) => sum + (r.chipInAmount ?? 0), 0)
+    }
+
     return {
       group,
       deadlinePassed,
@@ -107,6 +116,7 @@ export const getGroupNodForContribute = createServerFn({ method: 'GET' })
       lockedBackground: lockedBg,
       lockedSwatch: lockedSw,
       collectiveGift,
+      totalPledged,
     }
   })
 
@@ -226,7 +236,7 @@ const guestContributeSchema = z.object({
   audioUrl: z.string().max(500).optional(),
   audioDurationSecs: z.number().int().min(1).max(60).optional(),
   customization: customizationSchema,
-  giftProductId: z.string().uuid().optional(),
+  giftProductId: z.uuid().optional(),
   chipInAmount: z.number().int().min(1).optional(),
 })
 
@@ -302,6 +312,15 @@ export const getGroupNodByInviteForContribute = createServerFn({ method: 'GET' }
         : Promise.resolve(null),
     ])
 
+    let totalPledged = 0
+    if (group.giftMode === 'collective') {
+      const pledgeRows = await db
+        .select({ chipInAmount: groupNodContributors.chipInAmount })
+        .from(groupNodContributors)
+        .where(eq(groupNodContributors.groupNodId, group.id))
+      totalPledged = pledgeRows.reduce((sum, r) => sum + (r.chipInAmount ?? 0), 0)
+    }
+
     return {
       group,
       deadlinePassed,
@@ -312,6 +331,7 @@ export const getGroupNodByInviteForContribute = createServerFn({ method: 'GET' }
       lockedBackground: lockedBg,
       lockedSwatch: lockedSw,
       collectiveGift,
+      totalPledged,
     }
   })
 
@@ -481,7 +501,7 @@ export const contributeToGroupNodViaInvite = createServerFn({ method: 'POST' })
   })
 
 export const approveContribution = createServerFn({ method: 'POST' })
-  .inputValidator((data: unknown) => z.string().uuid().parse(data))
+  .inputValidator((data: unknown) => z.uuid().parse(data))
   .handler(async ({ data: contributorId }) => {
     const session = await ensureSession()
     const [contributor] = await db
@@ -500,7 +520,7 @@ export const approveContribution = createServerFn({ method: 'POST' })
   })
 
 export const removeContribution = createServerFn({ method: 'POST' })
-  .inputValidator((data: unknown) => z.string().uuid().parse(data))
+  .inputValidator((data: unknown) => z.uuid().parse(data))
   .handler(async ({ data: contributorId }) => {
     const session = await ensureSession()
     const [contributor] = await db
@@ -522,8 +542,8 @@ export const removeContribution = createServerFn({ method: 'POST' })
   })
 
 const reorderSchema = z.object({
-  groupId: z.string().uuid(),
-  orderedIds: z.array(z.string().uuid()),
+  groupId: z.uuid(),
+  orderedIds: z.array(z.uuid()),
 })
 
 export const reorderContributions = createServerFn({ method: 'POST' })
@@ -547,7 +567,7 @@ export const reorderContributions = createServerFn({ method: 'POST' })
   })
 
 const coverCardSchema = z.object({
-  groupId: z.string().uuid(),
+  groupId: z.uuid(),
   messageBody: z.string().min(1).max(3000),
 })
 
@@ -599,7 +619,7 @@ export const saveCoverCard = createServerFn({ method: 'POST' })
   })
 
 export const deleteCoverCard = createServerFn({ method: 'POST' })
-  .inputValidator((data: unknown) => z.string().uuid().parse(data))
+  .inputValidator((data: unknown) => z.uuid().parse(data))
   .handler(async ({ data: groupId }) => {
     const session = await ensureSession()
 

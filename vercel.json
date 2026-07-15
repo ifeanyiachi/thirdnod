@@ -3,6 +3,14 @@
     {
       "path": "/api/cron/group-nudges",
       "schedule": "0 */6 * * *"
+    },
+    {
+      "path": "/api/cron/streak-reminder",
+      "schedule": "0 14 * * *"
+    },
+    {
+      "path": "/api/cron/award-cycles",
+      "schedule": "0 * * * *"
     }
   ]
 }

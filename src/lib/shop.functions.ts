@@ -24,7 +24,7 @@ import {
 
 const getShopProductsSchema = z.object({
   search: z.string().optional(),
-  categoryId: z.string().uuid().optional(),
+  categoryId: z.uuid().optional(),
   country: z.string().optional(),
 })
 

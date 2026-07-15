@@ -1,7 +1,7 @@
 import { z } from 'zod/v4'
 import { createServerFn } from '@tanstack/react-start'
 import { getRequestHeaders } from '@tanstack/react-start/server'
-import { eq, and, or, isNull, sql } from 'drizzle-orm'
+import { eq, and, or, isNull, sql, inArray } from 'drizzle-orm'
 import { ensureSession } from './auth.functions'
 import { db } from './db'
 import { env } from './env'
@@ -202,7 +202,7 @@ export const getSenderNod = createServerFn({ method: 'GET' })
   })
 
 export const getNodAttachments = createServerFn({ method: 'GET' })
-  .inputValidator((data: unknown) => z.string().uuid().parse(data))
+  .inputValidator((data: unknown) => z.uuid().parse(data))
   .handler(async ({ data: nodId }) => {
     const session = await ensureSession()
     const userId = session.user.id
@@ -271,7 +271,7 @@ export const getNodAttachments = createServerFn({ method: 'GET' })
         .from(orderItems)
         .where(
           and(
-            sql`${orderItems.orderId} = ANY(${orderIds})`,
+            inArray(orderItems.orderId, orderIds),
             eq(orderItems.itemType, 'physical_nod'),
           ),
         )
@@ -281,7 +281,7 @@ export const getNodAttachments = createServerFn({ method: 'GET' })
   })
 
 export const toggleArchiveNod = createServerFn({ method: 'POST' })
-  .inputValidator((data: unknown) => z.string().uuid().parse(data))
+  .inputValidator((data: unknown) => z.uuid().parse(data))
   .handler(async ({ data: nodId }) => {
     const session = await ensureSession()
     const userId = session.user.id

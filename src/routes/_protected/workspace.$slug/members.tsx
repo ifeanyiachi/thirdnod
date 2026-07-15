@@ -28,6 +28,7 @@ import {
 } from '@/lib/workspace-invites.functions'
 import {
   listDepartments,
+  listTeamsForFilter,
   getMemberAdminProfile,
   updateMemberAdminProfile,
 } from '@/lib/workspace-directory.functions'
@@ -71,26 +72,28 @@ export const Route = createFileRoute(
   '/_protected/workspace/$slug/members',
 )({
   loader: async ({ params }) => {
-    const [members, invitations, departments] = await Promise.all([
+    const [members, invitations, departments, teams] = await Promise.all([
       getWorkspaceMembers({ data: { slug: params.slug } }),
       getWorkspaceInvitations({ data: { slug: params.slug } }).catch(
         () => [] as Invitation[],
       ),
       listDepartments({ data: { slug: params.slug } }),
+      listTeamsForFilter({ data: { slug: params.slug } }),
     ])
-    return { members, invitations, departments }
+    return { members, invitations, departments, teams }
   },
   component: WorkspaceMembersPage,
 })
 
 function WorkspaceMembersPage() {
-  const { members, invitations, departments } = Route.useLoaderData()
+  const { members, invitations, departments, teams } = Route.useLoaderData()
   const { workspace, member: currentMember } = Route.useRouteContext()
   const router = useRouter()
 
   const isAdmin = currentMember.role === 'workspace_admin'
   const [search, setSearch] = useState('')
   const [deptFilter, setDeptFilter] = useState<string | null>(null)
+  const [teamFilter, setTeamFilter] = useState<string | null>(null)
   const [showInviteForm, setShowInviteForm] = useState(false)
   const [showProvisionForm, setShowProvisionForm] = useState(false)
   const [showImportModal, setShowImportModal] = useState(false)
@@ -106,10 +109,9 @@ function WorkspaceMembersPage() {
   const [actionLoading, setActionLoading] = useState<string | null>(null)
   const [editingMemberId, setEditingMemberId] = useState<string | null>(null)
 
-  const memberMap = new Map(members.map((m) => [m.id, m]))
-
   const filtered = members.filter((m) => {
-    if (deptFilter && m.department !== deptFilter) return false
+    if (deptFilter && m.departmentId !== deptFilter) return false
+    if (teamFilter && !m.teams.some((t) => t.teamId === teamFilter)) return false
     if (
       search &&
       !m.userName?.toLowerCase().includes(search.toLowerCase()) &&
@@ -421,7 +423,10 @@ function WorkspaceMembersPage() {
 
         {/* Department filter */}
         {departments.length > 0 && (
-          <div className="mb-4 flex flex-wrap gap-1.5">
+          <div className="mb-2 flex flex-wrap gap-1.5">
+            <span className="flex items-center text-[10px] font-semibold uppercase tracking-wider text-muted-foreground/60 mr-1">
+              Dept
+            </span>
             <button
               type="button"
               onClick={() => setDeptFilter(null)}
@@ -436,22 +441,59 @@ function WorkspaceMembersPage() {
             </button>
             {departments.map((d) => (
               <button
-                key={d.department}
+                key={d.id}
                 type="button"
                 onClick={() =>
-                  setDeptFilter(
-                    deptFilter === d.department ? null : d.department,
-                  )
+                  setDeptFilter(deptFilter === d.id ? null : d.id)
                 }
                 className={cn(
                   'rounded-full px-2.5 py-1 text-xs font-medium transition-colors',
-                  deptFilter === d.department
+                  deptFilter === d.id
                     ? 'bg-foreground text-background'
                     : 'bg-muted text-muted-foreground hover:text-foreground',
                 )}
               >
-                {d.department}{' '}
+                {d.name}{' '}
                 <span className="opacity-60">{d.memberCount}</span>
+              </button>
+            ))}
+          </div>
+        )}
+
+        {/* Team filter */}
+        {teams.length > 0 && (
+          <div className="mb-4 flex flex-wrap gap-1.5">
+            <span className="flex items-center text-[10px] font-semibold uppercase tracking-wider text-muted-foreground/60 mr-1">
+              Team
+            </span>
+            <button
+              type="button"
+              onClick={() => setTeamFilter(null)}
+              className={cn(
+                'rounded-full px-2.5 py-1 text-xs font-medium transition-colors',
+                !teamFilter
+                  ? 'bg-foreground text-background'
+                  : 'bg-muted text-muted-foreground hover:text-foreground',
+              )}
+            >
+              All
+            </button>
+            {teams.map((t) => (
+              <button
+                key={t.id}
+                type="button"
+                onClick={() =>
+                  setTeamFilter(teamFilter === t.id ? null : t.id)
+                }
+                className={cn(
+                  'rounded-full px-2.5 py-1 text-xs font-medium transition-colors',
+                  teamFilter === t.id
+                    ? 'bg-foreground text-background'
+                    : 'bg-muted text-muted-foreground hover:text-foreground',
+                )}
+              >
+                {t.name}{' '}
+                <span className="opacity-60">{t.memberCount}</span>
               </button>
             ))}
           </div>
@@ -461,8 +503,8 @@ function WorkspaceMembersPage() {
         {filtered.length === 0 ? (
           <EmptyState
             icon={Users}
-            title={search || deptFilter ? 'No members match your filters' : 'No members yet'}
-            description={search || deptFilter ? 'Try a different search term or filter.' : undefined}
+            title={search || deptFilter || teamFilter ? 'No members match your filters' : 'No members yet'}
+            description={search || deptFilter || teamFilter ? 'Try a different search term or filter.' : undefined}
           />
         ) : (
           <div className="overflow-hidden rounded-xl border border-border bg-card">
@@ -479,7 +521,7 @@ function WorkspaceMembersPage() {
                     Department
                   </th>
                   <th className="hidden px-4 py-3 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground lg:table-cell">
-                    Manager
+                    Teams
                   </th>
                   <th className="px-4 py-3 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
                     Role
@@ -493,9 +535,6 @@ function WorkspaceMembersPage() {
                 {filtered.map((m) => {
                   const isOwner = m.userId === workspace.ownerId
                   const isSelf = m.id === currentMember.id
-                  const managerName = m.managerMemberId
-                    ? memberMap.get(m.managerMemberId)?.userName ?? null
-                    : null
                   return (
                     <tr
                       key={m.id}
@@ -545,10 +584,29 @@ function WorkspaceMembersPage() {
                         {m.jobTitle ?? '—'}
                       </td>
                       <td className="hidden px-4 py-3 text-muted-foreground md:table-cell">
-                        {m.department ?? '—'}
+                        {m.departmentName ?? '—'}
                       </td>
-                      <td className="hidden px-4 py-3 text-muted-foreground lg:table-cell">
-                        {managerName ?? '—'}
+                      <td className="hidden px-4 py-3 lg:table-cell">
+                        {m.teams.length > 0 ? (
+                          <div className="flex flex-wrap gap-1">
+                            {m.teams.map((t) => (
+                              <span
+                                key={t.teamId}
+                                className={cn(
+                                  'rounded-full px-2 py-0.5 text-[10px] font-medium',
+                                  t.role === 'lead'
+                                    ? 'bg-brand/10 text-brand'
+                                    : 'bg-muted text-muted-foreground',
+                                )}
+                              >
+                                {t.teamName}
+                                {t.role === 'lead' && ' ★'}
+                              </span>
+                            ))}
+                          </div>
+                        ) : (
+                          <span className="text-muted-foreground">—</span>
+                        )}
                       </td>
                       <td className="px-4 py-3">
                         <span
@@ -711,6 +769,7 @@ function WorkspaceMembersPage() {
           slug={workspace.slug}
           memberId={editingMemberId}
           members={members}
+          departments={departments}
           onClose={() => setEditingMemberId(null)}
           onSaved={() => {
             setEditingMemberId(null)
@@ -735,35 +794,42 @@ function WorkspaceMembersPage() {
 
 // ── Member Edit Dialog ──────────────────────────────────────────────────
 
+type DepartmentOption = { id: string; name: string; memberCount: number }
+type MemberTeamInfo = { teamId: string; teamName: string; role: string | null }
+
 function MemberEditDialog({
   slug,
   memberId,
   members,
+  departments,
   onClose,
   onSaved,
 }: {
   slug: string
   memberId: string
   members: Member[]
+  departments: DepartmentOption[]
   onClose: () => void
   onSaved: () => void
 }) {
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
   const [jobTitle, setJobTitle] = useState('')
-  const [department, setDepartment] = useState('')
+  const [departmentId, setDepartmentId] = useState<string | null>(null)
   const [managerMemberId, setManagerMemberId] = useState<string | null>(null)
   const [dateOfBirth, setDateOfBirth] = useState('')
   const [employmentStartDate, setEmploymentStartDate] = useState('')
+  const [memberTeams, setMemberTeams] = useState<MemberTeamInfo[]>([])
 
   useEffect(() => {
     getMemberAdminProfile({ data: { slug, memberId } })
       .then((profile) => {
         setJobTitle(profile.jobTitle ?? '')
-        setDepartment(profile.department ?? '')
+        setDepartmentId(profile.departmentId ?? null)
         setManagerMemberId(profile.managerMemberId ?? null)
         setDateOfBirth(profile.dateOfBirth ?? '')
         setEmploymentStartDate(profile.employmentStartDate ?? '')
+        setMemberTeams(profile.teams ?? [])
       })
       .catch(console.error)
       .finally(() => setLoading(false))
@@ -777,7 +843,7 @@ function MemberEditDialog({
           slug,
           memberId,
           jobTitle: jobTitle || null,
-          department: department || null,
+          departmentId: departmentId || null,
           managerMemberId: managerMemberId || null,
           dateOfBirth: dateOfBirth || null,
           employmentStartDate: employmentStartDate || null,
@@ -826,12 +892,18 @@ function MemberEditDialog({
               <label className="mb-1 block text-xs font-medium text-muted-foreground">
                 Department
               </label>
-              <Input
-                type="text"
-                value={department}
-                onChange={(e) => setDepartment(e.target.value)}
-                placeholder="e.g. Engineering"
-              />
+              <select
+                value={departmentId ?? ''}
+                onChange={(e) => setDepartmentId(e.target.value || null)}
+                className="h-9 w-full rounded-lg border border-border bg-transparent px-3 py-2 text-sm text-foreground focus:outline-none focus:ring-1 focus:ring-ring/50"
+              >
+                <option value="">No department</option>
+                {departments.map((d) => (
+                  <option key={d.id} value={d.id}>
+                    {d.name}
+                  </option>
+                ))}
+              </select>
             </div>
 
             <div>
@@ -853,6 +925,30 @@ function MemberEditDialog({
                 ))}
               </select>
             </div>
+
+            {memberTeams.length > 0 && (
+              <div>
+                <label className="mb-1.5 block text-xs font-medium text-muted-foreground">
+                  Teams
+                </label>
+                <div className="flex flex-wrap gap-1.5">
+                  {memberTeams.map((t) => (
+                    <span
+                      key={t.teamId}
+                      className={cn(
+                        'rounded-full px-2.5 py-1 text-xs font-medium',
+                        t.role === 'lead'
+                          ? 'bg-brand/10 text-brand'
+                          : 'bg-muted text-muted-foreground',
+                      )}
+                    >
+                      {t.teamName}
+                      {t.role === 'lead' && ' ★'}
+                    </span>
+                  ))}
+                </div>
+              </div>
+            )}
 
             <div className="grid grid-cols-2 gap-3">
               <div>

@@ -37,7 +37,7 @@ export const Route = createFileRoute('/_protected/shop/cart')({
 function CartPage() {
   const { cart: initialCart, cartCount: initialCartCount } =
     Route.useLoaderData()
-  const { user, workspaces, walletBalance } = Route.useRouteContext()
+  const { user, workspaces, walletBalance, wishlistEnabled } = Route.useRouteContext()
 
   const [items, setItems] = useState<CartItem[]>(initialCart?.items ?? [])
   const [cartItemCount, setCartItemCount] = useState(initialCartCount)
@@ -118,6 +118,7 @@ function CartPage() {
       cartItemCount={cartItemCount}
       walletBalance={walletBalance}
       workspaces={workspaces}
+      wishlistEnabled={wishlistEnabled}
       pageTitle="Your Cart"
       pageDescription={items.length === 0 ? 'Your cart is empty' : `${cartItemCount} item${cartItemCount !== 1 ? 's' : ''} in your cart`}
     >

@@ -1,4 +1,3 @@
-import nodemailer from 'nodemailer'
 import { SESv2Client, SendEmailCommand } from '@aws-sdk/client-sesv2'
 import { eq } from 'drizzle-orm'
 import { db } from './db'
@@ -92,6 +91,7 @@ async function sendViaSmtp(
   config: SmtpConfig,
   options: { from: string; to: string; subject: string; html: string; text?: string },
 ): Promise<void> {
+  const { default: nodemailer } = await import('nodemailer')
   const transport = nodemailer.createTransport({
     host: config.host,
     port: config.port,

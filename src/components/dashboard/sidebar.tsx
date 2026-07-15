@@ -3,6 +3,7 @@ import {
   BookUser,
   Copy,
   Grid2X2,
+  Heart,
   ShoppingBag,
   Users,
   Globe,
@@ -18,14 +19,16 @@ export function DashboardSidebar({
   profileUrl,
   cartItemCount,
   workspaces,
+  wishlistEnabled,
 }: {
-  activePage: 'dashboard' | 'nods' | 'shop' | 'groups' | 'contacts'
+  activePage: 'dashboard' | 'nods' | 'shop' | 'groups' | 'contacts' | 'wishlist'
   profileUrl: string
   cartItemCount?: number
   workspaces?: Array<{ id: string; name: string; slug: string; logoUrl: string | null; role: string | null }>
+  wishlistEnabled?: boolean
 }) {
   function handleCopy() {
-    navigator.clipboard.writeText(`https://${profileUrl}`)
+    navigator.clipboard.writeText(`${window.location.origin}${profileUrl}`)
   }
 
   return (
@@ -96,6 +99,21 @@ export function DashboardSidebar({
           <span className="font-medium">Group Nods</span>
         </Link>
 
+        {wishlistEnabled && (
+          <Link
+            to="/wishlist"
+            className={cn(
+              'flex items-center gap-2 rounded-md px-2 py-2 text-sm transition-colors hover:bg-sidebar-accent hover:text-sidebar-primary',
+              activePage === 'wishlist'
+                ? 'bg-sidebar-accent font-medium text-sidebar-primary'
+                : 'text-sidebar-foreground',
+            )}
+          >
+            <Heart className="size-4" />
+            <span className="font-medium">Wishlist</span>
+          </Link>
+        )}
+
         <Link
           to="/wall"
           className="flex items-center gap-2 rounded-md px-2 py-2 text-sm text-sidebar-foreground transition-colors hover:bg-sidebar-accent hover:text-sidebar-primary"
@@ -111,7 +129,7 @@ export function DashboardSidebar({
         <div className="rounded-xl border border-sidebar-border bg-[var(--sidebar-card-bg)] p-3">
           <div className="mb-2 flex items-center gap-2 overflow-hidden rounded-md border border-sidebar-border bg-[rgba(255,255,255,0.05)] px-2.5 py-1.5">
             <span className="flex-1 truncate text-[11px] text-sidebar-foreground">
-              https://{profileUrl}
+              {window.location.origin}{profileUrl}
             </span>
           </div>
           <Button

@@ -13,9 +13,10 @@ export function workspacePublishedNodConditions(workspaceId: string) {
   ] as const
 }
 
-export function timeFilterCondition(time: 'week' | 'month' | 'all' | undefined) {
+export function timeFilterCondition(time: 'week' | 'month' | 'quarter' | 'all' | undefined) {
   if (time === 'week') return gte(nods.publishedAt, sql`now() - interval '7 days'`)
   if (time === 'month') return gte(nods.publishedAt, sql`now() - interval '30 days'`)
+  if (time === 'quarter') return gte(nods.publishedAt, sql`now() - interval '90 days'`)
   return undefined
 }
 

@@ -23,6 +23,17 @@ export const nodStatusEnum = pgEnum('nod_status', [
 
 export const nodTypeEnum = pgEnum('nod_type', ['individual', 'group'])
 
+export const postTypeEnum = pgEnum('post_type', [
+  'peer_recognition',
+  'spotlight',
+  'milestone',
+  'nomination_winner',
+  'incentive_completion',
+  'badge_earned',
+  'level_up',
+  'group_recognition',
+])
+
 export const deliveryChannelEnum = pgEnum('delivery_channel', [
   'email',
   'whatsapp',
@@ -135,6 +146,34 @@ export const notificationTypeEnum = pgEnum('notification_type', [
   'points_voted',
   'allowance_granted',
   'redemption_status',
+  'milestone_pile_on_reminder',
+  'milestone_manager_nudge',
+  'milestone_team_nudge',
+  'spotlight_received',
+  'spotlight_pending',
+  'spotlight_approved',
+  'spotlight_rejected',
+  'spotlight_published',
+  'badge_earned',
+  'level_up',
+  'streak_reminder',
+  'leaderboard_position',
+  'nominations_open',
+  'nomination_received',
+  'voting_open',
+  'vote_reminder',
+  'award_winner',
+  'award_winner_announced',
+  'judge_assigned',
+  'challenge_available',
+  'challenge_starting_soon',
+  'challenge_progress_milestone',
+  'challenge_ending_soon',
+  'challenge_completed',
+  'challenge_team_standings',
+  'challenge_progress_approved',
+  'challenge_progress_rejected',
+  'challenge_team_won',
 ])
 
 export const claimMethodEnum = pgEnum('claim_method', [
@@ -225,11 +264,26 @@ export const pointsTxTypeEnum = pgEnum('points_tx_type', [
   'refund',
   'adjustment',
   'expired',
+  'spotlight_given',
+  'spotlight_received',
+  'milestone_awarded',
+  'badge_bonus',
+  'award_winner',
+  'award_nominee',
+  'challenge_participation',
+  'challenge_completion',
+  'challenge_team_win',
 ])
 
 export const pointsBalanceTypeEnum = pgEnum('points_balance_type', [
   'allowance',
   'redeemable',
+])
+
+export const pointsRequirementEnum = pgEnum('points_requirement', [
+  'required',
+  'optional',
+  'disabled',
 ])
 
 export const storeFulfillmentModeEnum = pgEnum('store_fulfillment_mode', [
@@ -245,9 +299,12 @@ export const storeRedemptionStatusEnum = pgEnum('store_redemption_status', [
   'cancelled',
 ])
 
+export const teamMemberRoleEnum = pgEnum('team_member_role', ['lead', 'member'])
+
 export const workspaceRoleEnum = pgEnum('workspace_role', [
   'workspace_admin',
   'manager',
+  'team_lead',
   'member',
 ])
 
@@ -303,4 +360,107 @@ export const giftLinkStatusEnum = pgEnum('gift_link_status', [
   'claimed',
   'expired',
   'cancelled',
+])
+
+export const wishlistItemTypeEnum = pgEnum('wishlist_item_type', [
+  'custom',
+  'store',
+])
+
+export const awardProgramStatusEnum = pgEnum('award_program_status', [
+  'draft',
+  'active',
+  'paused',
+  'archived',
+])
+
+export const awardCycleStatusEnum = pgEnum('award_cycle_status', [
+  'nominations_open',
+  'voting_open',
+  'judging',
+  'completed',
+])
+
+export const awardSelectionModeEnum = pgEnum('award_selection_mode', [
+  'judge_panel',
+  'open_vote',
+])
+
+export const awardRecurrenceEnum = pgEnum('award_recurrence', [
+  'one_time',
+  'monthly',
+  'quarterly',
+  'annual',
+])
+
+export const nominationStatusEnum = pgEnum('nomination_status', [
+  'pending',
+  'shortlisted',
+  'winner',
+  'rejected',
+])
+
+export const badgeCategoryEnum = pgEnum('badge_category', [
+  'automatic',
+  'manual',
+])
+
+export const streakTypeEnum = pgEnum('streak_type', [
+  'weekly_recognition',
+  'daily_recognition',
+])
+
+export const leaderboardMetricEnum = pgEnum('leaderboard_metric', [
+  'recognition_given',
+  'recognition_received',
+  'points_given',
+  'points_received',
+  'badges_earned',
+  'longest_streak',
+])
+
+export const leaderboardVisibilityEnum = pgEnum('leaderboard_visibility', [
+  'all',
+  'managers',
+  'admins',
+  'off',
+])
+
+export const leaderboardResetPeriodEnum = pgEnum('leaderboard_reset_period', [
+  'weekly',
+  'monthly',
+  'quarterly',
+  'annual',
+  'never',
+])
+
+export const challengeTypeEnum = pgEnum('challenge_type', [
+  'individual',
+  'team',
+  'habit',
+])
+
+export const challengeStatusEnum = pgEnum('challenge_status', [
+  'draft',
+  'active',
+  'completed',
+  'archived',
+])
+
+export const challengeTrackingModeEnum = pgEnum('challenge_tracking_mode', [
+  'self_report',
+  'admin_verify',
+  'automatic',
+])
+
+export const challengeParticipantStatusEnum = pgEnum(
+  'challenge_participant_status',
+  ['active', 'completed', 'withdrawn'],
+)
+
+export const scheduledEventStatusEnum = pgEnum('scheduled_event_status', [
+  'pending',
+  'processing',
+  'completed',
+  'failed',
 ])

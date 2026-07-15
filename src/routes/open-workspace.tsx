@@ -107,7 +107,7 @@ function LoggedInWorkspaceForm() {
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
 
-  async function handleSubmit(e: React.FormEvent) {
+  async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault()
     setError('')
     setLoading(true)
@@ -241,7 +241,7 @@ function WorkspaceStep({
   onDescriptionChange: (v: string) => void
   onNext: () => void
 }) {
-  function handleSubmit(e: React.FormEvent) {
+  function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault()
     onNext()
   }
@@ -321,7 +321,7 @@ function AccountStep({
     return `/open-workspace?${params.toString()}`
   }
 
-  async function handleSubmit(e: React.FormEvent) {
+  async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault()
     setError('')
 
@@ -506,7 +506,7 @@ function VerifyStep({
     return `/open-workspace?${params.toString()}`
   }
 
-  async function handleResend(e: React.FormEvent) {
+  async function handleResend(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault()
     setError('')
     setLoading(true)
@@ -637,7 +637,7 @@ function CreatingErrorFallback({
   const [loading, setLoading] = useState(false)
   const [submitError, setSubmitError] = useState(error)
 
-  async function handleRetry(e: React.FormEvent) {
+  async function handleRetry(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault()
     setSubmitError('')
     setLoading(true)

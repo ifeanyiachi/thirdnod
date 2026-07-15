@@ -71,7 +71,7 @@ export function ValuesSection({ slug }: { slug: string }) {
   const archivedValues = values.filter((v) => v.isActive === false)
 
   return (
-    <div className="mt-10 rounded-xl border border-border bg-card p-6">
+    <div className="rounded-xl border border-border bg-card p-6">
       <h2 className="text-sm font-semibold text-foreground">
         Company Values
       </h2>

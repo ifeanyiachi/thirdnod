@@ -14,7 +14,7 @@ export function ResponseForm({ nodId, onSubmitted, variant = 'inline' }: Respons
   const [submitting, setSubmitting] = useState(false)
   const [expanded, setExpanded] = useState(false)
 
-  const handleSubmit = async (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault()
     if (!body.trim() || submitting) return
     setSubmitting(true)

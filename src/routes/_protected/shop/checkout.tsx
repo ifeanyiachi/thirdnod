@@ -67,7 +67,7 @@ export const Route = createFileRoute('/_protected/shop/checkout')({
 
 function CheckoutPage() {
   const { cart, cartCount } = Route.useLoaderData()
-  const { user, workspaces, walletBalance } = Route.useRouteContext()
+  const { user, workspaces, walletBalance, wishlistEnabled } = Route.useRouteContext()
   const navigate = useNavigate()
 
   const items = cart?.items ?? []
@@ -221,6 +221,7 @@ function CheckoutPage() {
         cartItemCount={0}
         walletBalance={walletBalance}
         workspaces={workspaces}
+        wishlistEnabled={wishlistEnabled}
         pageTitle="Checkout"
       >
         <div className="flex flex-1 flex-col items-center justify-center">
@@ -245,6 +246,7 @@ function CheckoutPage() {
       cartItemCount={cartCount}
       walletBalance={walletBalance}
       workspaces={workspaces}
+      wishlistEnabled={wishlistEnabled}
       pageTitle="Checkout"
     >
       <div className="relative flex flex-1 flex-col">

@@ -10,6 +10,8 @@ import {
   nods,
   nodRecipients,
   users,
+  products,
+  productImages,
 } from './db/schema'
 import { env } from './env'
 import { sendEmail } from './email'
@@ -20,18 +22,31 @@ function generateInviteCode(): string {
 
 const giftModeValues = ['none', 'individual', 'collective'] as const
 
+const customGiftItemSchema = z.object({
+  name: z.string().min(1).max(255),
+  description: z.string().max(1000).optional(),
+  price: z.number().min(0),
+  imageUrl: z.string().max(500).optional(),
+})
+
 const createGroupNodSchema = z.object({
   title: z.string().max(255),
   recipientName: z.string().min(1).max(255),
   recipientEmail: z.string().max(255).optional(),
+  recipientPhone: z.string().max(30).optional(),
+  recipientInstagram: z.string().max(100).optional(),
+  recipientTwitter: z.string().max(100).optional(),
+  recipientFacebook: z.string().max(255).optional(),
   submissionDeadline: z.string().optional(),
   isOpen: z.boolean().optional(),
   themeLocked: z.boolean().optional(),
-  lockedBackgroundId: z.string().uuid().optional(),
-  lockedSwatchId: z.string().uuid().optional(),
+  lockedBackgroundId: z.uuid().optional(),
+  lockedSwatchId: z.uuid().optional(),
   giftMode: z.enum(giftModeValues).optional(),
-  collectiveGiftId: z.string().uuid().optional(),
+  collectiveGiftId: z.uuid().optional(),
   collectiveGiftTarget: z.number().int().min(0).optional(),
+  customGiftItems: z.array(customGiftItemSchema).max(10).optional(),
+  fundingAccountDetails: z.string().max(1000).optional(),
 })
 
 export const createGroupNod = createServerFn({ method: 'POST' })
@@ -60,6 +75,8 @@ export const createGroupNod = createServerFn({ method: 'POST' })
         giftMode: data.giftMode ?? 'none',
         collectiveGiftId: data.collectiveGiftId ?? null,
         collectiveGiftTarget: data.collectiveGiftTarget ?? null,
+        customGiftItems: data.customGiftItems ?? null,
+        fundingAccountDetails: data.fundingAccountDetails || null,
         createdAt: now,
         updatedAt: now,
       })
@@ -71,6 +88,10 @@ export const createGroupNod = createServerFn({ method: 'POST' })
       groupNodId: groupId,
       recipientName: data.recipientName,
       email: data.recipientEmail || null,
+      phoneNumber: data.recipientPhone || null,
+      instagramHandle: data.recipientInstagram || null,
+      twitterHandle: data.recipientTwitter || null,
+      facebookProfile: data.recipientFacebook || null,
     })
 
     await db.insert(groupNodContributors).values({
@@ -163,14 +184,14 @@ export const getMyGroupNods = createServerFn({ method: 'GET' }).handler(
 )
 
 const updateGroupNodSchema = z.object({
-  groupId: z.string().uuid(),
+  groupId: z.uuid(),
   submissionDeadline: z.string().nullable().optional(),
   isOpen: z.boolean().optional(),
   themeLocked: z.boolean().optional(),
-  lockedBackgroundId: z.string().uuid().nullable().optional(),
-  lockedSwatchId: z.string().uuid().nullable().optional(),
+  lockedBackgroundId: z.uuid().nullable().optional(),
+  lockedSwatchId: z.uuid().nullable().optional(),
   giftMode: z.enum(giftModeValues).optional(),
-  collectiveGiftId: z.string().uuid().nullable().optional(),
+  collectiveGiftId: z.uuid().nullable().optional(),
   collectiveGiftTarget: z.number().int().min(0).nullable().optional(),
 })
 
@@ -224,7 +245,7 @@ export const updateGroupNod = createServerFn({ method: 'POST' })
   })
 
 export const getGroupNod = createServerFn({ method: 'GET' })
-  .inputValidator((data: unknown) => z.string().uuid().parse(data))
+  .inputValidator((data: unknown) => z.uuid().parse(data))
   .handler(async ({ data: groupId }) => {
     const session = await ensureSession()
     const userId = session.user.id
@@ -260,6 +281,7 @@ export const getGroupNod = createServerFn({ method: 'GET' })
         userId: groupNodContributors.userId,
         contributorName: groupNodContributors.contributorName,
         nodId: groupNodContributors.nodId,
+        chipInAmount: groupNodContributors.chipInAmount,
         isApproved: groupNodContributors.isApproved,
         displayOrder: groupNodContributors.displayOrder,
         createdAt: groupNodContributors.createdAt,
@@ -304,6 +326,27 @@ export const getGroupNod = createServerFn({ method: 'GET' })
         ),
       )
 
+    let collectiveGift: { name: string; imageUrl: string | null; price: string } | null = null
+    if (group.giftMode === 'collective' && group.collectiveGiftId) {
+      const [product] = await db
+        .select({ id: products.id, name: products.name, basePrice: products.basePrice, salePrice: products.salePrice })
+        .from(products)
+        .where(eq(products.id, group.collectiveGiftId))
+      if (product) {
+        const [img] = await db
+          .select({ imageUrl: productImages.imageUrl })
+          .from(productImages)
+          .where(and(eq(productImages.productId, product.id), eq(productImages.isPrimary, true)))
+        collectiveGift = {
+          name: product.name,
+          imageUrl: img?.imageUrl ?? null,
+          price: product.salePrice ?? product.basePrice,
+        }
+      }
+    }
+
+    const totalPledged = contributorsWithNods.reduce((sum, c) => sum + (c.chipInAmount ?? 0), 0)
+
     const appUrl = env.APP_URL
 
     return {
@@ -313,6 +356,8 @@ export const getGroupNod = createServerFn({ method: 'GET' })
       isOrganizer,
       inviteUrl: isOrganizer ? `${appUrl}/group/${group.inviteCode}` : null,
       coverCard: coverCard ?? null,
+      collectiveGift,
+      totalPledged,
     }
   })
 
@@ -390,7 +435,7 @@ export const getGroupNodByInvite = createServerFn({ method: 'GET' })
   })
 
 export const deleteGroupNod = createServerFn({ method: 'POST' })
-  .inputValidator((data: unknown) => z.string().uuid().parse(data))
+  .inputValidator((data: unknown) => z.uuid().parse(data))
   .handler(async ({ data: groupId }) => {
     const session = await ensureSession()
     const [group] = await db
@@ -410,7 +455,7 @@ export const deleteGroupNod = createServerFn({ method: 'POST' })
 const NUDGE_COOLDOWN_MS = 24 * 60 * 60 * 1000
 
 export const sendNudge = createServerFn({ method: 'POST' })
-  .inputValidator((data: unknown) => z.string().uuid().parse(data))
+  .inputValidator((data: unknown) => z.uuid().parse(data))
   .handler(async ({ data: groupId }) => {
     const session = await ensureSession()
     const userId = session.user.id
@@ -499,7 +544,7 @@ export const sendNudge = createServerFn({ method: 'POST' })
 
 export const toggleAutoNudge = createServerFn({ method: 'POST' })
   .inputValidator((data: unknown) =>
-    z.object({ groupId: z.string().uuid(), enabled: z.boolean() }).parse(data),
+    z.object({ groupId: z.uuid(), enabled: z.boolean() }).parse(data),
   )
   .handler(async ({ data }) => {
     const session = await ensureSession()

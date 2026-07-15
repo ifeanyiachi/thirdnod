@@ -21,6 +21,7 @@ export type WorkspaceCtx = {
   voteCostMode: string | null
   maxVotesPerRecognition: number | null
   pointsExpireMonths: number | null
+  peerRecognitionPointsRequirement: string | null
 }
 
 export const inputClass =

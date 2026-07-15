@@ -164,3 +164,164 @@ export async function sendWorkspaceNodEmail(opts: {
     `,
   }).catch(console.error)
 }
+
+export async function sendSpotlightReceivedEmail(opts: {
+  recipientEmail: string
+  recipientName: string
+  senderName: string
+  workspaceSlug: string
+  spotlightId: string
+  pointsAwarded?: number
+}) {
+  const appUrl = env.APP_URL
+  const spotlightUrl = `${appUrl}/workspace/${opts.workspaceSlug}/spotlights/${opts.spotlightId}`
+
+  const pointsLine =
+    opts.pointsAwarded && opts.pointsAwarded > 0
+      ? ` You also received <strong>${opts.pointsAwarded} points</strong>.`
+      : ''
+
+  const html = buildEmailHtml({
+    headerTitle: "You've been spotlighted!",
+    headerSubtitle: `${opts.senderName} recognized you`,
+    bodyHtml: `<p style="margin:0 0 24px;font-size:15px;line-height:1.6;color:#44403c;">
+          Hi ${opts.recipientName},<br><br>
+          <strong>${opts.senderName}</strong> just spotlighted you on Thirdnod.${pointsLine} Click below to see what they said.
+        </p>`,
+    ctaUrl: spotlightUrl,
+    ctaLabel: 'View Spotlight',
+  })
+
+  const text = `Hi ${opts.recipientName},\n\n${opts.senderName} spotlighted you on Thirdnod.${opts.pointsAwarded ? ` You received ${opts.pointsAwarded} points.` : ''}\n\nView it here: ${spotlightUrl}\n\nSent with love via Thirdnod`
+
+  await sendEmail({
+    to: opts.recipientEmail,
+    subject: `${opts.senderName} spotlighted you!`,
+    html,
+    text,
+  })
+}
+
+export async function sendSpotlightRejectedEmail(opts: {
+  recipientEmail: string
+  recipientName: string
+  rejectionNote?: string
+  workspaceSlug: string
+  spotlightId: string
+}) {
+  const appUrl = env.APP_URL
+  const spotlightUrl = `${appUrl}/workspace/${opts.workspaceSlug}/spotlights/${opts.spotlightId}`
+
+  const noteLine = opts.rejectionNote
+    ? `<p style="margin:16px 0 24px;font-size:14px;line-height:1.6;color:#44403c;background:#fef3c7;padding:12px 16px;border-radius:8px;"><strong>Feedback:</strong> ${opts.rejectionNote}</p>`
+    : ''
+
+  const html = buildEmailHtml({
+    headerTitle: 'Your spotlight was returned',
+    bodyHtml: `<p style="margin:0 0 ${opts.rejectionNote ? '0' : '24px'};font-size:15px;line-height:1.6;color:#44403c;">
+          Hi ${opts.recipientName},<br><br>
+          Your spotlight submission was returned for revision by a workspace admin. You can edit and resubmit it.
+        </p>${noteLine}`,
+    ctaUrl: spotlightUrl,
+    ctaLabel: 'View & Edit Spotlight',
+  })
+
+  const text = `Hi ${opts.recipientName},\n\nYour spotlight was returned for revision.${opts.rejectionNote ? ` Feedback: ${opts.rejectionNote}` : ''}\n\nEdit it here: ${spotlightUrl}\n\nSent with love via Thirdnod`
+
+  await sendEmail({
+    to: opts.recipientEmail,
+    subject: 'Your spotlight was returned for revision',
+    html,
+    text,
+  })
+}
+
+export async function sendBadgeEarnedEmail(opts: {
+  recipientEmail: string
+  badgeName: string
+  badgeEmoji: string
+  workspaceName: string
+  workspaceSlug: string
+  note?: string
+}) {
+  const appUrl = env.APP_URL
+  const feedUrl = `${appUrl}/workspace/${opts.workspaceSlug}/feed`
+
+  const noteLine = opts.note
+    ? `<p style="margin:0 0 24px;font-size:14px;line-height:1.6;color:#44403c;background:#fef3c7;padding:12px 16px;border-radius:8px;">"${opts.note}"</p>`
+    : ''
+
+  const html = buildEmailHtml({
+    headerTitle: `${opts.badgeEmoji} Badge Earned!`,
+    headerSubtitle: opts.workspaceName,
+    bodyHtml: `<p style="margin:0 0 ${opts.note ? '16px' : '24px'};font-size:15px;line-height:1.6;color:#44403c;">
+          Congratulations! You've earned the <strong>"${opts.badgeName}"</strong> badge in ${opts.workspaceName}.
+        </p>${noteLine}`,
+    ctaUrl: feedUrl,
+    ctaLabel: 'View in Feed',
+  })
+
+  await sendEmail({
+    to: opts.recipientEmail,
+    subject: `${opts.badgeEmoji} You earned the "${opts.badgeName}" badge!`,
+    html,
+    text: `Congratulations! You've earned the "${opts.badgeName}" badge in ${opts.workspaceName}.${opts.note ? ` Note: ${opts.note}` : ''}\n\nView it here: ${feedUrl}\n\nSent with love via Thirdnod`,
+  })
+}
+
+export async function sendLevelUpEmail(opts: {
+  recipientEmail: string
+  levelName: string
+  level: number
+  workspaceName: string
+  workspaceSlug: string
+}) {
+  const appUrl = env.APP_URL
+  const feedUrl = `${appUrl}/workspace/${opts.workspaceSlug}/feed`
+
+  const html = buildEmailHtml({
+    headerTitle: `⬆️ Level Up!`,
+    headerSubtitle: opts.workspaceName,
+    bodyHtml: `<p style="margin:0 0 24px;font-size:15px;line-height:1.6;color:#44403c;">
+          You've reached <strong>Level ${opts.level} — ${opts.levelName}</strong> in ${opts.workspaceName}. Keep up the great work!
+        </p>`,
+    ctaUrl: feedUrl,
+    ctaLabel: 'View in Feed',
+  })
+
+  await sendEmail({
+    to: opts.recipientEmail,
+    subject: `⬆️ You've leveled up to ${opts.levelName}!`,
+    html,
+    text: `You've reached Level ${opts.level} — ${opts.levelName} in ${opts.workspaceName}. Keep up the great work!\n\nView it here: ${feedUrl}\n\nSent with love via Thirdnod`,
+  })
+}
+
+export async function sendStreakReminderEmail(opts: {
+  recipientEmail: string
+  recipientName: string
+  currentStreak: number
+  workspaceName: string
+  workspaceSlug: string
+}) {
+  const appUrl = env.APP_URL
+  const feedUrl = `${appUrl}/workspace/${opts.workspaceSlug}/feed`
+  const firstName = opts.recipientName.split(' ')[0]
+
+  const html = buildEmailHtml({
+    headerTitle: `🔥 Keep your streak alive!`,
+    headerSubtitle: opts.workspaceName,
+    bodyHtml: `<p style="margin:0 0 24px;font-size:15px;line-height:1.6;color:#44403c;">
+          Hey ${firstName}, you have a <strong>${opts.currentStreak}-week streak</strong> going in ${opts.workspaceName}! Don't let it expire — send a quick recognition to keep it alive.
+        </p>`,
+    ctaUrl: feedUrl,
+    ctaLabel: 'Send a Recognition',
+  })
+
+  await sendEmail({
+    to: opts.recipientEmail,
+    subject: `🔥 Your ${opts.currentStreak}-week streak is about to expire!`,
+    html,
+    text: `Hey ${firstName}, you have a ${opts.currentStreak}-week streak in ${opts.workspaceName}! Send a recognition to keep it alive.\n\nGo here: ${feedUrl}\n\nSent with love via Thirdnod`,
+  })
+}

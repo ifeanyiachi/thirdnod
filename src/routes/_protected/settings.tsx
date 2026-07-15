@@ -26,7 +26,7 @@ import { Spinner } from '@/components/ui/spinner'
 import { Avatar } from '@/components/ui/avatar'
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '@/components/ui/dialog'
 import { cn } from '@/lib/utils'
-import { getProfileUrl, APP_DOMAIN } from '@/lib/constants'
+import { getProfileUrl } from '@/lib/constants'
 
 const inputClass =
   'w-full rounded-lg border border-border bg-transparent px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground/50 focus:outline-none focus:ring-1 focus:ring-border'
@@ -56,7 +56,7 @@ export const Route = createFileRoute('/_protected/settings')({
 function SettingsPage() {
   const { cartItemCount, ...data } = Route.useLoaderData()
   const { tab } = Route.useSearch()
-  const { user, workspaces, walletBalance } = Route.useRouteContext()
+  const { user, workspaces, walletBalance, wishlistEnabled } = Route.useRouteContext()
   const navigate = useNavigate()
 
   const profileUrl = getProfileUrl(user)
@@ -79,6 +79,7 @@ function SettingsPage() {
       cartItemCount={cartItemCount}
       walletBalance={walletBalance}
       workspaces={workspaces}
+      wishlistEnabled={wishlistEnabled}
       pageTitle="Settings"
     >
       <div className="px-4 pb-8 pt-5 md:px-8 md:pt-7">
@@ -292,7 +293,7 @@ function ProfileTab({ data }: { data: SettingsData }) {
           )}
           {username && usernameStatus !== 'taken' && (
             <p className="text-xs text-muted-foreground">
-              {APP_DOMAIN}/u/{username}
+              {window.location.origin}/u/{username}
             </p>
           )}
         </div>
@@ -347,7 +348,7 @@ function ProfileTab({ data }: { data: SettingsData }) {
 /* ─── Privacy Tab ──────────────────────────────────────────────────────────── */
 
 const PRIVACY_TOGGLES: {
-  field: 'profileVisibility' | 'receivedNodsVisibility' | 'sentNodsVisibility' | 'winsVisibility' | 'sendMeNodEnabled'
+  field: 'profileVisibility' | 'receivedNodsVisibility' | 'sentNodsVisibility' | 'winsVisibility' | 'sendMeNodEnabled' | 'wishlistEnabled'
   label: string
   description: string
   isBoolean?: boolean
@@ -376,6 +377,12 @@ const PRIVACY_TOGGLES: {
     field: 'sendMeNodEnabled',
     label: '"Send me a nod" button',
     description: 'Allow others to send you a nod from your profile',
+    isBoolean: true,
+  },
+  {
+    field: 'wishlistEnabled',
+    label: 'Wishlist',
+    description: 'Show your wishlist on your public profile',
     isBoolean: true,
   },
 ]
@@ -442,7 +449,7 @@ const NOTIFICATION_EVENT_LABELS: Record<
   string,
   { label: string; description: string }
 > = {
-  note_received: {
+  nod_received: {
     label: 'Nod received',
     description: 'When someone sends you a nod',
   },
@@ -477,6 +484,18 @@ const NOTIFICATION_EVENT_LABELS: Record<
   win_reaction: {
     label: 'Win reaction',
     description: 'When someone reacts to your win',
+  },
+  recognition_received: {
+    label: 'Recognition received',
+    description: 'When someone recognizes you on the feed',
+  },
+  points_received: {
+    label: 'Points received',
+    description: 'When you receive points from a recognition',
+  },
+  points_voted: {
+    label: 'Boost received',
+    description: 'When someone boosts your recognition',
   },
 }
 

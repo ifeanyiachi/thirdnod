@@ -11,6 +11,7 @@ import {
   workspaces,
   workspaceMembers,
   workspaceInvitations,
+  orgTeamMembers,
   users,
 } from './db/schema'
 import { sendEmail, escapeHtml } from './email'
@@ -24,6 +25,8 @@ const inviteMemberSchema = z.object({
   slug: z.string(),
   email: z.email(),
   role: workspaceRoleSchema.default('member'),
+  departmentId: z.uuid().optional(),
+  teamIds: z.array(z.uuid()).max(20).optional(),
 })
 
 export const inviteMember = createServerFn({ method: 'POST' })
@@ -80,6 +83,8 @@ export const inviteMember = createServerFn({ method: 'POST' })
         invitedByUserId: session.user.id,
         email: data.email,
         role: data.role,
+        departmentId: data.departmentId ?? null,
+        teamIds: data.teamIds?.length ? data.teamIds : null,
         token,
         expiresAt,
       })
@@ -111,7 +116,7 @@ export const inviteMember = createServerFn({ method: 'POST' })
     return { invitation: invitation! }
   })
 
-const slugInvitationIdInput = z.object({ slug: z.string().min(1), invitationId: z.string().uuid() })
+const slugInvitationIdInput = z.object({ slug: z.string().min(1), invitationId: z.uuid() })
 const tokenInput = z.object({ token: z.string().min(1) })
 
 export const getWorkspaceInvitations = createServerFn({ method: 'GET' })
@@ -258,6 +263,8 @@ export const acceptInvitation = createServerFn({ method: 'POST' })
         role: workspaceInvitations.role,
         status: workspaceInvitations.status,
         expiresAt: workspaceInvitations.expiresAt,
+        departmentId: workspaceInvitations.departmentId,
+        teamIds: workspaceInvitations.teamIds,
         workspaceSlug: workspaces.slug,
       })
       .from(workspaceInvitations)
@@ -301,11 +308,22 @@ export const acceptInvitation = createServerFn({ method: 'POST' })
       return { workspaceSlug: invitation.workspaceSlug }
     }
 
-    await db.insert(workspaceMembers).values({
+    const [newMember] = await db.insert(workspaceMembers).values({
       workspaceId: invitation.workspaceId,
       userId: session.user.id,
       role: invitation.role ?? 'member',
-    })
+      departmentId: invitation.departmentId ?? undefined,
+    }).returning({ id: workspaceMembers.id })
+
+    if (newMember && invitation.teamIds?.length) {
+      await db.insert(orgTeamMembers).values(
+        invitation.teamIds.map((teamId) => ({
+          teamId,
+          memberId: newMember.id,
+          role: 'member' as const,
+        })),
+      )
+    }
 
     await db
       .update(workspaceInvitations)

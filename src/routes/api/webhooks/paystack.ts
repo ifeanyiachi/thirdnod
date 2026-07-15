@@ -2,7 +2,7 @@ import { createFileRoute } from '@tanstack/react-router'
 import { createHmac, timingSafeEqual } from 'crypto'
 import { eq, and } from 'drizzle-orm'
 import { db } from '@/lib/db'
-import { orders, orderItems, payments, products } from '@/lib/db/schema'
+import { orders, orderItems, payments, products, wishlistItems } from '@/lib/db/schema'
 import { createGiftLink, claimGiftLinkInternal } from '@/lib/gift-link.functions'
 
 const processedEvents = new Map<string, number>()
@@ -33,7 +33,7 @@ async function handleChargeSuccess(data: {
   currency: string
   status: string
   paid_at: string
-  metadata?: { orderId?: string; claimPasswordHash?: string; isSelfDeposit?: boolean }
+  metadata?: { orderId?: string; claimPasswordHash?: string; isSelfDeposit?: boolean; wishlistItemId?: string; fulfilledByUserId?: string }
 }) {
   const orderId = data.metadata?.orderId
   if (!orderId) return
@@ -116,6 +116,17 @@ async function handleChargeSuccess(data: {
         })
       }
     }
+  }
+
+  if (data.metadata?.wishlistItemId) {
+    await db
+      .update(wishlistItems)
+      .set({
+        isFulfilled: true,
+        fulfilledAt: new Date(),
+        fulfilledByUserId: data.metadata.fulfilledByUserId ?? null,
+      })
+      .where(eq(wishlistItems.id, data.metadata.wishlistItemId))
   }
 }
 

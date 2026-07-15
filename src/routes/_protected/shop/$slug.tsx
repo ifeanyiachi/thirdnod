@@ -28,7 +28,7 @@ export const Route = createFileRoute('/_protected/shop/$slug')({
 function ShopProductPage() {
   const { slug } = Route.useParams()
   const { countryCode, cartCount: initialCartCount } = Route.useLoaderData()
-  const { user, workspaces, walletBalance } = Route.useRouteContext()
+  const { user, workspaces, walletBalance, wishlistEnabled } = Route.useRouteContext()
   const navigate = useNavigate()
 
   const [cartItemCount, setCartItemCount] = useState(initialCartCount)
@@ -55,6 +55,7 @@ function ShopProductPage() {
       cartItemCount={cartItemCount}
       walletBalance={walletBalance}
       workspaces={workspaces}
+      wishlistEnabled={wishlistEnabled}
       pageTitle="Gift Shop"
     >
       <div className="relative flex flex-1 flex-col">

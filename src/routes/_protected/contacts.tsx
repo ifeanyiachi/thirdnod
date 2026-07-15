@@ -67,7 +67,7 @@ export const Route = createFileRoute('/_protected/contacts')({
 
 function ContactsPage() {
   const { contacts: initialContacts, cartItemCount } = Route.useLoaderData()
-  const { user, workspaces, walletBalance } = Route.useRouteContext()
+  const { user, workspaces, walletBalance, wishlistEnabled } = Route.useRouteContext()
 
   const profileUrl = getProfileUrl(user)
 
@@ -196,6 +196,7 @@ function ContactsPage() {
       cartItemCount={cartItemCount}
       walletBalance={walletBalance}
       workspaces={workspaces}
+      wishlistEnabled={wishlistEnabled}
       pageTitle="Contacts"
       pageDescription="Save recipient details for quick access when sending nods"
     >

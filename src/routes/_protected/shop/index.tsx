@@ -29,7 +29,7 @@ export const Route = createFileRoute('/_protected/shop/')({
 
 function ShopPage() {
   const { countryData, cartCount: initialCartCount } = Route.useLoaderData()
-  const { user, workspaces, walletBalance } = Route.useRouteContext()
+  const { user, workspaces, walletBalance, wishlistEnabled } = Route.useRouteContext()
   const navigate = useNavigate()
 
   const [products, setProducts] = useState<ShopProduct[]>([])
@@ -174,6 +174,7 @@ function ShopPage() {
       cartItemCount={cartItemCount}
       walletBalance={walletBalance}
       workspaces={workspaces}
+      wishlistEnabled={wishlistEnabled}
       pageTitle="Gift Shop"
       pageDescription="Browse gifts to attach to your nods"
     >

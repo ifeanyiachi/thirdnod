@@ -1,13 +1,13 @@
 import { createFileRoute, Link, useNavigate } from '@tanstack/react-router'
 import { useState } from 'react'
-import { ArrowLeft, Copy, Check, Trash2, ChevronUp, ChevronDown, Users, Eye, ShieldCheck, Mail, MessageSquare, Clock, CalendarDays, Lock, Globe, Pencil, Sparkles, X, Bell, Send } from 'lucide-react'
+import { ArrowLeft, Copy, Check, Trash2, ChevronUp, ChevronDown, Users, Eye, ShieldCheck, Mail, MessageSquare, Clock, CalendarDays, Lock, Globe, Pencil, Sparkles, X, Bell, Send, Gift } from 'lucide-react'
 import { Spinner } from '@/components/ui/spinner'
 import { getGroupNod, updateGroupNod, deleteGroupNod, sendNudge, toggleAutoNudge } from '@/lib/group-nods.functions'
 import { approveContribution, removeContribution, reorderContributions, saveCoverCard, deleteCoverCard } from '@/lib/group-contributions.functions'
 import { publishGroupNod } from '@/lib/group-publish.functions'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
-import { cn } from '@/lib/utils'
+import { cn, formatPrice } from '@/lib/utils'
 
 export const Route = createFileRoute('/_protected/groups/$groupId')({
   loader: ({ params }) => getGroupNod({ data: params.groupId }),
@@ -18,7 +18,7 @@ function ManageGroupNotePage() {
   const data = Route.useLoaderData()
   const navigate = useNavigate()
 
-  const { group: initialGroup, contributors: initialContributors, recipient, isOrganizer, inviteUrl, coverCard: initialCoverCard } = data
+  const { group: initialGroup, contributors: initialContributors, recipient, isOrganizer, inviteUrl, coverCard: initialCoverCard, collectiveGift, totalPledged } = data
 
   const [group, setGroup] = useState(initialGroup)
   const [contributors, setContributors] = useState(initialContributors)
@@ -396,6 +396,67 @@ function ManageGroupNotePage() {
                     </p>
                   )}
                 </div>
+              </div>
+            </div>
+          )}
+
+          {/* Funding Progress */}
+          {isOrganizer && group.giftMode === 'collective' && collectiveGift && (
+            <div className="rounded-2xl border border-border bg-white p-5">
+              <div className="flex items-center gap-2 mb-3">
+                <Gift className="size-4 text-brand" />
+                <h2 className="text-sm font-medium text-foreground">Group gift</h2>
+              </div>
+
+              <div className="flex items-center gap-3 rounded-lg border border-border bg-muted/30 p-3">
+                {collectiveGift.imageUrl && (
+                  <img
+                    src={collectiveGift.imageUrl}
+                    alt={collectiveGift.name}
+                    className="size-12 rounded-md object-cover"
+                  />
+                )}
+                <div className="flex-1 min-w-0">
+                  <p className="truncate text-sm font-medium text-foreground">{collectiveGift.name}</p>
+                  <p className="text-xs text-muted-foreground">
+                    {formatPrice(collectiveGift.price, 'NGN')}
+                  </p>
+                </div>
+              </div>
+
+              {/* Funding progress */}
+              <div className="mt-4">
+                <div className="flex items-baseline justify-between">
+                  <p className="text-sm font-semibold text-foreground">
+                    {formatPrice(String(totalPledged), 'NGN')}
+                    <span className="text-xs font-normal text-muted-foreground">
+                      {' '}pledged
+                    </span>
+                  </p>
+                  {group.collectiveGiftTarget && (
+                    <p className="text-xs text-muted-foreground">
+                      of {formatPrice(String(group.collectiveGiftTarget), 'NGN')} target
+                    </p>
+                  )}
+                </div>
+
+                {group.collectiveGiftTarget && group.collectiveGiftTarget > 0 && (
+                  <div className="mt-2 h-2 overflow-hidden rounded-full bg-muted">
+                    <div
+                      className="h-full rounded-full bg-brand transition-all duration-500"
+                      style={{ width: `${Math.min(100, (totalPledged / group.collectiveGiftTarget) * 100)}%` }}
+                    />
+                  </div>
+                )}
+
+                {group.collectiveGiftTarget && group.collectiveGiftTarget > 0 && (
+                  <p className="mt-1.5 text-[11px] text-muted-foreground">
+                    {Math.round((totalPledged / group.collectiveGiftTarget) * 100)}% of target
+                    {totalPledged >= group.collectiveGiftTarget && (
+                      <span className="ml-1 font-medium text-green-600">— Target reached!</span>
+                    )}
+                  </p>
+                )}
               </div>
             </div>
           )}
@@ -786,6 +847,11 @@ function ManageGroupNotePage() {
                         <p className="mt-0.5 truncate text-xs text-muted-foreground">
                           {contributor.messagePreview || (hasSubmitted ? 'Message submitted' : 'Waiting for message')}
                         </p>
+                        {group.giftMode === 'collective' && contributor.chipInAmount != null && contributor.chipInAmount > 0 && (
+                          <p className="text-[11px] font-medium text-brand">
+                            Pledged {formatPrice(String(contributor.chipInAmount), 'NGN')}
+                          </p>
+                        )}
                       </div>
 
                       {/* Status pill */}

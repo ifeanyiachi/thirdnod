@@ -4,6 +4,8 @@ import {
   Cake,
   Briefcase,
   AlertTriangle,
+  Star,
+  Target,
 } from 'lucide-react'
 import {
   getAnalyticsOverview,
@@ -11,6 +13,9 @@ import {
   getPeopleInsights,
   getPointsAnalytics,
   getUpcomingMilestones,
+  getDepartmentBreakdown,
+  getSpotlightAnalytics,
+  getChallengeAnalytics,
 } from '@/lib/workspace-analytics.functions'
 import { Card } from '@/components/ui/card'
 import { PageHeader } from '@/components/workspace/page-header'
@@ -25,14 +30,17 @@ export const Route = createFileRoute(
 )({
   loader: async ({ params }) => {
     const slug = params.slug
-    const [overview, values, people, points, milestones] = await Promise.all([
+    const [overview, values, people, points, milestones, departments, spotlights, challengeStats] = await Promise.all([
       getAnalyticsOverview({ data: { slug, dateRange: 'month' } }),
       getValueBreakdown({ data: { slug, dateRange: 'month' } }),
       getPeopleInsights({ data: { slug, dateRange: 'month' } }),
       getPointsAnalytics({ data: { slug, dateRange: 'month' } }),
       getUpcomingMilestones({ data: { slug } }),
+      getDepartmentBreakdown({ data: { slug, dateRange: 'month' } }),
+      getSpotlightAnalytics({ data: { slug, dateRange: 'month' } }),
+      getChallengeAnalytics({ data: { slug, dateRange: 'month' } }),
     ])
-    return { overview, values, people, points, milestones }
+    return { overview, values, people, points, milestones, departments, spotlights, challengeStats }
   },
   component: InsightsPage,
 })
@@ -47,6 +55,9 @@ function InsightsPage() {
   const [values, setValues] = useState(initialData.values)
   const [people, setPeople] = useState(initialData.people)
   const [points, setPoints] = useState(initialData.points)
+  const [departments, setDepartments] = useState(initialData.departments)
+  const [spotlights, setSpotlights] = useState(initialData.spotlights)
+  const [challengeStats, setChallengeStats] = useState(initialData.challengeStats)
   const [loading, setLoading] = useState(false)
 
   const showPoints = workspace.recognitionMode !== 'cash'
@@ -55,16 +66,22 @@ function InsightsPage() {
     setRange(newRange)
     setLoading(true)
     try {
-      const [o, v, p, pt] = await Promise.all([
+      const [o, v, p, pt, d, sp, cs] = await Promise.all([
         getAnalyticsOverview({ data: { slug, dateRange: newRange } }),
         getValueBreakdown({ data: { slug, dateRange: newRange } }),
         getPeopleInsights({ data: { slug, dateRange: newRange } }),
         getPointsAnalytics({ data: { slug, dateRange: newRange } }),
+        getDepartmentBreakdown({ data: { slug, dateRange: newRange } }),
+        getSpotlightAnalytics({ data: { slug, dateRange: newRange } }),
+        getChallengeAnalytics({ data: { slug, dateRange: newRange } }),
       ])
       setOverview(o)
       setValues(v)
       setPeople(p)
       setPoints(pt)
+      setDepartments(d)
+      setSpotlights(sp)
+      setChallengeStats(cs)
     } catch {
       // keep previous data on error
     } finally {
@@ -94,11 +111,16 @@ function InsightsPage() {
 
         <div className={cn('space-y-8', loading && 'opacity-60 transition-opacity')}>
           {/* Overview Stats */}
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
             <StatCard
               value={`${overview.participationRate}%`}
               label="Participation"
               dotColor="blue"
+            />
+            <StatCard
+              value={`${overview.engagementRate}%`}
+              label="Engagement"
+              dotColor="red"
             />
             <StatCard
               value={overview.totalNods}
@@ -127,11 +149,26 @@ function InsightsPage() {
             <ValueSection data={values.values} />
           )}
 
+          {/* Department Breakdown */}
+          {departments.departments.length > 0 && (
+            <DepartmentSection data={departments.departments} />
+          )}
+
           {/* People Insights */}
           <PeopleSection data={people} />
 
+          {/* Spotlight Analytics */}
+          {spotlights.totalSpotlights > 0 && (
+            <SpotlightAnalyticsSection data={spotlights} />
+          )}
+
           {/* Points Analytics */}
           {showPoints && <PointsSection data={points} />}
+
+          {/* Challenge Analytics */}
+          {challengeStats.totalChallenges > 0 && (
+            <ChallengeAnalyticsSection data={challengeStats} />
+          )}
 
           {/* Upcoming Milestones */}
           {initialData.milestones.milestones.length > 0 && (
@@ -222,6 +259,47 @@ function ValueSection({
               </div>
               <span className="w-8 text-right text-xs font-medium tabular-nums text-muted-foreground">
                 {v.count}
+              </span>
+            </div>
+          )
+        })}
+      </div>
+    </Card>
+  )
+}
+
+// ── Departments ──────────────────────────────────────────────────────────
+
+function DepartmentSection({
+  data,
+}: {
+  data: { department: string; count: number }[]
+}) {
+  const max = Math.max(...data.map((d) => d.count), 1)
+
+  return (
+    <Card className="p-5">
+      <h2 className="mb-4 text-sm font-semibold text-foreground">
+        Department Breakdown
+      </h2>
+      <div className="space-y-3">
+        {data.map((d) => {
+          const pct = (d.count / max) * 100
+          return (
+            <div key={d.department} className="flex items-center gap-3">
+              <span className="w-28 truncate text-sm font-medium text-foreground">
+                {d.department}
+              </span>
+              <div className="flex-1">
+                <div className="h-5 w-full overflow-hidden rounded-full bg-muted/50">
+                  <div
+                    className="h-full rounded-full bg-blue-400/60"
+                    style={{ width: `${Math.max(pct, 3)}%` }}
+                  />
+                </div>
+              </div>
+              <span className="w-8 text-right text-xs font-medium tabular-nums text-muted-foreground">
+                {d.count}
               </span>
             </div>
           )
@@ -446,6 +524,150 @@ function MilestonesSection({
           </div>
         ))}
       </div>
+    </Card>
+  )
+}
+
+// ── Spotlights ───────────────────────────────────────────────────────────
+
+function SpotlightAnalyticsSection({
+  data,
+}: {
+  data: {
+    totalSpotlights: number
+    pointsViaSpotlights: number
+    topCreators: { senderId: string | null; name: string | null; image: string | null; count: number }[]
+  }
+}) {
+  return (
+    <Card className="p-5">
+      <h2 className="mb-4 flex items-center gap-2 text-sm font-semibold text-foreground">
+        <Star className="size-4 text-brand" />
+        Spotlights
+      </h2>
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="rounded-lg bg-muted/40 px-4 py-3">
+          <p className="text-[11px] font-medium text-muted-foreground">
+            Total Spotlights
+          </p>
+          <p className="mt-1 text-lg font-semibold tabular-nums text-foreground">
+            {data.totalSpotlights}
+          </p>
+        </div>
+        <div className="rounded-lg bg-muted/40 px-4 py-3">
+          <p className="text-[11px] font-medium text-muted-foreground">
+            Points Awarded
+          </p>
+          <p className="mt-1 text-lg font-semibold tabular-nums text-foreground">
+            {data.pointsViaSpotlights.toLocaleString()}
+          </p>
+        </div>
+        <div className="rounded-lg bg-muted/40 px-4 py-3">
+          <p className="text-[11px] font-medium text-muted-foreground">
+            Top Creators
+          </p>
+          {data.topCreators.length === 0 ? (
+            <p className="mt-1 text-xs text-muted-foreground/60">No data yet</p>
+          ) : (
+            <div className="mt-1.5 space-y-1.5">
+              {data.topCreators.slice(0, 3).map((c) => (
+                <div key={c.senderId} className="flex items-center gap-1.5">
+                  {c.image ? (
+                    <img
+                      src={c.image}
+                      alt=""
+                      className="size-4 rounded-full object-cover"
+                    />
+                  ) : (
+                    <span className="flex size-4 items-center justify-center rounded-full bg-muted text-[8px] font-bold text-muted-foreground">
+                      {(c.name ?? '?').charAt(0).toUpperCase()}
+                    </span>
+                  )}
+                  <span className="flex-1 truncate text-xs text-foreground">
+                    {c.name ?? 'Unknown'}
+                  </span>
+                  <span className="text-[10px] font-medium tabular-nums text-muted-foreground">
+                    {c.count}
+                  </span>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      </div>
+    </Card>
+  )
+}
+
+// ── Challenges ──────────────────────────────────────────────────────────
+
+const TYPE_LABELS: Record<string, string> = {
+  individual: 'Individual',
+  team: 'Team',
+  habit: 'Habit',
+}
+
+function ChallengeAnalyticsSection({
+  data,
+}: {
+  data: {
+    totalChallenges: number
+    activeChallenges: number
+    completedChallenges: number
+    uniqueParticipants: number
+    completions: number
+    completionRate: number
+    byType: { type: string; count: number }[]
+    pointsDistributed: number
+  }
+}) {
+  const stats = [
+    { label: 'Total', value: data.totalChallenges },
+    { label: 'Active', value: data.activeChallenges },
+    { label: 'Completed', value: data.completedChallenges },
+    { label: 'Participants', value: data.uniqueParticipants },
+    { label: 'Completions', value: data.completions },
+    { label: 'Completion Rate', value: `${data.completionRate}%` },
+  ]
+
+  return (
+    <Card className="p-5">
+      <h2 className="mb-4 flex items-center gap-2 text-sm font-semibold text-foreground">
+        <Target className="size-4 text-brand" />
+        Challenges
+      </h2>
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        {stats.map((s) => (
+          <div key={s.label} className="rounded-lg bg-muted/40 px-4 py-3">
+            <p className="text-[11px] font-medium text-muted-foreground">
+              {s.label}
+            </p>
+            <p className="mt-1 text-lg font-semibold tabular-nums text-foreground">
+              {typeof s.value === 'number' ? s.value.toLocaleString() : s.value}
+            </p>
+          </div>
+        ))}
+      </div>
+
+      {data.byType.length > 0 && (
+        <div className="mt-4 flex items-center gap-4 border-t border-border pt-4">
+          <span className="text-[11px] font-medium text-muted-foreground">By type:</span>
+          {data.byType.map((t) => (
+            <span
+              key={t.type}
+              className="rounded-full bg-muted px-2.5 py-0.5 text-[11px] font-medium text-foreground"
+            >
+              {TYPE_LABELS[t.type] ?? t.type} ({t.count})
+            </span>
+          ))}
+        </div>
+      )}
+
+      {data.pointsDistributed > 0 && (
+        <div className="mt-3 text-xs text-muted-foreground">
+          <strong>{data.pointsDistributed.toLocaleString()}</strong> points distributed via challenges
+        </div>
+      )}
     </Card>
   )
 }

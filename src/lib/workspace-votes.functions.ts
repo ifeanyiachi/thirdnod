@@ -18,7 +18,7 @@ type WorkspaceMemberResult = Awaited<ReturnType<typeof requireWorkspaceMember>>
 
 const voteSchema = z.object({
   slug: z.string(),
-  nodId: z.string().uuid(),
+  nodId: z.uuid(),
 })
 
 async function castVote(

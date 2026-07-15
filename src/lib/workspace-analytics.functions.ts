@@ -8,16 +8,24 @@ import {
   nods,
   nodRecipients,
   nodValueTags,
+  nodReactions,
+  nodResponses,
   workspaceValues,
   workspaceMembers,
   pointsTransactions,
+  recognitionVotes,
   users,
+  challenges,
+  challengeParticipants,
+  orgTeamMembers,
 } from './db/schema'
 import { requireWorkspaceManager } from './workspace-auth'
 
 const dateRangeSchema = z.object({
   slug: z.string(),
   dateRange: z.enum(['month', 'quarter', 'year', 'all']).optional(),
+  departmentId: z.uuid().optional(),
+  teamId: z.uuid().optional(),
 })
 
 function getDateCutoff(range: string | undefined): Date | null {
@@ -46,6 +54,45 @@ function publishedNodConditions(workspaceId: string, cutoff: Date | null) {
   return conditions
 }
 
+async function resolveFilteredUserIds(
+  workspaceId: string,
+  departmentId?: string,
+  teamId?: string,
+): Promise<string[] | null> {
+  if (!departmentId && !teamId) return null
+
+  if (teamId) {
+    const rows = await db
+      .select({ userId: workspaceMembers.userId })
+      .from(orgTeamMembers)
+      .innerJoin(workspaceMembers, eq(workspaceMembers.id, orgTeamMembers.memberId))
+      .where(
+        and(
+          eq(orgTeamMembers.teamId, teamId),
+          eq(workspaceMembers.workspaceId, workspaceId),
+        ),
+      )
+    return rows.map((r) => r.userId)
+  }
+
+  const rows = await db
+    .select({ userId: workspaceMembers.userId })
+    .from(workspaceMembers)
+    .where(
+      and(
+        eq(workspaceMembers.workspaceId, workspaceId),
+        eq(workspaceMembers.departmentId, departmentId!),
+      ),
+    )
+  return rows.map((r) => r.userId)
+}
+
+function senderIdFilter(userIds: string[] | null) {
+  if (!userIds) return undefined
+  if (userIds.length === 0) return sql`false`
+  return sql`${nods.senderId} IN (${sql.join(userIds.map((id) => sql`${id}`), sql`, `)})`
+}
+
 // ── Overview ──────────────────────────────────────────────────────────────
 
 export const getAnalyticsOverview = createServerFn({ method: 'GET' })
@@ -53,12 +100,23 @@ export const getAnalyticsOverview = createServerFn({ method: 'GET' })
   .handler(async ({ data }) => {
     const { workspace } = await requireWorkspaceManager(data.slug)
     const cutoff = getDateCutoff(data.dateRange)
+    const filteredUserIds = await resolveFilteredUserIds(workspace.id, data.departmentId, data.teamId)
     const conditions = publishedNodConditions(workspace.id, cutoff)
+    const senderFilter = senderIdFilter(filteredUserIds)
+    if (senderFilter) conditions.push(senderFilter)
+
+    const cutoffSql = cutoff ? sql`AND ${nods.publishedAt} >= ${cutoff}` : sql``
+    const filterSql = filteredUserIds?.length
+      ? sql`AND ${nods.senderId} IN (${sql.join(filteredUserIds.map((id) => sql`${id}`), sql`, `)})`
+      : filteredUserIds && filteredUserIds.length === 0
+        ? sql`AND false`
+        : sql``
 
     const [
       [totalResult],
       [giversResult],
       [memberCountResult],
+      engagementResult,
       weeklyTrend,
     ] = await Promise.all([
       db
@@ -78,6 +136,26 @@ export const getAnalyticsOverview = createServerFn({ method: 'GET' })
             eq(workspaceMembers.status, 'active'),
           ),
         ),
+      db.execute<{ value: number }>(sql`
+        SELECT count(DISTINCT user_id) AS value FROM (
+          SELECT ${nods.senderId} AS user_id FROM ${nods}
+            WHERE ${nods.workspaceId} = ${workspace.id} AND ${nods.status} = 'published' AND ${nods.deletedAt} IS NULL ${cutoffSql} ${filterSql}
+          UNION
+          SELECT ${nodReactions.userId} AS user_id FROM ${nodReactions}
+            INNER JOIN ${nods} ON ${nods.id} = ${nodReactions.nodId}
+            WHERE ${nods.workspaceId} = ${workspace.id} AND ${nods.status} = 'published' AND ${nods.deletedAt} IS NULL ${cutoffSql} ${filterSql}
+          UNION
+          SELECT ${nodResponses.userId} AS user_id FROM ${nodResponses}
+            INNER JOIN ${nods} ON ${nods.id} = ${nodResponses.nodId}
+            WHERE ${nods.workspaceId} = ${workspace.id} AND ${nods.status} = 'published' AND ${nods.deletedAt} IS NULL ${cutoffSql} ${filterSql}
+          UNION
+          SELECT wm.user_id FROM ${recognitionVotes}
+            INNER JOIN ${workspaceMembers} AS wm ON wm.id = ${recognitionVotes.voterMemberId}
+            WHERE ${recognitionVotes.workspaceId} = ${workspace.id}
+              ${cutoff ? sql`AND ${recognitionVotes.createdAt} >= ${cutoff}` : sql``}
+              ${filteredUserIds?.length ? sql`AND wm.user_id IN (${sql.join(filteredUserIds.map((id) => sql`${id}`), sql`, `)})` : filteredUserIds && filteredUserIds.length === 0 ? sql`AND false` : sql``}
+        ) AS engaged
+      `),
       db
         .select({
           week: sql<string>`to_char(date_trunc('week', ${nods.publishedAt}), 'YYYY-MM-DD')`.as('week'),
@@ -90,6 +168,7 @@ export const getAnalyticsOverview = createServerFn({ method: 'GET' })
             eq(nods.status, 'published'),
             isNull(nods.deletedAt),
             gte(nods.publishedAt, sql`now() - interval '8 weeks'`),
+            senderFilter,
           ),
         )
         .groupBy(sql`date_trunc('week', ${nods.publishedAt})`)
@@ -99,8 +178,12 @@ export const getAnalyticsOverview = createServerFn({ method: 'GET' })
     const totalNods = totalResult?.value ?? 0
     const activeGivers = Number(giversResult?.value ?? 0)
     const totalMembers = memberCountResult?.value ?? 1
+    const engagedUsers = Number(engagementResult.rows[0]?.value ?? 0)
     const participationRate = totalMembers > 0
       ? Math.round((activeGivers / totalMembers) * 100)
+      : 0
+    const engagementRate = totalMembers > 0
+      ? Math.round((engagedUsers / totalMembers) * 100)
       : 0
     const avgPerMember = totalMembers > 0
       ? Math.round((Number(totalNods) / totalMembers) * 10) / 10
@@ -108,6 +191,7 @@ export const getAnalyticsOverview = createServerFn({ method: 'GET' })
 
     return {
       participationRate,
+      engagementRate,
       totalNods: Number(totalNods),
       avgPerMember,
       activeGivers,
@@ -125,6 +209,7 @@ export const getValueBreakdown = createServerFn({ method: 'GET' })
   .handler(async ({ data }) => {
     const { workspace } = await requireWorkspaceManager(data.slug)
     const cutoff = getDateCutoff(data.dateRange)
+    const filteredUserIds = await resolveFilteredUserIds(workspace.id, data.departmentId, data.teamId)
 
     const conditions = [
       eq(nods.workspaceId, workspace.id),
@@ -134,6 +219,8 @@ export const getValueBreakdown = createServerFn({ method: 'GET' })
     if (cutoff) {
       conditions.push(gte(nods.publishedAt, cutoff))
     }
+    const sf = senderIdFilter(filteredUserIds)
+    if (sf) conditions.push(sf)
 
     const rows = await db
       .select({
@@ -168,6 +255,7 @@ export const getPeopleInsights = createServerFn({ method: 'GET' })
   .handler(async ({ data }) => {
     const { workspace } = await requireWorkspaceManager(data.slug)
     const cutoff = getDateCutoff(data.dateRange)
+    const filteredUserIds = await resolveFilteredUserIds(workspace.id, data.departmentId, data.teamId)
 
     const nodConditions = [
       eq(nods.workspaceId, workspace.id),
@@ -177,6 +265,8 @@ export const getPeopleInsights = createServerFn({ method: 'GET' })
     if (cutoff) {
       nodConditions.push(gte(nods.publishedAt, cutoff))
     }
+    const sf = senderIdFilter(filteredUserIds)
+    if (sf) nodConditions.push(sf)
 
     const [topGivers, topRecognized, [gapSendResult], [gapRecvResult]] = await Promise.all([
       db
@@ -383,4 +473,214 @@ export const getUpcomingMilestones = createServerFn({ method: 'GET' })
     milestones.sort((a, b) => a.daysUntil - b.daysUntil)
 
     return { milestones: milestones.slice(0, 20) }
+  })
+
+// ── Department Breakdown ─────────────────────────────────────────────────
+
+export const getDepartmentBreakdown = createServerFn({ method: 'GET' })
+  .inputValidator((data: unknown) => dateRangeSchema.parse(data))
+  .handler(async ({ data }) => {
+    const { workspace } = await requireWorkspaceManager(data.slug)
+    const cutoff = getDateCutoff(data.dateRange)
+
+    const nodConditions = [
+      eq(nods.workspaceId, workspace.id),
+      eq(nods.status, 'published'),
+      isNull(nods.deletedAt),
+    ]
+    if (cutoff) {
+      nodConditions.push(gte(nods.publishedAt, cutoff))
+    }
+
+    const rows = await db
+      .select({
+        department: workspaceMembers.department,
+        count: sql<number>`count(*)`.as('dept_count'),
+      })
+      .from(nods)
+      .innerJoin(
+        workspaceMembers,
+        and(
+          eq(workspaceMembers.userId, nods.senderId),
+          eq(workspaceMembers.workspaceId, workspace.id),
+        ),
+      )
+      .where(and(...nodConditions))
+      .groupBy(workspaceMembers.department)
+      .orderBy(desc(sql`count(*)`))
+      .limit(15)
+
+    return {
+      departments: rows.map((r) => ({
+        department: r.department ?? 'Unassigned',
+        count: Number(r.count),
+      })),
+    }
+  })
+
+// ── Spotlight Analytics ──────────────────────────────────────────────────
+
+export const getSpotlightAnalytics = createServerFn({ method: 'GET' })
+  .inputValidator((data: unknown) => dateRangeSchema.parse(data))
+  .handler(async ({ data }) => {
+    const { workspace } = await requireWorkspaceManager(data.slug)
+    const cutoff = getDateCutoff(data.dateRange)
+
+    const spotlightConditions = [
+      eq(nods.workspaceId, workspace.id),
+      eq(nods.postType, 'spotlight'),
+      eq(nods.status, 'published'),
+      isNull(nods.deletedAt),
+    ]
+    if (cutoff) spotlightConditions.push(gte(nods.publishedAt, cutoff))
+
+    const [countResult, pointsResult, topCreators] = await Promise.all([
+      db
+        .select({ value: count() })
+        .from(nods)
+        .where(and(...spotlightConditions)),
+      db
+        .select({
+          total: sql<number>`coalesce(sum(${pointsTransactions.points}), 0)`,
+        })
+        .from(pointsTransactions)
+        .innerJoin(nods, eq(nods.id, pointsTransactions.nodId))
+        .where(
+          and(
+            eq(pointsTransactions.type, 'spotlight_received'),
+            eq(nods.workspaceId, workspace.id),
+            ...(cutoff ? [gte(pointsTransactions.createdAt, cutoff)] : []),
+          ),
+        ),
+      db
+        .select({
+          senderId: nods.senderId,
+          name: users.name,
+          image: users.image,
+          count: count(),
+        })
+        .from(nods)
+        .innerJoin(users, eq(users.id, nods.senderId))
+        .where(and(...spotlightConditions))
+        .groupBy(nods.senderId, users.name, users.image)
+        .orderBy(desc(count()))
+        .limit(5),
+    ])
+
+    return {
+      totalSpotlights: Number(countResult[0]?.value ?? 0),
+      pointsViaSpotlights: Number(pointsResult[0]?.total ?? 0),
+      topCreators: topCreators.map((c) => ({
+        senderId: c.senderId,
+        name: c.name,
+        image: c.image,
+        count: Number(c.count),
+      })),
+    }
+  })
+
+// ── Challenge Analytics ─────────────────────────────────────────────────
+
+export const getChallengeAnalytics = createServerFn({ method: 'GET' })
+  .inputValidator((data: unknown) => dateRangeSchema.parse(data))
+  .handler(async ({ data }) => {
+    const { workspace } = await requireWorkspaceManager(data.slug)
+    const cutoff = getDateCutoff(data.dateRange)
+
+    const challengeConditions = [eq(challenges.workspaceId, workspace.id)]
+    if (cutoff) {
+      challengeConditions.push(gte(challenges.createdAt, cutoff))
+    }
+
+    const [
+      [totalResult],
+      [activeResult],
+      [completedResult],
+      participantStats,
+      byType,
+      pointsResult,
+    ] = await Promise.all([
+      db
+        .select({ value: count() })
+        .from(challenges)
+        .where(and(...challengeConditions)),
+      db
+        .select({ value: count() })
+        .from(challenges)
+        .where(
+          and(
+            eq(challenges.workspaceId, workspace.id),
+            eq(challenges.status, 'active'),
+          ),
+        ),
+      db
+        .select({ value: count() })
+        .from(challenges)
+        .where(
+          and(
+            eq(challenges.workspaceId, workspace.id),
+            eq(challenges.status, 'completed'),
+            ...(cutoff ? [gte(challenges.updatedAt, cutoff)] : []),
+          ),
+        ),
+      db
+        .select({
+          totalParticipants: sql<number>`count(distinct ${challengeParticipants.memberId})`,
+          totalCompleted: sql<number>`count(*) filter (where ${challengeParticipants.status} = 'completed')`,
+          totalActive: sql<number>`count(*) filter (where ${challengeParticipants.status} = 'active')`,
+        })
+        .from(challengeParticipants)
+        .innerJoin(challenges, eq(challenges.id, challengeParticipants.challengeId))
+        .where(
+          and(
+            eq(challenges.workspaceId, workspace.id),
+            ...(cutoff ? [gte(challengeParticipants.joinedAt, cutoff)] : []),
+          ),
+        ),
+      db
+        .select({
+          type: challenges.challengeType,
+          count: count(),
+        })
+        .from(challenges)
+        .where(and(...challengeConditions))
+        .groupBy(challenges.challengeType),
+      db
+        .select({
+          total: sql<number>`coalesce(sum(${pointsTransactions.points}), 0)`,
+        })
+        .from(pointsTransactions)
+        .where(
+          and(
+            eq(pointsTransactions.workspaceId, workspace.id),
+            sql`${pointsTransactions.type} IN ('challenge_completion', 'challenge_participation', 'challenge_team_win')`,
+            ...(cutoff ? [gte(pointsTransactions.createdAt, cutoff)] : []),
+          ),
+        ),
+    ])
+
+    const totalChallenges = Number(totalResult?.value ?? 0)
+    const activeChallenges = Number(activeResult?.value ?? 0)
+    const completedChallenges = Number(completedResult?.value ?? 0)
+    const stats = participantStats[0]
+    const uniqueParticipants = Number(stats?.totalParticipants ?? 0)
+    const completions = Number(stats?.totalCompleted ?? 0)
+    const activeParticipants = Number(stats?.totalActive ?? 0)
+    const completionRate =
+      uniqueParticipants > 0 ? Math.round((completions / uniqueParticipants) * 100) : 0
+
+    return {
+      totalChallenges,
+      activeChallenges,
+      completedChallenges,
+      uniqueParticipants,
+      completions,
+      activeParticipants,
+      completionRate,
+      byType: byType.map((r) => ({
+        type: r.type,
+        count: Number(r.count),
+      })),
+      pointsDistributed: Number(pointsResult[0]?.total ?? 0),
+    }
   })

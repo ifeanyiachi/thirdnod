@@ -48,12 +48,12 @@ function WorkspaceNoteDetailPage() {
     <div className="flex-1 overflow-y-auto">
       <div className="mx-auto max-w-2xl px-6 py-8">
         <Link
-          to="/workspace/$slug/wall"
+          to="/workspace/$slug/feed"
           params={{ slug }}
           className="mb-6 inline-flex items-center gap-1.5 text-sm text-muted-foreground transition-colors hover:text-foreground"
         >
           <ArrowLeft className="size-4" />
-          Back to Wall
+          Back to Feed
         </Link>
 
         {/* Nod card */}

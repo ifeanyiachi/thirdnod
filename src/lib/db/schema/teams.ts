@@ -67,6 +67,64 @@ export const nodValueTags = pgTable(
   ],
 )
 
+export const customMilestoneTypes = pgTable(
+  'custom_milestone_types',
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    workspaceId: uuid('workspace_id')
+      .notNull()
+      .references(() => workspaces.id, { onDelete: 'cascade' }),
+    name: varchar({ length: 100 }).notNull(),
+    description: text(),
+    icon: varchar({ length: 10 }),
+    color: varchar({ length: 7 }),
+    triggerType: varchar('trigger_type', { length: 30 }).notNull(),
+    triggerDays: integer('trigger_days'),
+    isActive: boolean('is_active').default(true).notNull(),
+    createdAt: timestamp('created_at').defaultNow(),
+    updatedAt: timestamp('updated_at').defaultNow(),
+  },
+  (t) => [
+    unique('uq_custom_milestone_name').on(t.workspaceId, t.name),
+    index('idx_custom_milestone_workspace').on(t.workspaceId),
+  ],
+)
+
+export const workspaceMilestoneConfigs = pgTable(
+  'workspace_milestone_configs',
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    workspaceId: uuid('workspace_id')
+      .notNull()
+      .references(() => workspaces.id, { onDelete: 'cascade' }),
+    milestoneType: milestoneTypeEnum('milestone_type'),
+    customMilestoneTypeId: uuid('custom_milestone_type_id').references(
+      () => customMilestoneTypes.id,
+      { onDelete: 'cascade' },
+    ),
+    enabled: boolean().default(true).notNull(),
+    celebrationMode: varchar('celebration_mode', { length: 20 })
+      .default('auto_post')
+      .notNull(),
+    advanceNoticeDays: integer('advance_notice_days').default(3).notNull(),
+    pileOnEnabled: boolean('pile_on_enabled').default(true).notNull(),
+    pileOnDeadlineDays: integer('pile_on_deadline_days').default(1).notNull(),
+    autoPostTemplate: text('auto_post_template'),
+    pointsToAward: integer('points_to_award').default(0).notNull(),
+    pointsTiers: jsonb('points_tiers'),
+    createdAt: timestamp('created_at').defaultNow(),
+    updatedAt: timestamp('updated_at').defaultNow(),
+  },
+  (t) => [
+    unique('uq_milestone_config_builtin').on(t.workspaceId, t.milestoneType),
+    unique('uq_milestone_config_custom').on(
+      t.workspaceId,
+      t.customMilestoneTypeId,
+    ),
+    index('idx_milestone_configs_workspace').on(t.workspaceId),
+  ],
+)
+
 export const milestoneEvents = pgTable(
   'milestone_events',
   {
@@ -82,13 +140,50 @@ export const milestoneEvents = pgTable(
     yearsOfService: integer('years_of_service'),
     status: milestoneEventStatusEnum().default('pending'),
     nodId: uuid('nod_id').references(() => nods.id),
+    customMilestoneTypeId: uuid('custom_milestone_type_id').references(
+      () => customMilestoneTypes.id,
+      { onDelete: 'set null' },
+    ),
+    pileOnOpensAt: timestamp('pile_on_opens_at'),
+    pileOnClosesAt: timestamp('pile_on_closes_at'),
+    pointsAwarded: integer('points_awarded').default(0),
     createdAt: timestamp('created_at').defaultNow(),
     updatedAt: timestamp('updated_at').defaultNow(),
   },
   (t) => [
-    unique('uq_milestone_event').on(t.workspaceId, t.memberId, t.type, t.eventDate),
+    unique('uq_milestone_event').on(
+      t.workspaceId,
+      t.memberId,
+      t.type,
+      t.eventDate,
+    ),
     index('idx_milestone_events_workspace').on(t.workspaceId),
     index('idx_milestone_events_status').on(t.status),
+  ],
+)
+
+export const milestoneMessages = pgTable(
+  'milestone_messages',
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    milestoneEventId: uuid('milestone_event_id')
+      .notNull()
+      .references(() => milestoneEvents.id, { onDelete: 'cascade' }),
+    authorMemberId: uuid('author_member_id')
+      .notNull()
+      .references(() => workspaceMembers.id, { onDelete: 'cascade' }),
+    messageBody: text('message_body').notNull(),
+    gifUrl: varchar('gif_url', { length: 500 }),
+    displayOrder: integer('display_order').default(0),
+    createdAt: timestamp('created_at').defaultNow(),
+    updatedAt: timestamp('updated_at').defaultNow(),
+  },
+  (t) => [
+    unique('uq_milestone_message_author').on(
+      t.milestoneEventId,
+      t.authorMemberId,
+    ),
+    index('idx_milestone_messages_event').on(t.milestoneEventId),
   ],
 )
 
@@ -206,6 +301,34 @@ export const recognitionVotes = pgTable(
   (t) => [
     unique('uq_recognition_vote').on(t.nodId, t.voterMemberId),
     index('idx_recognition_votes_nod').on(t.nodId),
+  ],
+)
+
+export const workspaceSpotlightSettings = pgTable(
+  'workspace_spotlight_settings',
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    workspaceId: uuid('workspace_id')
+      .notNull()
+      .unique()
+      .references(() => workspaces.id, { onDelete: 'cascade' }),
+    managersCanCreate: boolean('managers_can_create').default(true),
+    requireApproval: boolean('require_approval').default(false),
+    defaultPinDurationHours: integer('default_pin_duration_hours').default(72),
+    maxPointsPerSpotlight: integer('max_points_per_spotlight').default(1000),
+    monthlySpotlightBudget: integer('monthly_spotlight_budget'),
+    monthlySpotlightBudgetUsed: integer('monthly_spotlight_budget_used').default(
+      0,
+    ),
+    budgetPeriodStart: timestamp('budget_period_start'),
+    defaultDistributionMode: varchar('default_distribution_mode', {
+      length: 20,
+    }).default('each'),
+    createdAt: timestamp('created_at').defaultNow(),
+    updatedAt: timestamp('updated_at').defaultNow(),
+  },
+  (t) => [
+    index('idx_spotlight_settings_workspace').on(t.workspaceId),
   ],
 )
 

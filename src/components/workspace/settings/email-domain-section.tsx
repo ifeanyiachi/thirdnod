@@ -55,7 +55,7 @@ export function EmailDomainSection({ workspace }: { workspace: WorkspaceCtx }) {
   }
 
   return (
-    <div className="mt-6 rounded-xl border border-border bg-card p-6">
+    <div className="rounded-xl border border-border bg-card p-6">
       <h2 className="text-sm font-semibold text-foreground">
         Email Domain Whitelist
       </h2>

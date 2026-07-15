@@ -13,6 +13,7 @@ export function EconomySection({ workspace }: { workspace: WorkspaceCtx }) {
   const [voteMode, setVoteMode] = useState(workspace.voteCostMode ?? 'allowance')
   const [maxVotes, setMaxVotes] = useState(String(workspace.maxVotesPerRecognition ?? ''))
   const [expireMonths, setExpireMonths] = useState(String(workspace.pointsExpireMonths ?? ''))
+  const [peerPtsReq, setPeerPtsReq] = useState(workspace.peerRecognitionPointsRequirement ?? 'optional')
 
   async function handleSave() {
     setSaving(true)
@@ -26,6 +27,7 @@ export function EconomySection({ workspace }: { workspace: WorkspaceCtx }) {
           voteCostMode: voteMode as 'allowance' | 'free_capped' | 'free',
           maxVotesPerRecognition: maxVotes ? Number(maxVotes) : null,
           pointsExpireMonths: expireMonths ? Number(expireMonths) : null,
+          peerRecognitionPointsRequirement: peerPtsReq as 'required' | 'optional' | 'disabled',
         },
       })
       router.invalidate()
@@ -38,7 +40,7 @@ export function EconomySection({ workspace }: { workspace: WorkspaceCtx }) {
     'w-full rounded-lg border border-border bg-transparent px-3 py-2 text-sm text-foreground focus:outline-none focus:ring-1 focus:ring-border'
 
   return (
-    <div className="mt-10 space-y-4">
+    <div className="space-y-4">
       <div>
         <h2 className="text-sm font-semibold text-foreground">Points Economy</h2>
         <p className="mt-0.5 text-xs text-muted-foreground">
@@ -126,6 +128,24 @@ export function EconomySection({ workspace }: { workspace: WorkspaceCtx }) {
                 />
               </div>
             )}
+
+            <div>
+              <label className="mb-1.5 block text-xs font-medium text-foreground">
+                Peer Recognition Points
+              </label>
+              <select
+                value={peerPtsReq}
+                onChange={(e) => setPeerPtsReq(e.target.value)}
+                className={selectClass}
+              >
+                <option value="required">Required (must attach points)</option>
+                <option value="optional">Optional (can attach points)</option>
+                <option value="disabled">Disabled (no points on posts)</option>
+              </select>
+              <p className="mt-1 text-[11px] text-muted-foreground">
+                Controls whether members must, may, or cannot attach points to peer recognition posts.
+              </p>
+            </div>
 
             <div>
               <label className="mb-1.5 block text-xs font-medium text-foreground">

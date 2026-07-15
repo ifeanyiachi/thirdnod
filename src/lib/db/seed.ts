@@ -15,7 +15,116 @@ import {
   shippingZoneCountries,
   shippingRates,
   aiAgentSettings,
+  badgeDefinitions,
+  levelDefinitions,
 } from './schema'
+
+const DEFAULT_BADGES = [
+  {
+    name: 'First Recognition',
+    description: 'Send your first recognition',
+    emoji: '⭐',
+    category: 'automatic' as const,
+    triggerRule: { type: 'recognition_given_count', threshold: 1 },
+    isDefault: true,
+    displayOrder: 1,
+  },
+  {
+    name: 'On Fire',
+    description: 'Maintain a 3-week recognition streak',
+    emoji: '🔥',
+    category: 'automatic' as const,
+    triggerRule: { type: 'streak_length', threshold: 3 },
+    isDefault: true,
+    displayOrder: 2,
+  },
+  {
+    name: 'Consistent',
+    description: 'Maintain an 8-week recognition streak',
+    emoji: '💪',
+    category: 'automatic' as const,
+    triggerRule: { type: 'streak_length', threshold: 8 },
+    isDefault: true,
+    displayOrder: 3,
+  },
+  {
+    name: 'Top Recognizer',
+    description: 'Give 50 recognitions',
+    emoji: '🏆',
+    category: 'automatic' as const,
+    triggerRule: { type: 'recognition_given_count', threshold: 50 },
+    isDefault: true,
+    displayOrder: 4,
+  },
+  {
+    name: 'Most Loved',
+    description: 'Receive 25 recognitions',
+    emoji: '❤️',
+    category: 'automatic' as const,
+    triggerRule: { type: 'recognition_received_count', threshold: 25 },
+    isDefault: true,
+    displayOrder: 5,
+  },
+  {
+    name: 'Value Champion',
+    description: 'Tag the same value 20 times',
+    emoji: '🌟',
+    category: 'automatic' as const,
+    triggerRule: { type: 'value_tag_count', threshold: 20 },
+    isDefault: true,
+    displayOrder: 6,
+  },
+  {
+    name: 'Connector',
+    description: 'Recognize 15 different people',
+    emoji: '🤝',
+    category: 'automatic' as const,
+    triggerRule: { type: 'unique_recipients', threshold: 15 },
+    isDefault: true,
+    displayOrder: 7,
+  },
+  {
+    name: 'Crowd Favorite',
+    description: 'Receive 100 reactions total',
+    emoji: '🎉',
+    category: 'automatic' as const,
+    triggerRule: { type: 'reactions_received', threshold: 100 },
+    isDefault: true,
+    displayOrder: 8,
+  },
+]
+
+const DEFAULT_LEVELS = [
+  { level: 1, name: 'Newcomer', minPoints: 0, emoji: '🌱' },
+  { level: 2, name: 'Contributor', minPoints: 100, emoji: '🌿' },
+  { level: 3, name: 'Advocate', minPoints: 500, emoji: '🌟' },
+  { level: 4, name: 'Champion', minPoints: 1500, emoji: '👑' },
+  { level: 5, name: 'Legend', minPoints: 5000, emoji: '🌞' },
+]
+
+export function getDefaultBadges() {
+  return DEFAULT_BADGES
+}
+
+export function getDefaultLevels() {
+  return DEFAULT_LEVELS
+}
+
+export async function seedDefaultBadges(
+  workspaceId: string,
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  dbInstance: any,
+) {
+  await dbInstance
+    .insert(badgeDefinitions)
+    .values(DEFAULT_BADGES.map((b: (typeof DEFAULT_BADGES)[number]) => ({ ...b, workspaceId })))
+    .onConflictDoNothing()
+
+  await dbInstance
+    .insert(levelDefinitions)
+    .values(DEFAULT_LEVELS.map((l: (typeof DEFAULT_LEVELS)[number]) => ({ ...l, workspaceId })))
+    .onConflictDoNothing()
+}
 
 async function seed() {
   const url = process.env.DATABASE_URL
@@ -208,6 +317,11 @@ async function seed() {
         key: 'notifications_enabled',
         enabled: true,
         description: 'Enable in-app and email notifications',
+      },
+      {
+        key: 'wishlist_enabled',
+        enabled: false,
+        description: 'Enable user wishlists on profiles',
       },
     ])
     .onConflictDoNothing()

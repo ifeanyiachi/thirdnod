@@ -1,5 +1,5 @@
 import { useState, useRef } from 'react'
-import { Upload, CheckCircle2, AlertCircle, FileSpreadsheet } from 'lucide-react'
+import { Upload, CheckCircle2, AlertCircle, FileSpreadsheet, Download } from 'lucide-react'
 import { bulkImportMembers } from '@/lib/workspace-import.functions'
 import { cn } from '@/lib/utils'
 import { Badge } from '@/components/ui/badge'
@@ -235,14 +235,34 @@ export function CsvImportModal({
                 }}
               />
 
-              <button
-                type="button"
-                onClick={() => fileRef.current?.click()}
-                className="flex w-full items-center justify-center gap-2 rounded-xl border-2 border-dashed border-border py-10 text-sm text-muted-foreground transition-colors hover:border-brand/40 hover:text-foreground"
-              >
-                <Upload className="size-5" />
-                Choose CSV file
-              </button>
+              <div className="flex gap-2">
+                <button
+                  type="button"
+                  onClick={() => fileRef.current?.click()}
+                  className="flex flex-1 items-center justify-center gap-2 rounded-xl border-2 border-dashed border-border py-10 text-sm text-muted-foreground transition-colors hover:border-brand/40 hover:text-foreground"
+                >
+                  <Upload className="size-5" />
+                  Choose CSV file
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const header = 'email,name,role,department,jobTitle,managerEmail,dateOfBirth,employmentStartDate'
+                    const example = 'jane@example.com,Jane Doe,member,Engineering,Software Engineer,manager@example.com,1990-06-15,2023-01-10'
+                    const blob = new Blob([header + '\n' + example + '\n'], { type: 'text/csv' })
+                    const url = URL.createObjectURL(blob)
+                    const a = document.createElement('a')
+                    a.href = url
+                    a.download = 'thirdnod-import-template.csv'
+                    a.click()
+                    URL.revokeObjectURL(url)
+                  }}
+                  className="flex flex-col items-center justify-center gap-1.5 rounded-xl border border-border px-4 text-xs text-muted-foreground transition-colors hover:border-brand/40 hover:text-foreground"
+                >
+                  <Download className="size-4" />
+                  Template
+                </button>
+              </div>
 
               <div className="flex items-center gap-3">
                 <div className="h-px flex-1 bg-border" />

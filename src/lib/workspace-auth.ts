@@ -1,7 +1,7 @@
 import { eq, and } from 'drizzle-orm'
 import { ensureSession } from './auth.functions'
 import { db } from './db'
-import { workspaces, workspaceMembers } from './db/schema'
+import { workspaces, workspaceMembers, departments, orgTeamMembers } from './db/schema'
 
 type MemberResult = Awaited<ReturnType<typeof queryWorkspaceMember>>
 
@@ -34,6 +34,7 @@ async function queryWorkspaceMember(slug: string, userId: string) {
         voteCostMode: workspaces.voteCostMode,
         maxVotesPerRecognition: workspaces.maxVotesPerRecognition,
         pointsExpireMonths: workspaces.pointsExpireMonths,
+        peerRecognitionPointsRequirement: workspaces.peerRecognitionPointsRequirement,
         giftBudgetPeriod: workspaces.giftBudgetPeriod,
         autoCelebrateBirthdays: workspaces.autoCelebrateBirthdays,
         autoCelebrateAnniversaries: workspaces.autoCelebrateAnniversaries,
@@ -94,8 +95,54 @@ export async function requireWorkspaceAdmin(slug: string) {
 
 export async function requireWorkspaceManager(slug: string) {
   const result = await requireWorkspaceMember(slug)
-  if (result.member.role !== 'workspace_admin' && result.member.role !== 'manager') {
+  const { role } = result.member
+  if (role !== 'workspace_admin' && role !== 'manager' && role !== 'team_lead') {
     throw new Error('Manager or admin access required')
+  }
+  return result
+}
+
+export async function requireTeamLeadRole(slug: string) {
+  const result = await requireWorkspaceMember(slug)
+  const { role } = result.member
+  if (role !== 'workspace_admin' && role !== 'manager' && role !== 'team_lead') {
+    throw new Error('Team lead or higher access required')
+  }
+  return result
+}
+
+export async function requireTeamLead(slug: string, teamId: string) {
+  const result = await requireWorkspaceMember(slug)
+  if (result.member.role === 'workspace_admin') return result
+
+  const [lead] = await db
+    .select({ id: orgTeamMembers.id })
+    .from(orgTeamMembers)
+    .where(
+      and(
+        eq(orgTeamMembers.teamId, teamId),
+        eq(orgTeamMembers.memberId, result.member.id),
+        eq(orgTeamMembers.role, 'lead'),
+      ),
+    )
+    .limit(1)
+
+  if (!lead) throw new Error('Admin or team lead access required')
+  return result
+}
+
+export async function requireDepartmentHead(slug: string, departmentId: string) {
+  const result = await requireWorkspaceMember(slug)
+  if (result.member.role === 'workspace_admin') return result
+
+  const [dept] = await db
+    .select({ headMemberId: departments.headMemberId })
+    .from(departments)
+    .where(eq(departments.id, departmentId))
+    .limit(1)
+
+  if (!dept || dept.headMemberId !== result.member.id) {
+    throw new Error('Admin or department head access required')
   }
   return result
 }

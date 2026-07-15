@@ -1,5 +1,6 @@
 import { Link } from '@tanstack/react-router'
-import { Bell, LogOut, Settings, Wallet } from 'lucide-react'
+import { LogOut, Settings, Wallet } from 'lucide-react'
+import { NotificationBell } from '@/components/notification-bell'
 import { Avatar } from '@/components/ui/avatar'
 import {
   DropdownMenu,
@@ -48,13 +49,7 @@ export function TopBar({
         </span>
       </Link>
 
-      <button
-        type="button"
-        aria-label="Notifications"
-        className="flex size-8 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-      >
-        <Bell className="size-4" />
-      </button>
+      <NotificationBell />
 
       <DropdownMenu>
         <DropdownMenuTrigger className="flex items-center gap-2 rounded-md p-1 transition-colors hover:bg-muted">

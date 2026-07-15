@@ -26,6 +26,7 @@ export const userProfileSettings = pgTable('user_profile_settings', {
   ),
   winsVisibility: visibilityEnum('wins_visibility').default('public'),
   sendMeNodEnabled: boolean('send_me_nod_enabled').default(true),
+  wishlistEnabled: boolean('wishlist_enabled').default(false),
   createdAt: timestamp('created_at').defaultNow(),
   updatedAt: timestamp('updated_at').defaultNow(),
 })

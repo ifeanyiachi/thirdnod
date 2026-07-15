@@ -19,7 +19,7 @@ import { deliverGroupNodEmail, notifyContributorsOfPublish } from './services/em
 import type { NodCustomization } from './nod.types'
 
 export const publishGroupNod = createServerFn({ method: 'POST' })
-  .inputValidator((data: unknown) => z.string().uuid().parse(data))
+  .inputValidator((data: unknown) => z.uuid().parse(data))
   .handler(async ({ data: groupId }) => {
     const session = await ensureSession()
     const [group] = await db
@@ -68,7 +68,7 @@ export const publishGroupNod = createServerFn({ method: 'POST' })
   })
 
 export const getPublishedGroupNod = createServerFn({ method: 'GET' })
-  .inputValidator((data: unknown) => z.string().uuid().parse(data))
+  .inputValidator((data: unknown) => z.uuid().parse(data))
   .handler(async ({ data: groupId }) => {
     const [group] = await db
       .select({
@@ -252,11 +252,26 @@ export const getPublishedGroupNod = createServerFn({ method: 'GET' })
       }
     }
 
+    let totalPledged = 0
+    if (group.giftMode === 'collective') {
+      const pledgeRows = await db
+        .select({ chipInAmount: groupNodContributors.chipInAmount })
+        .from(groupNodContributors)
+        .where(
+          and(
+            eq(groupNodContributors.groupNodId, groupId),
+            eq(groupNodContributors.isApproved, true),
+          ),
+        )
+      totalPledged = pledgeRows.reduce((sum, r) => sum + (r.chipInAmount ?? 0), 0)
+    }
+
     return {
       group,
       recipientName: recipient?.recipientName ?? null,
       cards: validCards,
       collectiveGift,
+      totalPledged,
     }
   })
 

@@ -21,6 +21,7 @@ import {
   giftBudgetPeriodEnum,
   recognitionModeEnum,
   voteCostModeEnum,
+  pointsRequirementEnum,
 } from './enums'
 import { users } from './users'
 
@@ -60,6 +61,7 @@ export const workspaces = pgTable(
     voteCostMode: voteCostModeEnum('vote_cost_mode').default('allowance'),
     maxVotesPerRecognition: integer('max_votes_per_recognition'),
     pointsExpireMonths: integer('points_expire_months'),
+    peerRecognitionPointsRequirement: pointsRequirementEnum('peer_recognition_points_requirement').default('optional'),
     createdAt: timestamp('created_at').defaultNow(),
     updatedAt: timestamp('updated_at').defaultNow(),
   },
@@ -83,6 +85,7 @@ export const workspaceMembers = pgTable(
     role: workspaceRoleEnum().default('member'),
     jobTitle: varchar('job_title', { length: 255 }),
     department: varchar({ length: 255 }),
+    departmentId: uuid('department_id'),
     workPhone: varchar('work_phone', { length: 50 }),
     deliveryAddress: jsonb('delivery_address'),
     giftBudgetUsed: decimal('gift_budget_used', { precision: 10, scale: 2 }).default('0'),
@@ -90,6 +93,7 @@ export const workspaceMembers = pgTable(
     managerMemberId: uuid('manager_member_id').references((): AnyPgColumn => workspaceMembers.id),
     dateOfBirth: date('date_of_birth'),
     employmentStartDate: date('employment_start_date'),
+    birthdayOptOut: boolean('birthday_opt_out').default(false),
     whatsappOptIn: boolean('whatsapp_opt_in').default(false),
     status: varchar('status', { length: 20 }).default('active'),
     pointsAllowanceRemaining: integer('points_allowance_remaining').default(0),
@@ -123,6 +127,8 @@ export const workspaceInvitations = pgTable(
     role: workspaceRoleEnum().default('member'),
     status: workspaceInviteStatusEnum().default('pending'),
     token: varchar({ length: 255 }).unique().notNull(),
+    departmentId: uuid('department_id'),
+    teamIds: jsonb('team_ids').$type<string[]>(),
     expiresAt: timestamp('expires_at').notNull(),
     createdAt: timestamp('created_at').defaultNow(),
     updatedAt: timestamp('updated_at').defaultNow(),

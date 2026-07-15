@@ -7,6 +7,9 @@ import { db } from './db'
 import {
   workspaces,
   workspaceMembers,
+  departments,
+  orgTeams,
+  orgTeamMembers,
 } from './db/schema'
 import { generateSlug } from './slug'
 import { sanitizeFilename, replaceExtension, resizeSquare, storeInR2 } from './services/storage'
@@ -61,6 +64,7 @@ export const getWorkspaceSession = createServerFn({ method: 'GET' })
           voteCostMode: workspaces.voteCostMode,
           maxVotesPerRecognition: workspaces.maxVotesPerRecognition,
           pointsExpireMonths: workspaces.pointsExpireMonths,
+          peerRecognitionPointsRequirement: workspaces.peerRecognitionPointsRequirement,
           giftBudgetPeriod: workspaces.giftBudgetPeriod,
           autoCelebrateBirthdays: workspaces.autoCelebrateBirthdays,
           autoCelebrateAnniversaries: workspaces.autoCelebrateAnniversaries,
@@ -72,8 +76,11 @@ export const getWorkspaceSession = createServerFn({ method: 'GET' })
           role: workspaceMembers.role,
           jobTitle: workspaceMembers.jobTitle,
           department: workspaceMembers.department,
+          departmentId: workspaceMembers.departmentId,
           joinedAt: workspaceMembers.joinedAt,
+          birthdayOptOut: workspaceMembers.birthdayOptOut,
         },
+        departmentName: departments.name,
       })
       .from(workspaces)
       .innerJoin(
@@ -83,6 +90,7 @@ export const getWorkspaceSession = createServerFn({ method: 'GET' })
           eq(workspaceMembers.userId, session.user.id),
         ),
       )
+      .leftJoin(departments, eq(departments.id, workspaceMembers.departmentId))
       .where(eq(workspaces.slug, data.slug))
       .limit(1)
 
@@ -90,7 +98,31 @@ export const getWorkspaceSession = createServerFn({ method: 'GET' })
     if (row.member.role !== 'workspace_admin') {
       row.workspace.joinLinkToken = null
     }
-    return { workspace: row.workspace, member: row.member }
+
+    const teams = await db
+      .select({
+        teamId: orgTeamMembers.teamId,
+        teamName: orgTeams.name,
+        role: orgTeamMembers.role,
+      })
+      .from(orgTeamMembers)
+      .innerJoin(orgTeams, eq(orgTeams.id, orgTeamMembers.teamId))
+      .where(
+        and(
+          eq(orgTeamMembers.memberId, row.member.id),
+          eq(orgTeams.isArchived, false),
+        ),
+      )
+      .orderBy(orgTeams.name)
+
+    return {
+      workspace: row.workspace,
+      member: {
+        ...row.member,
+        departmentName: row.departmentName,
+        teams,
+      },
+    }
   })
 
 const createWorkspaceSchema = z.object({

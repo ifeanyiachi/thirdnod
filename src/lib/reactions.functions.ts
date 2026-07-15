@@ -5,7 +5,8 @@ import { eq, and, count, inArray } from 'drizzle-orm'
 import { ensureSession, getSession } from './auth.functions'
 import { db } from './db'
 import { rateLimitByHeaders } from './rate-limit'
-import { nodReactions, nodResponses, users } from './db/schema'
+import { nodReactions, nodResponses, users, nods, nodRecipients, workspaceMembers } from './db/schema'
+import { checkAndAwardBadges } from './workspace-badges.functions'
 
 const ALLOWED_EMOJIS = ['❤️', '😊', '🎉', '👏', '🙏', '😍'] as const
 
@@ -24,7 +25,7 @@ export type NodResponse = {
 }
 
 export const getNodInteractions = createServerFn({ method: 'GET' })
-  .inputValidator((data: unknown) => z.string().uuid().parse(data))
+  .inputValidator((data: unknown) => z.uuid().parse(data))
   .handler(async ({ data: nodId }) => {
     const { ok } = rateLimitByHeaders(getRequestHeaders(), { name: 'public-interactions', limit: 60, windowMs: 60_000 })
     if (!ok) throw new Error('Too many requests')
@@ -75,7 +76,7 @@ export const getNodInteractions = createServerFn({ method: 'GET' })
   })
 
 const toggleReactionSchema = z.object({
-  nodId: z.string().uuid(),
+  nodId: z.uuid(),
   emoji: z.string().max(10),
 })
 
@@ -110,11 +111,33 @@ export const toggleReaction = createServerFn({ method: 'POST' })
       userId,
       emoji: data.emoji,
     })
+
+    // Fire-and-forget: check reactions_received badges for nod recipients
+    db.select({ workspaceId: nods.workspaceId })
+      .from(nods)
+      .where(eq(nods.id, data.nodId))
+      .limit(1)
+      .then(async ([nod]) => {
+        if (!nod?.workspaceId) return
+        const recipients = await db
+          .select({ memberId: workspaceMembers.id })
+          .from(nodRecipients)
+          .innerJoin(workspaceMembers, and(
+            eq(workspaceMembers.userId, nodRecipients.claimedByUserId),
+            eq(workspaceMembers.workspaceId, nod.workspaceId),
+          ))
+          .where(eq(nodRecipients.nodId, data.nodId))
+        for (const r of recipients) {
+          await checkAndAwardBadges(nod.workspaceId, r.memberId, ['reactions_received'])
+        }
+      })
+      .catch(console.error)
+
     return { action: 'added' as const }
   })
 
 const addResponseSchema = z.object({
-  nodId: z.string().uuid(),
+  nodId: z.uuid(),
   responseBody: z.string().min(1).max(2000),
 })
 
@@ -137,7 +160,7 @@ export const addNodResponse = createServerFn({ method: 'POST' })
   })
 
 export const deleteNodResponse = createServerFn({ method: 'POST' })
-  .inputValidator((data: unknown) => z.string().uuid().parse(data))
+  .inputValidator((data: unknown) => z.uuid().parse(data))
   .handler(async ({ data: responseId }) => {
     const session = await ensureSession()
     const userId = session.user.id
@@ -154,7 +177,7 @@ export const deleteNodResponse = createServerFn({ method: 'POST' })
     return { deleted: true }
   })
 
-const nodIdsSchema = z.array(z.string().uuid()).max(100)
+const nodIdsSchema = z.array(z.uuid()).max(100)
 
 export const getReactionCounts = createServerFn({ method: 'GET' })
   .inputValidator((data: unknown) => nodIdsSchema.parse(data))

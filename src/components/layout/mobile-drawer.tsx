@@ -1,5 +1,5 @@
 import { Link } from '@tanstack/react-router'
-import { Bell, Copy, Globe, LogOut, Settings, User } from 'lucide-react'
+import { Bell, Copy, Globe, Heart, LogOut, Settings, User } from 'lucide-react'
 import { Sheet, SheetContent, SheetHeader } from '@/components/ui/sheet'
 import { Button } from '@/components/ui/button'
 import { WorkspaceSwitcher } from '@/components/workspace/workspace-switcher'
@@ -12,12 +12,14 @@ export function MobileDrawer({
   userName,
   userImage,
   workspaces,
+  wishlistEnabled,
 }: {
   open: boolean
   onOpenChange: (open: boolean) => void
   profileUrl: string
   userName: string
   userImage?: string | null
+  wishlistEnabled?: boolean
   workspaces?: Array<{
     id: string
     name: string
@@ -27,7 +29,7 @@ export function MobileDrawer({
   }>
 }) {
   function handleCopy() {
-    navigator.clipboard.writeText(`https://${profileUrl}`)
+    navigator.clipboard.writeText(`${window.location.origin}${profileUrl}`)
   }
 
   return (
@@ -56,7 +58,7 @@ export function MobileDrawer({
           <div className="rounded-xl border border-border bg-card p-3">
             <div className="mb-2 flex items-center gap-2 overflow-hidden rounded-md border border-border bg-background px-2.5 py-1.5">
               <span className="flex-1 truncate text-[11px] text-muted-foreground">
-                https://{profileUrl}
+                {window.location.origin}{profileUrl}
               </span>
             </div>
             <Button
@@ -79,6 +81,16 @@ export function MobileDrawer({
           )}
 
           <div className="mt-4 space-y-1">
+            {wishlistEnabled && (
+              <Link
+                to="/wishlist"
+                onClick={() => onOpenChange(false)}
+                className="flex items-center gap-3 rounded-md px-2 py-2.5 text-sm text-foreground transition-colors hover:bg-muted"
+              >
+                <Heart className="size-4" />
+                Wishlist
+              </Link>
+            )}
             <Link
               to="/wall"
               onClick={() => onOpenChange(false)}
@@ -96,13 +108,15 @@ export function MobileDrawer({
               <Settings className="size-4" />
               Settings
             </Link>
-            <button
-              type="button"
-              className="flex w-full items-center gap-3 rounded-md px-2 py-2.5 text-sm text-foreground transition-colors hover:bg-muted"
+            <Link
+              to="/settings"
+              search={{ tab: 'notifications' }}
+              onClick={() => onOpenChange(false)}
+              className="flex items-center gap-3 rounded-md px-2 py-2.5 text-sm text-foreground transition-colors hover:bg-muted"
             >
               <Bell className="size-4" />
               Notifications
-            </button>
+            </Link>
           </div>
 
           <div className="mt-auto border-t border-border pt-4 pb-4">

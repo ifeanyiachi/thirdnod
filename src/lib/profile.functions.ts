@@ -11,6 +11,9 @@ import {
   nods,
   nodRecipients,
   userProfileSettings,
+  wishlists,
+  wishlistItems,
+  featureFlags,
 } from './db/schema'
 
 const NODS_LIMIT = 20
@@ -56,6 +59,7 @@ export const getPublicProfile = createServerFn({ method: 'GET' })
       receivedNodsVisibility: privacy?.receivedNodsVisibility ?? 'public',
       sentNodsVisibility: privacy?.sentNodsVisibility ?? 'public',
       sendMeNodEnabled: privacy?.sendMeNodEnabled ?? true,
+      wishlistEnabled: privacy?.wishlistEnabled ?? false,
     }
 
     const session = await getSession()
@@ -73,6 +77,7 @@ export const getPublicProfile = createServerFn({ method: 'GET' })
         sendMeNodEnabled: false,
         receivedNods: null,
         sentNods: null,
+        wishlist: null,
       }
     }
 
@@ -89,9 +94,10 @@ export const getPublicProfile = createServerFn({ method: 'GET' })
       isOwner || settings.receivedNodsVisibility === 'public'
     const showSent = isOwner || settings.sentNodsVisibility === 'public'
 
-    const [receivedNods, sentNods] = await Promise.all([
+    const [receivedNods, sentNods, wishlistData] = await Promise.all([
       showReceived ? getProfileReceivedNods(user.id, user.email) : null,
       showSent ? getProfileSentNods(user.id) : null,
+      settings.wishlistEnabled ? getProfileWishlist(user.id) : null,
     ])
 
     return {
@@ -101,6 +107,7 @@ export const getPublicProfile = createServerFn({ method: 'GET' })
       sendMeNodEnabled: settings.sendMeNodEnabled,
       receivedNods,
       sentNods,
+      wishlist: wishlistData,
     }
   })
 
@@ -181,4 +188,41 @@ async function getProfileSentNods(userId: string) {
     recipientName: r.recipientName ?? null,
     reactionCount: r.reactionCount,
   }))
+}
+
+async function getProfileWishlist(userId: string) {
+  const [flag] = await db
+    .select({ enabled: featureFlags.enabled })
+    .from(featureFlags)
+    .where(eq(featureFlags.key, 'wishlist_enabled'))
+    .limit(1)
+
+  if (!flag?.enabled) return null
+
+  const [wishlist] = await db
+    .select({ id: wishlists.id, title: wishlists.title })
+    .from(wishlists)
+    .where(and(eq(wishlists.userId, userId), eq(wishlists.isActive, true)))
+    .limit(1)
+
+  if (!wishlist) return null
+
+  const items = await db
+    .select({
+      id: wishlistItems.id,
+      itemType: wishlistItems.itemType,
+      name: wishlistItems.name,
+      description: wishlistItems.description,
+      imageUrl: wishlistItems.imageUrl,
+      price: wishlistItems.price,
+      currencyCode: wishlistItems.currencyCode,
+      productId: wishlistItems.productId,
+      isFulfilled: wishlistItems.isFulfilled,
+      displayOrder: wishlistItems.displayOrder,
+    })
+    .from(wishlistItems)
+    .where(eq(wishlistItems.wishlistId, wishlist.id))
+    .orderBy(sql`${wishlistItems.displayOrder} asc`)
+
+  return { title: wishlist.title, items }
 }

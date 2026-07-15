@@ -11,8 +11,40 @@ import {
 } from './db/schema'
 import { requireWorkspaceMember, requireWorkspaceAdmin } from './workspace-auth'
 import { awardPoints } from './services/points'
+import { storeInR2, optimizeImage, sanitizeFilename, replaceExtension } from './services/storage'
 
 type WorkspaceAuthResult = Awaited<ReturnType<typeof requireWorkspaceMember>>
+
+const ALLOWED_PRODUCT_IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp']
+const MAX_PRODUCT_IMAGE_MB = 5
+
+// ── Upload product image ────────────────────────────────────────────────
+
+export const uploadStoreProductImage = createServerFn({ method: 'POST' })
+  .inputValidator((formData: FormData) => formData)
+  .handler(async ({ data: formData }) => {
+    const slug = formData.get('slug') as string | null
+    if (!slug) throw new Error('Missing workspace slug')
+    await requireWorkspaceAdmin(slug)
+
+    const file = formData.get('file') as File | null
+    if (!file) throw new Error('Missing file')
+    if (!ALLOWED_PRODUCT_IMAGE_TYPES.includes(file.type)) {
+      throw new Error(`File type not allowed: ${file.type}`)
+    }
+    if (file.size > MAX_PRODUCT_IMAGE_MB * 1024 * 1024) {
+      throw new Error(`File too large (max ${MAX_PRODUCT_IMAGE_MB}MB)`)
+    }
+
+    const rawBuffer = Buffer.from(await file.arrayBuffer())
+    const { data, contentType, ext } = await optimizeImage(rawBuffer, file.type)
+
+    const baseName = sanitizeFilename(replaceExtension(file.name, ext))
+    const key = `workspace-store/${crypto.randomUUID()}-${baseName}`
+    const publicUrl = await storeInR2(key, data, contentType)
+
+    return { publicUrl }
+  })
 
 // ── List store products ──────────────────────────────────────────────────
 
@@ -49,7 +81,7 @@ export const listStoreProducts = createServerFn({ method: 'GET' })
 
 const getProductSchema = z.object({
   slug: z.string(),
-  productId: z.string().uuid(),
+  productId: z.uuid(),
 })
 
 export const getStoreProduct = createServerFn({ method: 'GET' })
@@ -112,7 +144,7 @@ export const createStoreProduct = createServerFn({ method: 'POST' })
 
 const updateProductSchema = z.object({
   slug: z.string(),
-  productId: z.string().uuid(),
+  productId: z.uuid(),
   name: z.string().min(1).max(255).optional(),
   description: z.string().max(1000).nullable().optional(),
   imageUrl: z.string().max(500).nullable().optional(),
@@ -160,7 +192,7 @@ export const updateStoreProduct = createServerFn({ method: 'POST' })
 
 const deleteProductSchema = z.object({
   slug: z.string(),
-  productId: z.string().uuid(),
+  productId: z.uuid(),
 })
 
 export const deleteStoreProduct = createServerFn({ method: 'POST' })
@@ -258,7 +290,7 @@ async function processRedemption(
 
 const redeemSchema = z.object({
   slug: z.string(),
-  productId: z.string().uuid(),
+  productId: z.uuid(),
 })
 
 export const redeemStoreItem = createServerFn({ method: 'POST' })
@@ -369,7 +401,7 @@ export const getFulfillmentQueue = createServerFn({ method: 'GET' })
 
 const redemptionActionSchema = z.object({
   slug: z.string(),
-  redemptionId: z.string().uuid(),
+  redemptionId: z.uuid(),
   fulfillmentNote: z.string().max(1000).optional(),
 })
 

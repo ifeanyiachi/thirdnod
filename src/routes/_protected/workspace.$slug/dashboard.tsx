@@ -1,27 +1,32 @@
 import { createFileRoute, Link } from '@tanstack/react-router'
 import { getWorkspaceMembers } from '@/lib/workspace-members.functions'
 import { getWorkspaceDashboardStats } from '@/lib/workspace-nods.functions'
-import { Send, Calendar, Shield } from 'lucide-react'
+import { getPendingSpotlightCount } from '@/lib/workspace-spotlight.functions'
+import { Send, Calendar, Shield, Star } from 'lucide-react'
 import { Card } from '@/components/ui/card'
 import { PageHeader } from '@/components/workspace/page-header'
 import { StatCard } from '@/components/workspace/stat-card'
 import { EmptyState } from '@/components/workspace/empty-state'
+import { UpcomingMilestonesWidget } from '@/components/workspace/upcoming-milestones-widget'
+import { ActiveChallengesWidget } from '@/components/workspace/active-challenges-widget'
 
 export const Route = createFileRoute('/_protected/workspace/$slug/dashboard')({
   loader: async ({ params }) => {
-    const [members, stats] = await Promise.all([
+    const [members, stats, pendingSpotlights] = await Promise.all([
       getWorkspaceMembers({ data: { slug: params.slug } }),
       getWorkspaceDashboardStats({ data: { slug: params.slug } }),
+      getPendingSpotlightCount({ data: { slug: params.slug } }),
     ])
-    return { members, stats }
+    return { members, stats, pendingSpotlights }
   },
   component: WorkspaceDashboardPage,
 })
 
 function WorkspaceDashboardPage() {
-  const { members, stats } = Route.useLoaderData()
+  const { members, stats, pendingSpotlights } = Route.useLoaderData()
   const { slug } = Route.useParams()
   const { workspace, member } = Route.useRouteContext()
+  const isAdmin = member.role === 'workspace_admin'
 
   const statCards = [
     { label: 'Nods Sent', value: stats.nodsSent, dotColor: 'blue' as const },
@@ -50,13 +55,38 @@ function WorkspaceDashboardPage() {
           ))}
         </div>
 
+        {isAdmin && pendingSpotlights.count > 0 && (
+          <Link
+            to="/workspace/$slug/spotlights/pending"
+            params={{ slug }}
+            className="mt-6 flex items-center gap-3 rounded-xl border border-amber-200 bg-amber-50 px-5 py-3.5 transition-colors hover:bg-amber-100"
+          >
+            <div className="flex size-9 items-center justify-center rounded-full bg-amber-100">
+              <Star className="size-4 text-amber-600" />
+            </div>
+            <div className="flex-1">
+              <p className="text-sm font-semibold text-foreground">
+                {pendingSpotlights.count} spotlight{pendingSpotlights.count > 1 ? 's' : ''} pending approval
+              </p>
+              <p className="text-xs text-muted-foreground">
+                Review and approve manager-submitted spotlights
+              </p>
+            </div>
+          </Link>
+        )}
+
+        <div className="mt-6 grid gap-4 sm:grid-cols-2">
+          <UpcomingMilestonesWidget slug={slug} />
+          <ActiveChallengesWidget slug={slug} />
+        </div>
+
         <div className="mt-8">
           <div className="flex items-center justify-between">
             <h2 className="text-sm font-semibold text-foreground">
               Recent Nods
             </h2>
             <Link
-              to="/workspace/$slug/wall"
+              to="/workspace/$slug/feed"
               params={{ slug }}
               className="text-xs font-medium text-brand transition-opacity hover:opacity-80"
             >

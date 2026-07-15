@@ -68,6 +68,12 @@ export async function createGiftLink(params: {
       createdAt: giftLinks.createdAt,
     })
 
+  const { scheduleEvent } = await import('./event-queue')
+  await scheduleEvent('gift_link_expiry', expiresAt, {
+    giftLinkId: link!.id,
+    dedupeKey: link!.id,
+  })
+
   return link!
 }
 

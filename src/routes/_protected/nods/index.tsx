@@ -188,7 +188,7 @@ type AssetMap = {
 
 function NotesPage() {
   const { sentNods, drafts, receivedNods, archivedNods, cartItemCount, assets } = Route.useLoaderData()
-  const { user, workspaces, walletBalance } = Route.useRouteContext()
+  const { user, workspaces, walletBalance, wishlistEnabled } = Route.useRouteContext()
   const { filter: filterParam } = Route.useSearch()
   const filter: NoteFilter = filterParam ?? 'all'
   const navigate = useNavigate()
@@ -228,6 +228,7 @@ function NotesPage() {
       cartItemCount={cartItemCount}
       walletBalance={walletBalance}
       workspaces={workspaces}
+      wishlistEnabled={wishlistEnabled}
       pageTitle="Nods"
       pageDescription="Create, customize, and share appreciation nods"
     >

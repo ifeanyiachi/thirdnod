@@ -14,6 +14,6 @@ export const APP_DOMAIN = 'thirdnod.com'
 
 export function getProfileUrl(user: { username: string | null; name: string }): string {
   return user.username
-    ? `${APP_DOMAIN}/u/${user.username}`
-    : `${APP_DOMAIN}/u/${user.name.toLowerCase().replace(/\s+/g, '')}`
+    ? `/u/${user.username}`
+    : `/u/${user.name.toLowerCase().replace(/\s+/g, '')}`
 }

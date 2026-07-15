@@ -41,7 +41,7 @@ function WalletPage() {
     depositProducts,
     cartCount,
   } = Route.useLoaderData()
-  const { user, workspaces, walletBalance } = Route.useRouteContext()
+  const { user, workspaces, walletBalance, wishlistEnabled } = Route.useRouteContext()
 
   const profileUrl = getProfileUrl(user)
 
@@ -92,6 +92,7 @@ function WalletPage() {
       cartItemCount={cartCount}
       walletBalance={walletBalance}
       workspaces={workspaces}
+      wishlistEnabled={wishlistEnabled}
       pageTitle="Wallet"
       pageDescription="Manage your store credit balance"
     >

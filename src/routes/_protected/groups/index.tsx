@@ -24,7 +24,7 @@ type GroupNodRow = Awaited<ReturnType<typeof getMyGroupNods>>[number]
 
 function GroupNodsPage() {
   const { groupNods, cartItemCount } = Route.useLoaderData()
-  const { user, workspaces, walletBalance } = Route.useRouteContext()
+  const { user, workspaces, walletBalance, wishlistEnabled } = Route.useRouteContext()
   const [search, setSearch] = useState('')
 
   const profileUrl = getProfileUrl(user)
@@ -44,6 +44,7 @@ function GroupNodsPage() {
       cartItemCount={cartItemCount}
       walletBalance={walletBalance}
       workspaces={workspaces}
+      wishlistEnabled={wishlistEnabled}
       pageTitle="Group Nods"
       pageDescription="Collaborate on nods with multiple contributors"
     >

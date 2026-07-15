@@ -5,6 +5,7 @@ import {
   text,
   boolean,
   timestamp,
+  jsonb,
   index,
 } from 'drizzle-orm/pg-core'
 import { userStatusEnum, adminRoleEnum } from './enums'
@@ -25,6 +26,13 @@ export const users = pgTable(
     adminRole: adminRoleEnum('admin_role'),
     lastActiveAt: timestamp('last_active_at'),
     countryCode: varchar('country_code', { length: 2 }),
+    shippingAddress: jsonb('shipping_address').$type<{
+      street: string
+      city: string
+      state: string
+      zip: string
+      country: string
+    }>(),
     deletedAt: timestamp('deleted_at'),
     createdAt: timestamp('created_at').defaultNow(),
     updatedAt: timestamp('updated_at').defaultNow(),

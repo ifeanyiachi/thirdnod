@@ -23,6 +23,9 @@ const NOTIFICATION_EVENTS = [
   'delivery_update',
   'gift_delivered',
   'win_reaction',
+  'recognition_received',
+  'points_received',
+  'points_voted',
 ] as const
 
 export const getSettingsData = createServerFn({ method: 'GET' }).handler(
@@ -40,6 +43,7 @@ export const getSettingsData = createServerFn({ method: 'GET' }).handler(
             email: users.email,
             image: users.image,
             countryCode: users.countryCode,
+            shippingAddress: users.shippingAddress,
           })
           .from(users)
           .where(eq(users.id, userId))
@@ -73,6 +77,7 @@ export const getSettingsData = createServerFn({ method: 'GET' }).handler(
       sentNodsVisibility: 'public' as const,
       winsVisibility: 'public' as const,
       sendMeNodEnabled: true,
+      wishlistEnabled: false,
     }
 
     const notifMap = new Map(
@@ -95,10 +100,19 @@ export const getSettingsData = createServerFn({ method: 'GET' }).handler(
   },
 )
 
+const shippingAddressSchema = z.object({
+  street: z.string().min(1).max(500),
+  city: z.string().min(1).max(100),
+  state: z.string().min(1).max(100),
+  zip: z.string().max(20),
+  country: z.string().min(1).max(100),
+})
+
 const updateProfileSchema = z.object({
   displayName: z.string().max(100).optional(),
   username: z.string().max(50).optional(),
   bio: z.string().max(500).optional(),
+  shippingAddress: shippingAddressSchema.optional(),
 })
 
 export const updateProfile = createServerFn({ method: 'POST' })
@@ -129,6 +143,7 @@ export const updateProfile = createServerFn({ method: 'POST' })
       updates.displayName = data.displayName.trim().slice(0, 100)
     if (data.username !== undefined) updates.username = data.username
     if (data.bio !== undefined) updates.bio = data.bio.trim()
+    if (data.shippingAddress !== undefined) updates.shippingAddress = data.shippingAddress
 
     await db.update(users).set(updates).where(eq(users.id, userId))
 
@@ -194,6 +209,7 @@ const updatePrivacySettingSchema = z.discriminatedUnion('field', [
   z.object({ field: z.literal('sentNodsVisibility'), value: z.enum(['public', 'private']) }),
   z.object({ field: z.literal('winsVisibility'), value: z.enum(['public', 'private']) }),
   z.object({ field: z.literal('sendMeNodEnabled'), value: z.boolean() }),
+  z.object({ field: z.literal('wishlistEnabled'), value: z.boolean() }),
 ])
 
 export const updatePrivacySetting = createServerFn({ method: 'POST' })

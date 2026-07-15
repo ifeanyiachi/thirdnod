@@ -1,7 +1,7 @@
 import { z } from 'zod/v4'
 import { createServerFn } from '@tanstack/react-start'
 import { eq, and, desc } from 'drizzle-orm'
-import { pointsBalanceTypeSchema, recognitionModeSchema, voteCostModeSchema, slugInput } from '@/lib/schemas'
+import { pointsBalanceTypeSchema, recognitionModeSchema, voteCostModeSchema, pointsRequirementSchema, slugInput } from '@/lib/schemas'
 import { db } from './db'
 import {
   workspaces,
@@ -39,6 +39,7 @@ export const getMyPoints = createServerFn({ method: 'GET' })
       pointValue: workspace.pointValue ? Number(workspace.pointValue) : null,
       monthlyAllowance: workspace.monthlyPointsAllowance ?? 0,
       recognitionMode: workspace.recognitionMode,
+      peerRecognitionPointsRequirement: workspace.peerRecognitionPointsRequirement ?? 'optional',
     }
   })
 
@@ -46,7 +47,7 @@ export const getMyPoints = createServerFn({ method: 'GET' })
 
 const ledgerSchema = z.object({
   slug: z.string(),
-  memberId: z.string().uuid().optional(),
+  memberId: z.uuid().optional(),
   balanceType: pointsBalanceTypeSchema.optional(),
   limit: z.number().int().min(1).max(100).optional(),
   offset: z.number().int().min(0).optional(),
@@ -99,6 +100,7 @@ const policySchema = z.object({
   voteCostMode: voteCostModeSchema.optional(),
   maxVotesPerRecognition: z.number().int().min(1).max(1000).nullable().optional(),
   pointsExpireMonths: z.number().int().min(1).max(120).nullable().optional(),
+  peerRecognitionPointsRequirement: pointsRequirementSchema.optional(),
 })
 
 export const setPointsPolicy = createServerFn({ method: 'POST' })
@@ -113,6 +115,7 @@ export const setPointsPolicy = createServerFn({ method: 'POST' })
     if (data.voteCostMode !== undefined) updates.voteCostMode = data.voteCostMode
     if (data.maxVotesPerRecognition !== undefined) updates.maxVotesPerRecognition = data.maxVotesPerRecognition
     if (data.pointsExpireMonths !== undefined) updates.pointsExpireMonths = data.pointsExpireMonths
+    if (data.peerRecognitionPointsRequirement !== undefined) updates.peerRecognitionPointsRequirement = data.peerRecognitionPointsRequirement
 
     await db.update(workspaces).set(updates).where(eq(workspaces.id, workspace.id))
 
@@ -123,7 +126,7 @@ export const setPointsPolicy = createServerFn({ method: 'POST' })
 
 const adjustSchema = z.object({
   slug: z.string(),
-  memberId: z.string().uuid(),
+  memberId: z.uuid(),
   balanceType: pointsBalanceTypeSchema,
   points: z.number().int().min(-100000).max(100000),
   reason: z.string().min(1).max(500),

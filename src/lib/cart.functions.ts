@@ -127,8 +127,8 @@ export const getActiveCart = createServerFn({ method: 'GET' }).handler(
 const MAX_ITEM_QUANTITY = 99
 
 const addToCartSchema = z.object({
-  productId: z.string().uuid(),
-  variantId: z.string().uuid().nullable().optional(),
+  productId: z.uuid(),
+  variantId: z.uuid().nullable().optional(),
   quantity: z.number().int().positive().max(MAX_ITEM_QUANTITY),
 })
 
@@ -198,7 +198,7 @@ export const addToCart = createServerFn({ method: 'POST' })
   })
 
 const addStoreCreditToCartSchema = z.object({
-  productId: z.string().uuid(),
+  productId: z.uuid(),
   storeCreditAmount: z.number().positive(),
 })
 
@@ -268,7 +268,7 @@ export const addStoreCreditToCart = createServerFn({ method: 'POST' })
   })
 
 const updateCartItemQuantitySchema = z.object({
-  cartItemId: z.string().uuid(),
+  cartItemId: z.uuid(),
   quantity: z.number().int().positive().max(MAX_ITEM_QUANTITY),
 })
 
@@ -302,7 +302,7 @@ export const updateCartItemQuantity = createServerFn({ method: 'POST' })
   })
 
 const removeCartItemSchema = z.object({
-  cartItemId: z.string().uuid(),
+  cartItemId: z.uuid(),
 })
 
 export const removeCartItem = createServerFn({ method: 'POST' })
@@ -345,11 +345,11 @@ export const clearCart = createServerFn({ method: 'POST' }).handler(
 )
 
 const syncNodGiftCartSchema = z.object({
-  nodId: z.string().uuid(),
+  nodId: z.uuid(),
   items: z.array(
     z.object({
-      productId: z.string().uuid(),
-      variantId: z.string().uuid().nullable(),
+      productId: z.uuid(),
+      variantId: z.uuid().nullable(),
       quantity: z.number().int().positive().max(MAX_ITEM_QUANTITY),
     }),
   ),

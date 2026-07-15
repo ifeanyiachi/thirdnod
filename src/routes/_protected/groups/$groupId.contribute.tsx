@@ -31,7 +31,7 @@ export const Route = createFileRoute(
 })
 
 function ContributePage() {
-  const { group, recipientName, collectiveGift, lockedBackground, lockedSwatch: lockedSwatchData, backgrounds, swatches, fonts: fontList } =
+  const { group, recipientName, collectiveGift, totalPledged, lockedBackground, lockedSwatch: lockedSwatchData, backgrounds, swatches, fonts: fontList } =
     Route.useLoaderData()
   const navigate = useNavigate()
 
@@ -125,7 +125,7 @@ function ContributePage() {
           audioUrl: audioUrl || undefined,
           audioDurationSecs: audioDuration || undefined,
           giftProductId: selectedGift?.id,
-          chipInAmount: chipInAmount ? Math.round(Number(chipInAmount) * 100) : undefined,
+          chipInAmount: chipInAmount ? Math.round(Number(chipInAmount)) : undefined,
           customization: {
             backgroundId: selectedBg?.id,
             swatchId: selectedSwatch?.id,
@@ -431,9 +431,23 @@ function ContributePage() {
                   </div>
                 </div>
 
-                {group.collectiveGiftTarget && (
+                {group.collectiveGiftTarget && group.collectiveGiftTarget > 0 && (
+                  <div className="mt-2">
+                    <div className="flex items-baseline justify-between text-xs text-muted-foreground">
+                      <span>{formatPrice(String(totalPledged), 'NGN')} pledged</span>
+                      <span>of {formatPrice(String(group.collectiveGiftTarget), 'NGN')}</span>
+                    </div>
+                    <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-muted">
+                      <div
+                        className="h-full rounded-full bg-brand transition-all"
+                        style={{ width: `${Math.min(100, (totalPledged / group.collectiveGiftTarget) * 100)}%` }}
+                      />
+                    </div>
+                  </div>
+                )}
+                {!group.collectiveGiftTarget && totalPledged > 0 && (
                   <p className="mt-2 text-xs text-muted-foreground">
-                    Target: {formatPrice(String(group.collectiveGiftTarget), 'NGN')}
+                    {formatPrice(String(totalPledged), 'NGN')} pledged so far
                   </p>
                 )}
 
@@ -449,9 +463,9 @@ function ContributePage() {
                       type="number"
                       value={chipInAmount}
                       onChange={(e) => setChipInAmount(e.target.value)}
-                      placeholder="0.00"
+                      placeholder="0"
                       min="0"
-                      step="0.01"
+                      step="1"
                       className="w-full rounded-lg border border-border bg-transparent py-2 pl-12 pr-3 text-sm text-foreground placeholder:text-muted-foreground/50 focus:outline-none focus:ring-1 focus:ring-border"
                     />
                   </div>

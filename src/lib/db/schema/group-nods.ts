@@ -6,6 +6,8 @@ import {
   integer,
   timestamp,
   index,
+  jsonb,
+  text,
 } from 'drizzle-orm/pg-core'
 import { nodStatusEnum, giftModeEnum } from './enums'
 import { users } from './users'
@@ -41,6 +43,8 @@ export const groupNods = pgTable(
       () => products.id,
     ),
     collectiveGiftTarget: integer('collective_gift_target'),
+    customGiftItems: jsonb('custom_gift_items').$type<{ name: string; description?: string; price: number; imageUrl?: string }[] | null>(),
+    fundingAccountDetails: text('funding_account_details'),
     autoNudgeEnabled: boolean('auto_nudge_enabled').default(true),
     lastManualNudgeAt: timestamp('last_manual_nudge_at'),
     publishedAt: timestamp('published_at'),

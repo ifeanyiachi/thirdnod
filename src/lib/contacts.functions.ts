@@ -49,7 +49,7 @@ export const getContacts = createServerFn({ method: 'GET' })
   })
 
 export const getContact = createServerFn({ method: 'GET' })
-  .inputValidator((data: unknown) => z.string().uuid().parse(data))
+  .inputValidator((data: unknown) => z.uuid().parse(data))
   .handler(async ({ data: contactId }) => {
     const session = await ensureSession()
     const [contact] = await db
@@ -116,7 +116,7 @@ export const updateContact = createServerFn({ method: 'POST' })
   })
 
 export const deleteContact = createServerFn({ method: 'POST' })
-  .inputValidator((data: unknown) => z.string().uuid().parse(data))
+  .inputValidator((data: unknown) => z.uuid().parse(data))
   .handler(async ({ data: contactId }) => {
     const session = await ensureSession()
     await db

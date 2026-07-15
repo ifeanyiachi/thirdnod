@@ -15,13 +15,14 @@ import { sql } from 'drizzle-orm'
 import {
   nodStatusEnum,
   nodTypeEnum,
+  postTypeEnum,
   deliveryChannelEnum,
   deliveryStatusEnum,
   physicalDeliveryTypeEnum,
 } from './enums'
 import { users } from './users'
 import { groupNods } from './group-nods'
-import { workspaces } from './workspaces'
+import { workspaces, workspaceMembers } from './workspaces'
 import { tsvector, encryptedText } from './custom-types'
 
 export const nods = pgTable(
@@ -35,15 +36,36 @@ export const nods = pgTable(
     workspaceId: uuid('workspace_id').references(() => workspaces.id),
     status: nodStatusEnum().default('draft'),
     nodType: nodTypeEnum('nod_type').default('individual'),
+    postType: postTypeEnum('post_type').default('peer_recognition'),
     messageBody: text('message_body').notNull(),
     summary: varchar({ length: 150 }),
     slug: varchar({ length: 200 }).unique(),
+    mediaUrl: varchar('media_url', { length: 500 }),
+    mediaType: varchar('media_type', { length: 20 }),
+    mediaWidth: integer('media_width'),
+    mediaHeight: integer('media_height'),
+    hashtags: text('hashtags').array(),
+    metadata: jsonb().default({}),
     audioUrl: varchar('audio_url', { length: 500 }),
     audioDurationSecs: integer('audio_duration_secs'),
     customization: jsonb().notNull().default({}),
     isCoverCard: boolean('is_cover_card').default(false),
     scheduledAt: timestamp('scheduled_at'),
     publishedAt: timestamp('published_at'),
+    pinnedUntil: timestamp('pinned_until'),
+    approvalStatus: varchar('approval_status', { length: 20 }),
+    approvedByMemberId: uuid('approved_by_member_id').references(
+      () => workspaceMembers.id,
+    ),
+    approvalNote: text('approval_note'),
+    approvalDecidedAt: timestamp('approval_decided_at'),
+    spotlightBadgeId: uuid('spotlight_badge_id'),
+    pointsPerRecipient: integer('points_per_recipient'),
+    pointsDistributionMode: varchar('points_distribution_mode', { length: 20 }),
+    reactionCount: integer('reaction_count').default(0),
+    commentCount: integer('comment_count').default(0),
+    boostCount: integer('boost_count').default(0),
+    boostPointsTotal: integer('boost_points_total').default(0),
     hiddenFromWall: boolean('hidden_from_wall').default(false),
     featuredOnWall: boolean('featured_on_wall').default(false),
     archivedAt: timestamp('archived_at'),
@@ -62,6 +84,11 @@ export const nods = pgTable(
     index('idx_nods_featured_on_wall').on(t.featuredOnWall),
     index('idx_nods_hidden_from_wall').on(t.hiddenFromWall),
     index('idx_nods_slug').on(t.slug),
+    index('idx_nods_post_type').on(t.postType),
+    index('idx_nods_pinned_until').on(t.pinnedUntil),
+    index('idx_nods_approval_status').on(t.approvalStatus),
+    index('idx_nods_feed_cursor').on(t.workspaceId, t.publishedAt, t.id),
+    index('idx_nods_hashtags').using('gin', t.hashtags),
   ],
 )
 

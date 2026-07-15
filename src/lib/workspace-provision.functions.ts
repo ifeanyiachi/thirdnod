@@ -349,7 +349,7 @@ export const claimAccount = createServerFn({ method: 'POST' })
 
 const resendClaimSchema = z.object({
   slug: z.string().min(1),
-  memberId: z.string().uuid(),
+  memberId: z.uuid(),
 })
 
 export const resendClaimEmail = createServerFn({ method: 'POST' })

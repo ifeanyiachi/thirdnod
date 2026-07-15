@@ -32,7 +32,7 @@ export function DangerZoneSection({
   }
 
   return (
-    <div className="mt-16 rounded-xl border border-destructive/30 bg-destructive/5 p-6">
+    <div className="rounded-xl border border-destructive/30 bg-destructive/5 p-6">
       <h2 className="text-sm font-semibold text-destructive">
         Danger Zone
       </h2>

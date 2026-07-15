@@ -111,7 +111,7 @@ const GENERIC_DISCOUNT_ERROR = 'Invalid or expired discount code'
 
 const validateDiscountCodeSchema = z.object({
   code: z.string(),
-  nodId: z.string().uuid().optional(),
+  nodId: z.uuid().optional(),
 })
 
 async function checkDiscountCode(userId: string, code: string, subtotal: number, txDb: Pick<typeof db, 'select'> = db) {
@@ -233,8 +233,8 @@ export const validateDiscountCode = createServerFn({ method: 'POST' })
   })
 
 const createOrderSchema = z.object({
-  nodId: z.string().uuid().optional(),
-  shippingRateId: z.string().uuid().nullable().optional(),
+  nodId: z.uuid().optional(),
+  shippingRateId: z.uuid().nullable().optional(),
   shippingAddress: z
     .object({
       address: z.string(),
@@ -510,6 +510,14 @@ async function processOrder(
     }
   })
 
+  if (!result.fullyCoveredByCredit) {
+    const { scheduleEvent } = await import('./event-queue')
+    await scheduleEvent('stale_order_check', new Date(Date.now() + 30 * 60 * 1000), {
+      orderId: result.orderId,
+      dedupeKey: result.orderId,
+    })
+  }
+
   if (result.fullyCoveredByCredit && result.hasStoreCreditItems) {
     const claimPasswordHash = data.claimPassword && data.claimPassword.length > 0
       ? await hashClaimPassword(data.claimPassword)
@@ -538,7 +546,7 @@ type ShippingAddress = {
 } | null
 
 export const getOrder = createServerFn({ method: 'GET' })
-  .inputValidator((data: unknown) => z.string().uuid().parse(data))
+  .inputValidator((data: unknown) => z.uuid().parse(data))
   .handler(async ({ data: orderId }) => {
     const session = await ensureSession()
 

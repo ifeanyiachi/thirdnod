@@ -22,6 +22,7 @@ function WorkspaceLayout() {
       <WorkspaceSidebar
         workspace={workspace}
         memberRole={member.role ?? 'member'}
+        memberTeams={member.teams}
       />
       <div className="flex flex-1 flex-col overflow-hidden">
         <WorkspaceTopBar
