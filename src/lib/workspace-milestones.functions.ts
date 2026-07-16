@@ -13,6 +13,7 @@ import {
   nodRecipients,
   users,
   pointsTransactions,
+  departments,
 } from './db/schema'
 import {
   requireWorkspaceMember,
@@ -903,4 +904,146 @@ export const deleteMilestoneMessage = createServerFn({ method: 'POST' })
       .where(eq(milestoneMessages.id, data.messageId))
 
     return { success: true }
+  })
+
+// ── 3.18 getCelebrations ────────────────────────────────────────────────
+
+const celebrationsSchema = z.object({
+  slug: z.string(),
+  month: z.number().int().min(1).max(12),
+  year: z.number().int().min(2020).max(2100),
+})
+
+export const getCelebrations = createServerFn({ method: 'GET' })
+  .inputValidator((data: unknown) => celebrationsSchema.parse(data))
+  .handler(async ({ data }) => {
+    const { session, workspace } = await requireWorkspaceMember(data.slug)
+
+    const mm = String(data.month).padStart(2, '0')
+    const lastDay = new Date(data.year, data.month, 0).getDate()
+    const startDate = `${data.year}-${mm}-01`
+    const endDate = `${data.year}-${mm}-${String(lastDay).padStart(2, '0')}`
+
+    const cronEvents = await db
+      .select({
+        event: milestoneEvents,
+        memberName: users.name,
+        memberDisplayName: users.displayName,
+        celebrantUserId: users.id,
+        memberId: workspaceMembers.id,
+        departmentName: departments.name,
+      })
+      .from(milestoneEvents)
+      .innerJoin(workspaceMembers, eq(workspaceMembers.id, milestoneEvents.memberId))
+      .innerJoin(users, eq(users.id, workspaceMembers.userId))
+      .leftJoin(departments, eq(departments.id, workspaceMembers.departmentId))
+      .where(
+        and(
+          eq(milestoneEvents.workspaceId, workspace.id),
+          gte(milestoneEvents.eventDate, startDate),
+          lte(milestoneEvents.eventDate, endDate),
+          inArray(milestoneEvents.status, ['pending', 'notified', 'auto_posted', 'completed']),
+        ),
+      )
+      .orderBy(asc(milestoneEvents.eventDate))
+
+    const cronKey = (memberId: string, type: string) => `${memberId}:${type}`
+    const cronSet = new Set(cronEvents.map((e) => cronKey(e.memberId, e.event.type)))
+
+    type CelebrationItem = {
+      event: (typeof cronEvents)[number]['event'] | null
+      memberName: string | null
+      memberDisplayName: string | null
+      celebrantUserId: string
+      type: 'birthday' | 'work_anniversary'
+      eventDate: string
+      yearsOfService: number | null
+      projected: boolean
+      departmentName: string | null
+    }
+
+    const results: CelebrationItem[] = cronEvents.map((e) => ({
+      event: e.event,
+      memberName: e.memberName,
+      memberDisplayName: e.memberDisplayName,
+      celebrantUserId: e.celebrantUserId,
+      type: e.event.type,
+      eventDate: e.event.eventDate,
+      yearsOfService: e.event.yearsOfService,
+      projected: false,
+      departmentName: e.departmentName,
+    }))
+
+    const projectedMembers = await db
+      .select({
+        memberId: workspaceMembers.id,
+        userId: users.id,
+        memberName: users.name,
+        memberDisplayName: users.displayName,
+        dateOfBirth: workspaceMembers.dateOfBirth,
+        employmentStartDate: workspaceMembers.employmentStartDate,
+        birthdayOptOut: workspaceMembers.birthdayOptOut,
+        departmentName: departments.name,
+      })
+      .from(workspaceMembers)
+      .innerJoin(users, eq(users.id, workspaceMembers.userId))
+      .leftJoin(departments, eq(departments.id, workspaceMembers.departmentId))
+      .where(
+        and(
+          eq(workspaceMembers.workspaceId, workspace.id),
+          eq(workspaceMembers.status, 'active'),
+        ),
+      )
+
+    for (const m of projectedMembers) {
+      if (workspace.autoCelebrateBirthdays && m.dateOfBirth && !m.birthdayOptOut) {
+        const dob = new Date(m.dateOfBirth + 'T00:00:00')
+        if (dob.getMonth() + 1 === data.month && !cronSet.has(cronKey(m.memberId, 'birthday'))) {
+          const day = String(dob.getDate()).padStart(2, '0')
+          results.push({
+            event: null,
+            memberName: m.memberName,
+            memberDisplayName: m.memberDisplayName,
+            celebrantUserId: m.userId,
+            type: 'birthday',
+            eventDate: `${data.year}-${mm}-${day}`,
+            yearsOfService: null,
+            projected: true,
+            departmentName: m.departmentName,
+          })
+        }
+      }
+
+      if (workspace.autoCelebrateAnniversaries && m.employmentStartDate) {
+        const esd = new Date(m.employmentStartDate + 'T00:00:00')
+        if (esd.getMonth() + 1 === data.month && !cronSet.has(cronKey(m.memberId, 'work_anniversary'))) {
+          const day = String(esd.getDate()).padStart(2, '0')
+          const years = data.year - esd.getFullYear()
+          if (years > 0) {
+            results.push({
+              event: null,
+              memberName: m.memberName,
+              memberDisplayName: m.memberDisplayName,
+              celebrantUserId: m.userId,
+              type: 'work_anniversary',
+              eventDate: `${data.year}-${mm}-${day}`,
+              yearsOfService: years,
+              projected: true,
+              departmentName: m.departmentName,
+            })
+          }
+        }
+      }
+    }
+
+    results.sort((a, b) => a.eventDate.localeCompare(b.eventDate))
+
+    return results.filter(
+      (e) =>
+        !(
+          e.celebrantUserId === session.user.id &&
+          e.type === 'birthday' &&
+          (e.projected || e.event?.status === 'pending')
+        ),
+    )
   })

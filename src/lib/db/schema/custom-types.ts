@@ -22,7 +22,10 @@ export const encryptedText = customType<{ data: string | null; driverData: strin
       try {
         const { decrypt } = loadCryptoModule()
         return decrypt(value)
-      } catch { return value }
+      } catch (e) {
+        console.error('[encryptedText] Decryption failed:', e instanceof Error ? e.message : e)
+        return value
+      }
     }
     return value
   },

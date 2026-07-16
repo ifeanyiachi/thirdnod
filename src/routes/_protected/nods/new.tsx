@@ -32,6 +32,7 @@ import {
   type RecipientDetails,
   type DeliveryAddress,
 } from '@/lib/recipient.types'
+import { enhanceMessage } from '@/lib/ai-agent.functions'
 
 export const Route = createFileRoute('/_protected/nods/new')({
   validateSearch: (search: Record<string, unknown>) => ({
@@ -453,12 +454,9 @@ function NewNotePage() {
 
                   <div className="shrink-0 space-y-3 pt-3">
                     <div className="flex items-center gap-3">
-                      <MessageSuggestions
-                        onSelect={(suggestion) => {
-                          setMessage((prev) =>
-                            prev ? `${prev}\n\n${suggestion}` : suggestion,
-                          )
-                        }}
+                      <EnhanceMessage
+                        message={message}
+                        onEnhanced={setMessage}
                       />
                       <button
                         type="button"
@@ -611,12 +609,14 @@ function NewNotePage() {
 
 /* ─── Message Tab ─────────────────────────────────────────────────────────── */
 
-const MESSAGE_SUGGESTIONS = [
-  "What's your favorite memory together?",
-  "What do you admire most?",
-  "What made you think of them today?",
-  "What do you wish you said sooner?",
-]
+const ENHANCE_TONES = [
+  { value: 'warm', label: 'Warm', emoji: '🤗' },
+  { value: 'professional', label: 'Professional', emoji: '💼' },
+  { value: 'playful', label: 'Playful', emoji: '🎉' },
+  { value: 'poetic', label: 'Poetic', emoji: '🌙' },
+  { value: 'heartfelt', label: 'Heartfelt', emoji: '💖' },
+  { value: 'concise', label: 'Concise', emoji: '✂️' },
+] as const
 
 function MessageTab({
   message,
@@ -657,45 +657,81 @@ function MessageTab({
         value={message}
         onChange={(e) => onMessageChange(e.target.value)}
         maxLength={3000}
-        placeholder="What do you want to say?"
+        placeholder={"What do you want to say?\nWhat made you think of them?\nWhat do you wish you said sooner?"}
         className="mt-1 w-full resize-none bg-transparent text-[15px] leading-relaxed text-foreground placeholder:text-muted-foreground/30 focus:outline-none"
       />
     </div>
   )
 }
 
-function MessageSuggestions({ onSelect }: { onSelect: (suggestion: string) => void }) {
+function EnhanceMessage({ message, onEnhanced }: { message: string; onEnhanced: (text: string) => void }) {
   const [open, setOpen] = useState(false)
+  const [loading, setLoading] = useState(false)
+  const [error, setError] = useState<string | null>(null)
   const ref = useRef<HTMLDivElement>(null)
+  const isEmpty = !message.trim()
 
   useClickOutside(ref, () => setOpen(false))
+
+  const handleToneSelect = async (tone: string) => {
+    setOpen(false)
+    setLoading(true)
+    setError(null)
+    try {
+      const result = await enhanceMessage({ data: { message: message.trim(), tone } })
+      if (result.enhanced) {
+        onEnhanced(result.enhanced)
+      }
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Enhancement failed')
+    } finally {
+      setLoading(false)
+    }
+  }
 
   return (
     <div className="relative" ref={ref}>
       <button
         type="button"
-        onClick={() => setOpen(!open)}
-        className="flex items-center gap-1.5 text-sm text-muted-foreground transition-colors hover:text-foreground"
+        onClick={() => !isEmpty && !loading && setOpen(!open)}
+        className={cn(
+          'flex items-center gap-1.5 text-sm transition-colors',
+          isEmpty || loading
+            ? 'cursor-not-allowed text-muted-foreground/40'
+            : 'text-muted-foreground hover:text-foreground',
+        )}
+        title={isEmpty ? 'Write a message first' : undefined}
       >
-        <span className="text-brand">✦</span>
-        Need inspiration?
+        {loading ? (
+          <>
+            <Spinner className="size-3.5" />
+            Enhancing...
+          </>
+        ) : (
+          <>
+            <span className={isEmpty ? 'text-muted-foreground/40' : 'text-brand'}>✦</span>
+            Enhance this message
+          </>
+        )}
       </button>
 
+      {error && (
+        <p className="mt-1 text-xs text-destructive">{error}</p>
+      )}
+
       {open && (
-        <div className="absolute bottom-full left-0 z-10 mb-2 w-72 rounded-xl border border-border/60 bg-background p-3 shadow-lg">
-          <p className="mb-2.5 text-xs font-medium text-muted-foreground">Try a prompt</p>
-          <div className="flex flex-col gap-1.5">
-            {MESSAGE_SUGGESTIONS.map((suggestion) => (
+        <div className="absolute bottom-full left-0 z-10 mb-2 w-64 rounded-xl border border-border/60 bg-background p-3 shadow-lg">
+          <p className="mb-2.5 text-xs font-medium text-muted-foreground">Choose a tone</p>
+          <div className="grid grid-cols-2 gap-1.5">
+            {ENHANCE_TONES.map((tone) => (
               <button
-                key={suggestion}
+                key={tone.value}
                 type="button"
-                onClick={() => {
-                  onSelect(suggestion)
-                  setOpen(false)
-                }}
-                className="rounded-lg border border-border/40 px-3 py-2 text-left text-sm text-muted-foreground transition-colors hover:border-brand/30 hover:bg-brand/5 hover:text-foreground"
+                onClick={() => handleToneSelect(tone.value)}
+                className="flex items-center gap-2 rounded-lg border border-border/40 px-3 py-2 text-left text-sm text-muted-foreground transition-colors hover:border-brand/30 hover:bg-brand/5 hover:text-foreground"
               >
-                {suggestion}
+                <span>{tone.emoji}</span>
+                {tone.label}
               </button>
             ))}
           </div>

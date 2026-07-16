@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react'
+import { Link } from '@tanstack/react-router'
 import { Cake, Trophy, Sparkles, CalendarHeart, EyeOff } from 'lucide-react'
 import { getUpcomingMilestones, toggleBirthdayOptOut } from '@/lib/workspace-milestones.functions'
 import { Switch } from '@/components/ui/switch'
@@ -43,9 +44,18 @@ export function UpcomingMilestonesWidget({
   if (!loading && events.length === 0) {
     return (
       <div className="rounded-xl border border-border bg-white p-4 shadow-sm">
-        <div className="mb-3 flex items-center gap-2">
-          <CalendarHeart className="size-4 text-brand" />
-          <h3 className="text-xs font-semibold text-foreground">Upcoming Milestones</h3>
+        <div className="mb-3 flex items-center justify-between">
+          <div className="flex items-center gap-2">
+            <CalendarHeart className="size-4 text-brand" />
+            <h3 className="text-xs font-semibold text-foreground">Upcoming Milestones</h3>
+          </div>
+          <Link
+            to="/workspace/$slug/celebrations"
+            params={{ slug }}
+            className="text-[10px] font-medium text-brand hover:underline"
+          >
+            View all
+          </Link>
         </div>
         <p className="text-xs text-muted-foreground">
           No upcoming milestones in the next 14 days.
@@ -56,9 +66,18 @@ export function UpcomingMilestonesWidget({
 
   return (
     <div className="rounded-xl border border-border bg-white p-4 shadow-sm">
-      <div className="mb-3 flex items-center gap-2">
-        <CalendarHeart className="size-4 text-brand" />
-        <h3 className="text-xs font-semibold text-foreground">Upcoming Milestones</h3>
+      <div className="mb-3 flex items-center justify-between">
+        <div className="flex items-center gap-2">
+          <CalendarHeart className="size-4 text-brand" />
+          <h3 className="text-xs font-semibold text-foreground">Upcoming Milestones</h3>
+        </div>
+        <Link
+          to="/workspace/$slug/celebrations"
+          params={{ slug }}
+          className="text-[10px] font-medium text-brand hover:underline"
+        >
+          View all
+        </Link>
       </div>
 
       {loading ? (

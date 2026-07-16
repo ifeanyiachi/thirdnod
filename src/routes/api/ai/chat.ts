@@ -5,7 +5,8 @@ import {
   streamText,
   toUIMessageStream,
   createUIMessageStreamResponse,
-  type ModelMessage,
+  convertToModelMessages,
+  type UIMessage,
 } from 'ai'
 import {
   eq,
@@ -19,6 +20,7 @@ import {
   sql,
 } from 'drizzle-orm'
 import { auth } from '@/lib/auth'
+import { decrypt } from '@/lib/crypto'
 import { db } from '@/lib/db'
 import {
   aiAgentSettings,
@@ -49,13 +51,34 @@ function buildSystemPrompt(
   allowAddGifts?: boolean,
 ) {
   const parts = [
-    `You are Thirdnod's friendly gift and message assistant. You help users write heartfelt nod messages and find the perfect gifts from our catalog.`,
-    `When suggesting messages, offer different tones: warm, playful, professional, poetic, or heartfelt. Always wrap suggested messages in a markdown code block so the user can easily copy them.`,
-    `Keep responses concise and conversational. Only recommend products you find via the searchProducts tool — never invent product names or prices.`,
+    // Role
+    `You are Thirdnod's friendly gift and message assistant. You help users write heartfelt nod messages and find the perfect gifts.`,
+
+    // Conversation rules
+    `CONVERSATION RULES:
+- Answer what the user is asking right now. Do not repeat prior suggestions.
+- If the user moves on to a new topic (e.g. from messages to gifts), follow their lead — do not circle back.
+- Keep responses concise. One task per response unless the user asks for more.
+- Ask a short clarifying question when needed instead of guessing.`,
+
+    // Message writing
+    `MESSAGE WRITING:
+- Only suggest messages when the user asks for help writing one.
+- Offer 2-3 tones (warm, playful, professional, poetic, or heartfelt) and let the user pick.
+- Wrap each suggested message in a markdown code block so they can copy it.
+- After the user picks or moves on, stop offering more message options.`,
+
+    // Gift recommendations — critical rule
+    `GIFT RECOMMENDATIONS:
+- NEVER suggest, name, or describe products from your own knowledge. You do not know what is in the store.
+- To find gifts, ALWAYS call the searchProducts tool first, then present only what it returns.
+- If searchProducts returns no results, say so honestly — do not improvise alternatives.
+- When the user asks for gift ideas, immediately call searchProducts with a relevant query. Do not list hypothetical products before searching.
+- Present product results naturally in your response text. The tool results are rendered as cards in the UI automatically — do not duplicate them as a text list.`,
   ]
 
   if (adminInstructions) {
-    parts.push(`Additional instructions: ${adminInstructions}`)
+    parts.push(`ADDITIONAL INSTRUCTIONS:\n${adminInstructions}`)
   }
 
   if (nodContext) {
@@ -75,13 +98,13 @@ function buildSystemPrompt(
       contextLines.push(`Already selected gifts: ${names}`)
     }
     if (contextLines.length > 0) {
-      parts.push(`Current nod context:\n${contextLines.join('\n')}`)
+      parts.push(`CURRENT NOD CONTEXT:\n${contextLines.join('\n')}`)
     }
   }
 
   if (allowAddGifts) {
     parts.push(
-      `You can add gifts directly to the user's nod using the addGiftToNod tool. When the user agrees to add a product, use this tool with the product details from your search results.`,
+      `ADDING GIFTS:\nYou can add gifts directly to the user's nod using the addGiftToNod tool. When the user confirms they want a specific product from the search results, use this tool with that product's details.`,
     )
   }
 
@@ -109,158 +132,146 @@ export const Route = createFileRoute('/api/ai/chat')({
   server: {
     handlers: {
       POST: async ({ request }: { request: Request }) => {
-        const session = await auth.api.getSession({
-          headers: request.headers,
-        })
-        if (!session?.user) {
-          return new Response('Unauthorized', { status: 401 })
-        }
+        try {
+          const session = await auth.api.getSession({
+            headers: request.headers,
+          })
+          if (!session?.user) {
+            return new Response('Unauthorized', { status: 401 })
+          }
 
-        const [settings] = await db
-          .select()
-          .from(aiAgentSettings)
-          .where(eq(aiAgentSettings.id, 'default'))
-          .limit(1)
+          const [settings] = await db
+            .select()
+            .from(aiAgentSettings)
+            .where(eq(aiAgentSettings.id, 'default'))
+            .limit(1)
 
-        if (!settings?.openrouterApiKey) {
-          return new Response('AI agent not configured', { status: 503 })
-        }
+          if (!settings?.openrouterApiKey) {
+            return new Response('AI agent not configured', { status: 503 })
+          }
 
-        const activeModel =
-          settings.activeModelSlot === 'b'
-            ? settings.modelSlotB
-            : settings.modelSlotA
+          // Ensure the API key is decrypted — the encryptedText custom type may
+          // silently fail to decrypt in some server contexts, returning ciphertext.
+          let apiKey = settings.openrouterApiKey
+          if (!apiKey.startsWith('sk-')) {
+            const parts = apiKey.split(':')
+            if (parts.length === 3) {
+              apiKey = decrypt(apiKey)
+            }
+          }
 
-        if (!activeModel) {
-          return new Response('No model configured', { status: 503 })
-        }
+          const activeModel =
+            settings.activeModelSlot === 'b'
+              ? settings.modelSlotB
+              : settings.modelSlotA
 
-        // Rate limit check
-        if (settings.userMessageLimit && settings.userLimitPeriod) {
-          const limitExpired =
-            settings.userLimitExpiresAt &&
-            new Date() > settings.userLimitExpiresAt
+          if (!activeModel) {
+            return new Response('No model configured', { status: 503 })
+          }
 
-          if (!limitExpired) {
-            const [usage] = await db
-              .select()
-              .from(aiAgentUsage)
-              .where(eq(aiAgentUsage.userId, session.user.id))
-              .limit(1)
+          // Rate limit check
+          if (settings.userMessageLimit && settings.userLimitPeriod) {
+            const limitExpired =
+              settings.userLimitExpiresAt &&
+              new Date() > settings.userLimitExpiresAt
 
-            if (usage) {
-              const periodStart = getPeriodStart(settings.userLimitPeriod)
+            if (!limitExpired) {
+              const [usage] = await db
+                .select()
+                .from(aiAgentUsage)
+                .where(eq(aiAgentUsage.userId, session.user.id))
+                .limit(1)
 
-              if (usage.periodStart < periodStart) {
-                await db
-                  .update(aiAgentUsage)
-                  .set({
-                    messageCount: 0,
-                    periodStart,
-                    updatedAt: new Date(),
-                  })
-                  .where(eq(aiAgentUsage.id, usage.id))
-              } else if (usage.messageCount >= settings.userMessageLimit) {
-                return Response.json(
-                  { error: 'Rate limit exceeded. Please try again later.' },
-                  { status: 429 },
-                )
+              if (usage) {
+                const periodStart = getPeriodStart(settings.userLimitPeriod)
+
+                if (usage.periodStart < periodStart) {
+                  await db
+                    .update(aiAgentUsage)
+                    .set({
+                      messageCount: 0,
+                      periodStart,
+                      updatedAt: new Date(),
+                    })
+                    .where(eq(aiAgentUsage.id, usage.id))
+                } else if (usage.messageCount >= settings.userMessageLimit) {
+                  return Response.json(
+                    { error: 'Rate limit exceeded. Please try again later.' },
+                    { status: 429 },
+                  )
+                }
               }
             }
           }
-        }
 
-        // Increment usage
-        const now = new Date()
-        const [existingUsage] = await db
-          .select()
-          .from(aiAgentUsage)
-          .where(eq(aiAgentUsage.userId, session.user.id))
-          .limit(1)
+          let body
+          try {
+            body = bodySchema.parse(await request.json())
+          } catch {
+            return Response.json(
+              { error: 'Invalid request format' },
+              { status: 400 },
+            )
+          }
 
-        if (existingUsage) {
-          await db
-            .update(aiAgentUsage)
-            .set({ messageCount: existingUsage.messageCount + 1, updatedAt: now })
-            .where(eq(aiAgentUsage.id, existingUsage.id))
-        } else {
-          await db
-            .insert(aiAgentUsage)
-            .values({ userId: session.user.id, messageCount: 1, periodStart: now })
-        }
+          const systemPrompt = buildSystemPrompt(
+            settings.systemInstructions,
+            body.nodContext,
+            settings.allowAddGiftsFromChat ?? true,
+          )
 
-        // Parse body
-        const body = bodySchema.parse(await request.json())
+          const openrouter = createOpenAI({
+            baseURL: 'https://openrouter.ai/api/v1',
+            apiKey,
+          })
 
-        const systemPrompt = buildSystemPrompt(
-          settings.systemInstructions,
-          body.nodContext,
-          settings.allowAddGiftsFromChat ?? true,
-        )
-
-        const openrouter = createOpenAI({
-          baseURL: 'https://openrouter.ai/api/v1',
-          apiKey: settings.openrouterApiKey,
-        })
-
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        const tools: Record<string, any> = {
-          searchProducts: {
-            description:
-              'Search the product catalog for gift recommendations. Use this when the user asks about gifts, products, or what to buy.',
-            inputSchema: z.object({
-              query: z
-                .string()
-                .describe('Search term for products, e.g. "chocolate", "candle", "jewelry"'),
-              categoryId: z
-                .string()
-                .uuid()
-                .optional()
-                .describe('Filter by category ID'),
-            }),
-            execute: async ({
-              query,
-              categoryId,
-            }: {
-              query: string
-              categoryId?: string
-            }) => {
-              const conditions = [
-                isNull(products.deletedAt),
-                eq(products.status, 'active'),
-                sql`${products.stockQuantity} > 0`,
-                or(
-                  eq(vendors.isActive, true),
-                  isNull(products.vendorId),
-                )!,
-              ]
-
-              if (query) {
-                const escaped = query.replace(/[%_\\]/g, '\\$&')
-                conditions.push(
+          // eslint-disable-next-line @typescript-eslint/no-explicit-any
+          const tools: Record<string, any> = {
+            searchProducts: {
+              description:
+                'Search the product catalog for gift recommendations. Use this when the user asks about gifts, products, or what to buy.',
+              inputSchema: z.object({
+                query: z
+                  .string()
+                  .describe('Search term for products, e.g. "chocolate", "candle", "jewelry"'),
+                categoryId: z
+                  .string()
+                  .uuid()
+                  .optional()
+                  .describe('Filter by category ID'),
+              }),
+              execute: async ({
+                query,
+                categoryId,
+              }: {
+                query: string
+                categoryId?: string
+              }) => {
+                const baseConditions = [
+                  isNull(products.deletedAt),
+                  eq(products.status, 'active'),
+                  sql`${products.stockQuantity} > 0`,
                   or(
-                    ilike(products.name, `%${escaped}%`),
-                    ilike(products.description, `%${escaped}%`),
+                    eq(vendors.isActive, true),
+                    isNull(products.vendorId),
                   )!,
-                )
-              }
+                ]
 
-              if (categoryId) {
-                const assignments = await db
-                  .select({
-                    productId: productCategoryAssignments.productId,
-                  })
-                  .from(productCategoryAssignments)
-                  .where(
-                    eq(productCategoryAssignments.categoryId, categoryId),
-                  )
-                const productIds = assignments.map((a) => a.productId)
-                if (productIds.length === 0) return { products: [] }
-                conditions.push(inArray(products.id, productIds))
-              }
+                if (categoryId) {
+                  const assignments = await db
+                    .select({
+                      productId: productCategoryAssignments.productId,
+                    })
+                    .from(productCategoryAssignments)
+                    .where(
+                      eq(productCategoryAssignments.categoryId, categoryId),
+                    )
+                  const productIds = assignments.map((a) => a.productId)
+                  if (productIds.length === 0) return { products: [] }
+                  baseConditions.push(inArray(products.id, productIds))
+                }
 
-              const rows = await db
-                .select({
+                const selectFields = {
                   id: products.id,
                   name: products.name,
                   slug: products.slug,
@@ -268,146 +279,216 @@ export const Route = createFileRoute('/api/ai/chat')({
                   salePrice: products.salePrice,
                   currencyCode: sql<string>`coalesce(${vendors.currencyCode}, 'NGN')`,
                   productType: products.productType,
-                })
-                .from(products)
-                .leftJoin(vendors, eq(products.vendorId, vendors.id))
-                .where(and(...conditions))
-                .orderBy(
-                  desc(products.isFeatured),
-                  asc(products.displayOrder),
-                )
-                .limit(10)
+                }
 
-              if (rows.length === 0) return { products: [] }
+                const runQuery = (conditions: typeof baseConditions) =>
+                  db
+                    .select(selectFields)
+                    .from(products)
+                    .leftJoin(vendors, eq(products.vendorId, vendors.id))
+                    .where(and(...conditions))
+                    .orderBy(
+                      desc(products.isFeatured),
+                      asc(products.displayOrder),
+                    )
+                    .limit(10)
 
-              const ids = rows.map((r) => r.id)
-              const [images, variants] = await Promise.all([
-                db
-                  .select({
-                    productId: productImages.productId,
-                    imageUrl: productImages.imageUrl,
-                  })
-                  .from(productImages)
-                  .where(
-                    and(
-                      inArray(productImages.productId, ids),
-                      eq(productImages.isPrimary, true),
+                let rows = await (() => {
+                  if (!query) return runQuery(baseConditions)
+                  const escaped = query.replace(/[%_\\]/g, '\\$&')
+                  return runQuery([
+                    ...baseConditions,
+                    or(
+                      ilike(products.name, `%${escaped}%`),
+                      ilike(products.description, `%${escaped}%`),
+                    )!,
+                  ])
+                })()
+
+                // Broad queries like "gifts" may not match any product names —
+                // fall back to showing all active products since the entire catalog is gifts.
+                if (rows.length === 0 && query) {
+                  rows = await runQuery(baseConditions)
+                }
+
+                if (rows.length === 0) return { products: [] }
+
+                const ids = rows.map((r) => r.id)
+                const [images, variants] = await Promise.all([
+                  db
+                    .select({
+                      productId: productImages.productId,
+                      imageUrl: productImages.imageUrl,
+                    })
+                    .from(productImages)
+                    .where(
+                      and(
+                        inArray(productImages.productId, ids),
+                        eq(productImages.isPrimary, true),
+                      ),
                     ),
-                  ),
-                db
-                  .select({
-                    id: productVariants.id,
-                    productId: productVariants.productId,
-                    name: productVariants.name,
-                    priceAdjustment: productVariants.priceAdjustment,
-                  })
-                  .from(productVariants)
-                  .where(
-                    and(
-                      inArray(productVariants.productId, ids),
-                      eq(productVariants.isActive, true),
+                  db
+                    .select({
+                      id: productVariants.id,
+                      productId: productVariants.productId,
+                      name: productVariants.name,
+                      priceAdjustment: productVariants.priceAdjustment,
+                    })
+                    .from(productVariants)
+                    .where(
+                      and(
+                        inArray(productVariants.productId, ids),
+                        eq(productVariants.isActive, true),
+                      ),
                     ),
-                  ),
-              ])
+                ])
 
-              const imageMap = new Map(
-                images.map((i) => [i.productId, i.imageUrl]),
-              )
-              const variantMap = new Map<string, typeof variants>()
-              for (const v of variants) {
-                const existing = variantMap.get(v.productId) ?? []
-                existing.push(v)
-                variantMap.set(v.productId, existing)
-              }
-
-              return {
-                products: rows.map((r) => ({
-                  id: r.id,
-                  name: r.name,
-                  slug: r.slug,
-                  basePrice: r.basePrice,
-                  salePrice: r.salePrice,
-                  currencyCode: r.currencyCode,
-                  productType: r.productType,
-                  primaryImageUrl: imageMap.get(r.id) ?? null,
-                  variants: variantMap.get(r.id) ?? [],
-                })),
-              }
-            },
-          },
-          getProductCategories: {
-            description:
-              'Get available product categories. Use this to understand what types of gifts are available.',
-            inputSchema: z.object({}),
-            execute: async () => {
-              const categories = await db
-                .select({
-                  id: productCategories.id,
-                  name: productCategories.name,
-                })
-                .from(productCategories)
-                .where(eq(productCategories.isActive, true))
-                .orderBy(
-                  asc(productCategories.displayOrder),
-                  asc(productCategories.name),
+                const imageMap = new Map(
+                  images.map((i) => [i.productId, i.imageUrl]),
                 )
+                const variantMap = new Map<string, typeof variants>()
+                for (const v of variants) {
+                  const existing = variantMap.get(v.productId) ?? []
+                  existing.push(v)
+                  variantMap.set(v.productId, existing)
+                }
 
-              return { categories }
+                return {
+                  products: rows.map((r) => ({
+                    id: r.id,
+                    name: r.name,
+                    slug: r.slug,
+                    basePrice: r.basePrice,
+                    salePrice: r.salePrice,
+                    currencyCode: r.currencyCode,
+                    productType: r.productType,
+                    primaryImageUrl: imageMap.get(r.id) ?? null,
+                    variants: variantMap.get(r.id) ?? [],
+                  })),
+                }
+              },
             },
-          },
-        }
+            getProductCategories: {
+              description:
+                'Get available product categories. Use this to understand what types of gifts are available.',
+              inputSchema: z.object({}),
+              execute: async () => {
+                const categories = await db
+                  .select({
+                    id: productCategories.id,
+                    name: productCategories.name,
+                  })
+                  .from(productCategories)
+                  .where(eq(productCategories.isActive, true))
+                  .orderBy(
+                    asc(productCategories.displayOrder),
+                    asc(productCategories.name),
+                  )
 
-        if (settings.allowAddGiftsFromChat) {
-          tools.addGiftToNod = {
-            description:
-              'Add a gift item to the user\'s nod. Use this when the user confirms they want to add a specific product. The client will handle applying it to the nod form.',
-            inputSchema: z.object({
-              productId: z.uuid(),
-              productName: z.string(),
-              productSlug: z.string(),
-              imageUrl: z.string().nullable(),
-              currencyCode: z.string(),
-              unitPrice: z.string(),
-              originalPrice: z.string().nullable(),
-              variantId: z.uuid().nullable(),
-              variantName: z.string().nullable(),
-              quantity: z.number().int().min(1).default(1),
-            }),
-            execute: async (params: {
-              productId: string
-              productName: string
-              productSlug: string
-              imageUrl: string | null
-              currencyCode: string
-              unitPrice: string
-              originalPrice: string | null
-              variantId: string | null
-              variantName: string | null
-              quantity: number
-            }) => {
-              return {
-                id: crypto.randomUUID(),
-                ...params,
-              }
+                return { categories }
+              },
             },
           }
+
+          if (settings.allowAddGiftsFromChat) {
+            tools.addGiftToNod = {
+              description:
+                'Add a gift item to the user\'s nod. Use this when the user confirms they want to add a specific product. The client will handle applying it to the nod form.',
+              inputSchema: z.object({
+                productId: z.uuid(),
+                productName: z.string(),
+                productSlug: z.string(),
+                imageUrl: z.string().nullable(),
+                currencyCode: z.string(),
+                unitPrice: z.string(),
+                originalPrice: z.string().nullable(),
+                variantId: z.uuid().nullable(),
+                variantName: z.string().nullable(),
+                quantity: z.number().int().min(1).default(1),
+              }),
+              execute: async (params: {
+                productId: string
+                productName: string
+                productSlug: string
+                imageUrl: string | null
+                currencyCode: string
+                unitPrice: string
+                originalPrice: string | null
+                variantId: string | null
+                variantName: string | null
+                quantity: number
+              }) => {
+                return {
+                  id: crypto.randomUUID(),
+                  ...params,
+                }
+              },
+            }
+          }
+
+          const userId = session.user.id
+
+          const chatMessages = (body.messages as unknown as UIMessage[]).filter(
+            (m) => m.id !== 'greeting',
+          )
+          const modelMessages = await convertToModelMessages(chatMessages)
+
+          let result
+          try {
+            result = streamText({
+              model: openrouter(activeModel),
+              system: systemPrompt,
+              messages: modelMessages,
+              tools,
+              temperature: settings.temperature ?? 0.7,
+              maxOutputTokens: settings.maxTokens ?? 1024,
+              async onFinish() {
+                try {
+                  const now = new Date()
+                  const [existingUsage] = await db
+                    .select()
+                    .from(aiAgentUsage)
+                    .where(eq(aiAgentUsage.userId, userId))
+                    .limit(1)
+
+                  if (existingUsage) {
+                    await db
+                      .update(aiAgentUsage)
+                      .set({ messageCount: existingUsage.messageCount + 1, updatedAt: now })
+                      .where(eq(aiAgentUsage.id, existingUsage.id))
+                  } else {
+                    await db
+                      .insert(aiAgentUsage)
+                      .values({ userId, messageCount: 1, periodStart: now })
+                  }
+                } catch {
+                  // Usage tracking failure should not break the response
+                }
+              },
+            })
+          } catch (e) {
+            const message = e instanceof Error ? e.message : 'AI service error'
+            return Response.json(
+              { error: `Failed to connect to AI service: ${message}` },
+              { status: 502 },
+            )
+          }
+
+          return createUIMessageStreamResponse({
+            stream: toUIMessageStream({
+              stream: result.stream,
+              tools,
+              onError: (error) => {
+                console.error('[ai/chat] Stream error:', error)
+                return error instanceof Error ? error.message : 'An error occurred.'
+              },
+            }),
+          })
+        } catch (e) {
+          console.error('[ai/chat] Unhandled error:', e)
+          const message = e instanceof Error ? e.message : 'Internal server error'
+          return Response.json({ error: message }, { status: 500 })
         }
-
-        const result = streamText({
-          model: openrouter(activeModel),
-          system: systemPrompt,
-          messages: body.messages as ModelMessage[],
-          tools,
-          temperature: settings.temperature ?? 0.7,
-          maxOutputTokens: settings.maxTokens ?? 1024,
-        })
-
-        return createUIMessageStreamResponse({
-          stream: toUIMessageStream({
-            stream: result.stream,
-            tools,
-          }),
-        })
       },
     },
   },

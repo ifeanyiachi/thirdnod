@@ -1,4 +1,5 @@
-import { Package } from 'lucide-react'
+import { useState } from 'react'
+import { Package, Check } from 'lucide-react'
 import { formatPrice } from '@/lib/utils'
 
 type ProductResult = {
@@ -69,7 +70,14 @@ function ProductMiniCard({
   product: ProductResult
   onAdd?: (product: ProductResult) => void
 }) {
+  const [added, setAdded] = useState(false)
   const displayPrice = product.salePrice ?? product.basePrice
+
+  const handleAdd = () => {
+    onAdd?.(product)
+    setAdded(true)
+    setTimeout(() => setAdded(false), 1500)
+  }
 
   return (
     <div className="flex-none w-36 rounded-lg border border-border bg-card p-2">
@@ -96,10 +104,21 @@ function ProductMiniCard({
       {onAdd && (
         <button
           type="button"
-          onClick={() => onAdd(product)}
-          className="mt-1.5 w-full rounded-md bg-brand/10 px-2 py-1 text-xs font-medium text-brand hover:bg-brand/20 transition-colors"
+          onClick={handleAdd}
+          disabled={added}
+          className={`mt-1.5 flex w-full items-center justify-center gap-1 rounded-md px-2 py-1 text-xs font-medium transition-colors ${
+            added
+              ? 'bg-green-50 text-green-700'
+              : 'bg-brand/10 text-brand hover:bg-brand/20'
+          }`}
         >
-          Add to nod
+          {added ? (
+            <>
+              <Check className="size-3" /> Added
+            </>
+          ) : (
+            'Add to nod'
+          )}
         </button>
       )}
     </div>

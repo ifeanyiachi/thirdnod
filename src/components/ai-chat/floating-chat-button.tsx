@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, useRef } from 'react'
 import { useAiAgentVisibility } from '@/lib/hooks/use-ai-agent'
 import { AiChatWidget } from './ai-chat-widget'
 import type { AiPlacement } from '@/lib/ai-agent.types'
@@ -52,38 +52,44 @@ export function FloatingChatButton({
     if (!isControlled) setInternalOpen(value)
   }
 
+  const hasOpened = useRef(false)
+  if (isOpen) hasOpened.current = true
+
   if (!visible) return null
 
-  if (isOpen) {
-    return (
-      <AiChatWidget
-        nodContext={nodContext}
-        onApplyMessage={onApplyMessage}
-        onAddGiftItem={onAddGiftItem}
-        placement={placement}
-        greeting={greeting}
-        sessionMessageLimit={sessionMessageLimit}
-        onClose={() => setOpen(false)}
-      />
-    )
-  }
-
   return (
-    <button
-      type="button"
-      onClick={() => setOpen(true)}
-      className="fixed bottom-6 right-6 z-[9998] flex size-14 items-center justify-center rounded-full bg-[#c2553a] text-white shadow-lg transition-transform hover:scale-105 active:scale-95 animate-in fade-in zoom-in duration-300"
-      aria-label="Open chat assistant"
-    >
-      {chatIconUrl ? (
-        <img
-          src={chatIconUrl}
-          alt="Chat assistant"
-          className="size-9 rounded-full object-cover"
-        />
-      ) : (
-        <DefaultBotIcon />
+    <>
+      {hasOpened.current && (
+        <div className={isOpen ? '' : 'hidden'}>
+          <AiChatWidget
+            nodContext={nodContext}
+            onApplyMessage={onApplyMessage}
+            onAddGiftItem={onAddGiftItem}
+            placement={placement}
+            greeting={greeting}
+            sessionMessageLimit={sessionMessageLimit}
+            onClose={() => setOpen(false)}
+          />
+        </div>
       )}
-    </button>
+      {!isOpen && (
+        <button
+          type="button"
+          onClick={() => setOpen(true)}
+          className="fixed bottom-6 right-6 z-[9998] flex size-14 items-center justify-center rounded-full bg-[#c2553a] text-white shadow-lg transition-transform hover:scale-105 active:scale-95 animate-in fade-in zoom-in duration-300"
+          aria-label="Open chat assistant"
+        >
+          {chatIconUrl ? (
+            <img
+              src={chatIconUrl}
+              alt="Chat assistant"
+              className="size-9 rounded-full object-cover"
+            />
+          ) : (
+            <DefaultBotIcon />
+          )}
+        </button>
+      )}
+    </>
   )
 }

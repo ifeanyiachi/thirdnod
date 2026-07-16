@@ -1,6 +1,6 @@
 import { useRef, useEffect, useState } from 'react'
 import { useChat } from '@ai-sdk/react'
-import { DefaultChatTransport, type UIMessage } from 'ai'
+import { DefaultChatTransport, type UIMessage, isToolUIPart, getToolName } from 'ai'
 import { X, Send, AlertCircle } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { Spinner } from '@/components/ui/spinner'
@@ -62,9 +62,9 @@ export function AiChatWidget({
     for (const msg of messages) {
       if (msg.role !== 'assistant') continue
       for (const part of msg.parts) {
-        const p = part as { type: string; toolName?: string; toolCallId?: string; state?: string; output?: unknown }
-        const toolName = p.toolName ?? (p.type.startsWith('tool-') ? p.type.replace('tool-', '') : null)
-        if (toolName !== 'addGiftToNod') continue
+        if (!isToolUIPart(part)) continue
+        if (getToolName(part) !== 'addGiftToNod') continue
+        const p = part as { state?: string; toolCallId?: string; output?: unknown }
         if (p.state !== 'output-available' || !p.toolCallId) continue
         if (appliedToolCallIds.current.has(p.toolCallId)) continue
         appliedToolCallIds.current.add(p.toolCallId)
@@ -94,9 +94,19 @@ export function AiChatWidget({
   }
 
   const handleAddGift = (product: ProductResult) => {
-    const text = `Please add "${product.name}" to my nod.`
-    sendMessage({ text })
-    setSessionCount((c) => c + 1)
+    onAddGiftItem?.({
+      id: crypto.randomUUID(),
+      productId: product.id,
+      productName: product.name,
+      productSlug: product.slug,
+      imageUrl: product.primaryImageUrl,
+      currencyCode: product.currencyCode,
+      unitPrice: product.salePrice ?? product.basePrice,
+      originalPrice: product.salePrice ? product.basePrice : null,
+      variantId: null,
+      variantName: null,
+      quantity: 1,
+    })
   }
 
   const displayMessages = messages.filter((m) => m.id !== 'greeting' || m.role === 'assistant')

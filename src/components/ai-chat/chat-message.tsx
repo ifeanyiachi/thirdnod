@@ -1,4 +1,4 @@
-import type { UIMessage } from 'ai'
+import { type UIMessage, isToolUIPart, getToolName } from 'ai'
 import { Copy, Check, User, Sparkles } from 'lucide-react'
 import { useState } from 'react'
 import { cn } from '@/lib/utils'
@@ -49,20 +49,13 @@ export function ChatMessage({
             )
           }
 
-          if (part.type.startsWith('tool-') || part.type === 'dynamic-tool') {
-            const toolPart = part as {
-              type: string
-              toolName?: string
-              state: string
-              output: unknown
-            }
-            const toolName = toolPart.toolName ?? part.type.replace('tool-', '')
+          if (isToolUIPart(part)) {
             return (
               <ChatToolResult
                 key={i}
-                toolName={toolName}
-                state={toolPart.state}
-                output={toolPart.output}
+                toolName={getToolName(part)}
+                state={(part as { state: string }).state}
+                output={(part as { output: unknown }).output}
                 onAddGift={onAddGift}
               />
             )

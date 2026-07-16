@@ -7,6 +7,7 @@ import { generateText } from 'ai'
 import { auth } from './auth'
 import { db } from './db'
 import { aiAgentSettings, aiAgentUsage } from './db/schema'
+import { decrypt } from './crypto'
 import type { VisibilityConfig } from './ai-agent.types'
 
 function maskApiKey(key: string | null): string | null {
@@ -295,3 +296,83 @@ export const incrementAiUsage = createServerFn({ method: 'POST' }).handler(
     return { success: true }
   },
 )
+
+const TONE_LABELS: Record<string, string> = {
+  warm: 'warm and caring',
+  professional: 'professional and polished',
+  playful: 'playful and lighthearted',
+  poetic: 'poetic and lyrical',
+  heartfelt: 'deeply heartfelt and emotional',
+  concise: 'concise yet meaningful',
+}
+
+const enhanceInputSchema = z.object({
+  message: z.string().min(1),
+  tone: z.enum(['warm', 'professional', 'playful', 'poetic', 'heartfelt', 'concise']),
+})
+
+export const enhanceMessage = createServerFn({ method: 'POST' })
+  .inputValidator((data: unknown) => enhanceInputSchema.parse(data))
+  .handler(async ({ data }) => {
+    const headers = getRequestHeaders()
+    const session = await auth.api.getSession({ headers })
+    if (!session?.user) throw new Error('Unauthorized')
+
+    const [settings] = await db
+      .select()
+      .from(aiAgentSettings)
+      .where(eq(aiAgentSettings.id, 'default'))
+      .limit(1)
+
+    if (!settings?.openrouterApiKey) {
+      throw new Error('AI is not configured for this workspace')
+    }
+
+    // Ensure the API key is decrypted — the encryptedText custom type may
+    // silently fail to decrypt in some server contexts, returning ciphertext.
+    let apiKey = settings.openrouterApiKey
+    if (!apiKey.startsWith('sk-')) {
+      const parts = apiKey.split(':')
+      if (parts.length === 3) {
+        apiKey = decrypt(apiKey)
+      }
+    }
+
+    const activeModel =
+      settings.activeModelSlot === 'b'
+        ? settings.modelSlotB
+        : settings.modelSlotA
+
+    if (!activeModel) {
+      throw new Error('No AI model configured')
+    }
+
+    const rateCheck = await checkAiRateLimit()
+    if (!rateCheck.allowed) {
+      throw new Error('Rate limit exceeded. Please try again later.')
+    }
+
+    const toneDescription = TONE_LABELS[data.tone] ?? data.tone
+
+    try {
+      const openrouter = createOpenAI({
+        baseURL: 'https://openrouter.ai/api/v1',
+        apiKey,
+      })
+
+      const result = await generateText({
+        model: openrouter(activeModel),
+        system: `You are a message enhancement assistant. Rewrite the user's message in a ${toneDescription} tone. Return ONLY the rewritten message — no preamble, no quotes, no explanation. Preserve the core meaning and intent. Keep the length similar unless the tone is "concise", in which case make it shorter while keeping the emotional core.`,
+        prompt: data.message,
+        maxOutputTokens: 512,
+        temperature: 0.8,
+      })
+
+      await incrementAiUsage()
+
+      return { enhanced: result.text }
+    } catch (e) {
+      const message = e instanceof Error ? e.message : 'Unknown error'
+      throw new Error(`Enhancement failed: ${message}`)
+    }
+  })

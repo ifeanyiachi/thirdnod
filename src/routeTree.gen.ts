@@ -75,6 +75,7 @@ import { Route as ProtectedWorkspaceSlugFulfillmentRouteImport } from './routes/
 import { Route as ProtectedWorkspaceSlugFeedRouteImport } from './routes/_protected/workspace.$slug/feed'
 import { Route as ProtectedWorkspaceSlugDashboardRouteImport } from './routes/_protected/workspace.$slug/dashboard'
 import { Route as ProtectedWorkspaceSlugChallengesRouteImport } from './routes/_protected/workspace.$slug/challenges'
+import { Route as ProtectedWorkspaceSlugCelebrationsRouteImport } from './routes/_protected/workspace.$slug/celebrations'
 import { Route as ProtectedWorkspaceSlugAwardsRouteImport } from './routes/_protected/workspace.$slug/awards'
 import { Route as ProtectedWorkspaceSlugAdminRouteImport } from './routes/_protected/workspace.$slug/admin'
 import { Route as ProtectedShopOrderOrderIdRouteImport } from './routes/_protected/shop/order.$orderId'
@@ -442,6 +443,12 @@ const ProtectedWorkspaceSlugChallengesRoute =
     path: '/challenges',
     getParentRoute: () => ProtectedWorkspaceSlugRoute,
   } as any)
+const ProtectedWorkspaceSlugCelebrationsRoute =
+  ProtectedWorkspaceSlugCelebrationsRouteImport.update({
+    id: '/celebrations',
+    path: '/celebrations',
+    getParentRoute: () => ProtectedWorkspaceSlugRoute,
+  } as any)
 const ProtectedWorkspaceSlugAwardsRoute =
   ProtectedWorkspaceSlugAwardsRouteImport.update({
     id: '/awards',
@@ -646,6 +653,7 @@ export interface FileRoutesByFullPath {
   '/shop/order/$orderId': typeof ProtectedShopOrderOrderIdRoute
   '/workspace/$slug/admin': typeof ProtectedWorkspaceSlugAdminRouteWithChildren
   '/workspace/$slug/awards': typeof ProtectedWorkspaceSlugAwardsRouteWithChildren
+  '/workspace/$slug/celebrations': typeof ProtectedWorkspaceSlugCelebrationsRoute
   '/workspace/$slug/challenges': typeof ProtectedWorkspaceSlugChallengesRouteWithChildren
   '/workspace/$slug/dashboard': typeof ProtectedWorkspaceSlugDashboardRoute
   '/workspace/$slug/feed': typeof ProtectedWorkspaceSlugFeedRouteWithChildren
@@ -734,6 +742,7 @@ export interface FileRoutesByTo {
   '/groups/$groupId/contribute': typeof ProtectedGroupsGroupIdContributeRoute
   '/shop/order/$orderId': typeof ProtectedShopOrderOrderIdRoute
   '/workspace/$slug/awards': typeof ProtectedWorkspaceSlugAwardsRouteWithChildren
+  '/workspace/$slug/celebrations': typeof ProtectedWorkspaceSlugCelebrationsRoute
   '/workspace/$slug/challenges': typeof ProtectedWorkspaceSlugChallengesRouteWithChildren
   '/workspace/$slug/dashboard': typeof ProtectedWorkspaceSlugDashboardRoute
   '/workspace/$slug/feed': typeof ProtectedWorkspaceSlugFeedRouteWithChildren
@@ -827,6 +836,7 @@ export interface FileRoutesById {
   '/_protected/shop/order/$orderId': typeof ProtectedShopOrderOrderIdRoute
   '/_protected/workspace/$slug/admin': typeof ProtectedWorkspaceSlugAdminRouteWithChildren
   '/_protected/workspace/$slug/awards': typeof ProtectedWorkspaceSlugAwardsRouteWithChildren
+  '/_protected/workspace/$slug/celebrations': typeof ProtectedWorkspaceSlugCelebrationsRoute
   '/_protected/workspace/$slug/challenges': typeof ProtectedWorkspaceSlugChallengesRouteWithChildren
   '/_protected/workspace/$slug/dashboard': typeof ProtectedWorkspaceSlugDashboardRoute
   '/_protected/workspace/$slug/feed': typeof ProtectedWorkspaceSlugFeedRouteWithChildren
@@ -919,6 +929,7 @@ export interface FileRouteTypes {
     | '/shop/order/$orderId'
     | '/workspace/$slug/admin'
     | '/workspace/$slug/awards'
+    | '/workspace/$slug/celebrations'
     | '/workspace/$slug/challenges'
     | '/workspace/$slug/dashboard'
     | '/workspace/$slug/feed'
@@ -1007,6 +1018,7 @@ export interface FileRouteTypes {
     | '/groups/$groupId/contribute'
     | '/shop/order/$orderId'
     | '/workspace/$slug/awards'
+    | '/workspace/$slug/celebrations'
     | '/workspace/$slug/challenges'
     | '/workspace/$slug/dashboard'
     | '/workspace/$slug/feed'
@@ -1099,6 +1111,7 @@ export interface FileRouteTypes {
     | '/_protected/shop/order/$orderId'
     | '/_protected/workspace/$slug/admin'
     | '/_protected/workspace/$slug/awards'
+    | '/_protected/workspace/$slug/celebrations'
     | '/_protected/workspace/$slug/challenges'
     | '/_protected/workspace/$slug/dashboard'
     | '/_protected/workspace/$slug/feed'
@@ -1630,6 +1643,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ProtectedWorkspaceSlugChallengesRouteImport
       parentRoute: typeof ProtectedWorkspaceSlugRoute
     }
+    '/_protected/workspace/$slug/celebrations': {
+      id: '/_protected/workspace/$slug/celebrations'
+      path: '/celebrations'
+      fullPath: '/workspace/$slug/celebrations'
+      preLoaderRoute: typeof ProtectedWorkspaceSlugCelebrationsRouteImport
+      parentRoute: typeof ProtectedWorkspaceSlugRoute
+    }
     '/_protected/workspace/$slug/awards': {
       id: '/_protected/workspace/$slug/awards'
       path: '/awards'
@@ -1930,6 +1950,7 @@ const ProtectedWorkspaceSlugFeedRouteWithChildren =
 interface ProtectedWorkspaceSlugRouteChildren {
   ProtectedWorkspaceSlugAdminRoute: typeof ProtectedWorkspaceSlugAdminRouteWithChildren
   ProtectedWorkspaceSlugAwardsRoute: typeof ProtectedWorkspaceSlugAwardsRouteWithChildren
+  ProtectedWorkspaceSlugCelebrationsRoute: typeof ProtectedWorkspaceSlugCelebrationsRoute
   ProtectedWorkspaceSlugChallengesRoute: typeof ProtectedWorkspaceSlugChallengesRouteWithChildren
   ProtectedWorkspaceSlugDashboardRoute: typeof ProtectedWorkspaceSlugDashboardRoute
   ProtectedWorkspaceSlugFeedRoute: typeof ProtectedWorkspaceSlugFeedRouteWithChildren
@@ -1953,6 +1974,8 @@ const ProtectedWorkspaceSlugRouteChildren: ProtectedWorkspaceSlugRouteChildren =
       ProtectedWorkspaceSlugAdminRouteWithChildren,
     ProtectedWorkspaceSlugAwardsRoute:
       ProtectedWorkspaceSlugAwardsRouteWithChildren,
+    ProtectedWorkspaceSlugCelebrationsRoute:
+      ProtectedWorkspaceSlugCelebrationsRoute,
     ProtectedWorkspaceSlugChallengesRoute:
       ProtectedWorkspaceSlugChallengesRouteWithChildren,
     ProtectedWorkspaceSlugDashboardRoute: ProtectedWorkspaceSlugDashboardRoute,

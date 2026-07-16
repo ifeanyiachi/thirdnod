@@ -466,7 +466,7 @@ const NodCard = memo(function NodCard({ nod, assetMap }: { nod: NodRow; assetMap
             {nod.kind === 'received' ? nod.displayName : `To ${nod.displayName}`}
           </span>
           <span className="shrink-0 rounded-full border border-brand/30 px-3 py-1 text-[11px] font-medium text-brand transition-colors group-hover:border-brand group-hover:bg-brand/5">
-            Read full nod
+            {nod.kind === 'draft' ? 'Continue editing' : 'Read full nod'}
           </span>
         </div>
       </div>

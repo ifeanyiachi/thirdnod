@@ -6,6 +6,7 @@ import {
   Star,
   Trophy,
   Award,
+  CalendarHeart,
   Users,
   UsersRound,
   Users2,
@@ -50,6 +51,7 @@ const NAV_GROUPS: NavGroup[] = [
       { label: 'Leaderboard', to: '/leaderboard', icon: Trophy, key: 'leaderboard' },
       { label: 'Challenges', to: '/challenges', icon: Target },
       { label: 'Awards', to: '/awards', icon: Award },
+      { label: 'Celebrations', to: '/celebrations', icon: CalendarHeart },
     ],
   },
   {
