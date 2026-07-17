@@ -1,5 +1,5 @@
 import { useEffect, useState, useCallback, useRef, useLayoutEffect } from 'react'
-import { Search, Package, ChevronDown } from 'lucide-react'
+import { Search, Package, ChevronDown, X } from 'lucide-react'
 import { getShopProducts, getShopCategories } from '@/lib/shop.functions'
 import { getUserCountry, saveUserCountry } from '@/lib/country.functions'
 import { getCurrencyForCountry } from '@/lib/country'
@@ -18,10 +18,18 @@ export function GiftStoreModal({
   onClose,
   onAddItem,
   giftItems,
+  addLabel,
+  hideCartSummary,
+  excludeProductIds,
+  excludeStoreCredits,
 }: {
   onClose: () => void
   onAddItem: (item: GiftItem) => void
   giftItems: GiftItem[]
+  addLabel?: string
+  hideCartSummary?: boolean
+  excludeProductIds?: string[]
+  excludeStoreCredits?: boolean
 }) {
   const [view, setView] = useState<'grid' | 'detail'>('grid')
   const [selectedSlug, setSelectedSlug] = useState<string | null>(null)
@@ -218,9 +226,15 @@ export function GiftStoreModal({
     })
   }
 
+  const filteredProducts = products.filter((p) => {
+    if (excludeStoreCredits && p.productType === 'store_credit') return false
+    if (excludeProductIds?.includes(p.id)) return false
+    return true
+  })
+
   return (
     <Dialog open={true} onOpenChange={handleOpenChange}>
-      <DialogContent className="flex h-[90%] w-[90%] max-w-none flex-col overflow-hidden rounded-2xl bg-background p-0 shadow-2xl">
+      <DialogContent className="mx-0 flex h-[100dvh] w-full max-w-none flex-col overflow-hidden rounded-none bg-background p-0 shadow-2xl">
         {view === 'grid' && (
           <>
             {/* Header */}
@@ -321,14 +335,16 @@ export function GiftStoreModal({
               )}
 
               <div className="ml-auto flex shrink-0 items-center gap-4">
-                <div className="flex items-center gap-2">
-                  <span className="text-sm text-muted-foreground">
-                    {cartItemCount} item{cartItemCount !== 1 ? 's' : ''}
-                  </span>
-                  <span className="text-base font-bold text-foreground">
-                    {formatPrice(cartTotal.toString(), cartCurrency)}
-                  </span>
-                </div>
+                {!hideCartSummary && (
+                  <div className="flex items-center gap-2">
+                    <span className="text-sm text-muted-foreground">
+                      {cartItemCount} item{cartItemCount !== 1 ? 's' : ''}
+                    </span>
+                    <span className="text-base font-bold text-foreground">
+                      {formatPrice(cartTotal.toString(), cartCurrency)}
+                    </span>
+                  </div>
+                )}
                 <button
                   type="button"
                   onClick={onClose}
@@ -336,6 +352,14 @@ export function GiftStoreModal({
                   style={{ backgroundColor: 'var(--brand)' }}
                 >
                   Continue
+                </button>
+                <button
+                  type="button"
+                  onClick={onClose}
+                  aria-label="Close"
+                  className="rounded-md p-1.5 text-muted-foreground transition-colors hover:text-foreground"
+                >
+                  <X className="size-5" />
                 </button>
               </div>
             </div>
@@ -356,7 +380,7 @@ export function GiftStoreModal({
                     </div>
                   ))}
                 </div>
-              ) : products.length === 0 ? (
+              ) : filteredProducts.length === 0 ? (
                 <div className="flex flex-col items-center justify-center gap-3 py-20">
                   <Package className="size-12 text-muted-foreground/30" />
                   <p className="text-sm text-muted-foreground">
@@ -367,7 +391,7 @@ export function GiftStoreModal({
                 </div>
               ) : (
                 <div className="grid grid-cols-2 gap-x-5 gap-y-0 sm:grid-cols-3 lg:grid-cols-4">
-                  {products.map((product) => (
+                  {filteredProducts.map((product) => (
                     <div key={product.id} className="border-b border-border/40 py-5">
                       <ProductCard
                         id={product.id}
@@ -383,6 +407,7 @@ export function GiftStoreModal({
                         isCustomAmount={product.isCustomAmount}
                         onSelect={handleSelectProduct}
                         onAddToCart={handleDirectAdd}
+                        addLabel={addLabel}
                       />
                     </div>
                   ))}
@@ -399,6 +424,7 @@ export function GiftStoreModal({
             onBack={handleBack}
             onAddItem={onAddItem}
             country={countryCode ?? undefined}
+            addLabel={addLabel}
           />
         )}
         {showCountryPicker && (

@@ -1,5 +1,5 @@
 import { createFileRoute } from '@tanstack/react-router'
-import { and, eq, lt, gte, sql, count, desc } from 'drizzle-orm'
+import { and, eq, lt, gte, ne, sql, count, desc } from 'drizzle-orm'
 import { db } from '@/lib/db'
 import {
   awardPrograms,
@@ -287,6 +287,16 @@ async function handleExpiredVoting(
       and(
         eq(awardNominations.cycleId, cycleId),
         eq(awardNominations.nomineeMemberId, winnerMemberId),
+      ),
+    )
+
+  await db
+    .update(awardNominations)
+    .set({ status: 'rejected', updatedAt: new Date() })
+    .where(
+      and(
+        eq(awardNominations.cycleId, cycleId),
+        ne(awardNominations.nomineeMemberId, winnerMemberId),
       ),
     )
 

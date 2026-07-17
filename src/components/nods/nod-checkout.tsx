@@ -57,7 +57,7 @@ export function NodCheckout({
   giftItems: GiftItem[]
   recipient: RecipientDetails
   onBack: () => void
-  onOrderPlaced: () => void
+  onOrderPlaced: (paystackUrl?: string) => void
   onCheckoutUpdate: (totals: { shippingCost: number; discountAmount: number }) => void
 }) {
   const subtotal = giftItems.reduce(
@@ -174,7 +174,7 @@ export function NodCheckout({
     setError(null)
 
     try {
-      await createOrder({
+      const result = await createOrder({
         data: {
           nodId,
           shippingRateId: selectedRateId,
@@ -183,7 +183,7 @@ export function NodCheckout({
         },
       })
 
-      onOrderPlaced()
+      onOrderPlaced(result.paystackUrl ?? undefined)
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to place order')
     } finally {

@@ -24,7 +24,7 @@ export function reactionCountSubquery() {
   return db
     .select({
       nodId: nodReactions.nodId,
-      count: sql<number>`count(*)`.as('reaction_count'),
+      count: sql<number>`count(*)`.as('rc_count'),
     })
     .from(nodReactions)
     .groupBy(nodReactions.nodId)

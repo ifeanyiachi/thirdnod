@@ -6,7 +6,6 @@ import {
   Heart,
   ImagePlus,
   Plus,
-  Search,
   ShoppingBag,
   Trash2,
   X,
@@ -15,7 +14,6 @@ import {
 import {
   getMyWishlist,
   createWishlist,
-  updateWishlist,
   addCustomWishlistItem,
   addStoreWishlistItem,
   removeWishlistItem,
@@ -25,9 +23,9 @@ import {
 } from '@/lib/wishlist.functions'
 import { getMyBankDetails, upsertBankDetails } from '@/lib/bank-details.functions'
 import { getSettingsData, updateProfile } from '@/lib/settings.functions'
-import { getShopProducts } from '@/lib/shop.functions'
 import { uploadWishlistItemImage } from '@/lib/upload.functions'
 import { getCartItemCount } from '@/lib/cart.functions'
+import { GiftStoreModal } from '@/components/shop/gift-store-modal'
 import { AppShell } from '@/components/layout/app-shell'
 import { Button } from '@/components/ui/button'
 import { Spinner } from '@/components/ui/spinner'
@@ -186,26 +184,9 @@ function WishlistManager({
   const [showAddStore, setShowAddStore] = useState(false)
   const [showBankForm, setShowBankForm] = useState(false)
   const [showAddressForm, setShowAddressForm] = useState(false)
-  const [pendingAction, setPendingAction] = useState<'custom' | 'activate' | null>(null)
-  const [toggling, setToggling] = useState(false)
-
-  async function handleToggleActive() {
-    setToggling(true)
-    try {
-      await updateWishlist({ data: { isActive: !wishlist.isActive } })
-      setWishlist((prev) => prev ? { ...prev, isActive: !prev.isActive } : prev)
-    } catch (err) {
-      const msg = err instanceof Error ? err.message : ''
-      if (msg.includes('shipping address')) {
-        setPendingAction('activate')
-        setShowAddressForm(true)
-      } else {
-        alert(msg || 'Failed to update wishlist')
-      }
-    } finally {
-      setToggling(false)
-    }
-  }
+  const [pendingAction, setPendingAction] = useState<'custom' | null>(null)
+  const [pendingDeleteId, setPendingDeleteId] = useState<string | null>(null)
+  const [deleting, setDeleting] = useState(false)
 
   function handleAddCustomClick() {
     if (!bankDetails) {
@@ -223,7 +204,6 @@ function WishlistManager({
 
   function handleAddStoreClick() {
     if (!shippingAddress) {
-      setPendingAction('activate')
       setShowAddressForm(true)
       return
     }
@@ -234,14 +214,19 @@ function WishlistManager({
     setWishlist((prev) => prev ? { ...prev, items: [...prev.items, item] } : prev)
   }
 
-  async function handleRemoveItem(itemId: string) {
+  async function handleConfirmDelete() {
+    if (!pendingDeleteId) return
+    setDeleting(true)
     try {
-      await removeWishlistItem({ data: { itemId } })
+      await removeWishlistItem({ data: { itemId: pendingDeleteId } })
       setWishlist((prev) =>
-        prev ? { ...prev, items: prev.items.filter((i) => i.id !== itemId) } : prev,
+        prev ? { ...prev, items: prev.items.filter((i) => i.id !== pendingDeleteId) } : prev,
       )
+      setPendingDeleteId(null)
     } catch (err) {
       alert(err instanceof Error ? err.message : 'Failed to remove item')
+    } finally {
+      setDeleting(false)
     }
   }
 
@@ -286,19 +271,7 @@ function WishlistManager({
           </h2>
           <p className="text-sm text-muted-foreground">
             {wishlist.items.length} item{wishlist.items.length !== 1 ? 's' : ''}
-            {wishlist.isActive ? ' — visible on your profile' : ' — hidden from profile'}
           </p>
-        </div>
-        <div className="flex items-center gap-3">
-          <Button
-            variant={wishlist.isActive ? 'outline' : 'brand'}
-            size="sm"
-            disabled={toggling}
-            onClick={handleToggleActive}
-          >
-            {toggling && <Spinner size="sm" />}
-            {wishlist.isActive ? 'Deactivate' : 'Activate'}
-          </Button>
         </div>
       </div>
 
@@ -310,14 +283,6 @@ function WishlistManager({
         <Button variant="outline" size="sm" onClick={handleAddStoreClick}>
           <ShoppingBag className="size-3.5" />
           From store
-        </Button>
-        <Button
-          variant="ghost"
-          size="sm"
-          onClick={() => setShowBankForm(true)}
-          className="text-muted-foreground"
-        >
-          {bankDetails ? 'Edit bank details' : 'Add bank details'}
         </Button>
       </div>
 
@@ -336,7 +301,7 @@ function WishlistManager({
               item={item}
               index={index}
               totalItems={wishlist.items.length}
-              onRemove={() => handleRemoveItem(item.id)}
+              onRemove={() => setPendingDeleteId(item.id)}
               onMarkFulfilled={() => handleMarkFulfilled(item.id)}
               onMoveUp={() => index > 0 && handleReorder(index, index - 1)}
               onMoveDown={() => index < wishlist.items.length - 1 && handleReorder(index, index + 1)}
@@ -351,12 +316,25 @@ function WishlistManager({
         onAdded={handleItemAdded}
       />
 
-      <AddStoreItemDialog
-        open={showAddStore}
-        onOpenChange={setShowAddStore}
-        onAdded={handleItemAdded}
-        existingProductIds={wishlist.items.filter((i) => i.productId).map((i) => i.productId!)}
-      />
+      {showAddStore && (
+        <GiftStoreModal
+          onClose={() => setShowAddStore(false)}
+          onAddItem={async (giftItem) => {
+            if (!giftItem.productId) return
+            try {
+              const item = await addStoreWishlistItem({ data: { productId: giftItem.productId } })
+              handleItemAdded(item as WishlistItem)
+            } catch (err) {
+              alert(err instanceof Error ? err.message : 'Failed to add item')
+            }
+          }}
+          giftItems={[]}
+          addLabel="Add to wishlist"
+          hideCartSummary
+          excludeStoreCredits
+          excludeProductIds={wishlist.items.filter((i) => i.productId).map((i) => i.productId!)}
+        />
+      )}
 
       <BankDetailsDialog
         open={showBankForm}
@@ -381,6 +359,7 @@ function WishlistManager({
 
       <ShippingAddressDialog
         open={showAddressForm}
+        existingAddress={shippingAddress as { street: string; state: string; country: string } | null}
         onOpenChange={(open) => {
           setShowAddressForm(open)
           if (!open) setPendingAction(null)
@@ -394,14 +373,40 @@ function WishlistManager({
               setShowAddCustom(true)
               setPendingAction(null)
             }
-          } else if (pendingAction === 'activate') {
-            setPendingAction(null)
-            handleToggleActive()
           } else {
             setPendingAction(null)
           }
         }}
       />
+
+      <Dialog open={!!pendingDeleteId} onOpenChange={(open) => { if (!open) setPendingDeleteId(null) }}>
+        <DialogContent className="max-w-sm rounded-xl bg-background" onClose={() => setPendingDeleteId(null)}>
+          <DialogHeader>
+            <DialogTitle className="text-base">Remove item</DialogTitle>
+            <DialogDescription>
+              Are you sure you want to remove{' '}
+              <span className="font-medium text-foreground">
+                {wishlist.items.find((i) => i.id === pendingDeleteId)?.name}
+              </span>{' '}
+              from your wishlist? This cannot be undone.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter className="mt-4">
+            <Button variant="outline" size="sm" onClick={() => setPendingDeleteId(null)}>
+              Cancel
+            </Button>
+            <Button
+              variant="destructive"
+              size="sm"
+              disabled={deleting}
+              onClick={handleConfirmDelete}
+            >
+              {deleting ? <Spinner size="sm" /> : <Trash2 className="size-3.5" />}
+              Remove
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </>
   )
 }
@@ -425,7 +430,6 @@ function WishlistItemCard({
   onMoveUp: () => void
   onMoveDown: () => void
 }) {
-  const [removing, setRemoving] = useState(false)
   const [fulfilling, setFulfilling] = useState(false)
 
   return (
@@ -523,16 +527,11 @@ function WishlistItemCard({
         {!item.isFulfilled && (
           <button
             type="button"
-            disabled={removing}
-            onClick={() => {
-              setRemoving(true)
-              onRemove()
-              setRemoving(false)
-            }}
+            onClick={onRemove}
             className="rounded-md p-1.5 text-muted-foreground transition-colors hover:bg-red-50 hover:text-red-600"
             title="Remove item"
           >
-            {removing ? <Spinner size="sm" /> : <Trash2 className="size-4" />}
+            <Trash2 className="size-4" />
           </button>
         )}
       </div>
@@ -721,160 +720,6 @@ function AddCustomItemDialog({
   )
 }
 
-/* ─── Add Store Item Dialog ────────────────────────────────────── */
-
-function AddStoreItemDialog({
-  open,
-  onOpenChange,
-  onAdded,
-  existingProductIds,
-}: {
-  open: boolean
-  onOpenChange: (open: boolean) => void
-  onAdded: (item: WishlistItem) => void
-  existingProductIds: string[]
-}) {
-  const [searchQuery, setSearchQuery] = useState('')
-  const [products, setProducts] = useState<Awaited<ReturnType<typeof getShopProducts>>>([])
-  const [loading, setLoading] = useState(false)
-  const [loaded, setLoaded] = useState(false)
-  const [adding, setAdding] = useState<string | null>(null)
-  const [error, setError] = useState('')
-
-  async function loadProducts(search?: string) {
-    setLoading(true)
-    try {
-      const results = await getShopProducts({ data: { search } })
-      setProducts(results)
-      setLoaded(true)
-    } catch {
-      setError('Failed to load products')
-    } finally {
-      setLoading(false)
-    }
-  }
-
-  function handleOpen(isOpen: boolean) {
-    onOpenChange(isOpen)
-    if (isOpen && !loaded) {
-      loadProducts()
-    }
-    if (!isOpen) {
-      setSearchQuery('')
-      setError('')
-    }
-  }
-
-  async function handleAddProduct(productId: string) {
-    setAdding(productId)
-    setError('')
-    try {
-      const item = await addStoreWishlistItem({ data: { productId } })
-      onAdded(item as WishlistItem)
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to add item')
-    } finally {
-      setAdding(null)
-    }
-  }
-
-  const searchTimer = useRef<ReturnType<typeof setTimeout>>(undefined)
-
-  function handleSearch(value: string) {
-    setSearchQuery(value)
-    if (searchTimer.current) clearTimeout(searchTimer.current)
-    searchTimer.current = setTimeout(() => {
-      loadProducts(value || undefined)
-    }, 400)
-  }
-
-  const availableProducts = products.filter(
-    (p) => !existingProductIds.includes(p.id) && p.productType !== 'store_credit',
-  )
-
-  return (
-    <Dialog open={open} onOpenChange={handleOpen}>
-      <DialogContent className="max-w-lg rounded-xl bg-background" onClose={() => onOpenChange(false)}>
-        <DialogHeader>
-          <DialogTitle className="text-base">Add from store</DialogTitle>
-          <DialogDescription>
-            Pick a product from the store. It will be fulfilled via purchase and shipped to you.
-          </DialogDescription>
-        </DialogHeader>
-
-        <div className="relative mt-4">
-          <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-          <input
-            type="text"
-            value={searchQuery}
-            onChange={(e) => handleSearch(e.target.value)}
-            placeholder="Search products..."
-            className={cn(inputClass, 'pl-9')}
-          />
-        </div>
-
-        <div className="mt-4 max-h-80 overflow-y-auto">
-          {loading && !loaded ? (
-            <div className="flex justify-center py-8">
-              <Spinner />
-            </div>
-          ) : availableProducts.length === 0 ? (
-            <p className="py-8 text-center text-sm text-muted-foreground">
-              {loaded ? 'No products available' : 'Loading...'}
-            </p>
-          ) : (
-            <div className="space-y-2">
-              {availableProducts.map((product) => {
-                const displayPrice =
-                  product.salePrice && Number(product.salePrice) < Number(product.basePrice)
-                    ? product.salePrice
-                    : product.basePrice
-                const isAdding = adding === product.id
-
-                return (
-                  <div
-                    key={product.id}
-                    className="flex items-center gap-3 rounded-lg border border-border p-2.5 transition-colors hover:bg-muted/50"
-                  >
-                    {product.primaryImageUrl ? (
-                      <img
-                        src={product.primaryImageUrl}
-                        alt={product.name}
-                        className="size-12 shrink-0 rounded-md object-cover"
-                      />
-                    ) : (
-                      <div className="flex size-12 shrink-0 items-center justify-center rounded-md bg-muted">
-                        <ShoppingBag className="size-4 text-muted-foreground/40" />
-                      </div>
-                    )}
-                    <div className="min-w-0 flex-1">
-                      <p className="truncate text-sm font-medium text-foreground">{product.name}</p>
-                      <p className="text-sm font-bold text-brand">
-                        {formatPrice(displayPrice, product.currencyCode)}
-                      </p>
-                    </div>
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      disabled={!!adding}
-                      onClick={() => handleAddProduct(product.id)}
-                    >
-                      {isAdding ? <Spinner size="sm" /> : <Plus className="size-3.5" />}
-                      Add
-                    </Button>
-                  </div>
-                )
-              })}
-            </div>
-          )}
-        </div>
-
-        {error && <p className="mt-2 text-xs text-destructive">{error}</p>}
-      </DialogContent>
-    </Dialog>
-  )
-}
-
 /* ─── Bank Details Dialog ──────────────────────────────────────── */
 
 function BankDetailsDialog({
@@ -991,21 +836,21 @@ function ShippingAddressDialog({
   open,
   onOpenChange,
   onSaved,
+  existingAddress,
 }: {
   open: boolean
   onOpenChange: (open: boolean) => void
   onSaved: () => void
+  existingAddress?: { street: string; state: string; country: string } | null
 }) {
-  const [street, setStreet] = useState('')
-  const [city, setCity] = useState('')
-  const [state, setState] = useState('')
-  const [zip, setZip] = useState('')
-  const [country, setCountry] = useState('Nigeria')
+  const [street, setStreet] = useState(existingAddress?.street ?? '')
+  const [state, setState] = useState(existingAddress?.state ?? '')
+  const [country, setCountry] = useState(existingAddress?.country ?? 'Nigeria')
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
 
   async function handleSave() {
-    if (!street.trim() || !city.trim() || !state.trim() || !country.trim()) return
+    if (!street.trim() || !state.trim() || !country.trim()) return
     setSaving(true)
     setError('')
     try {
@@ -1013,9 +858,7 @@ function ShippingAddressDialog({
         data: {
           shippingAddress: {
             street: street.trim(),
-            city: city.trim(),
             state: state.trim(),
-            zip: zip.trim(),
             country: country.trim(),
           },
         },
@@ -1040,23 +883,13 @@ function ShippingAddressDialog({
 
         <div className="mt-4 space-y-3">
           <div className="space-y-1.5">
-            <label htmlFor="addr-street" className="text-sm font-medium text-foreground">Street address</label>
+            <label htmlFor="addr-street" className="text-sm font-medium text-foreground">Address</label>
             <input id="addr-street" type="text" value={street} onChange={(e) => setStreet(e.target.value)} maxLength={500} className={inputClass} />
           </div>
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-1.5">
-              <label htmlFor="addr-city" className="text-sm font-medium text-foreground">City</label>
-              <input id="addr-city" type="text" value={city} onChange={(e) => setCity(e.target.value)} maxLength={100} className={inputClass} />
-            </div>
-            <div className="space-y-1.5">
               <label htmlFor="addr-state" className="text-sm font-medium text-foreground">State</label>
               <input id="addr-state" type="text" value={state} onChange={(e) => setState(e.target.value)} maxLength={100} className={inputClass} />
-            </div>
-          </div>
-          <div className="grid grid-cols-2 gap-3">
-            <div className="space-y-1.5">
-              <label htmlFor="addr-zip" className="text-sm font-medium text-foreground">ZIP code</label>
-              <input id="addr-zip" type="text" value={zip} onChange={(e) => setZip(e.target.value)} maxLength={20} className={inputClass} />
             </div>
             <div className="space-y-1.5">
               <label htmlFor="addr-country" className="text-sm font-medium text-foreground">Country</label>
@@ -1074,7 +907,7 @@ function ShippingAddressDialog({
           <Button
             variant="brand"
             size="sm"
-            disabled={!street.trim() || !city.trim() || !state.trim() || !country.trim() || saving}
+            disabled={!street.trim() || !state.trim() || !country.trim() || saving}
             onClick={handleSave}
           >
             {saving && <Spinner size="sm" />}

@@ -26,6 +26,7 @@ const NOTIFICATION_EVENTS = [
   'recognition_received',
   'points_received',
   'points_voted',
+  'nomination_feedback_shared',
 ] as const
 
 export const getSettingsData = createServerFn({ method: 'GET' }).handler(
@@ -43,6 +44,7 @@ export const getSettingsData = createServerFn({ method: 'GET' }).handler(
             email: users.email,
             image: users.image,
             countryCode: users.countryCode,
+            whatsappNumber: users.whatsappNumber,
             shippingAddress: users.shippingAddress,
           })
           .from(users)
@@ -67,7 +69,8 @@ export const getSettingsData = createServerFn({ method: 'GET' }).handler(
             accountId: accounts.accountId,
           })
           .from(accounts)
-          .where(eq(accounts.userId, userId)),
+          .where(eq(accounts.userId, userId))
+          .catch(() => [] as { providerId: string; accountId: string }[]),
       ])
 
     const profile = profileRows[0]!
@@ -102,9 +105,7 @@ export const getSettingsData = createServerFn({ method: 'GET' }).handler(
 
 const shippingAddressSchema = z.object({
   street: z.string().min(1).max(500),
-  city: z.string().min(1).max(100),
   state: z.string().min(1).max(100),
-  zip: z.string().max(20),
   country: z.string().min(1).max(100),
 })
 
@@ -112,6 +113,7 @@ const updateProfileSchema = z.object({
   displayName: z.string().max(100).optional(),
   username: z.string().max(50).optional(),
   bio: z.string().max(500).optional(),
+  whatsappNumber: z.string().max(50).optional(),
   shippingAddress: shippingAddressSchema.optional(),
 })
 
@@ -126,8 +128,8 @@ export const updateProfile = createServerFn({ method: 'POST' })
       if (!/^[a-z0-9_.-]+$/.test(normalized)) {
         throw new Error('Username can only contain letters, numbers, dots, hyphens, and underscores')
       }
-      if (normalized.length < 3) {
-        throw new Error('Username must be at least 3 characters')
+      if (normalized.length < 4) {
+        throw new Error('Username must be at least 4 characters')
       }
       const [existing] = await db
         .select({ id: users.id })
@@ -143,6 +145,8 @@ export const updateProfile = createServerFn({ method: 'POST' })
       updates.displayName = data.displayName.trim().slice(0, 100)
     if (data.username !== undefined) updates.username = data.username
     if (data.bio !== undefined) updates.bio = data.bio.trim()
+    if (data.whatsappNumber !== undefined)
+      updates.whatsappNumber = data.whatsappNumber.trim() || null
     if (data.shippingAddress !== undefined) updates.shippingAddress = data.shippingAddress
 
     await db.update(users).set(updates).where(eq(users.id, userId))
@@ -159,7 +163,7 @@ export const checkUsernameAvailability = createServerFn({ method: 'GET' })
   .handler(async ({ data }) => {
     const session = await ensureSession()
     const normalized = data.username.toLowerCase().trim()
-    if (normalized.length < 3 || !/^[a-z0-9_.-]+$/.test(normalized)) {
+    if (normalized.length < 4 || !/^[a-z0-9_.-]+$/.test(normalized)) {
       return { available: false }
     }
     const [existing] = await db

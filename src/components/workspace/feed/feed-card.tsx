@@ -60,6 +60,21 @@ export type FeedPost = {
   pointsDistributionMode: string | null
   senderRole: string | null
   hiddenFromWall: boolean
+  pileOn: {
+    milestoneEventId: string
+    pileOnOpensAt: string | null
+    pileOnClosesAt: string | null
+    celebrantUserId: string | null
+    currentUserMessageId: string | null
+    messages: Array<{
+      id: string
+      authorName: string
+      authorAvatarUrl: string | null
+      messageBody: string
+      gifUrl: string | null
+      reactions: Array<{ emoji: string; count: number; userReacted: boolean }>
+    }>
+  } | null
 }
 
 const POST_TYPE_VERB: Record<string, string> = {
@@ -242,7 +257,7 @@ export const FeedCard = memo(function FeedCard({
         params={{ slug, postId: post.id }}
         className="block px-4 pb-3 pt-3 sm:px-5"
       >
-        <FeedCardBody post={{ ...post, messageBody }} slug={slug} />
+        <FeedCardBody post={{ ...post, messageBody }} slug={slug} currentUserId={currentUserId} />
       </Link>
 
       {/* Engagement bar */}
@@ -279,12 +294,12 @@ export const FeedCard = memo(function FeedCard({
   )
 })
 
-function FeedCardBody({ post, slug }: { post: FeedPost; slug: string }) {
+function FeedCardBody({ post, slug, currentUserId }: { post: FeedPost; slug: string; currentUserId: string }) {
   switch (post.postType) {
     case 'spotlight':
       return <FeedCardSpotlight post={post} workspaceSlug={slug} />
     case 'milestone':
-      return <FeedCardMilestone post={post} workspaceSlug={slug} />
+      return <FeedCardMilestone post={post} workspaceSlug={slug} currentUserId={currentUserId} />
     case 'badge_earned':
       return <FeedCardBadge post={post} workspaceSlug={slug} />
     case 'level_up':

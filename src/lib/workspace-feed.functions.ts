@@ -30,6 +30,9 @@ import {
   recognitionVotes,
   flagReports,
   pointsTransactions,
+  milestoneEvents,
+  milestoneMessages,
+  milestoneMessageReactions,
 } from './db/schema'
 import { requireWorkspaceMember, requireWorkspaceAdmin } from './workspace-auth'
 import { generateSlug } from './slug'
@@ -212,15 +215,16 @@ export const getFeedPosts = createServerFn({ method: 'GET' })
     const allRows = [...pinned, ...pageRows]
     const allNodIds = allRows.map((r) => r.id)
 
-    const [valueTagsMap, recipientsMap, userReactionsMap, userBoostSet] =
+    const [valueTagsMap, recipientsMap, userReactionsMap, userBoostSet, pileOnMap] =
       allNodIds.length > 0
         ? await Promise.all([
             loadValueTags(allNodIds),
             loadRecipients(allNodIds),
             loadUserReactions(allNodIds, session.user.id),
             loadUserBoosts(allNodIds, member.id),
+            loadMilestonePileOnData(allRows, session.user.id, member.id),
           ])
-        : [new Map(), new Map(), new Map(), new Set<string>()]
+        : [new Map(), new Map(), new Map(), new Set<string>(), new Map()]
 
     const mapRow = (row: (typeof allRows)[number]) => ({
       id: row.id,
@@ -256,6 +260,7 @@ export const getFeedPosts = createServerFn({ method: 'GET' })
       pointsDistributionMode: row.pointsDistributionMode ?? null,
       senderRole: row.senderRole ?? null,
       hiddenFromWall: row.hiddenFromWall ?? false,
+      pileOn: pileOnMap.get(row.id) ?? null,
     })
 
     const nextCursor = hasMore && pageRows.length > 0
@@ -1428,12 +1433,13 @@ export const getFeedPost = createServerFn({ method: 'GET' })
     const row = rows[0]
     if (!row) throw new Error('Post not found')
 
-    const [valueTagsMap, recipientsMap, userReactionsMap, userBoostSet] =
+    const [valueTagsMap, recipientsMap, userReactionsMap, userBoostSet, pileOnMap] =
       await Promise.all([
         loadValueTags([row.id]),
         loadRecipients([row.id]),
         loadUserReactions([row.id], session.user.id),
         loadUserBoosts([row.id], member.id),
+        loadMilestonePileOnData([row], session.user.id, member.id),
       ])
 
     return {
@@ -1470,6 +1476,7 @@ export const getFeedPost = createServerFn({ method: 'GET' })
       pointsDistributionMode: row.pointsDistributionMode ?? null,
       senderRole: row.senderRole ?? null,
       hiddenFromWall: row.hiddenFromWall ?? false,
+      pileOn: pileOnMap.get(row.id) ?? null,
     }
   })
 
@@ -1685,4 +1692,141 @@ async function loadUserBoosts(nodIds: string[], memberId: string) {
     )
 
   return new Set(rows.map((r) => r.nodId))
+}
+
+type PileOnReactionSummary = { emoji: string; count: number; userReacted: boolean }
+
+type PileOnData = {
+  milestoneEventId: string
+  pileOnOpensAt: string | null
+  pileOnClosesAt: string | null
+  celebrantUserId: string | null
+  currentUserMessageId: string | null
+  messages: Array<{
+    id: string
+    authorName: string
+    authorAvatarUrl: string | null
+    messageBody: string
+    gifUrl: string | null
+    reactions: PileOnReactionSummary[]
+  }>
+}
+
+async function loadMilestonePileOnData(
+  rows: Array<{ id: string; postType: string | null; metadata: unknown }>,
+  currentUserId: string,
+  currentMemberId: string,
+) {
+  const milestoneNods = rows.filter((r) => r.postType === 'milestone')
+  if (milestoneNods.length === 0) return new Map<string, PileOnData>()
+
+  const eventIds: string[] = []
+  const nodToEventId = new Map<string, string>()
+  for (const n of milestoneNods) {
+    const meta = n.metadata as Record<string, unknown> | null
+    const eid = meta?.milestoneEventId as string | undefined
+    if (eid) {
+      eventIds.push(eid)
+      nodToEventId.set(n.id, eid)
+    }
+  }
+
+  if (eventIds.length === 0) return new Map<string, PileOnData>()
+
+  const [events, messages, reactionRows] = await Promise.all([
+    db
+      .select({
+        id: milestoneEvents.id,
+        pileOnOpensAt: milestoneEvents.pileOnOpensAt,
+        pileOnClosesAt: milestoneEvents.pileOnClosesAt,
+        celebrantUserId: workspaceMembers.userId,
+      })
+      .from(milestoneEvents)
+      .innerJoin(workspaceMembers, eq(workspaceMembers.id, milestoneEvents.memberId))
+      .where(inArray(milestoneEvents.id, eventIds)),
+    db
+      .select({
+        id: milestoneMessages.id,
+        milestoneEventId: milestoneMessages.milestoneEventId,
+        messageBody: milestoneMessages.messageBody,
+        gifUrl: milestoneMessages.gifUrl,
+        authorMemberId: milestoneMessages.authorMemberId,
+        authorName: users.name,
+        authorDisplayName: users.displayName,
+        authorImage: users.image,
+        authorUserId: workspaceMembers.userId,
+      })
+      .from(milestoneMessages)
+      .innerJoin(workspaceMembers, eq(workspaceMembers.id, milestoneMessages.authorMemberId))
+      .innerJoin(users, eq(users.id, workspaceMembers.userId))
+      .where(inArray(milestoneMessages.milestoneEventId, eventIds))
+      .orderBy(milestoneMessages.displayOrder, milestoneMessages.createdAt),
+    db
+      .select({
+        messageId: milestoneMessageReactions.messageId,
+        emoji: milestoneMessageReactions.emoji,
+        memberId: milestoneMessageReactions.memberId,
+      })
+      .from(milestoneMessageReactions)
+      .innerJoin(milestoneMessages, eq(milestoneMessages.id, milestoneMessageReactions.messageId))
+      .where(inArray(milestoneMessages.milestoneEventId, eventIds)),
+  ])
+
+  const eventMap = new Map(events.map((e) => [e.id, e]))
+  const msgsByEvent = new Map<string, typeof messages>()
+  for (const m of messages) {
+    const arr = msgsByEvent.get(m.milestoneEventId) ?? []
+    arr.push(m)
+    msgsByEvent.set(m.milestoneEventId, arr)
+  }
+
+  const reactionsByMsg = new Map<string, PileOnReactionSummary[]>()
+  for (const r of reactionRows) {
+    if (!reactionsByMsg.has(r.messageId)) reactionsByMsg.set(r.messageId, [])
+  }
+  const rawByMsg = new Map<string, Array<{ emoji: string; memberId: string }>>()
+  for (const r of reactionRows) {
+    const arr = rawByMsg.get(r.messageId) ?? []
+    arr.push({ emoji: r.emoji, memberId: r.memberId })
+    rawByMsg.set(r.messageId, arr)
+  }
+  for (const [msgId, raws] of rawByMsg) {
+    const emojiMap = new Map<string, { count: number; userReacted: boolean }>()
+    for (const r of raws) {
+      const entry = emojiMap.get(r.emoji) ?? { count: 0, userReacted: false }
+      entry.count++
+      if (r.memberId === currentMemberId) entry.userReacted = true
+      emojiMap.set(r.emoji, entry)
+    }
+    reactionsByMsg.set(
+      msgId,
+      Array.from(emojiMap.entries()).map(([emoji, d]) => ({ emoji, ...d })),
+    )
+  }
+
+  const result = new Map<string, PileOnData>()
+  for (const [nodId, eventId] of nodToEventId) {
+    const event = eventMap.get(eventId)
+    if (!event) continue
+
+    const eventMsgs = msgsByEvent.get(eventId) ?? []
+    const currentUserMsg = eventMsgs.find((m) => m.authorUserId === currentUserId)
+
+    result.set(nodId, {
+      milestoneEventId: eventId,
+      pileOnOpensAt: event.pileOnOpensAt?.toISOString() ?? null,
+      pileOnClosesAt: event.pileOnClosesAt?.toISOString() ?? null,
+      celebrantUserId: event.celebrantUserId,
+      currentUserMessageId: currentUserMsg?.id ?? null,
+      messages: eventMsgs.map((m) => ({
+        id: m.id,
+        authorName: m.authorDisplayName || m.authorName || 'Unknown',
+        authorAvatarUrl: m.authorImage,
+        messageBody: m.messageBody,
+        gifUrl: m.gifUrl,
+        reactions: reactionsByMsg.get(m.id) ?? [],
+      })),
+    })
+  }
+  return result
 }

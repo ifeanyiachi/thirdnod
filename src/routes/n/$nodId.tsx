@@ -1,7 +1,16 @@
 import { FALLBACK_BG_COLOR } from '@/lib/constants'
 import { createFileRoute, Link } from '@tanstack/react-router'
 import { useEffect, useRef, useState, useCallback } from 'react'
-import { Heart, Play, Pause, Trash2, MessageCircle } from 'lucide-react'
+import {
+  Heart,
+  Play,
+  Pause,
+  Trash2,
+  MessageCircle,
+  Share2,
+  Check,
+  ArrowLeft,
+} from 'lucide-react'
 import {
   getNodInteractions,
   toggleReaction,
@@ -11,7 +20,7 @@ import {
 } from '@/lib/reactions.functions'
 import { ResponseForm } from '@/components/nods/response-form'
 import { getPublicNod } from '@/lib/nod-view.functions'
-import { getDesignDefaults } from '@/lib/assets.functions'
+import { getDesignDefaults, type ResolvedDefaults } from '@/lib/assets.functions'
 import { cn } from '@/lib/utils'
 
 export const Route = createFileRoute('/n/$nodId')({
@@ -41,7 +50,6 @@ export const Route = createFileRoute('/n/$nodId')({
       meta: [
         { title },
         { name: 'description', content: description },
-        // Open Graph
         { property: 'og:title', content: title },
         { property: 'og:description', content: description },
         { property: 'og:type', content: 'article' },
@@ -53,7 +61,6 @@ export const Route = createFileRoute('/n/$nodId')({
               { property: 'og:image:height', content: '630' },
             ]
           : []),
-        // Twitter Card
         { name: 'twitter:card', content: 'summary_large_image' },
         { name: 'twitter:title', content: title },
         { name: 'twitter:description', content: description },
@@ -67,6 +74,7 @@ const FALLBACK_SWATCH_COLOR = '#f7f5f2'
 
 function NoteViewPage() {
   const { nod, defaults } = Route.useLoaderData()
+  const [linkCopied, setLinkCopied] = useState(false)
 
   useEffect(() => {
     if (!nod?.font) return
@@ -110,13 +118,6 @@ function NoteViewPage() {
     )
   }
 
-  const defaultBg = defaults.background
-  const fallbackBg: React.CSSProperties = defaultBg?.colorHex
-    ? { backgroundColor: defaultBg.colorHex }
-    : defaultBg?.fileUrl
-      ? { backgroundImage: `url(${defaultBg.fileUrl})`, backgroundSize: 'cover', backgroundPosition: 'center' }
-      : { backgroundColor: FALLBACK_BG_COLOR }
-
   const bgStyle: React.CSSProperties = nod.background
     ? nod.background.colorHex
       ? { backgroundColor: nod.background.colorHex }
@@ -125,51 +126,87 @@ function NoteViewPage() {
           backgroundSize: 'cover',
           backgroundPosition: 'center',
         }
-    : fallbackBg
+    : resolveDefaultBg(defaults)
+
+  const fontStyle: React.CSSProperties = nod.font
+    ? { fontFamily: nod.font.familyName }
+    : defaults.font
+      ? { fontFamily: defaults.font.familyName }
+      : {}
+
+  const swatchStyle: React.CSSProperties = nod.swatch?.previewUrl
+    ? {
+        backgroundImage: `url(${nod.swatch.previewUrl})`,
+        backgroundSize: 'cover',
+        backgroundPosition: 'center',
+      }
+    : resolveDefaultSwatch(defaults)
+
+  const publishDate = nod.publishedAt
+    ? new Date(nod.publishedAt).toLocaleDateString('en-GB', {
+        day: '2-digit',
+        month: '2-digit',
+        year: 'numeric',
+      })
+    : null
+
+  function handleCopyLink() {
+    const url = `${window.location.origin}/n/${nod!.id}`
+    navigator.clipboard.writeText(url)
+    setLinkCopied(true)
+    setTimeout(() => setLinkCopied(false), 2000)
+  }
 
   return (
-    <div className="flex min-h-screen flex-col items-center justify-center bg-gradient-to-b from-[#fef0ec] to-[#faf7f4] px-4 py-12">
+    <div className="flex h-screen flex-col overflow-hidden">
+      {/* Top bar */}
+      <div className="flex shrink-0 items-center justify-between border-b border-border bg-white px-6 py-3">
+        <div className="flex items-center gap-3">
+          <Link
+            to="/"
+            className="inline-flex h-8 items-center gap-1.5 rounded-full border border-border bg-background px-3 text-sm font-medium text-foreground transition-colors hover:bg-muted"
+          >
+            <ArrowLeft className="size-3.5" />
+            Home
+          </Link>
+          <h1 className="font-heading text-lg font-normal tracking-tight text-foreground">
+            To {nod.recipientName || 'Someone'}
+          </h1>
+        </div>
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            className="flex size-9 items-center justify-center rounded-full border border-border transition-colors hover:bg-muted"
+          >
+            <Heart className="size-4 text-foreground" />
+          </button>
+
+          <button
+            type="button"
+            onClick={handleCopyLink}
+            className="inline-flex h-8 items-center gap-1.5 rounded-full border border-border bg-background px-3 text-xs font-medium text-foreground transition-colors hover:bg-muted"
+          >
+            {linkCopied ? <Check className="size-3.5" /> : <Share2 className="size-3.5" />}
+            {linkCopied ? 'Copied!' : 'Share nod'}
+          </button>
+        </div>
+      </div>
+
+      {/* Full-bleed background with centered nod card */}
       <div
-        className="w-full max-w-lg rounded-3xl shadow-lg transition-colors duration-300"
+        className="flex-1 overflow-auto px-8 pb-8 pt-[40px]"
         style={bgStyle}
       >
-        <div className="flex flex-col items-center px-6 pb-10 pt-8">
-          {nod.recipientName && (
-            <p className="mb-6 text-sm text-foreground/70">
-              For <span className="font-semibold text-foreground">{nod.recipientName}</span>
-            </p>
-          )}
-
-          <div
-            className="w-full max-w-sm rounded-2xl p-8 shadow-md"
-            style={{
-              ...(nod.font
-                ? { fontFamily: nod.font.familyName }
-                : defaults.font
-                  ? { fontFamily: defaults.font.familyName }
-                  : {}),
-              ...(nod.swatch?.previewUrl
-                ? {
-                    backgroundImage: `url(${nod.swatch.previewUrl})`,
-                    backgroundSize: 'cover',
-                    backgroundPosition: 'center',
-                  }
-                : defaults.swatch?.previewUrl
-                  ? {
-                      backgroundImage: `url(${defaults.swatch.previewUrl})`,
-                      backgroundSize: 'cover',
-                      backgroundPosition: 'center',
-                    }
-                  : { backgroundColor: FALLBACK_SWATCH_COLOR }),
-            }}
-          >
-            <p className="whitespace-pre-wrap break-words text-sm leading-relaxed text-foreground">
-              {nod.messageBody}
-            </p>
-          </div>
+        <div
+          className="mx-auto w-full max-w-lg rounded-2xl p-10 shadow-lg"
+          style={{ ...swatchStyle, ...fontStyle }}
+        >
+          <p className="whitespace-pre-wrap break-words text-sm leading-relaxed text-foreground">
+            {nod.messageBody}
+          </p>
 
           {nod.audioUrl && (
-            <div className="mt-4 w-full max-w-sm">
+            <div className="mt-6">
               <NoteAudioPlayer
                 src={nod.audioUrl}
                 durationSecs={nod.audioDurationSecs ?? 0}
@@ -177,26 +214,39 @@ function NoteViewPage() {
             </div>
           )}
 
-          {nod.summary && (
-            <p className="mt-6 text-center text-xs text-foreground/60 italic">
-              "{nod.summary}"
+          {publishDate && (
+            <p className="mt-8 text-center text-xs text-foreground/40">
+              {publishDate}
             </p>
           )}
         </div>
-      </div>
 
-      <NodInteractions nodId={nod.id} />
+        <NodInteractions nodId={nod.id} />
 
-      <div className="mt-8 flex flex-col items-center gap-3">
-        <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
-          Sent with <Heart className="size-3 fill-current text-red-400" /> via{' '}
-          <Link to="/" className="font-semibold text-foreground hover:underline">
-            Thirdnod
-          </Link>
-        </p>
+        <div className="mx-auto mt-6 flex w-full max-w-lg justify-center">
+          <p className="flex items-center gap-1.5 text-xs text-foreground/50">
+            Sent with <Heart className="size-3 fill-current text-red-400" /> via{' '}
+            <Link to="/" className="font-semibold text-foreground/70 hover:underline">
+              Thirdnod
+            </Link>
+          </p>
+        </div>
       </div>
     </div>
   )
+}
+
+function resolveDefaultBg(defaults: ResolvedDefaults): React.CSSProperties {
+  const d = defaults.background
+  if (d?.colorHex) return { backgroundColor: d.colorHex }
+  if (d?.fileUrl) return { backgroundImage: `url(${d.fileUrl})`, backgroundSize: 'cover', backgroundPosition: 'center' }
+  return { backgroundColor: FALLBACK_BG_COLOR }
+}
+
+function resolveDefaultSwatch(defaults: ResolvedDefaults): React.CSSProperties {
+  const d = defaults.swatch
+  if (d?.previewUrl) return { backgroundImage: `url(${d.previewUrl})`, backgroundSize: 'cover', backgroundPosition: 'center' }
+  return { backgroundColor: FALLBACK_SWATCH_COLOR }
 }
 
 const EMOJI_OPTIONS = ['❤️', '😊', '🎉', '👏', '🙏', '😍']
@@ -215,7 +265,7 @@ function NodInteractions({ nodId }: { nodId: string }) {
       setResponses(data.responses)
       setCurrentUserId(data.currentUserId)
     } catch {
-      // silently fail — interactions are non-critical
+      // interactions are non-critical
     } finally {
       setLoaded(true)
     }
@@ -229,7 +279,6 @@ function NodInteractions({ nodId }: { nodId: string }) {
     if (!currentUserId || toggling) return
     setToggling(emoji)
 
-    // optimistic update
     setReactions((prev) => {
       const existing = prev.find((r) => r.emoji === emoji)
       if (existing?.userReacted) {
@@ -256,49 +305,51 @@ function NodInteractions({ nodId }: { nodId: string }) {
   if (!loaded) return null
 
   return (
-    <div className="mt-6 flex w-full max-w-lg flex-col items-center gap-4">
-      {/* Reactions */}
-      <div className="flex flex-wrap items-center justify-center gap-2">
-        {EMOJI_OPTIONS.map((emoji) => {
-          const reaction = reactions.find((r) => r.emoji === emoji)
-          const active = reaction?.userReacted ?? false
-          const count = reaction?.count ?? 0
+    <div className="mx-auto mt-6 w-full max-w-lg">
+      {/* White card for reactions row */}
+      <div className="flex items-center justify-between rounded-2xl bg-white px-5 py-4 shadow-sm">
+        <div className="flex flex-wrap items-center gap-2">
+          {EMOJI_OPTIONS.map((emoji) => {
+            const reaction = reactions.find((r) => r.emoji === emoji)
+            const active = reaction?.userReacted ?? false
+            const count = reaction?.count ?? 0
 
-          return (
-            <button
-              key={emoji}
-              type="button"
-              onClick={() => handleToggleReaction(emoji)}
-              disabled={!currentUserId}
-              title={currentUserId ? (active ? 'Remove reaction' : 'React') : 'Sign in to react'}
-              className={cn(
-                'flex items-center gap-1 rounded-full border px-3 py-1.5 text-sm transition-all',
-                active
-                  ? 'border-brand/40 bg-brand/10'
-                  : 'border-border bg-card hover:border-brand/30 hover:bg-brand/5',
-                !currentUserId && 'cursor-default opacity-60',
-              )}
-            >
-              <span>{emoji}</span>
-              {count > 0 && (
-                <span className="text-xs tabular-nums text-muted-foreground">{count}</span>
-              )}
-            </button>
-          )
-        })}
+            return (
+              <button
+                key={emoji}
+                type="button"
+                onClick={() => handleToggleReaction(emoji)}
+                disabled={!currentUserId}
+                title={currentUserId ? (active ? 'Remove reaction' : 'React') : 'Sign in to react'}
+                className={cn(
+                  'flex items-center gap-1 rounded-full border px-3 py-1.5 text-sm transition-all',
+                  active
+                    ? 'border-brand/40 bg-brand/10'
+                    : 'border-border bg-background hover:border-brand/30 hover:bg-brand/5',
+                  !currentUserId && 'cursor-default opacity-60',
+                )}
+              >
+                <span>{emoji}</span>
+                {count > 0 && (
+                  <span className="text-xs tabular-nums text-muted-foreground">{count}</span>
+                )}
+              </button>
+            )
+          })}
+        </div>
       </div>
 
       {/* Responses */}
       {responses.length > 0 && (
-        <div className="w-full space-y-3">
-          <p className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
+        <div className="mt-4 space-y-3">
+          <p className="flex items-center gap-1.5 text-xs font-medium text-foreground/70">
             <MessageCircle className="size-3.5" />
             {responses.length} {responses.length === 1 ? 'response' : 'responses'}
           </p>
           {responses.map((resp) => (
             <div
               key={resp.id}
-              className="rounded-xl border border-border bg-card px-4 py-3"
+              className="rounded-xl bg-white px-4 py-3 shadow-sm"
             >
               <div className="flex items-center justify-between">
                 <span className="text-xs font-medium text-foreground">
@@ -328,7 +379,9 @@ function NodInteractions({ nodId }: { nodId: string }) {
 
       {/* Add response form */}
       {currentUserId && (
-        <ResponseForm nodId={nodId} onSubmitted={loadInteractions} />
+        <div className="mt-4 flex justify-center">
+          <ResponseForm nodId={nodId} onSubmitted={loadInteractions} variant="pill" />
+        </div>
       )}
     </div>
   )
@@ -361,7 +414,7 @@ function DeleteResponseButton({
       type="button"
       onClick={handleDelete}
       disabled={deleting}
-      className="text-muted-foreground transition-colors hover:text-destructive"
+      className="text-muted-foreground transition-colors hover:text-red-500"
       title="Delete response"
     >
       <Trash2 className="size-3" />

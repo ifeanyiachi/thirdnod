@@ -1,12 +1,13 @@
 import { useEffect, useRef, useState } from 'react'
-import { Printer, PenLine, User } from 'lucide-react'
+import { Printer, PenLine, User, AtSign } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { Spinner } from '@/components/ui/spinner'
-import { getContacts } from '@/lib/contacts.functions'
+import { getContacts, searchUsersByUsername } from '@/lib/contacts.functions'
 import type {
   RecipientDetails,
   DeliveryAddress,
 } from '@/lib/recipient.types'
+import { PhoneWithCountryCode } from '@/components/ui/phone-input'
 
 const inputClass =
   'w-full rounded-lg border border-border bg-transparent px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground/50 focus:outline-none focus:ring-1 focus:ring-border'
@@ -23,6 +24,15 @@ type ContactResult = {
   country: string | null
 }
 
+type UserResult = {
+  id: string
+  username: string | null
+  displayName: string | null
+  name: string
+  image: string | null
+  email: string
+}
+
 export function RecipientTab({
   recipient,
   onChange,
@@ -36,6 +46,8 @@ export function RecipientTab({
   const [socialOpen, setSocialOpen] = useState(hasSocialValues)
   const [dontKnowWhatsApp, setDontKnowWhatsApp] = useState(false)
   const [contactResults, setContactResults] = useState<ContactResult[]>([])
+  const [userResults, setUserResults] = useState<UserResult[]>([])
+  const [searchMode, setSearchMode] = useState<'contact' | 'username'>('contact')
   const [showSuggestions, setShowSuggestions] = useState(false)
   const [searchLoading, setSearchLoading] = useState(false)
   const suggestionsRef = useRef<HTMLDivElement>(null)
@@ -62,8 +74,15 @@ export function RecipientTab({
 
     if (searchTimeout.current !== null) clearTimeout(searchTimeout.current)
 
-    if (value.trim().length < 2) {
+    const isUsernameSearch = value.startsWith('@')
+    const query = isUsernameSearch ? value.slice(1).trim() : value.trim()
+
+    setSearchMode(isUsernameSearch ? 'username' : 'contact')
+
+    const minChars = isUsernameSearch ? 4 : 2
+    if (query.length < minChars) {
       setContactResults([])
+      setUserResults([])
       setShowSuggestions(false)
       return
     }
@@ -71,9 +90,17 @@ export function RecipientTab({
     searchTimeout.current = setTimeout(async () => {
       setSearchLoading(true)
       try {
-        const results = await getContacts({ data: { search: value.trim() } })
-        setContactResults(results as ContactResult[])
-        setShowSuggestions(results.length > 0)
+        if (isUsernameSearch) {
+          const results = await searchUsersByUsername({ data: { query } })
+          setUserResults(results as UserResult[])
+          setContactResults([])
+          setShowSuggestions(results.length > 0)
+        } else {
+          const results = await getContacts({ data: { search: query } })
+          setContactResults(results as ContactResult[])
+          setUserResults([])
+          setShowSuggestions(results.length > 0)
+        }
       } finally {
         setSearchLoading(false)
       }
@@ -104,6 +131,17 @@ export function RecipientTab({
     setShowSuggestions(false)
   }
 
+  function selectUser(user: UserResult) {
+    onChange({
+      recipientName: user.displayName || user.name,
+      email: user.email,
+      sendToEmail: true,
+      recipientUserId: user.id,
+      saveAsContact: false,
+    })
+    setShowSuggestions(false)
+  }
+
   return (
     <div className="mt-5 rounded-2xl border border-border bg-white p-5">
       {/* Section 1: Recipient Name with contact search */}
@@ -116,34 +154,63 @@ export function RecipientTab({
           value={recipient.recipientName}
           onChange={(e) => handleNameChange(e.target.value)}
           onFocus={() => {
-            if (contactResults.length > 0) setShowSuggestions(true)
+            if (contactResults.length > 0 || userResults.length > 0) setShowSuggestions(true)
           }}
           maxLength={255}
-          placeholder="e.g. Sarah, Mom, My Team Lead"
+          placeholder="Name or @username"
           className={cn(inputClass, 'mt-2')}
           autoComplete="off"
         />
 
-        {showSuggestions && contactResults.length > 0 && (
+        {showSuggestions && (searchMode === 'username' ? userResults.length > 0 : contactResults.length > 0) && (
           <div className="absolute left-0 right-0 top-full z-10 mt-1 max-h-48 overflow-y-auto rounded-lg border border-border bg-white shadow-lg">
-            {contactResults.map((contact) => (
-              <button
-                key={contact.id}
-                type="button"
-                onClick={() => selectContact(contact)}
-                className="flex w-full items-center gap-3 px-3 py-2.5 text-left transition-colors hover:bg-muted"
-              >
-                <div className="flex size-7 shrink-0 items-center justify-center rounded-full bg-muted">
-                  <User className="size-3.5 text-muted-foreground" />
-                </div>
-                <div className="min-w-0">
-                  <p className="truncate text-sm font-medium text-foreground">{contact.name}</p>
-                  {contact.email && (
-                    <p className="truncate text-xs text-muted-foreground">{contact.email}</p>
-                  )}
-                </div>
-              </button>
-            ))}
+            {searchMode === 'username'
+              ? userResults.map((user) => (
+                  <button
+                    key={user.id}
+                    type="button"
+                    onClick={() => selectUser(user)}
+                    className="flex w-full items-center gap-3 px-3 py-2.5 text-left transition-colors hover:bg-muted"
+                  >
+                    {user.image ? (
+                      <img
+                        src={user.image}
+                        alt=""
+                        className="size-7 shrink-0 rounded-full object-cover"
+                      />
+                    ) : (
+                      <div className="flex size-7 shrink-0 items-center justify-center rounded-full bg-brand/10">
+                        <AtSign className="size-3.5 text-brand" />
+                      </div>
+                    )}
+                    <div className="min-w-0">
+                      <p className="truncate text-sm font-medium text-foreground">
+                        {user.displayName || user.name}
+                      </p>
+                      {user.username && (
+                        <p className="truncate text-xs text-muted-foreground">@{user.username}</p>
+                      )}
+                    </div>
+                  </button>
+                ))
+              : contactResults.map((contact) => (
+                  <button
+                    key={contact.id}
+                    type="button"
+                    onClick={() => selectContact(contact)}
+                    className="flex w-full items-center gap-3 px-3 py-2.5 text-left transition-colors hover:bg-muted"
+                  >
+                    <div className="flex size-7 shrink-0 items-center justify-center rounded-full bg-muted">
+                      <User className="size-3.5 text-muted-foreground" />
+                    </div>
+                    <div className="min-w-0">
+                      <p className="truncate text-sm font-medium text-foreground">{contact.name}</p>
+                      {contact.email && (
+                        <p className="truncate text-xs text-muted-foreground">{contact.email}</p>
+                      )}
+                    </div>
+                  </button>
+                ))}
           </div>
         )}
 
@@ -160,13 +227,12 @@ export function RecipientTab({
           WhatsApp number
         </label>
         {!dontKnowWhatsApp && (
-          <input
-            type="tel"
+          <PhoneWithCountryCode
             value={recipient.phoneNumber}
-            onChange={(e) => onChange({ phoneNumber: e.target.value, isWhatsApp: true })}
-            maxLength={50}
-            placeholder="+234 800 000 0000"
-            className={cn(inputClass, 'mt-2')}
+            onChange={(fullNumber) => onChange({ phoneNumber: fullNumber, isWhatsApp: true })}
+            defaultCountryCode="NG"
+            placeholder="800 000 0000"
+            className="mt-2"
           />
         )}
         <label className="mt-2.5 flex cursor-pointer items-center gap-2.5">

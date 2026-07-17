@@ -26,11 +26,10 @@ export const users = pgTable(
     adminRole: adminRoleEnum('admin_role'),
     lastActiveAt: timestamp('last_active_at'),
     countryCode: varchar('country_code', { length: 2 }),
+    whatsappNumber: encryptedText('whatsapp_number'),
     shippingAddress: jsonb('shipping_address').$type<{
       street: string
-      city: string
       state: string
-      zip: string
       country: string
     }>(),
     deletedAt: timestamp('deleted_at'),

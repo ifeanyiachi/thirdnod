@@ -21,6 +21,7 @@ export type RecipientDetails = {
   physicalType: PhysicalDeliveryType | null
   deliveryAddress: DeliveryAddress
   saveAsContact: boolean
+  recipientUserId?: string
 }
 
 export const EMPTY_RECIPIENT: RecipientDetails = {

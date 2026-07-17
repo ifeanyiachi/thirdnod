@@ -553,15 +553,19 @@ export const reorderContributions = createServerFn({ method: 'POST' })
     await ensureGroupOrganizer(data.groupId, session.user.id)
 
     if (data.orderedIds.length > 0) {
-      const ids = data.orderedIds
-      const orders = data.orderedIds.map((_, i) => i)
-      await db.execute(
-        sql`UPDATE group_nod_contributors
-            SET display_order = c.ord
-            FROM unnest(${ids}::uuid[], ${orders}::int[]) AS c(id, ord)
-            WHERE group_nod_contributors.id = c.id
-              AND group_nod_contributors.group_nod_id = ${data.groupId}`,
-      )
+      await db.transaction(async (tx) => {
+        for (let i = 0; i < data.orderedIds.length; i++) {
+          await tx
+            .update(groupNodContributors)
+            .set({ displayOrder: i })
+            .where(
+              and(
+                eq(groupNodContributors.id, data.orderedIds[i]!),
+                eq(groupNodContributors.groupNodId, data.groupId),
+              ),
+            )
+        }
+      })
     }
     return { reordered: true }
   })

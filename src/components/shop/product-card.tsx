@@ -27,6 +27,7 @@ type ProductCardProps = {
   isCustomAmount?: boolean | null
   onSelect: (slug: string) => void
   onAddToCart?: (item: ProductCardItem) => void
+  addLabel?: string
   className?: string
 }
 
@@ -44,6 +45,7 @@ export const ProductCard = memo(function ProductCard({
   isCustomAmount,
   onSelect,
   onAddToCart,
+  addLabel,
   className,
 }: ProductCardProps) {
   const [added, setAdded] = useState(false)
@@ -132,7 +134,7 @@ export const ProductCard = memo(function ProductCard({
         ) : isStoreCredit ? (
           'Select amount'
         ) : (
-          'Add to cart'
+          addLabel ?? 'Add to cart'
         )}
       </button>
     </div>

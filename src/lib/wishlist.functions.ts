@@ -92,7 +92,7 @@ export const createWishlist = createServerFn({ method: 'POST' })
 
     const [wishlist] = await db
       .insert(wishlists)
-      .values({ userId: session.user.id, title: data.title })
+      .values({ userId: session.user.id, title: data.title, isActive: true })
       .returning()
 
     return wishlist

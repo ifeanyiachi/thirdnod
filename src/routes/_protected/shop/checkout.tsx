@@ -200,12 +200,18 @@ function CheckoutPage() {
           useStoreCredit,
         },
       })
+
+      if (result.paystackUrl) {
+        window.location.href = result.paystackUrl
+        return
+      }
+
       navigate({
         to: '/shop/order/$orderId',
         params: { orderId: result.orderId },
       })
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to place order')
+      setError('Something went wrong processing your order. Please try again.')
     } finally {
       setPlacing(false)
     }

@@ -109,7 +109,7 @@ function ManageGroupNotePage() {
       })
     } catch (err) {
       setContributors(contributors)
-      setError(err instanceof Error ? err.message : 'Failed to reorder')
+      setError('Something went wrong while reordering contributors. Please try again.')
     }
   }
 
@@ -128,7 +128,7 @@ function ManageGroupNotePage() {
       })
     } catch (err) {
       setContributors(contributors)
-      setError(err instanceof Error ? err.message : 'Failed to reorder')
+      setError('Something went wrong while reordering contributors. Please try again.')
     }
   }
 

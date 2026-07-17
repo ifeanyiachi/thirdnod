@@ -4,6 +4,7 @@ import {
   Search,
   Mic,
   FileEdit,
+  Gift,
   Plus,
 } from 'lucide-react'
 
@@ -438,7 +439,9 @@ const NodCard = memo(function NodCard({ nod, assetMap }: { nod: NodRow; assetMap
         <div className="mb-3 flex items-center justify-between">
           <div className="flex items-center gap-1.5">
             {nod.hasGiftCard && (
-              <span className="text-lg" role="img" aria-label="Gift attached">🎁</span>
+              <span className="flex size-6 items-center justify-center rounded-full bg-brand/10">
+                <Gift className="size-3.5 text-brand" />
+              </span>
             )}
             {nod.hasAudio && (
               <span className="flex size-6 items-center justify-center rounded-full bg-black/5">

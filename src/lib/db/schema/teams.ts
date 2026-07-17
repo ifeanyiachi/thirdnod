@@ -187,6 +187,25 @@ export const milestoneMessages = pgTable(
   ],
 )
 
+export const milestoneMessageReactions = pgTable(
+  'milestone_message_reactions',
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    messageId: uuid('message_id')
+      .notNull()
+      .references(() => milestoneMessages.id, { onDelete: 'cascade' }),
+    memberId: uuid('member_id')
+      .notNull()
+      .references(() => workspaceMembers.id, { onDelete: 'cascade' }),
+    emoji: varchar({ length: 10 }).notNull(),
+    createdAt: timestamp('created_at').defaultNow(),
+  },
+  (t) => [
+    index('idx_milestone_msg_reactions_msg').on(t.messageId),
+    unique('uq_milestone_msg_reaction').on(t.messageId, t.memberId, t.emoji),
+  ],
+)
+
 export const charities = pgTable(
   'charities',
   {

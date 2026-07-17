@@ -174,6 +174,7 @@ export const notificationTypeEnum = pgEnum('notification_type', [
   'challenge_progress_approved',
   'challenge_progress_rejected',
   'challenge_team_won',
+  'nomination_feedback_shared',
 ])
 
 export const claimMethodEnum = pgEnum('claim_method', [

@@ -1,4 +1,5 @@
 import { customType } from 'drizzle-orm/pg-core'
+import { encrypt, decrypt } from '@/lib/crypto'
 
 export const tsvector = customType<{ data: string }>({
   dataType() {
@@ -12,7 +13,6 @@ export const encryptedText = customType<{ data: string | null; driverData: strin
   },
   toDriver(value) {
     if (!value) return null
-    const { encrypt } = loadCryptoModule()
     return encrypt(value)
   },
   fromDriver(value) {
@@ -20,7 +20,6 @@ export const encryptedText = customType<{ data: string | null; driverData: strin
     const parts = value.split(':')
     if (parts.length === 3) {
       try {
-        const { decrypt } = loadCryptoModule()
         return decrypt(value)
       } catch (e) {
         console.error('[encryptedText] Decryption failed:', e instanceof Error ? e.message : e)
@@ -30,15 +29,3 @@ export const encryptedText = customType<{ data: string | null; driverData: strin
     return value
   },
 })
-
-let _mod: typeof import('@/lib/crypto') | undefined
-function loadCryptoModule(): typeof import('@/lib/crypto') {
-  if (!_mod) {
-    // Dynamic path hides the import from Vite's static analysis so
-    // node:crypto doesn't get pulled into the client bundle.
-    const modPath = '@/lib/' + 'crypto'
-    // eslint-disable-next-line @typescript-eslint/no-require-imports
-    _mod = require(modPath)
-  }
-  return _mod!
-}

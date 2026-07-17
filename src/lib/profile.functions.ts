@@ -14,6 +14,8 @@ import {
   wishlists,
   wishlistItems,
   featureFlags,
+  designAssets,
+  nodSwatches,
 } from './db/schema'
 
 const NODS_LIMIT = 20
@@ -121,6 +123,13 @@ async function getProfileReceivedNods(userId: string, userEmail: string) {
       publishedAt: nods.publishedAt,
       senderName: users.name,
       senderDisplayName: users.displayName,
+      backgroundColorHex: designAssets.colorHex,
+      backgroundFileUrl: designAssets.fileUrl,
+      swatchPreviewUrl: nodSwatches.previewUrl,
+      hasGiftCard: sql<boolean>`EXISTS (
+        SELECT 1 FROM gift_card_transactions
+        WHERE gift_card_transactions.nod_id = ${nods.id}
+      )`,
       reactionCount: sql<number>`(
         SELECT count(*) FROM nod_reactions
         WHERE nod_reactions.nod_id = ${nods.id}
@@ -129,6 +138,14 @@ async function getProfileReceivedNods(userId: string, userEmail: string) {
     .from(nodRecipients)
     .innerJoin(nods, eq(nods.id, nodRecipients.nodId))
     .innerJoin(users, eq(users.id, nods.senderId))
+    .leftJoin(
+      designAssets,
+      eq(designAssets.id, sql`(${nods.customization}->>'backgroundId')::uuid`),
+    )
+    .leftJoin(
+      nodSwatches,
+      eq(nodSwatches.id, sql`(${nods.customization}->>'swatchId')::uuid`),
+    )
     .where(
       and(
         or(
@@ -147,8 +164,13 @@ async function getProfileReceivedNods(userId: string, userEmail: string) {
     id: r.id,
     slug: r.slug,
     summary: summarize(r.summary, r.messageBody, 100),
+    messagePreview: r.messageBody?.slice(0, 200) ?? null,
     publishedAt: r.publishedAt,
     senderName: r.senderDisplayName || r.senderName,
+    backgroundColorHex: r.backgroundColorHex ?? null,
+    backgroundFileUrl: r.backgroundFileUrl ?? null,
+    swatchPreviewUrl: r.swatchPreviewUrl ?? null,
+    hasGiftCard: r.hasGiftCard ?? false,
     reactionCount: r.reactionCount,
   }))
 }
@@ -162,6 +184,13 @@ async function getProfileSentNods(userId: string) {
       messageBody: nods.messageBody,
       publishedAt: nods.publishedAt,
       recipientName: nodRecipients.recipientName,
+      backgroundColorHex: designAssets.colorHex,
+      backgroundFileUrl: designAssets.fileUrl,
+      swatchPreviewUrl: nodSwatches.previewUrl,
+      hasGiftCard: sql<boolean>`EXISTS (
+        SELECT 1 FROM gift_card_transactions
+        WHERE gift_card_transactions.nod_id = ${nods.id}
+      )`,
       reactionCount: sql<number>`(
         SELECT count(*) FROM nod_reactions
         WHERE nod_reactions.nod_id = ${nods.id}
@@ -169,6 +198,14 @@ async function getProfileSentNods(userId: string) {
     })
     .from(nods)
     .leftJoin(nodRecipients, eq(nodRecipients.nodId, nods.id))
+    .leftJoin(
+      designAssets,
+      eq(designAssets.id, sql`(${nods.customization}->>'backgroundId')::uuid`),
+    )
+    .leftJoin(
+      nodSwatches,
+      eq(nodSwatches.id, sql`(${nods.customization}->>'swatchId')::uuid`),
+    )
     .where(
       and(
         eq(nods.senderId, userId),
@@ -184,8 +221,13 @@ async function getProfileSentNods(userId: string) {
     id: r.id,
     slug: r.slug,
     summary: summarize(r.summary, r.messageBody, 100),
+    messagePreview: r.messageBody?.slice(0, 200) ?? null,
     publishedAt: r.publishedAt,
     recipientName: r.recipientName ?? null,
+    backgroundColorHex: r.backgroundColorHex ?? null,
+    backgroundFileUrl: r.backgroundFileUrl ?? null,
+    swatchPreviewUrl: r.swatchPreviewUrl ?? null,
+    hasGiftCard: r.hasGiftCard ?? false,
     reactionCount: r.reactionCount,
   }))
 }

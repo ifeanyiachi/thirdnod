@@ -1,5 +1,6 @@
 import { Link } from '@tanstack/react-router'
-import { Bell, Copy, Globe, Heart, LogOut, Settings, User } from 'lucide-react'
+import { useState } from 'react'
+import { Bell, Check, Copy, Globe, Heart, LogOut, Settings, User } from 'lucide-react'
 import { Sheet, SheetContent, SheetHeader } from '@/components/ui/sheet'
 import { Button } from '@/components/ui/button'
 import { WorkspaceSwitcher } from '@/components/workspace/workspace-switcher'
@@ -28,8 +29,12 @@ export function MobileDrawer({
     role: string | null
   }>
 }) {
+  const [copied, setCopied] = useState(false)
+
   function handleCopy() {
     navigator.clipboard.writeText(`${window.location.origin}${profileUrl}`)
+    setCopied(true)
+    setTimeout(() => setCopied(false), 2000)
   }
 
   return (
@@ -66,8 +71,8 @@ export function MobileDrawer({
               className="h-8 w-full gap-1.5 text-xs font-medium"
               onClick={handleCopy}
             >
-              <Copy className="size-3" />
-              Copy profile link
+              {copied ? <Check className="size-3" /> : <Copy className="size-3" />}
+              {copied ? 'Link copied!' : 'Copy profile link'}
             </Button>
             <p className="mt-2 text-[11px] leading-snug text-muted-foreground">
               Share this link so others can thank you

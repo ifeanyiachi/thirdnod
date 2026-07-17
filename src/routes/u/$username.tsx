@@ -10,6 +10,7 @@ import {
   Send,
   ShoppingBag,
   ArrowLeft,
+  Share2,
 } from 'lucide-react'
 import { Avatar } from '@/components/ui/avatar'
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs'
@@ -24,18 +25,27 @@ import {
   DialogFooter,
 } from '@/components/ui/dialog'
 import { getPublicProfile } from '@/lib/profile.functions'
+import { getDesignDefaults, type ResolvedDefaults } from '@/lib/assets.functions'
 import { getRecipientBankDetails, initializeWishlistPurchase } from '@/lib/wishlist.functions'
 import { formatPrice } from '@/lib/utils'
 import { cn } from '@/lib/utils'
+import { FALLBACK_BG_COLOR } from '@/lib/constants'
 
 export const Route = createFileRoute('/u/$username')({
-  loader: ({ params }) => getPublicProfile({ data: params.username }),
+  loader: async ({ params }) => {
+    const [profileData, defaults] = await Promise.all([
+      getPublicProfile({ data: params.username }),
+      getDesignDefaults(),
+    ])
+    return { profileData, defaults }
+  },
   head: ({ loaderData, params }) => {
-    const name = loaderData?.profile?.displayName ?? params.username
+    const data = loaderData?.profileData
+    const name = data?.profile?.displayName ?? params.username
     const title = `${name} — Thirdnod`
     const bio =
-      loaderData && !loaderData.private && 'bio' in loaderData.profile
-        ? loaderData.profile.bio
+      data && !data.private && 'bio' in data.profile
+        ? data.profile.bio
         : null
     const description = bio
       ? bio.slice(0, 160)
@@ -48,8 +58,8 @@ export const Route = createFileRoute('/u/$username')({
         { property: 'og:title', content: title },
         { property: 'og:description', content: description },
         { property: 'og:type', content: 'profile' },
-        ...(loaderData?.profile?.image
-          ? [{ property: 'og:image', content: loaderData.profile.image }]
+        ...(data?.profile?.image
+          ? [{ property: 'og:image', content: data.profile.image }]
           : []),
         { name: 'twitter:card', content: 'summary' },
         { name: 'twitter:title', content: title },
@@ -63,7 +73,7 @@ export const Route = createFileRoute('/u/$username')({
 type ProfileData = NonNullable<Awaited<ReturnType<typeof getPublicProfile>>>
 
 function ProfilePage() {
-  const data = Route.useLoaderData()
+  const { profileData: data, defaults } = Route.useLoaderData()
 
   if (!data) {
     return (
@@ -88,7 +98,7 @@ function ProfilePage() {
     return <PrivateProfile data={data} />
   }
 
-  return <PublicProfile data={data} />
+  return <PublicProfile data={data} defaults={defaults} />
 }
 
 /* ─── Private Profile ───────────────────────────────────────────────────── */
@@ -97,8 +107,8 @@ function PrivateProfile({ data }: { data: ProfileData }) {
   return (
     <div className="min-h-screen bg-muted/30">
       <ProfileHeader />
-      <div className="mx-auto max-w-2xl px-6 py-12">
-        <ProfileCard data={data} />
+      <div className="mx-auto max-w-3xl px-6 py-8">
+        <CoverHero data={data} />
         <div className="mt-12 flex flex-col items-center text-center">
           <div className="flex size-12 items-center justify-center rounded-full bg-muted">
             <Lock className="size-5 text-muted-foreground" />
@@ -117,53 +127,74 @@ function PrivateProfile({ data }: { data: ProfileData }) {
 
 /* ─── Public Profile ────────────────────────────────────────────────────── */
 
-type ProfileTab = 'received' | 'sent'
+type ProfileTab = 'sent' | 'received' | 'wishlists'
 
-function PublicProfile({ data }: { data: ProfileData }) {
-  const hasReceived = data.receivedNods && data.receivedNods.length > 0
+function PublicProfile({ data, defaults }: { data: ProfileData; defaults: ResolvedDefaults }) {
   const hasSent = data.sentNods && data.sentNods.length > 0
+  const hasReceived = data.receivedNods && data.receivedNods.length > 0
+  const hasWishlist = data.wishlist && data.wishlist.items.length > 0
 
   const defaultTab: ProfileTab =
-    hasReceived ? 'received' : hasSent ? 'sent' : 'received'
+    hasSent ? 'sent' : hasReceived ? 'received' : hasWishlist ? 'wishlists' : 'sent'
 
   const showTabs =
-    data.receivedNods !== null && data.sentNods !== null
+    data.sentNods !== null || data.receivedNods !== null || hasWishlist
 
   return (
     <div className="min-h-screen bg-muted/30">
       <ProfileHeader />
       <div className="mx-auto max-w-3xl px-6 py-8">
-        <ProfileCard data={data} />
+        <CoverHero data={data} />
 
-        {/* Tabs */}
         {showTabs && (
-          <Tabs defaultValue={defaultTab} className="mt-8">
-            <TabsList variant="pill">
+          <Tabs defaultValue={defaultTab} className="mt-6">
+            <TabsList variant="line">
+              {data.sentNods !== null && (
+                <TabsTrigger value="sent" className="data-active:bg-transparent data-active:shadow-none">
+                  Sent ({data.sentNods.length})
+                </TabsTrigger>
+              )}
               {data.receivedNods !== null && (
-                <TabsTrigger value="received">
+                <TabsTrigger value="received" className="data-active:bg-transparent data-active:shadow-none">
                   Received ({data.receivedNods.length})
                 </TabsTrigger>
               )}
-              {data.sentNods !== null && (
-                <TabsTrigger value="sent">
-                  Sent ({data.sentNods.length})
+              {hasWishlist && (
+                <TabsTrigger value="wishlists" className="data-active:bg-transparent data-active:shadow-none">
+                  Wishlists
                 </TabsTrigger>
               )}
             </TabsList>
 
+            {data.sentNods !== null && (
+              <TabsContent value="sent" className="mt-6">
+                {data.sentNods.length > 0 ? (
+                  <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                    {data.sentNods.map((nod) => (
+                      <ProfileNodCard
+                        key={nod.id}
+                        nod={nod}
+                        label={nod.recipientName ? `For ${nod.recipientName}` : 'For someone special'}
+                        defaults={defaults}
+                      />
+                    ))}
+                  </div>
+                ) : (
+                  <EmptyNods message="No sent nods yet." />
+                )}
+              </TabsContent>
+            )}
+
             {data.receivedNods !== null && (
               <TabsContent value="received" className="mt-6">
                 {data.receivedNods.length > 0 ? (
-                  <div className="space-y-2">
+                  <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
                     {data.receivedNods.map((nod) => (
-                      <NodRow
+                      <ProfileNodCard
                         key={nod.id}
-                        nodId={nod.id}
-                        slug={nod.slug}
+                        nod={nod}
                         label={`From ${nod.senderName}`}
-                        summary={nod.summary}
-                        publishedAt={nod.publishedAt}
-                        reactionCount={nod.reactionCount}
+                        defaults={defaults}
                       />
                     ))}
                   </div>
@@ -173,80 +204,22 @@ function PublicProfile({ data }: { data: ProfileData }) {
               </TabsContent>
             )}
 
-            {data.sentNods !== null && (
-              <TabsContent value="sent" className="mt-6">
-                {data.sentNods.length > 0 ? (
-                  <div className="space-y-2">
-                    {data.sentNods.map((nod) => (
-                      <NodRow
-                        key={nod.id}
-                        nodId={nod.id}
-                        slug={nod.slug}
-                        label={nod.recipientName ? `For ${nod.recipientName}` : 'For someone special'}
-                        summary={nod.summary}
-                        publishedAt={nod.publishedAt}
-                        reactionCount={nod.reactionCount}
-                      />
-                    ))}
-                  </div>
-                ) : (
-                  <EmptyNods message="No sent nods yet." />
-                )}
+            {hasWishlist && (
+              <TabsContent value="wishlists" className="mt-6">
+                <WishlistTab
+                  wishlist={data.wishlist!}
+                  ownerName={data.profile.displayName ?? 'this user'}
+                  isOwner={data.isOwner}
+                />
               </TabsContent>
             )}
           </Tabs>
         )}
 
-        {/* Single section fallback when only one is visible */}
         {!showTabs && (
-          <div className="mt-6">
-            {data.receivedNods !== null && data.receivedNods.length > 0 && (
-              <div className="space-y-2">
-                <h3 className="mb-3 text-sm font-semibold text-foreground">Received Nods</h3>
-                {data.receivedNods.map((nod) => (
-                  <NodRow
-                    key={nod.id}
-                    nodId={nod.id}
-                    slug={nod.slug}
-                    label={`From ${nod.senderName}`}
-                    summary={nod.summary}
-                    publishedAt={nod.publishedAt}
-                    reactionCount={nod.reactionCount}
-                  />
-                ))}
-              </div>
-            )}
-
-            {data.sentNods !== null && data.sentNods.length > 0 && (
-              <div className="space-y-2">
-                <h3 className="mb-3 text-sm font-semibold text-foreground">Sent Nods</h3>
-                {data.sentNods.map((nod) => (
-                  <NodRow
-                    key={nod.id}
-                    nodId={nod.id}
-                    slug={nod.slug}
-                    label={nod.recipientName ? `For ${nod.recipientName}` : 'For someone special'}
-                    summary={nod.summary}
-                    publishedAt={nod.publishedAt}
-                    reactionCount={nod.reactionCount}
-                  />
-                ))}
-              </div>
-            )}
-
-            {!hasReceived && !hasSent && (
-              <EmptyNods message="No public nods yet." />
-            )}
+          <div className="mt-8">
+            <EmptyNods message="No public nods yet." />
           </div>
-        )}
-
-        {/* Wishlist section */}
-        {data.wishlist && data.wishlist.items.length > 0 && (
-          <WishlistSection
-            wishlist={data.wishlist}
-            ownerName={data.profile.displayName ?? 'this user'}
-            isOwner={data.isOwner}
-          />
         )}
       </div>
     </div>
@@ -285,7 +258,7 @@ function ProfileHeader() {
   )
 }
 
-/* ─── Profile Card ──────────────────────────────────────────────────────── */
+/* ─── Cover Hero ──────────────────────────────────────────────────────────── */
 
 const COUNTRY_FLAGS: Record<string, string> = {
   NG: '\u{1F1F3}\u{1F1EC}',
@@ -312,7 +285,7 @@ function getFlag(code: string | null | undefined): string | null {
   return null
 }
 
-function ProfileCard({ data }: { data: ProfileData }) {
+function CoverHero({ data }: { data: ProfileData }) {
   const profile = data.profile
   const flag = 'countryCode' in profile ? getFlag(profile.countryCode) : null
   const joinDate =
@@ -323,142 +296,240 @@ function ProfileCard({ data }: { data: ProfileData }) {
         })
       : null
 
+  const [copied, setCopied] = useState(false)
+
+  function handleShare() {
+    const url = window.location.href
+    navigator.clipboard.writeText(url).then(() => {
+      setCopied(true)
+      setTimeout(() => setCopied(false), 2000)
+    })
+  }
+
   return (
-    <div className="rounded-2xl border border-border bg-white p-6">
-      <div className="flex items-start gap-5">
-        {/* Avatar */}
-        <Avatar src={profile.image} name={profile.displayName} size="xl" ring className="ring-2" />
+    <div className="overflow-hidden rounded-2xl border border-border bg-white">
+      {/* Cover gradient */}
+      <div
+        className="h-28 sm:h-36"
+        style={{
+          background: 'linear-gradient(135deg, #c2553a 0%, #e8714e 40%, #f4a261 100%)',
+        }}
+      />
 
-        <div className="min-w-0 flex-1">
-          <h1 className="font-heading text-xl font-normal tracking-tight text-foreground">
-            {profile.displayName}
-          </h1>
-          {profile.username && (
-            <p className="text-sm text-muted-foreground">
-              @{profile.username}
-            </p>
-          )}
+      {/* Profile info */}
+      <div className="relative px-6 pb-6">
+        {/* Avatar overlapping the cover */}
+        <div className="-mt-10 mb-3">
+          <Avatar
+            src={profile.image}
+            name={profile.displayName}
+            size="xl"
+            ring
+            className="ring-[3px] ring-white"
+          />
+        </div>
 
-          {'bio' in profile && profile.bio && (
-            <p className="mt-2 text-sm leading-relaxed text-foreground/80">
-              {profile.bio}
-            </p>
-          )}
-
-          <div className="mt-3 flex flex-wrap items-center gap-3">
-            {flag && (
-              <span className="flex items-center gap-1 text-xs text-muted-foreground">
-                <MapPin className="size-3" />
-                {flag}
-              </span>
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+          <div className="min-w-0 flex-1">
+            <h1 className="font-heading text-xl font-normal tracking-tight text-foreground">
+              {profile.displayName}
+            </h1>
+            {profile.username && (
+              <p className="text-sm text-muted-foreground">
+                @{profile.username}
+              </p>
             )}
-            {joinDate && (
-              <span className="flex items-center gap-1 text-xs text-muted-foreground">
-                <Calendar className="size-3" />
-                Joined {joinDate}
-              </span>
+
+            {'bio' in profile && profile.bio && (
+              <p className="mt-2 text-sm leading-relaxed text-foreground/80">
+                {profile.bio}
+              </p>
+            )}
+
+            <div className="mt-3 flex flex-wrap items-center gap-3">
+              {flag && (
+                <span className="flex items-center gap-1 text-xs text-muted-foreground">
+                  <MapPin className="size-3" />
+                  {flag}
+                </span>
+              )}
+              {joinDate && (
+                <span className="flex items-center gap-1 text-xs text-muted-foreground">
+                  <Calendar className="size-3" />
+                  Joined {joinDate}
+                </span>
+              )}
+            </div>
+          </div>
+
+          {/* Actions */}
+          <div className="flex shrink-0 items-center gap-2">
+            <button
+              type="button"
+              onClick={handleShare}
+              className="flex size-9 items-center justify-center rounded-full border border-border text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+              title="Share profile"
+            >
+              {copied ? <Check className="size-4" /> : <Share2 className="size-4" />}
+            </button>
+
+            {data.sendMeNodEnabled && !data.isOwner && (
+              <Link
+                to="/nods/new"
+                search={{
+                  draftId: undefined,
+                  fromCart: undefined,
+                  recipientName: data.profile.displayName ?? undefined,
+                  recipientEmail: undefined,
+                }}
+              >
+                <button
+                  type="button"
+                  className="flex items-center gap-2 rounded-full px-5 py-2.5 text-sm font-medium text-white transition-opacity hover:opacity-90"
+                  style={{ backgroundColor: 'var(--brand)' }}
+                >
+                  <Send className="size-4" />
+                  Send a nod
+                </button>
+              </Link>
+            )}
+
+            {data.isOwner && (
+              <Link
+                to="/settings"
+                search={{ tab: 'profile' }}
+                className="rounded-full border border-border px-4 py-2 text-sm font-medium text-foreground transition-colors hover:bg-muted"
+              >
+                Edit profile
+              </Link>
             )}
           </div>
         </div>
-
-        {/* Send nod CTA */}
-        {data.sendMeNodEnabled && !data.isOwner && (
-          <Link
-            to="/nods/new"
-            search={{
-              draftId: undefined,
-              fromCart: undefined,
-              recipientName: data.profile.displayName ?? undefined,
-              recipientEmail: undefined,
-            }}
-            className="shrink-0"
-          >
-            <button
-              type="button"
-              className="flex items-center gap-2 rounded-full px-5 py-2.5 text-sm font-medium text-white transition-opacity hover:opacity-90"
-              style={{ backgroundColor: 'var(--brand)' }}
-            >
-              <Send className="size-4" />
-              Send a nod
-            </button>
-          </Link>
-        )}
-
-        {data.isOwner && (
-          <Link
-            to="/settings"
-            search={{ tab: 'profile' }}
-            className="shrink-0 rounded-full border border-border px-4 py-2 text-sm font-medium text-foreground transition-colors hover:bg-muted"
-          >
-            Edit profile
-          </Link>
-        )}
       </div>
     </div>
   )
 }
 
-/* ─── Nod Row ──────────────────────────────────────────────────────────── */
+/* ─── Profile Nod Card (WallCard-style) ──────────────────────────────────── */
 
-function NodRow({
-  nodId,
-  slug,
-  label,
-  summary,
-  publishedAt,
-  reactionCount,
-}: {
-  nodId: string
+type ProfileNod = {
+  id: string
   slug: string | null
-  label: string
   summary: string
-  publishedAt: Date | string | null
+  messagePreview?: string | null
+  backgroundColorHex?: string | null
+  backgroundFileUrl?: string | null
+  swatchPreviewUrl?: string | null
+  hasGiftCard?: boolean
   reactionCount: number
+}
+
+function getNodBackgroundStyle(
+  nod: ProfileNod,
+  defaults: ResolvedDefaults,
+): React.CSSProperties {
+  if (nod.backgroundColorHex) return { backgroundColor: nod.backgroundColorHex }
+  if (nod.backgroundFileUrl)
+    return {
+      backgroundImage: `url(${nod.backgroundFileUrl})`,
+      backgroundSize: 'cover',
+      backgroundPosition: 'center',
+    }
+  if (defaults.background?.colorHex)
+    return { backgroundColor: defaults.background.colorHex }
+  if (defaults.background?.fileUrl)
+    return {
+      backgroundImage: `url(${defaults.background.fileUrl})`,
+      backgroundSize: 'cover',
+      backgroundPosition: 'center',
+    }
+  return { backgroundColor: FALLBACK_BG_COLOR }
+}
+
+function getNodSwatchStyle(
+  nod: ProfileNod,
+  defaults: ResolvedDefaults,
+): React.CSSProperties | undefined {
+  const url = nod.swatchPreviewUrl ?? defaults.swatch?.previewUrl
+  if (!url) return undefined
+  return {
+    backgroundImage: `url(${url})`,
+    backgroundSize: 'cover',
+    backgroundPosition: 'center',
+  }
+}
+
+function ProfileNodCard({
+  nod,
+  label,
+  defaults,
+}: {
+  nod: ProfileNod
+  label: string
+  defaults: ResolvedDefaults
 }) {
-  const date = publishedAt
-    ? new Date(publishedAt).toLocaleDateString('en-US', {
-        month: 'short',
-        day: 'numeric',
-      })
-    : null
+  const bgStyle = getNodBackgroundStyle(nod, defaults)
+  const swatchStyle = getNodSwatchStyle(nod, defaults)
+  const hasSwatch = !!swatchStyle
 
   return (
     <Link
       to="/n/$nodId"
-      params={{ nodId: slug || nodId }}
-      className="group block"
+      params={{ nodId: nod.slug || nod.id }}
+      className="block"
     >
-      <div className="flex items-center gap-4 rounded-xl border border-border bg-white px-5 py-4 transition-colors hover:bg-muted/40">
-        <div className="min-w-0 flex-1">
-          <p className="text-xs text-muted-foreground">{label}</p>
-          <p className="mt-0.5 truncate text-sm font-medium text-foreground">
-            {summary}
-          </p>
-        </div>
-        <div className="flex shrink-0 items-center gap-3">
-          {reactionCount > 0 && (
-            <span className="flex items-center gap-1 text-xs text-muted-foreground">
-              <Heart className="size-3" />
-              {reactionCount}
-            </span>
+      <div
+        className="group overflow-hidden rounded-2xl p-2.5 transition-shadow hover:shadow-lg"
+        style={bgStyle}
+      >
+        <div
+          className={cn(
+            'relative flex min-h-[200px] flex-col rounded-xl px-5 pb-4 pt-5',
+            !hasSwatch && 'bg-white',
           )}
-          {date && (
-            <span className="text-[11px] tabular-nums text-muted-foreground">
-              {date}
-            </span>
+          style={hasSwatch ? swatchStyle : undefined}
+        >
+          {/* Gift badge */}
+          {nod.hasGiftCard && (
+            <div className="mb-3 flex items-center">
+              <span className="flex items-center gap-1 rounded-full bg-white/80 px-2 py-0.5 text-xs font-medium text-foreground/70 backdrop-blur-sm">
+                <Gift className="size-3" />
+                Gift
+              </span>
+            </div>
           )}
+
+          {/* Centered message */}
+          <div className="flex flex-1 items-center justify-center px-1">
+            <p className="line-clamp-6 text-center text-sm font-medium leading-relaxed text-foreground">
+              {nod.summary || nod.messagePreview || 'A nod of appreciation'}
+            </p>
+          </div>
+
+          {/* Bottom: label + reactions */}
+          <div className="mt-4 flex items-center justify-between rounded-lg bg-muted/60 px-3 py-2">
+            <span className="truncate text-xs text-muted-foreground">
+              {label}
+            </span>
+            {nod.reactionCount > 0 && (
+              <span className="flex shrink-0 items-center gap-1 text-xs text-muted-foreground">
+                <Heart className="size-3" />
+                {nod.reactionCount}
+              </span>
+            )}
+          </div>
         </div>
       </div>
     </Link>
   )
 }
 
-/* ─── Wishlist Section ──────────────────────────────────────────────────── */
+/* ─── Wishlist Tab ────────────────────────────────────────────────────────── */
 
 type WishlistData = NonNullable<ProfileData['wishlist']>
 type WishlistItemData = WishlistData['items'][number]
 
-function WishlistSection({
+function WishlistTab({
   wishlist,
   ownerName,
   isOwner,
@@ -472,14 +543,7 @@ function WishlistSection({
   const fulfilled = wishlist.items.filter((i) => i.isFulfilled)
 
   return (
-    <div className="mt-10">
-      <div className="mb-4 flex items-center gap-2">
-        <Gift className="size-5 text-brand" />
-        <h2 className="font-heading text-lg font-normal text-foreground">
-          {wishlist.title || `${ownerName}'s Wishlist`}
-        </h2>
-      </div>
-
+    <div>
       {unfulfilled.length > 0 && (
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
           {unfulfilled.map((item) => (
@@ -536,13 +600,9 @@ function WishlistCard({
   fulfilled?: boolean
 }) {
   return (
-    <button
-      type="button"
-      onClick={fulfilled ? undefined : onSelect}
-      disabled={fulfilled || isOwner}
+    <div
       className={cn(
         'group flex flex-col overflow-hidden rounded-xl border border-border bg-white text-left transition-shadow',
-        !fulfilled && !isOwner && 'cursor-pointer hover:shadow-md',
         fulfilled && 'opacity-50',
       )}
     >
@@ -582,8 +642,21 @@ function WishlistCard({
             </span>
           )}
         </div>
+        {!fulfilled && !isOwner && (
+          <button
+            type="button"
+            onClick={onSelect}
+            className="mt-2 w-full rounded-lg py-2 text-xs font-semibold transition-colors"
+            style={{
+              backgroundColor: 'color-mix(in srgb, var(--brand) 12%, transparent)',
+              color: 'var(--brand)',
+            }}
+          >
+            Fulfill this wish
+          </button>
+        )}
       </div>
-    </button>
+    </div>
   )
 }
 

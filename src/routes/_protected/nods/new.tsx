@@ -142,6 +142,7 @@ function NewNotePage() {
   const [successData, setSuccessData] = useState<{ slug: string; recipientName: string; heading: string } | null>(null)
   const [linkCopied, setLinkCopied] = useState(false)
   const navigate = useNavigate()
+  const skipPostPublishNav = useRef(false)
 
   const [chatOpen, setChatOpen] = useState(false)
 
@@ -230,6 +231,7 @@ function NewNotePage() {
 
       if (publish) {
         if (hasCart) clearCart()
+        if (skipPostPublishNav.current) return
         if (giftItems.length > 0) {
           navigate({ to: '/n/$nodId', params: { nodId: result.slug ?? result.nodId } })
         } else {
@@ -430,7 +432,15 @@ function NewNotePage() {
               giftItems={giftItems}
               recipient={recipient}
               onBack={() => setShowCheckout(false)}
-              onOrderPlaced={() => handleSave(true)}
+              onOrderPlaced={async (paystackUrl) => {
+                if (paystackUrl) {
+                  skipPostPublishNav.current = true
+                  await handleSave(true)
+                  window.location.href = paystackUrl
+                } else {
+                  handleSave(true)
+                }
+              }}
               onCheckoutUpdate={setCheckoutTotals}
             />
           ) : (

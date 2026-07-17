@@ -41,6 +41,12 @@ export const awardPrograms = pgTable(
     pointsForNominees: integer('points_for_nominees').default(0),
     badgeDefinitionId: uuid('badge_definition_id'),
     badgePerCycle: boolean('badge_per_cycle').default(false),
+    feedbackShareMode: varchar('feedback_share_mode', { length: 20 }).default(
+      'manual',
+    ),
+    feedbackDefaultAttribution: varchar('feedback_default_attribution', {
+      length: 20,
+    }).default('attributed'),
     currentCycleId: uuid('current_cycle_id'),
     createdByMemberId: uuid('created_by_member_id')
       .notNull()
@@ -116,6 +122,14 @@ export const awardNominations = pgTable(
       .references(() => workspaceMembers.id, { onDelete: 'cascade' }),
     reason: text().notNull(),
     status: nominationStatusEnum().default('pending'),
+    feedbackShared: boolean('feedback_shared').default(false),
+    feedbackSharedAt: timestamp('feedback_shared_at'),
+    feedbackSharedBy: uuid('feedback_shared_by').references(
+      () => workspaceMembers.id,
+    ),
+    feedbackAttributionMode: varchar('feedback_attribution_mode', {
+      length: 20,
+    }),
     createdAt: timestamp('created_at').defaultNow(),
     updatedAt: timestamp('updated_at').defaultNow(),
   },

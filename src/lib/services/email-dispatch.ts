@@ -325,3 +325,42 @@ export async function sendStreakReminderEmail(opts: {
     text: `Hey ${firstName}, you have a ${opts.currentStreak}-week streak in ${opts.workspaceName}! Send a recognition to keep it alive.\n\nGo here: ${feedUrl}\n\nSent with love via Thirdnod`,
   })
 }
+
+export async function sendNominationFeedbackEmail(opts: {
+  recipientEmail: string
+  programName: string
+  programEmoji: string | null
+  feedbackLines: string[]
+  workspaceName: string
+  workspaceSlug: string
+}) {
+  const appUrl = env.APP_URL
+  const awardsUrl = `${appUrl}/workspace/${opts.workspaceSlug}/awards`
+  const emoji = opts.programEmoji || '🏆'
+
+  const quotesHtml = opts.feedbackLines
+    .map(
+      (line) =>
+        `<p style="margin:0 0 12px;font-size:14px;line-height:1.6;color:#44403c;background:#fef3c7;padding:12px 16px;border-radius:8px;">${line}</p>`,
+    )
+    .join('')
+
+  const html = buildEmailHtml({
+    headerTitle: `${emoji} You were nominated!`,
+    headerSubtitle: opts.workspaceName,
+    bodyHtml: `<p style="margin:0 0 16px;font-size:15px;line-height:1.6;color:#44403c;">
+          Great news! You were nominated for <strong>${opts.programName}</strong>. Here's what ${opts.feedbackLines.length === 1 ? 'was' : 'people'} said about you:
+        </p>${quotesHtml}`,
+    ctaUrl: awardsUrl,
+    ctaLabel: 'View Awards',
+  })
+
+  const quotesText = opts.feedbackLines.join('\n')
+
+  await sendEmail({
+    to: opts.recipientEmail,
+    subject: `${emoji} You were nominated for ${opts.programName}!`,
+    html,
+    text: `Great news! You were nominated for ${opts.programName}.\n\n${quotesText}\n\nView awards: ${awardsUrl}\n\nSent with love via Thirdnod`,
+  })
+}

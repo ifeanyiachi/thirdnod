@@ -111,6 +111,9 @@ export const nodRecipients = pgTable(
     deliveryAddress: jsonb('delivery_address'),
     sendPhysicalCopy: boolean('send_physical_copy').default(false),
     physicalType: physicalDeliveryTypeEnum('physical_type'),
+    recipientUserId: uuid('recipient_user_id').references(() => users.id, {
+      onDelete: 'set null',
+    }),
     claimedByUserId: uuid('claimed_by_user_id').references(() => users.id),
     claimCode: varchar('claim_code', { length: 20 }).unique(),
     claimedAt: timestamp('claimed_at'),

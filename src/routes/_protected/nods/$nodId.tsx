@@ -391,12 +391,6 @@ function SenderNodDetailPage() {
           className="mx-auto w-full max-w-lg rounded-2xl p-10 shadow-lg"
           style={{ ...swatchStyle, ...fontStyle }}
         >
-          {nod.summary && (
-            <h2 className="mb-6 font-heading text-xl leading-snug text-foreground">
-              {nod.summary}
-            </h2>
-          )}
-
           <p className="whitespace-pre-wrap break-words text-sm leading-relaxed text-foreground">
             {nod.messageBody}
           </p>

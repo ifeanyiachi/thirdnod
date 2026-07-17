@@ -12,6 +12,8 @@ import {
   users,
   nods,
   nodRecipients,
+  notificationPreferences,
+  workspaces,
 } from './db/schema'
 import {
   requireWorkspaceMember,
@@ -19,6 +21,7 @@ import {
 } from './workspace-auth'
 import { createNotification } from './notification.functions'
 import { awardPoints } from './services/points'
+import { sendNominationFeedbackEmail } from './services/email-dispatch'
 import { generateSlug } from './slug'
 
 type EligibilityRule = {
@@ -66,6 +69,12 @@ export const createAwardProgram = createServerFn({ method: 'POST' })
         eligibilityRule: eligibilityRuleSchema,
         pointsForWinner: z.number().int().min(0).default(0),
         pointsForNominees: z.number().int().min(0).default(0),
+        feedbackShareMode: z
+          .enum(['manual', 'auto_on_announce', 'disabled'])
+          .default('manual'),
+        feedbackDefaultAttribution: z
+          .enum(['attributed', 'anonymous'])
+          .default('attributed'),
       })
       .parse(data),
   )
@@ -87,6 +96,8 @@ export const createAwardProgram = createServerFn({ method: 'POST' })
         eligibilityRule: data.eligibilityRule,
         pointsForWinner: data.pointsForWinner,
         pointsForNominees: data.pointsForNominees,
+        feedbackShareMode: data.feedbackShareMode,
+        feedbackDefaultAttribution: data.feedbackDefaultAttribution,
         createdByMemberId: member.id,
       })
       .returning()
@@ -112,6 +123,12 @@ export const updateAwardProgram = createServerFn({ method: 'POST' })
         eligibilityRule: eligibilityRuleSchema,
         pointsForWinner: z.number().int().min(0).optional(),
         pointsForNominees: z.number().int().min(0).optional(),
+        feedbackShareMode: z
+          .enum(['manual', 'auto_on_announce', 'disabled'])
+          .optional(),
+        feedbackDefaultAttribution: z
+          .enum(['attributed', 'anonymous'])
+          .optional(),
       })
       .parse(data),
   )
@@ -324,6 +341,7 @@ export const getAwardProgram = createServerFn({ method: 'GET' })
       nomineeDepartment: string | null
       reason: string
       status: string | null
+      feedbackShared: boolean
       nominatorName: string
       nominationCount: number
       voteCount: number
@@ -362,6 +380,7 @@ export const getAwardProgram = createServerFn({ method: 'GET' })
               nwm.department AS "nomineeDepartment",
               an.reason,
               an.status,
+              an.feedback_shared AS "feedbackShared",
               ru.name AS "nominatorName",
               an.created_at AS "createdAt"
             FROM award_nominations an
@@ -382,6 +401,7 @@ export const getAwardProgram = createServerFn({ method: 'GET' })
             nomineeDepartment: string | null
             reason: string
             status: string | null
+            feedbackShared: boolean
             nominatorName: string
             createdAt: Date | null
           }
@@ -972,6 +992,16 @@ export const closeCycle = createServerFn({ method: 'POST' })
         ),
       )
 
+    await db
+      .update(awardNominations)
+      .set({ status: 'rejected', updatedAt: new Date() })
+      .where(
+        and(
+          eq(awardNominations.cycleId, data.cycleId),
+          ne(awardNominations.nomineeMemberId, winnerMemberId),
+        ),
+      )
+
     const [updated] = await db
       .update(awardProgramCycles)
       .set({
@@ -1305,6 +1335,7 @@ export const getMyNominations = createServerFn({ method: 'GET' })
         nominatorName: users.name,
         reason: awardNominations.reason,
         status: awardNominations.status,
+        feedbackShared: awardNominations.feedbackShared,
         createdAt: awardNominations.createdAt,
       })
       .from(awardNominations)
@@ -1720,7 +1751,9 @@ export const announceWinner = createServerFn({ method: 'POST' })
       .parse(data),
   )
   .handler(async ({ data }) => {
-    const { session, workspace } = await requireWorkspaceAdmin(data.slug)
+    const { session, workspace, member } = await requireWorkspaceAdmin(
+      data.slug,
+    )
 
     const [cycle] = await db
       .select()
@@ -1923,6 +1956,21 @@ export const announceWinner = createServerFn({ method: 'POST' })
           programName: program.name,
           winnerName: winner.name,
         },
+      }).catch(console.error)
+    }
+
+    // Auto-share feedback with non-winners if configured
+    if (program.feedbackShareMode === 'auto_on_announce') {
+      const attribution =
+        (program.feedbackDefaultAttribution as
+          | 'attributed'
+          | 'anonymous') ?? 'attributed'
+      shareCycleFeedbackInternal({
+        workspaceId: workspace.id,
+        workspaceSlug: data.slug,
+        cycleId: data.cycleId,
+        sharedByMemberId: member.id,
+        attributionMode: attribution,
       }).catch(console.error)
     }
 
@@ -2169,7 +2217,453 @@ export const getAwardProgramAnalytics = createServerFn({ method: 'GET' })
     }
   })
 
-// ── 9. Member vote status (for UI) ──
+// ── 9. Nomination Feedback Sharing ──
+
+export const getUnsharedNominations = createServerFn({ method: 'GET' })
+  .inputValidator((data: unknown) =>
+    z
+      .object({
+        slug: z.string().min(1),
+        cycleId: z.uuid(),
+      })
+      .parse(data),
+  )
+  .handler(async ({ data }) => {
+    const { workspace } = await requireWorkspaceAdmin(data.slug)
+
+    const [cycle] = await db
+      .select()
+      .from(awardProgramCycles)
+      .where(eq(awardProgramCycles.id, data.cycleId))
+      .limit(1)
+
+    if (!cycle) throw new Error('Cycle not found')
+    if (cycle.status !== 'completed')
+      throw new Error('Cycle must be completed')
+
+    const [program] = await db
+      .select()
+      .from(awardPrograms)
+      .where(
+        and(
+          eq(awardPrograms.id, cycle.programId),
+          eq(awardPrograms.workspaceId, workspace.id),
+        ),
+      )
+      .limit(1)
+
+    if (!program) throw new Error('Program not found')
+
+    const nominations = await db
+      .select({
+        id: awardNominations.id,
+        reason: awardNominations.reason,
+        status: awardNominations.status,
+        feedbackShared: awardNominations.feedbackShared,
+        nominatorMemberId: awardNominations.nominatorMemberId,
+        nominatorName: users.name,
+        nominatorAvatarUrl: users.image,
+        nomineeMemberId: awardNominations.nomineeMemberId,
+      })
+      .from(awardNominations)
+      .innerJoin(
+        workspaceMembers,
+        eq(awardNominations.nominatorMemberId, workspaceMembers.id),
+      )
+      .innerJoin(users, eq(workspaceMembers.userId, users.id))
+      .where(
+        and(
+          eq(awardNominations.cycleId, data.cycleId),
+          eq(awardNominations.feedbackShared, false),
+          ne(awardNominations.status, 'winner'),
+        ),
+      )
+
+    // Enrich with nominee details
+    const nomineeIds = [
+      ...new Set(nominations.map((n) => n.nomineeMemberId)),
+    ]
+    const nominees =
+      nomineeIds.length > 0
+        ? await db
+            .select({
+              memberId: workspaceMembers.id,
+              userId: workspaceMembers.userId,
+              name: users.name,
+              avatarUrl: users.image,
+            })
+            .from(workspaceMembers)
+            .innerJoin(users, eq(workspaceMembers.userId, users.id))
+            .where(inArray(workspaceMembers.id, nomineeIds))
+        : []
+
+    const nomineeMap = new Map(nominees.map((n) => [n.memberId, n]))
+
+    return {
+      programName: program.name,
+      programEmoji: program.emoji,
+      feedbackDefaultAttribution: program.feedbackDefaultAttribution,
+      nominations: nominations.map((n) => ({
+        ...n,
+        nomineeName: nomineeMap.get(n.nomineeMemberId)?.name ?? '',
+        nomineeAvatarUrl:
+          nomineeMap.get(n.nomineeMemberId)?.avatarUrl ?? null,
+      })),
+    }
+  })
+
+export const shareNominationFeedback = createServerFn({ method: 'POST' })
+  .inputValidator((data: unknown) =>
+    z
+      .object({
+        slug: z.string().min(1),
+        nominationId: z.uuid(),
+        attributionMode: z.enum(['attributed', 'anonymous']),
+      })
+      .parse(data),
+  )
+  .handler(async ({ data }) => {
+    const { workspace, member } = await requireWorkspaceAdmin(data.slug)
+
+    const [nomination] = await db
+      .select({
+        id: awardNominations.id,
+        cycleId: awardNominations.cycleId,
+        reason: awardNominations.reason,
+        status: awardNominations.status,
+        feedbackShared: awardNominations.feedbackShared,
+        nominatorMemberId: awardNominations.nominatorMemberId,
+        nomineeMemberId: awardNominations.nomineeMemberId,
+      })
+      .from(awardNominations)
+      .where(eq(awardNominations.id, data.nominationId))
+      .limit(1)
+
+    if (!nomination) throw new Error('Nomination not found')
+    if (nomination.status === 'winner')
+      throw new Error('Cannot share feedback for the winner')
+    if (nomination.feedbackShared)
+      return { alreadyShared: true }
+
+    const [cycle] = await db
+      .select()
+      .from(awardProgramCycles)
+      .where(eq(awardProgramCycles.id, nomination.cycleId))
+      .limit(1)
+
+    if (!cycle || cycle.status !== 'completed')
+      throw new Error('Cycle must be completed')
+
+    const [program] = await db
+      .select()
+      .from(awardPrograms)
+      .where(
+        and(
+          eq(awardPrograms.id, cycle.programId),
+          eq(awardPrograms.workspaceId, workspace.id),
+        ),
+      )
+      .limit(1)
+
+    if (!program) throw new Error('Program not found')
+
+    const [nominator] = await db
+      .select({ name: users.name })
+      .from(workspaceMembers)
+      .innerJoin(users, eq(workspaceMembers.userId, users.id))
+      .where(eq(workspaceMembers.id, nomination.nominatorMemberId))
+      .limit(1)
+
+    const [nominee] = await db
+      .select({
+        userId: workspaceMembers.userId,
+        status: workspaceMembers.status,
+      })
+      .from(workspaceMembers)
+      .where(eq(workspaceMembers.id, nomination.nomineeMemberId))
+      .limit(1)
+
+    if (!nominee || nominee.status !== 'active')
+      throw new Error('Nominee is not an active member')
+
+    const now = new Date()
+    await db
+      .update(awardNominations)
+      .set({
+        feedbackShared: true,
+        feedbackSharedAt: now,
+        feedbackSharedBy: member.id,
+        feedbackAttributionMode: data.attributionMode,
+        updatedAt: now,
+      })
+      .where(eq(awardNominations.id, data.nominationId))
+
+    const source =
+      data.attributionMode === 'attributed'
+        ? nominator?.name ?? 'A colleague'
+        : 'A colleague'
+
+    createNotification({
+      userId: nominee.userId,
+      type: 'nomination_feedback_shared',
+      title: `You were nominated for ${program.name}!`,
+      body: `${source} nominated you: "${nomination.reason}"`,
+      data: {
+        workspaceId: workspace.id,
+        workspaceSlug: data.slug,
+        programId: program.id,
+        cycleId: cycle.id,
+        programName: program.name,
+        attributionMode: data.attributionMode,
+      },
+    }).catch(console.error)
+
+    dispatchFeedbackEmail({
+      userId: nominee.userId,
+      programName: program.name,
+      programEmoji: program.emoji,
+      feedbackLines: [`${source}: "${nomination.reason}"`],
+      workspaceId: workspace.id,
+      workspaceSlug: data.slug,
+    }).catch(console.error)
+
+    return { alreadyShared: false }
+  })
+
+async function shareCycleFeedbackInternal(params: {
+  workspaceId: string
+  workspaceSlug: string
+  cycleId: string
+  sharedByMemberId: string
+  attributionMode: 'attributed' | 'anonymous'
+}) {
+  const { workspaceId, workspaceSlug, cycleId, sharedByMemberId, attributionMode } = params
+
+  const [cycle] = await db
+    .select()
+    .from(awardProgramCycles)
+    .where(eq(awardProgramCycles.id, cycleId))
+    .limit(1)
+
+  if (!cycle) throw new Error('Cycle not found')
+  if (cycle.status !== 'completed')
+    throw new Error('Cycle must be completed')
+
+  const [program] = await db
+    .select()
+    .from(awardPrograms)
+    .where(
+      and(
+        eq(awardPrograms.id, cycle.programId),
+        eq(awardPrograms.workspaceId, workspaceId),
+      ),
+    )
+    .limit(1)
+
+  if (!program) throw new Error('Program not found')
+
+  const nominations = await db
+    .select({
+      id: awardNominations.id,
+      reason: awardNominations.reason,
+      nominatorMemberId: awardNominations.nominatorMemberId,
+      nomineeMemberId: awardNominations.nomineeMemberId,
+    })
+    .from(awardNominations)
+    .where(
+      and(
+        eq(awardNominations.cycleId, cycleId),
+        eq(awardNominations.feedbackShared, false),
+        ne(awardNominations.status, 'winner'),
+      ),
+    )
+
+  if (nominations.length === 0)
+    return { nomineesNotified: 0, nominationsProcessed: 0 }
+
+  // Group nominations by nominee
+  const byNominee = new Map<
+    string,
+    { reasons: { reason: string; nominatorMemberId: string }[] }
+  >()
+  for (const n of nominations) {
+    const existing = byNominee.get(n.nomineeMemberId)
+    if (existing) {
+      existing.reasons.push({
+        reason: n.reason,
+        nominatorMemberId: n.nominatorMemberId,
+      })
+    } else {
+      byNominee.set(n.nomineeMemberId, {
+        reasons: [
+          {
+            reason: n.reason,
+            nominatorMemberId: n.nominatorMemberId,
+          },
+        ],
+      })
+    }
+  }
+
+  // Fetch all nominee + nominator details
+  const allMemberIds = [
+    ...new Set([
+      ...nominations.map((n) => n.nomineeMemberId),
+      ...nominations.map((n) => n.nominatorMemberId),
+    ]),
+  ]
+  const members = await db
+    .select({
+      memberId: workspaceMembers.id,
+      userId: workspaceMembers.userId,
+      name: users.name,
+      status: workspaceMembers.status,
+    })
+    .from(workspaceMembers)
+    .innerJoin(users, eq(workspaceMembers.userId, users.id))
+    .where(inArray(workspaceMembers.id, allMemberIds))
+
+  const memberMap = new Map(members.map((m) => [m.memberId, m]))
+
+  // Send one notification per nominee
+  let nomineesNotified = 0
+  for (const [nomineeMemberId, group] of byNominee) {
+    const nominee = memberMap.get(nomineeMemberId)
+    if (!nominee || nominee.status !== 'active') continue
+
+    const feedbackLines = group.reasons.map((r) => {
+      const source =
+        attributionMode === 'attributed'
+          ? memberMap.get(r.nominatorMemberId)?.name ?? 'A colleague'
+          : 'A colleague'
+      return `${source}: "${r.reason}"`
+    })
+
+    let body: string
+    if (feedbackLines.length === 1) {
+      body = feedbackLines[0]
+    } else {
+      body = `You received ${group.reasons.length} nominations for ${program.name}!\n\n${feedbackLines.join('\n')}`
+    }
+
+    createNotification({
+      userId: nominee.userId,
+      type: 'nomination_feedback_shared',
+      title: `You were nominated for ${program.name}!`,
+      body,
+      data: {
+        workspaceId,
+        workspaceSlug,
+        programId: program.id,
+        cycleId: cycle.id,
+        programName: program.name,
+        attributionMode,
+        nominationCount: group.reasons.length,
+      },
+    }).catch(console.error)
+
+    dispatchFeedbackEmail({
+      userId: nominee.userId,
+      programName: program.name,
+      programEmoji: program.emoji,
+      feedbackLines,
+      workspaceId,
+      workspaceSlug,
+    }).catch(console.error)
+
+    nomineesNotified++
+  }
+
+  // Mark all as shared
+  const now = new Date()
+  const nominationIds = nominations.map((n) => n.id)
+  await db
+    .update(awardNominations)
+    .set({
+      feedbackShared: true,
+      feedbackSharedAt: now,
+      feedbackSharedBy: sharedByMemberId,
+      feedbackAttributionMode: attributionMode,
+      updatedAt: now,
+    })
+    .where(inArray(awardNominations.id, nominationIds))
+
+  return {
+    nomineesNotified,
+    nominationsProcessed: nominations.length,
+  }
+}
+
+export const shareCycleFeedback = createServerFn({ method: 'POST' })
+  .inputValidator((data: unknown) =>
+    z
+      .object({
+        slug: z.string().min(1),
+        cycleId: z.uuid(),
+        attributionMode: z.enum(['attributed', 'anonymous']),
+      })
+      .parse(data),
+  )
+  .handler(async ({ data }) => {
+    const { workspace, member } = await requireWorkspaceAdmin(data.slug)
+
+    return shareCycleFeedbackInternal({
+      workspaceId: workspace.id,
+      workspaceSlug: data.slug,
+      cycleId: data.cycleId,
+      sharedByMemberId: member.id,
+      attributionMode: data.attributionMode,
+    })
+  })
+
+async function dispatchFeedbackEmail(params: {
+  userId: string
+  programName: string
+  programEmoji: string | null
+  feedbackLines: string[]
+  workspaceId: string
+  workspaceSlug: string
+}) {
+  const [pref] = await db
+    .select({ emailEnabled: notificationPreferences.emailEnabled })
+    .from(notificationPreferences)
+    .where(
+      and(
+        eq(notificationPreferences.userId, params.userId),
+        eq(
+          notificationPreferences.eventType,
+          'nomination_feedback_shared',
+        ),
+      ),
+    )
+
+  if (pref && pref.emailEnabled === false) return
+
+  const [user] = await db
+    .select({ email: users.email })
+    .from(users)
+    .where(eq(users.id, params.userId))
+    .limit(1)
+
+  if (!user?.email) return
+
+  const [ws] = await db
+    .select({ name: workspaces.name })
+    .from(workspaces)
+    .where(eq(workspaces.id, params.workspaceId))
+    .limit(1)
+
+  await sendNominationFeedbackEmail({
+    recipientEmail: user.email,
+    programName: params.programName,
+    programEmoji: params.programEmoji,
+    feedbackLines: params.feedbackLines,
+    workspaceName: ws?.name ?? 'your workspace',
+    workspaceSlug: params.workspaceSlug,
+  })
+}
+
+// ── 10. Member vote status (for UI) ──
 
 export const getMyVotes = createServerFn({ method: 'GET' })
   .inputValidator((data: unknown) =>

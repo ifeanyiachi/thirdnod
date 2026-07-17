@@ -1,9 +1,9 @@
 import { z } from 'zod/v4'
 import { createServerFn } from '@tanstack/react-start'
-import { eq, and, asc, ilike, or } from 'drizzle-orm'
+import { eq, and, asc, ilike, or, ne, isNull } from 'drizzle-orm'
 import { ensureSession } from './auth.functions'
 import { db } from './db'
-import { contacts } from './db/schema'
+import { contacts, users } from './db/schema'
 import { escapeLike } from './utils'
 
 const contactSchema = z.object({
@@ -124,4 +124,31 @@ export const deleteContact = createServerFn({ method: 'POST' })
       .where(
         and(eq(contacts.id, contactId), eq(contacts.userId, session.user.id)),
       )
+  })
+
+export const searchUsersByUsername = createServerFn({ method: 'GET' })
+  .inputValidator((data: unknown) => z.object({ query: z.string().max(50) }).parse(data))
+  .handler(async ({ data }) => {
+    const session = await ensureSession()
+    const term = `%${escapeLike(data.query.toLowerCase())}%`
+
+    return db
+      .select({
+        id: users.id,
+        username: users.username,
+        displayName: users.displayName,
+        name: users.name,
+        image: users.image,
+        email: users.email,
+      })
+      .from(users)
+      .where(
+        and(
+          ilike(users.username, term),
+          eq(users.status, 'active'),
+          isNull(users.deletedAt),
+          ne(users.id, session.user.id),
+        ),
+      )
+      .limit(7)
   })

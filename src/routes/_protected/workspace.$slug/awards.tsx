@@ -13,6 +13,7 @@ import {
   Crown,
   Send,
   Inbox,
+  Mail,
 } from 'lucide-react'
 import {
   getAwardPrograms,
@@ -291,6 +292,8 @@ function CreateProgramDialog({ slug, onClose }: { slug: string; onClose: () => v
   const [selfNomination, setSelfNomination] = useState(false)
   const [pointsWinner, setPointsWinner] = useState('0')
   const [pointsNominees, setPointsNominees] = useState('0')
+  const [feedbackShareMode, setFeedbackShareMode] = useState<'manual' | 'auto_on_announce' | 'disabled'>('manual')
+  const [feedbackDefaultAttribution, setFeedbackDefaultAttribution] = useState<'attributed' | 'anonymous'>('attributed')
 
   async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault()
@@ -311,6 +314,8 @@ function CreateProgramDialog({ slug, onClose }: { slug: string; onClose: () => v
           selfNominationAllowed: selfNomination,
           pointsForWinner: parseInt(pointsWinner, 10) || 0,
           pointsForNominees: parseInt(pointsNominees, 10) || 0,
+          feedbackShareMode,
+          feedbackDefaultAttribution,
         },
       })
       onClose()
@@ -420,6 +425,71 @@ function CreateProgramDialog({ slug, onClose }: { slug: string; onClose: () => v
             </div>
           </div>
 
+          {/* Feedback Sharing */}
+          <div className="space-y-3 rounded-lg border border-border bg-muted/20 p-3">
+            <p className="text-xs font-semibold text-foreground">Nominee Feedback Sharing</p>
+            <div>
+              <label className="mb-1.5 block text-xs font-medium text-muted-foreground">
+                When to share feedback
+              </label>
+              <div className="flex flex-wrap gap-2">
+                {([
+                  { value: 'manual' as const, label: 'Manual' },
+                  { value: 'auto_on_announce' as const, label: 'Auto on Announce' },
+                  { value: 'disabled' as const, label: 'Disabled' },
+                ]).map((opt) => (
+                  <button
+                    key={opt.value}
+                    type="button"
+                    onClick={() => setFeedbackShareMode(opt.value)}
+                    className={cn(
+                      'rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors',
+                      feedbackShareMode === opt.value
+                        ? 'border-brand bg-brand/5 text-brand'
+                        : 'border-border text-muted-foreground hover:border-foreground/30',
+                    )}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
+              <p className="mt-1 text-[10px] text-muted-foreground">
+                {feedbackShareMode === 'manual' && 'Admin manually shares feedback after each cycle.'}
+                {feedbackShareMode === 'auto_on_announce' && 'Feedback is automatically shared when the winner is announced.'}
+                {feedbackShareMode === 'disabled' && 'Feedback sharing is turned off for this program.'}
+              </p>
+            </div>
+            {feedbackShareMode !== 'disabled' && (
+              <div>
+                <label className="mb-1.5 block text-xs font-medium text-muted-foreground">
+                  Default attribution
+                </label>
+                <div className="flex gap-2">
+                  {(['attributed', 'anonymous'] as const).map((mode) => (
+                    <button
+                      key={mode}
+                      type="button"
+                      onClick={() => setFeedbackDefaultAttribution(mode)}
+                      className={cn(
+                        'rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors',
+                        feedbackDefaultAttribution === mode
+                          ? 'border-brand bg-brand/5 text-brand'
+                          : 'border-border text-muted-foreground hover:border-foreground/30',
+                      )}
+                    >
+                      {mode === 'attributed' ? 'Attributed' : 'Anonymous'}
+                    </button>
+                  ))}
+                </div>
+                <p className="mt-1 text-[10px] text-muted-foreground">
+                  {feedbackDefaultAttribution === 'attributed'
+                    ? 'Nominator names are included in the feedback notification.'
+                    : 'Nominator names are hidden — feedback is shared anonymously.'}
+                </p>
+              </div>
+            )}
+          </div>
+
           {error && <p className="text-sm text-red-600">{error}</p>}
 
           <DialogFooter>
@@ -508,7 +578,7 @@ function NominationItem({
   item,
   personLabel,
 }: {
-  item: { id: string; programName: string; programEmoji: string | null; cycleNumber: number; cycleStatus: string | null; reason: string; status: string | null; createdAt: Date | null }
+  item: { id: string; programName: string; programEmoji: string | null; cycleNumber: number; cycleStatus: string | null; reason: string; status: string | null; feedbackShared?: boolean | null; createdAt: Date | null }
   personLabel: React.ReactNode
 }) {
   return (
@@ -523,7 +593,14 @@ function NominationItem({
             </p>
           </div>
         </div>
-        <NominationStatusBadge status={item.status} />
+        <div className="flex items-center gap-2">
+          {item.feedbackShared && (
+            <span className="inline-flex items-center gap-0.5 rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-medium text-emerald-700" title="Your nominator's feedback was shared with you">
+              <Mail className="size-2.5" /> Feedback shared
+            </span>
+          )}
+          <NominationStatusBadge status={item.status} />
+        </div>
       </div>
       <p className="mt-2 text-sm text-muted-foreground">{personLabel}</p>
       <p className="mt-1 line-clamp-2 text-sm text-muted-foreground">{item.reason}</p>

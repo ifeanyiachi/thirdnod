@@ -17,11 +17,13 @@ export function ProductDetail({
   onBack,
   onAddItem,
   country,
+  addLabel,
 }: {
   slug: string
   onBack: () => void
   onAddItem: (item: GiftItem) => void
   country?: string
+  addLabel?: string
 }) {
   const [product, setProduct] = useState<ProductData | null>(null)
   const [loading, setLoading] = useState(true)
@@ -256,7 +258,7 @@ export function ProductDetail({
             ) : (
               <>
                 <ShoppingBag className="size-4" />
-                Add to gift
+                {addLabel ?? 'Add to gift'}
               </>
             )}
           </Button>

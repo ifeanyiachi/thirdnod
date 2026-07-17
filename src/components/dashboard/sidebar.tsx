@@ -1,6 +1,8 @@
 import { Link } from '@tanstack/react-router'
+import { useState } from 'react'
 import {
   BookUser,
+  Check,
   Copy,
   Grid2X2,
   Heart,
@@ -27,8 +29,12 @@ export function DashboardSidebar({
   workspaces?: Array<{ id: string; name: string; slug: string; logoUrl: string | null; role: string | null }>
   wishlistEnabled?: boolean
 }) {
+  const [copied, setCopied] = useState(false)
+
   function handleCopy() {
     navigator.clipboard.writeText(`${window.location.origin}${profileUrl}`)
+    setCopied(true)
+    setTimeout(() => setCopied(false), 2000)
   }
 
   return (
@@ -137,8 +143,8 @@ export function DashboardSidebar({
             className="h-8 w-full gap-1.5 text-xs font-medium"
             onClick={handleCopy}
           >
-            <Copy className="size-3" />
-            Copy profile link
+            {copied ? <Check className="size-3" /> : <Copy className="size-3" />}
+            {copied ? 'Link copied!' : 'Copy profile link'}
           </Button>
           <p className="mt-2 text-[11px] leading-snug text-sidebar-foreground">
             Share this link so others can thank you for your deeds

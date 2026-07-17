@@ -17,6 +17,7 @@ import {
   Megaphone,
   UserPlus,
   UserMinus,
+  Mail,
 } from 'lucide-react'
 import {
   getAwardProgram,
@@ -44,6 +45,7 @@ import {
   DialogTitle,
   DialogFooter,
 } from '@/components/ui/dialog'
+import { ShareFeedbackDialog } from '@/components/workspace/awards/share-feedback-dialog'
 import { PageHeader } from '@/components/workspace/page-header'
 import { EmptyState } from '@/components/workspace/empty-state'
 import { cn } from '@/lib/utils'
@@ -101,6 +103,7 @@ function ProgramDetailPage() {
   const [showStartCycleDialog, setShowStartCycleDialog] = useState(false)
   const [showAnnounceDialog, setShowAnnounceDialog] = useState(false)
   const [showAddJudgeDialog, setShowAddJudgeDialog] = useState(false)
+  const [showShareFeedbackDialog, setShowShareFeedbackDialog] = useState(false)
   const [transitioning, setTransitioning] = useState(false)
 
   const isAdmin = member.role === 'workspace_admin'
@@ -364,11 +367,21 @@ function ProgramDetailPage() {
 
               {/* Already announced */}
               {isCompleted && currentCycle?.winnerAnnouncedAt && (
-                <div className="mt-3 border-t border-border pt-3">
+                <div className="mt-3 flex items-center justify-between border-t border-border pt-3">
                   <p className="text-xs text-emerald-600">
                     <CheckCircle2 className="mr-1 inline-block size-3" />
                     Winner announced on {formatDate(currentCycle.winnerAnnouncedAt)}
                   </p>
+                  {isAdmin && program.feedbackShareMode !== 'disabled' && (
+                    <Button
+                      size="xs"
+                      variant="outline"
+                      onClick={() => setShowShareFeedbackDialog(true)}
+                    >
+                      <Mail className="size-3" />
+                      Share Feedback
+                    </Button>
+                  )}
                 </div>
               )}
             </div>
@@ -573,6 +586,14 @@ function ProgramDetailPage() {
             onClose={() => setShowAddJudgeDialog(false)}
           />
         )}
+
+        {showShareFeedbackDialog && currentCycle && (
+          <ShareFeedbackDialog
+            slug={slug}
+            cycleId={currentCycle.id}
+            onClose={() => setShowShareFeedbackDialog(false)}
+          />
+        )}
       </div>
     </div>
   )
@@ -679,6 +700,11 @@ function NomineeCard({
         Nominated by {nomination.nominatorName}
         {nomination.createdAt && (
           <> · {new Date(nomination.createdAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}</>
+        )}
+        {nomination.feedbackShared && (
+          <span className="ml-2 inline-flex items-center gap-0.5 text-emerald-600" title="Feedback shared with nominee">
+            <Mail className="inline-block size-3" /> Shared
+          </span>
         )}
       </p>
 

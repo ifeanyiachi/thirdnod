@@ -4,7 +4,7 @@ import { eq, and, isNull } from 'drizzle-orm'
 import { physicalDeliveryTypeSchema, customizationSchema } from '@/lib/schemas'
 import { ensureSession } from './auth.functions'
 import { db } from './db'
-import { nods, nodRecipients, platformSettings } from './db/schema'
+import { nods, nodRecipients, platformSettings, contacts } from './db/schema'
 import { generateSlug } from './slug'
 import { deliverNodEmail } from './services/email-dispatch'
 
@@ -25,6 +25,8 @@ const recipientSchema = z.object({
   sendPhysicalCopy: z.boolean(),
   physicalType: physicalDeliveryTypeSchema.nullable(),
   deliveryAddress: deliveryAddressSchema,
+  saveAsContact: z.boolean().optional(),
+  recipientUserId: z.uuid().optional(),
 })
 
 const saveNodSchema = z.object({
@@ -91,6 +93,7 @@ export const saveNod = createServerFn({ method: 'POST' })
       deliveryAddress: data.recipient.sendPhysicalCopy
         ? data.recipient.deliveryAddress
         : null,
+      recipientUserId: data.recipient.recipientUserId || null,
     }
 
     const nodId = await db.transaction(async (tx) => {
@@ -133,6 +136,21 @@ export const saveNod = createServerFn({ method: 'POST' })
 
     if (data.publish && recipientData.email) {
       deliverNodEmail(nodId, slug ?? null, recipientData.email, recipientData.recipientName, userId).catch(console.error)
+    }
+
+    if (data.publish && data.recipient.saveAsContact && data.recipient.recipientName.trim()) {
+      void db
+        .insert(contacts)
+        .values({
+          userId,
+          name: data.recipient.recipientName.trim(),
+          email: data.recipient.email || null,
+          phoneNumber: data.recipient.phoneNumber || null,
+          instagramHandle: data.recipient.instagramHandle || null,
+          twitterHandle: data.recipient.twitterHandle || null,
+        })
+        .then(() => {})
+        .catch((err) => console.error('[saveAsContact] Failed:', err))
     }
 
     return { nodId, slug: slug ?? null, status }

@@ -16,6 +16,7 @@ import {
   updateNotificationPreference,
   deleteAccount,
 } from '@/lib/settings.functions'
+import { getMyBankDetails, upsertBankDetails } from '@/lib/bank-details.functions'
 import { signOut } from '@/lib/auth-client'
 import { COUNTRY_OPTIONS } from '@/lib/country'
 import { getCartItemCount } from '@/lib/cart.functions'
@@ -27,6 +28,7 @@ import { Avatar } from '@/components/ui/avatar'
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '@/components/ui/dialog'
 import { cn } from '@/lib/utils'
 import { getProfileUrl } from '@/lib/constants'
+import { PhoneWithCountryCode } from '@/components/ui/phone-input'
 
 const inputClass =
   'w-full rounded-lg border border-border bg-transparent px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground/50 focus:outline-none focus:ring-1 focus:ring-border'
@@ -44,17 +46,18 @@ export const Route = createFileRoute('/_protected/settings')({
     ) as SettingsTab,
   }),
   loader: async () => {
-    const [data, cartItemCount] = await Promise.all([
+    const [data, cartItemCount, bankDetails] = await Promise.all([
       getSettingsData(),
       getCartItemCount(),
+      getMyBankDetails().catch(() => null),
     ])
-    return { ...data, cartItemCount }
+    return { ...data, cartItemCount, bankDetails }
   },
   component: SettingsPage,
 })
 
 function SettingsPage() {
-  const { cartItemCount, ...data } = Route.useLoaderData()
+  const { cartItemCount, bankDetails: initialBankDetails, ...data } = Route.useLoaderData()
   const { tab } = Route.useSearch()
   const { user, workspaces, walletBalance, wishlistEnabled } = Route.useRouteContext()
   const navigate = useNavigate()
@@ -98,7 +101,7 @@ function SettingsPage() {
           </div>
 
           <TabsContent value="profile" className="mt-6">
-            <ProfileTab data={data} />
+            <ProfileTab data={data} initialBankDetails={initialBankDetails} />
           </TabsContent>
           <TabsContent value="privacy" className="mt-6">
             <PrivacyTab data={data} />
@@ -119,10 +122,13 @@ type SettingsData = Awaited<ReturnType<typeof getSettingsData>>
 
 /* ─── Profile Tab ──────────────────────────────────────────────────────────── */
 
-function ProfileTab({ data }: { data: SettingsData }) {
+type BankDetailsData = Awaited<ReturnType<typeof getMyBankDetails>>
+
+function ProfileTab({ data, initialBankDetails }: { data: SettingsData; initialBankDetails: BankDetailsData | null }) {
   const [displayName, setDisplayName] = useState(data.profile.displayName ?? '')
   const [username, setUsername] = useState(data.profile.username ?? '')
   const [bio, setBio] = useState(data.profile.bio ?? '')
+  const [whatsapp, setWhatsapp] = useState(data.profile.whatsappNumber ?? '')
   const [avatarUrl, setAvatarUrl] = useState(data.profile.image)
   const [saving, setSaving] = useState(false)
   const [saved, setSaved] = useState(false)
@@ -133,13 +139,30 @@ function ProfileTab({ data }: { data: SettingsData }) {
   >('idle')
   const fileInputRef = useRef<HTMLInputElement>(null)
 
+  const addr = data.profile.shippingAddress as { street: string; state: string; country: string } | null
+  const [street, setStreet] = useState(addr?.street ?? '')
+  const [addrState, setAddrState] = useState(addr?.state ?? '')
+  const [addrCountry, setAddrCountry] = useState(addr?.country ?? '')
+  const [savingAddress, setSavingAddress] = useState(false)
+  const [savedAddress, setSavedAddress] = useState(false)
+  const [addressError, setAddressError] = useState('')
+
+  const [bankName, setBankName] = useState(initialBankDetails?.bankName ?? '')
+  const [accountNumber, setAccountNumber] = useState(initialBankDetails?.accountNumber ?? '')
+  const [accountName, setAccountName] = useState(initialBankDetails?.accountName ?? '')
+  const [savingBank, setSavingBank] = useState(false)
+  const [savedBank, setSavedBank] = useState(false)
+  const [bankError, setBankError] = useState('')
+
   const originalDisplayName = data.profile.displayName ?? ''
   const originalUsername = data.profile.username ?? ''
   const originalBio = data.profile.bio ?? ''
+  const originalWhatsapp = data.profile.whatsappNumber ?? ''
   const hasChanges =
     displayName !== originalDisplayName ||
     username !== originalUsername ||
-    bio !== originalBio
+    bio !== originalBio ||
+    whatsapp !== originalWhatsapp
 
   const usernameTimer = useRef<ReturnType<typeof setTimeout>>(undefined)
 
@@ -196,6 +219,7 @@ function ProfileTab({ data }: { data: SettingsData }) {
           displayName: displayName.trim(),
           username: username.trim(),
           bio: bio.trim(),
+          whatsappNumber: whatsapp,
         },
       })
       setSaved(true)
@@ -204,6 +228,60 @@ function ProfileTab({ data }: { data: SettingsData }) {
       setSaveError(err instanceof Error ? err.message : 'Failed to save profile')
     } finally {
       setSaving(false)
+    }
+  }
+
+  const hasAddressChanges =
+    street !== (addr?.street ?? '') ||
+    addrState !== (addr?.state ?? '') ||
+    addrCountry !== (addr?.country ?? '')
+
+  async function handleSaveAddress() {
+    if (!street.trim() || !addrState.trim() || !addrCountry.trim()) return
+    setSavingAddress(true)
+    setAddressError('')
+    try {
+      await updateProfile({
+        data: {
+          shippingAddress: {
+            street: street.trim(),
+            state: addrState.trim(),
+            country: addrCountry.trim(),
+          },
+        },
+      })
+      setSavedAddress(true)
+      setTimeout(() => setSavedAddress(false), 2000)
+    } catch (err) {
+      setAddressError(err instanceof Error ? err.message : 'Failed to save address')
+    } finally {
+      setSavingAddress(false)
+    }
+  }
+
+  const hasBankChanges =
+    bankName !== (initialBankDetails?.bankName ?? '') ||
+    accountNumber !== (initialBankDetails?.accountNumber ?? '') ||
+    accountName !== (initialBankDetails?.accountName ?? '')
+
+  async function handleSaveBank() {
+    if (!bankName.trim() || !accountNumber.trim() || !accountName.trim()) return
+    setSavingBank(true)
+    setBankError('')
+    try {
+      await upsertBankDetails({
+        data: {
+          bankName: bankName.trim(),
+          accountNumber: accountNumber.trim(),
+          accountName: accountName.trim(),
+        },
+      })
+      setSavedBank(true)
+      setTimeout(() => setSavedBank(false), 2000)
+    } catch (err) {
+      setBankError(err instanceof Error ? err.message : 'Failed to save bank details')
+    } finally {
+      setSavingBank(false)
     }
   }
 
@@ -323,6 +401,19 @@ function ProfileTab({ data }: { data: SettingsData }) {
             </p>
           </div>
         )}
+
+        <div className="space-y-1.5">
+          <label className="text-sm font-medium text-foreground">WhatsApp number</label>
+          <PhoneWithCountryCode
+            value={whatsapp}
+            onChange={setWhatsapp}
+            defaultCountryCode={data.profile.countryCode ?? 'NG'}
+            placeholder="800 000 0000"
+          />
+          <p className="text-xs text-muted-foreground">
+            Your WhatsApp number for receiving nod notifications
+          </p>
+        </div>
       </div>
 
       {saveError && (
@@ -341,6 +432,74 @@ function ProfileTab({ data }: { data: SettingsData }) {
         ) : null}
         {saved ? 'Saved' : 'Save changes'}
       </Button>
+
+      <hr className="border-border" />
+
+      <div className="space-y-4">
+        <div>
+          <h3 className="text-sm font-semibold text-foreground">Address</h3>
+          <p className="text-xs text-muted-foreground">Used for wishlist shipping and deliveries.</p>
+        </div>
+
+        <div className="space-y-1.5">
+          <label htmlFor="addr-street" className="text-sm font-medium text-foreground">Address</label>
+          <input id="addr-street" type="text" value={street} onChange={(e) => setStreet(e.target.value)} maxLength={500} placeholder="123 Main Street" className={inputClass} />
+        </div>
+        <div className="grid grid-cols-2 gap-3">
+          <div className="space-y-1.5">
+            <label htmlFor="addr-state" className="text-sm font-medium text-foreground">State</label>
+            <input id="addr-state" type="text" value={addrState} onChange={(e) => setAddrState(e.target.value)} maxLength={100} placeholder="Lagos" className={inputClass} />
+          </div>
+          <div className="space-y-1.5">
+            <label htmlFor="addr-country" className="text-sm font-medium text-foreground">Country</label>
+            <input id="addr-country" type="text" value={addrCountry} onChange={(e) => setAddrCountry(e.target.value)} maxLength={100} placeholder="Nigeria" className={inputClass} />
+          </div>
+        </div>
+
+        {addressError && <p className="text-xs text-destructive">{addressError}</p>}
+        <Button
+          variant="brand"
+          disabled={!hasAddressChanges || !street.trim() || !addrState.trim() || !addrCountry.trim() || savingAddress}
+          onClick={handleSaveAddress}
+          className="gap-2"
+        >
+          {savingAddress ? <Spinner size="sm" /> : savedAddress ? <Check className="size-4" /> : null}
+          {savedAddress ? 'Saved' : 'Save address'}
+        </Button>
+      </div>
+
+      <hr className="border-border" />
+
+      <div className="space-y-4">
+        <div>
+          <h3 className="text-sm font-semibold text-foreground">Bank details</h3>
+          <p className="text-xs text-muted-foreground">Used for custom wishlist items. Senders will see these to transfer directly.</p>
+        </div>
+
+        <div className="space-y-1.5">
+          <label htmlFor="settings-bank-name" className="text-sm font-medium text-foreground">Bank name</label>
+          <input id="settings-bank-name" type="text" value={bankName} onChange={(e) => setBankName(e.target.value)} maxLength={255} placeholder="e.g. GTBank" className={inputClass} />
+        </div>
+        <div className="space-y-1.5">
+          <label htmlFor="settings-acct-number" className="text-sm font-medium text-foreground">Account number</label>
+          <input id="settings-acct-number" type="text" inputMode="numeric" value={accountNumber} onChange={(e) => setAccountNumber(e.target.value.replace(/\D/g, ''))} maxLength={20} placeholder="0123456789" className={inputClass} />
+        </div>
+        <div className="space-y-1.5">
+          <label htmlFor="settings-acct-name" className="text-sm font-medium text-foreground">Account name</label>
+          <input id="settings-acct-name" type="text" value={accountName} onChange={(e) => setAccountName(e.target.value)} maxLength={255} placeholder="John Doe" className={inputClass} />
+        </div>
+
+        {bankError && <p className="text-xs text-destructive">{bankError}</p>}
+        <Button
+          variant="brand"
+          disabled={!hasBankChanges || !bankName.trim() || !accountNumber.trim() || !accountName.trim() || savingBank}
+          onClick={handleSaveBank}
+          className="gap-2"
+        >
+          {savingBank ? <Spinner size="sm" /> : savedBank ? <Check className="size-4" /> : null}
+          {savedBank ? 'Saved' : 'Save bank details'}
+        </Button>
+      </div>
     </div>
   )
 }
@@ -496,6 +655,10 @@ const NOTIFICATION_EVENT_LABELS: Record<
   points_voted: {
     label: 'Boost received',
     description: 'When someone boosts your recognition',
+  },
+  nomination_feedback_shared: {
+    label: 'Nomination feedback',
+    description: 'When an admin shares nomination feedback with you',
   },
 }
 

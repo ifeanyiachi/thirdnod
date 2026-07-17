@@ -9,6 +9,7 @@ import {
   workspaceMilestoneConfigs,
   milestoneEvents,
   milestoneMessages,
+  milestoneMessageReactions,
   nods,
   nodRecipients,
   users,
@@ -1046,4 +1047,103 @@ export const getCelebrations = createServerFn({ method: 'GET' })
           (e.projected || e.event?.status === 'pending')
         ),
     )
+  })
+
+// ── 5.1 togglePileOnReaction ────────────────────────────────────────────
+
+const ALLOWED_EMOJIS = ['❤️', '😊', '🎉', '👏', '🙏', '😍'] as const
+
+const togglePileOnReactionSchema = z.object({
+  slug: z.string(),
+  messageId: z.uuid(),
+  emoji: z.string().max(10),
+})
+
+export const togglePileOnReaction = createServerFn({ method: 'POST' })
+  .inputValidator((data: unknown) => togglePileOnReactionSchema.parse(data))
+  .handler(async ({ data }) => {
+    const { member } = await requireWorkspaceMember(data.slug)
+
+    if (!ALLOWED_EMOJIS.includes(data.emoji as (typeof ALLOWED_EMOJIS)[number])) {
+      throw new Error('Invalid emoji')
+    }
+
+    const [existing] = await db
+      .select({ id: milestoneMessageReactions.id })
+      .from(milestoneMessageReactions)
+      .where(
+        and(
+          eq(milestoneMessageReactions.messageId, data.messageId),
+          eq(milestoneMessageReactions.memberId, member.id),
+          eq(milestoneMessageReactions.emoji, data.emoji),
+        ),
+      )
+
+    if (existing) {
+      await db
+        .delete(milestoneMessageReactions)
+        .where(eq(milestoneMessageReactions.id, existing.id))
+      return { added: false }
+    }
+
+    await db.insert(milestoneMessageReactions).values({
+      messageId: data.messageId,
+      memberId: member.id,
+      emoji: data.emoji,
+    })
+    return { added: true }
+  })
+
+// ── 5.2 getPileOnReactions ──────────────────────────────────────────────
+
+const getPileOnReactionsSchema = z.object({
+  slug: z.string(),
+  milestoneEventId: z.uuid(),
+})
+
+export const getPileOnReactions = createServerFn({ method: 'GET' })
+  .inputValidator((data: unknown) => getPileOnReactionsSchema.parse(data))
+  .handler(async ({ data }) => {
+    const { member } = await requireWorkspaceMember(data.slug)
+
+    const messageIds = await db
+      .select({ id: milestoneMessages.id })
+      .from(milestoneMessages)
+      .where(eq(milestoneMessages.milestoneEventId, data.milestoneEventId))
+
+    if (messageIds.length === 0) return {}
+
+    const ids = messageIds.map((m) => m.id)
+    const rows = await db
+      .select({
+        messageId: milestoneMessageReactions.messageId,
+        emoji: milestoneMessageReactions.emoji,
+        memberId: milestoneMessageReactions.memberId,
+      })
+      .from(milestoneMessageReactions)
+      .where(inArray(milestoneMessageReactions.messageId, ids))
+
+    const result: Record<
+      string,
+      Array<{ emoji: string; count: number; userReacted: boolean }>
+    > = {}
+
+    for (const msgId of ids) {
+      const msgReactions = rows.filter((r) => r.messageId === msgId)
+      const emojiMap = new Map<string, { count: number; userReacted: boolean }>()
+      for (const r of msgReactions) {
+        const entry = emojiMap.get(r.emoji) ?? { count: 0, userReacted: false }
+        entry.count++
+        if (r.memberId === member.id) entry.userReacted = true
+        emojiMap.set(r.emoji, entry)
+      }
+      if (emojiMap.size > 0) {
+        result[msgId] = Array.from(emojiMap.entries()).map(([emoji, data]) => ({
+          emoji,
+          ...data,
+        }))
+      }
+    }
+
+    return result
   })
