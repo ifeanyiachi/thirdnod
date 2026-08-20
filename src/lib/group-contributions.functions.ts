@@ -1,7 +1,8 @@
 import { z } from 'zod/v4'
 import { createServerFn } from '@tanstack/react-start'
-import { eq, and, ne, sql } from 'drizzle-orm'
+import { eq, and, ne } from 'drizzle-orm'
 import { customizationSchema } from '@/lib/schemas'
+import { resolveOccasionKey } from './occasions'
 import { getSession, ensureSession } from './auth.functions'
 import { db } from './db'
 import {
@@ -42,6 +43,7 @@ export const getGroupNodForContribute = createServerFn({ method: 'GET' })
       .select({
         id: groupNods.id,
         title: groupNods.title,
+        occasion: groupNods.occasion,
         status: groupNods.status,
         isOpen: groupNods.isOpen,
         submissionDeadline: groupNods.submissionDeadline,
@@ -111,6 +113,7 @@ export const getGroupNodForContribute = createServerFn({ method: 'GET' })
 
     return {
       group,
+      occasion: resolveOccasionKey(group.occasion),
       deadlinePassed,
       recipientName: recipient?.recipientName ?? null,
       lockedBackground: lockedBg,
@@ -250,6 +253,7 @@ export const getGroupNodByInviteForContribute = createServerFn({ method: 'GET' }
       .select({
         id: groupNods.id,
         title: groupNods.title,
+        occasion: groupNods.occasion,
         status: groupNods.status,
         isOpen: groupNods.isOpen,
         submissionDeadline: groupNods.submissionDeadline,
@@ -323,6 +327,7 @@ export const getGroupNodByInviteForContribute = createServerFn({ method: 'GET' }
 
     return {
       group,
+      occasion: resolveOccasionKey(group.occasion),
       deadlinePassed,
       recipientName: recipient?.recipientName ?? null,
       isAuthenticated: !!userId,

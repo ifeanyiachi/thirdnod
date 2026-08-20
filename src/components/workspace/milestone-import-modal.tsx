@@ -5,6 +5,7 @@ import { cn } from '@/lib/utils'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogFooter } from '@/components/ui/dialog'
+import { Textarea } from '@/components/ui/textarea'
 
 type ParsedRow = {
   email: string
@@ -190,12 +191,12 @@ export function MilestoneImportModal({
 
             <div className="mt-4">
               <p className="mb-1.5 text-xs font-medium text-muted-foreground">Or paste CSV data</p>
-              <textarea
+              <Textarea
                 value={pasteText}
                 onChange={(e) => setPasteText(e.target.value)}
                 placeholder="email,date_of_birth,employment_start_date&#10;john@example.com,1990-06-15,2022-01-10"
                 rows={4}
-                className="w-full rounded-lg border border-border bg-transparent px-3 py-2 font-mono text-xs text-foreground placeholder:text-muted-foreground/50 focus:outline-none focus:ring-1 focus:ring-ring/50"
+                className="font-mono text-xs"
               />
               {pasteText.trim() && (
                 <Button

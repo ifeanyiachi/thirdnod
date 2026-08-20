@@ -165,16 +165,16 @@ export async function sendWorkspaceNodEmail(opts: {
   }).catch(console.error)
 }
 
-export async function sendSpotlightReceivedEmail(opts: {
+export async function sendHighlightReceivedEmail(opts: {
   recipientEmail: string
   recipientName: string
   senderName: string
   workspaceSlug: string
-  spotlightId: string
+  highlightId: string
   pointsAwarded?: number
 }) {
   const appUrl = env.APP_URL
-  const spotlightUrl = `${appUrl}/workspace/${opts.workspaceSlug}/spotlights/${opts.spotlightId}`
+  const highlightUrl = `${appUrl}/workspace/${opts.workspaceSlug}/highlights/${opts.highlightId}`
 
   const pointsLine =
     opts.pointsAwarded && opts.pointsAwarded > 0
@@ -182,55 +182,55 @@ export async function sendSpotlightReceivedEmail(opts: {
       : ''
 
   const html = buildEmailHtml({
-    headerTitle: "You've been spotlighted!",
+    headerTitle: "You've been highlighted!",
     headerSubtitle: `${opts.senderName} recognized you`,
     bodyHtml: `<p style="margin:0 0 24px;font-size:15px;line-height:1.6;color:#44403c;">
           Hi ${opts.recipientName},<br><br>
-          <strong>${opts.senderName}</strong> just spotlighted you on Thirdnod.${pointsLine} Click below to see what they said.
+          <strong>${opts.senderName}</strong> just highlighted you on Thirdnod.${pointsLine} Click below to see what they said.
         </p>`,
-    ctaUrl: spotlightUrl,
-    ctaLabel: 'View Spotlight',
+    ctaUrl: highlightUrl,
+    ctaLabel: 'View Highlight',
   })
 
-  const text = `Hi ${opts.recipientName},\n\n${opts.senderName} spotlighted you on Thirdnod.${opts.pointsAwarded ? ` You received ${opts.pointsAwarded} points.` : ''}\n\nView it here: ${spotlightUrl}\n\nSent with love via Thirdnod`
+  const text = `Hi ${opts.recipientName},\n\n${opts.senderName} highlighted you on Thirdnod.${opts.pointsAwarded ? ` You received ${opts.pointsAwarded} points.` : ''}\n\nView it here: ${highlightUrl}\n\nSent with love via Thirdnod`
 
   await sendEmail({
     to: opts.recipientEmail,
-    subject: `${opts.senderName} spotlighted you!`,
+    subject: `${opts.senderName} highlighted you!`,
     html,
     text,
   })
 }
 
-export async function sendSpotlightRejectedEmail(opts: {
+export async function sendHighlightRejectedEmail(opts: {
   recipientEmail: string
   recipientName: string
   rejectionNote?: string
   workspaceSlug: string
-  spotlightId: string
+  highlightId: string
 }) {
   const appUrl = env.APP_URL
-  const spotlightUrl = `${appUrl}/workspace/${opts.workspaceSlug}/spotlights/${opts.spotlightId}`
+  const highlightUrl = `${appUrl}/workspace/${opts.workspaceSlug}/highlights/${opts.highlightId}`
 
   const noteLine = opts.rejectionNote
     ? `<p style="margin:16px 0 24px;font-size:14px;line-height:1.6;color:#44403c;background:#fef3c7;padding:12px 16px;border-radius:8px;"><strong>Feedback:</strong> ${opts.rejectionNote}</p>`
     : ''
 
   const html = buildEmailHtml({
-    headerTitle: 'Your spotlight was returned',
+    headerTitle: 'Your highlight was returned',
     bodyHtml: `<p style="margin:0 0 ${opts.rejectionNote ? '0' : '24px'};font-size:15px;line-height:1.6;color:#44403c;">
           Hi ${opts.recipientName},<br><br>
-          Your spotlight submission was returned for revision by a workspace admin. You can edit and resubmit it.
+          Your highlight submission was returned for revision by a workspace admin. You can edit and resubmit it.
         </p>${noteLine}`,
-    ctaUrl: spotlightUrl,
-    ctaLabel: 'View & Edit Spotlight',
+    ctaUrl: highlightUrl,
+    ctaLabel: 'View & Edit Highlight',
   })
 
-  const text = `Hi ${opts.recipientName},\n\nYour spotlight was returned for revision.${opts.rejectionNote ? ` Feedback: ${opts.rejectionNote}` : ''}\n\nEdit it here: ${spotlightUrl}\n\nSent with love via Thirdnod`
+  const text = `Hi ${opts.recipientName},\n\nYour highlight was returned for revision.${opts.rejectionNote ? ` Feedback: ${opts.rejectionNote}` : ''}\n\nEdit it here: ${highlightUrl}\n\nSent with love via Thirdnod`
 
   await sendEmail({
     to: opts.recipientEmail,
-    subject: 'Your spotlight was returned for revision',
+    subject: 'Your highlight was returned for revision',
     html,
     text,
   })
@@ -326,6 +326,124 @@ export async function sendStreakReminderEmail(opts: {
   })
 }
 
+export async function sendWeeklyEngagementDigestEmail(opts: {
+  recipientEmail: string
+  recipientName: string
+  workspaceName: string
+  workspaceSlug: string
+  teamSize: number
+  avgScore: number
+  scoreDelta: number
+  gapCount: number
+}) {
+  const appUrl = env.APP_URL
+  const insightsUrl = `${appUrl}/workspace/${opts.workspaceSlug}/insights`
+  const firstName = opts.recipientName.split(' ')[0]
+
+  const trendIcon = opts.scoreDelta > 0 ? '📈' : opts.scoreDelta < 0 ? '📉' : '➡️'
+  const trendLabel = opts.scoreDelta > 0
+    ? `up ${opts.scoreDelta.toFixed(1)} pts`
+    : opts.scoreDelta < 0
+      ? `down ${Math.abs(opts.scoreDelta).toFixed(1)} pts`
+      : 'unchanged'
+
+  const gapLine = opts.gapCount > 0
+    ? `<p style="margin:12px 0 0;font-size:14px;line-height:1.6;color:#44403c;background:#fef3c7;padding:12px 16px;border-radius:8px;">⚠️ <strong>${opts.gapCount} team member${opts.gapCount > 1 ? 's' : ''}</strong> haven't been recognized in 14+ days.</p>`
+    : ''
+
+  const html = buildEmailHtml({
+    headerTitle: '📊 Weekly Team Engagement',
+    headerSubtitle: opts.workspaceName,
+    bodyHtml: `<p style="margin:0 0 16px;font-size:15px;line-height:1.6;color:#44403c;">
+          Hey ${firstName}, here's your team's weekly engagement summary:
+        </p>
+        <table style="width:100%;border-collapse:collapse;margin:0 0 16px;">
+          <tr>
+            <td style="padding:12px 16px;background:#f5f5f4;border-radius:8px 0 0 8px;">
+              <strong style="font-size:20px;color:#1c1917;">${opts.teamSize}</strong>
+              <br><span style="font-size:12px;color:#78716c;">Team Members</span>
+            </td>
+            <td style="padding:12px 16px;background:#f5f5f4;">
+              <strong style="font-size:20px;color:#1c1917;">${opts.avgScore.toFixed(0)}</strong>
+              <br><span style="font-size:12px;color:#78716c;">Avg Score</span>
+            </td>
+            <td style="padding:12px 16px;background:#f5f5f4;border-radius:0 8px 8px 0;">
+              <strong style="font-size:20px;color:#1c1917;">${trendIcon}</strong>
+              <br><span style="font-size:12px;color:#78716c;">${trendLabel}</span>
+            </td>
+          </tr>
+        </table>${gapLine}`,
+    ctaUrl: insightsUrl,
+    ctaLabel: 'View Insights',
+  })
+
+  await sendEmail({
+    to: opts.recipientEmail,
+    subject: `📊 Weekly team engagement: avg score ${opts.avgScore.toFixed(0)}, ${trendLabel}`,
+    html,
+    text: `Hey ${firstName}, your team's weekly engagement summary:\n\nTeam: ${opts.teamSize} members | Avg Score: ${opts.avgScore.toFixed(0)} | Trend: ${trendLabel}${opts.gapCount > 0 ? `\n\n⚠️ ${opts.gapCount} team member(s) haven't been recognized in 14+ days.` : ''}\n\nView insights: ${insightsUrl}\n\nSent with love via Thirdnod`,
+  }).catch(console.error)
+}
+
+export async function sendRecognitionGapNudgeEmail(opts: {
+  recipientEmail: string
+  recipientName: string
+  memberName: string
+  daysSince: number
+  workspaceName: string
+  workspaceSlug: string
+}) {
+  const appUrl = env.APP_URL
+  const nodUrl = `${appUrl}/workspace/${opts.workspaceSlug}/feed`
+  const firstName = opts.recipientName.split(' ')[0]
+
+  const html = buildNotificationEmailHtml({
+    headerTitle: '👋 Recognition Reminder',
+    bodyHtml: `<p style="margin:0;font-size:15px;line-height:1.6;color:#44403c;">
+          Hey ${firstName}, you haven't recognized <strong>${opts.memberName}</strong> in <strong>${opts.daysSince} days</strong>. A quick shoutout can go a long way!
+        </p>`,
+    ctaUrl: nodUrl,
+    ctaLabel: 'Send a Nod',
+  })
+
+  await sendEmail({
+    to: opts.recipientEmail,
+    subject: `👋 You haven't recognized ${opts.memberName} in ${opts.daysSince} days`,
+    html,
+    text: `Hey ${firstName}, you haven't recognized ${opts.memberName} in ${opts.daysSince} days. Send a quick nod: ${nodUrl}\n\nSent with love via Thirdnod`,
+  }).catch(console.error)
+}
+
+export async function sendTaskOverdueEmail(opts: {
+  recipientEmail: string
+  recipientName: string
+  taskTitle: string
+  projectName: string
+  dueDate: string
+  workspaceSlug: string
+  projectId: string
+}) {
+  const appUrl = env.APP_URL
+  const projectUrl = `${appUrl}/workspace/${opts.workspaceSlug}/projects/${opts.projectId}`
+  const firstName = opts.recipientName.split(' ')[0]
+
+  const html = buildNotificationEmailHtml({
+    headerTitle: '⚠️ Task Overdue',
+    bodyHtml: `<p style="margin:0;font-size:15px;line-height:1.6;color:#44403c;">
+          Hey ${firstName}, the task <strong>"${opts.taskTitle}"</strong> in <strong>${opts.projectName}</strong> was due on <strong>${opts.dueDate}</strong> and is now overdue.
+        </p>`,
+    ctaUrl: projectUrl,
+    ctaLabel: 'View Project',
+  })
+
+  await sendEmail({
+    to: opts.recipientEmail,
+    subject: `⚠️ "${opts.taskTitle}" in ${opts.projectName} is overdue`,
+    html,
+    text: `Hey ${firstName}, "${opts.taskTitle}" in ${opts.projectName} was due ${opts.dueDate} and is overdue.\n\nView project: ${projectUrl}\n\nSent with love via Thirdnod`,
+  }).catch(console.error)
+}
+
 export async function sendNominationFeedbackEmail(opts: {
   recipientEmail: string
   programName: string
@@ -336,7 +454,7 @@ export async function sendNominationFeedbackEmail(opts: {
 }) {
   const appUrl = env.APP_URL
   const awardsUrl = `${appUrl}/workspace/${opts.workspaceSlug}/awards`
-  const emoji = opts.programEmoji || '🏆'
+  const emoji = '🏆'
 
   const quotesHtml = opts.feedbackLines
     .map(

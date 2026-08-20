@@ -13,6 +13,7 @@ import {
   CardTitle,
 } from '@/components/ui/card'
 import { Separator } from '@/components/ui/separator'
+import { Textarea } from '@/components/ui/textarea'
 
 const inputClass =
   'w-full rounded-lg border border-border bg-transparent px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground/50 focus:outline-none focus:ring-1 focus:ring-border'
@@ -160,13 +161,12 @@ function LoggedInWorkspaceForm() {
               Description{' '}
               <span className="font-normal text-muted-foreground">(optional)</span>
             </label>
-            <textarea
+            <Textarea
               id="ws-desc"
               placeholder="What does your team do?"
               value={description}
               onChange={(e) => setDescription(e.target.value)}
               rows={2}
-              className={inputClass}
             />
           </div>
           <Button type="submit" disabled={loading}>
@@ -276,13 +276,12 @@ function WorkspaceStep({
               Description{' '}
               <span className="font-normal text-muted-foreground">(optional)</span>
             </label>
-            <textarea
+            <Textarea
               id="ws-desc"
               placeholder="What does your team do?"
               value={description}
               onChange={(e) => onDescriptionChange(e.target.value)}
               rows={2}
-              className={inputClass}
             />
           </div>
           <Button type="submit">Continue</Button>

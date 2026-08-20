@@ -18,7 +18,7 @@ import {
 } from './db/schema'
 import {
   requireWorkspaceMember,
-  requireWorkspaceAdmin,
+  requirePermission,
   requireWorkspaceManager,
 } from './workspace-auth'
 import { generateSlug } from './slug'
@@ -34,11 +34,15 @@ const milestoneConfigSchema = z.object({
   enabled: z.boolean().optional(),
   celebrationMode: z.enum(['auto_post', 'notify_manager', 'notify_team']).optional(),
   advanceNoticeDays: z.number().int().min(0).max(30).optional(),
+  celebrationFormat: z.enum(['pile_on', 'card_signing']).optional(),
+  cardTheme: z.string().max(30).nullable().optional(),
   pileOnEnabled: z.boolean().optional(),
   pileOnDeadlineDays: z.number().int().min(1).max(14).optional(),
   autoPostTemplate: z.string().max(5000).nullable().optional(),
   pointsToAward: z.number().int().min(0).optional(),
   pointsTiers: z.any().nullable().optional(),
+  scope: z.enum(['company', 'department', 'team']).optional(),
+  scheduledPublishTime: z.string().regex(/^\d{2}:\d{2}$/).nullable().optional(),
 })
 
 const updateSettingsSchema = z.object({
@@ -117,6 +121,10 @@ const addMessageSchema = z.object({
   milestoneEventId: z.uuid(),
   messageBody: z.string().min(1).max(5000),
   gifUrl: z.string().max(500).nullable().optional(),
+  audioUrl: z.string().url().max(500).nullable().optional(),
+  audioDuration: z.number().int().min(1).max(60).nullable().optional(),
+  emojiStamp: z.string().max(10).nullable().optional(),
+  celebrationFormat: z.enum(['pile_on', 'card_signing']).optional(),
 })
 
 const updateMessageSchema = z.object({
@@ -151,11 +159,15 @@ export const getMilestoneSettings = createServerFn({ method: 'GET' })
       enabled: c.enabled,
       celebrationMode: c.celebrationMode,
       advanceNoticeDays: c.advanceNoticeDays,
+      celebrationFormat: c.celebrationFormat,
+      cardTheme: c.cardTheme,
       pileOnEnabled: c.pileOnEnabled,
       pileOnDeadlineDays: c.pileOnDeadlineDays,
       autoPostTemplate: c.autoPostTemplate,
       pointsToAward: c.pointsToAward,
       pointsTiers: c.pointsTiers as Record<string, number> | null,
+      scope: c.scope,
+      scheduledPublishTime: c.scheduledPublishTime,
       createdAt: c.createdAt,
       updatedAt: c.updatedAt,
     }))
@@ -185,7 +197,7 @@ export const getMilestoneSettings = createServerFn({ method: 'GET' })
 export const updateMilestoneSettings = createServerFn({ method: 'POST' })
   .inputValidator((data: unknown) => updateSettingsSchema.parse(data))
   .handler(async ({ data }) => {
-    const { workspace } = await requireWorkspaceAdmin(data.slug)
+    const { workspace } = await requirePermission(data.slug, 'milestones.configure')
 
     const wsUpdates: Record<string, unknown> = { updatedAt: sql`now()` }
     if (data.autoCelebrateBirthdays !== undefined)
@@ -211,11 +223,15 @@ export const updateMilestoneSettings = createServerFn({ method: 'POST' })
           enabled: cfg.enabled ?? true,
           celebrationMode: cfg.celebrationMode ?? 'auto_post',
           advanceNoticeDays: cfg.advanceNoticeDays ?? 3,
+          celebrationFormat: cfg.celebrationFormat ?? 'pile_on',
+          cardTheme: cfg.cardTheme ?? 'classic',
           pileOnEnabled: cfg.pileOnEnabled ?? true,
           pileOnDeadlineDays: cfg.pileOnDeadlineDays ?? 1,
           autoPostTemplate: cfg.autoPostTemplate ?? null,
           pointsToAward: cfg.pointsToAward ?? 0,
           pointsTiers: cfg.pointsTiers ?? null,
+          scope: cfg.scope ?? 'company',
+          scheduledPublishTime: cfg.scheduledPublishTime ?? null,
           updatedAt: sql`now()`,
         }
 
@@ -232,11 +248,15 @@ export const updateMilestoneSettings = createServerFn({ method: 'POST' })
                 enabled: values.enabled,
                 celebrationMode: values.celebrationMode,
                 advanceNoticeDays: values.advanceNoticeDays,
+                celebrationFormat: values.celebrationFormat,
+                cardTheme: values.cardTheme,
                 pileOnEnabled: values.pileOnEnabled,
                 pileOnDeadlineDays: values.pileOnDeadlineDays,
                 autoPostTemplate: values.autoPostTemplate,
                 pointsToAward: values.pointsToAward,
                 pointsTiers: values.pointsTiers,
+                scope: values.scope,
+                scheduledPublishTime: values.scheduledPublishTime,
                 updatedAt: sql`now()`,
               },
             })
@@ -253,11 +273,15 @@ export const updateMilestoneSettings = createServerFn({ method: 'POST' })
                 enabled: values.enabled,
                 celebrationMode: values.celebrationMode,
                 advanceNoticeDays: values.advanceNoticeDays,
+                celebrationFormat: values.celebrationFormat,
+                cardTheme: values.cardTheme,
                 pileOnEnabled: values.pileOnEnabled,
                 pileOnDeadlineDays: values.pileOnDeadlineDays,
                 autoPostTemplate: values.autoPostTemplate,
                 pointsToAward: values.pointsToAward,
                 pointsTiers: values.pointsTiers,
+                scope: values.scope,
+                scheduledPublishTime: values.scheduledPublishTime,
                 updatedAt: sql`now()`,
               },
             })
@@ -273,7 +297,7 @@ export const updateMilestoneSettings = createServerFn({ method: 'POST' })
 export const createCustomMilestoneType = createServerFn({ method: 'POST' })
   .inputValidator((data: unknown) => createCustomTypeSchema.parse(data))
   .handler(async ({ data }) => {
-    const { workspace } = await requireWorkspaceAdmin(data.slug)
+    const { workspace } = await requirePermission(data.slug, 'milestones.configure')
 
     if (
       data.triggerType !== 'manual' &&
@@ -308,7 +332,7 @@ export const createCustomMilestoneType = createServerFn({ method: 'POST' })
 export const updateCustomMilestoneType = createServerFn({ method: 'POST' })
   .inputValidator((data: unknown) => updateCustomTypeSchema.parse(data))
   .handler(async ({ data }) => {
-    const { workspace } = await requireWorkspaceAdmin(data.slug)
+    const { workspace } = await requirePermission(data.slug, 'milestones.configure')
 
     const updates: Record<string, unknown> = { updatedAt: sql`now()` }
     if (data.name !== undefined) updates.name = data.name
@@ -339,7 +363,7 @@ export const updateCustomMilestoneType = createServerFn({ method: 'POST' })
 export const deleteCustomMilestoneType = createServerFn({ method: 'POST' })
   .inputValidator((data: unknown) => deleteCustomTypeSchema.parse(data))
   .handler(async ({ data }) => {
-    const { workspace } = await requireWorkspaceAdmin(data.slug)
+    const { workspace } = await requirePermission(data.slug, 'milestones.configure')
 
     const [updated] = await db
       .update(customMilestoneTypes)
@@ -715,7 +739,7 @@ export const getUpcomingMilestones = createServerFn({ method: 'GET' })
 export const bulkImportMilestoneData = createServerFn({ method: 'POST' })
   .inputValidator((data: unknown) => bulkImportSchema.parse(data))
   .handler(async ({ data }) => {
-    const { workspace } = await requireWorkspaceAdmin(data.slug)
+    const { workspace } = await requirePermission(data.slug, 'milestones.configure')
 
     const emails = data.rows.map((r) => r.email.toLowerCase())
 
@@ -814,6 +838,22 @@ export const addMilestoneMessage = createServerFn({ method: 'POST' })
       throw new Error('Pile-on window is not open yet')
     }
 
+    if (data.celebrationFormat === 'card_signing' && data.messageBody.length > 280) {
+      throw new Error('Card signing messages must be 280 characters or fewer')
+    }
+
+    const [existingMsg] = await db
+      .select({ id: milestoneMessages.id })
+      .from(milestoneMessages)
+      .where(
+        and(
+          eq(milestoneMessages.milestoneEventId, data.milestoneEventId),
+          eq(milestoneMessages.authorMemberId, member.id),
+        ),
+      )
+
+    const isNewContribution = !existingMsg
+
     const [message] = await db
       .insert(milestoneMessages)
       .values({
@@ -821,18 +861,63 @@ export const addMilestoneMessage = createServerFn({ method: 'POST' })
         authorMemberId: member.id,
         messageBody: data.messageBody,
         gifUrl: data.gifUrl ?? null,
+        audioUrl: data.audioUrl ?? null,
+        audioDuration: data.audioDuration ?? null,
+        emojiStamp: data.emojiStamp ?? null,
       })
       .onConflictDoUpdate({
         target: [milestoneMessages.milestoneEventId, milestoneMessages.authorMemberId],
         set: {
           messageBody: data.messageBody,
           gifUrl: data.gifUrl ?? null,
+          audioUrl: data.audioUrl ?? null,
+          audioDuration: data.audioDuration ?? null,
+          emojiStamp: data.emojiStamp ?? null,
           updatedAt: sql`now()`,
         },
       })
       .returning()
 
-    return message
+    let streakCount: number | null = null
+    if (isNewContribution) {
+      const STREAK_MILESTONES = [5, 10, 25, 50, 100]
+      const allEvents = await db
+        .select({ id: milestoneEvents.id })
+        .from(milestoneEvents)
+        .where(
+          and(
+            eq(milestoneEvents.workspaceId, workspace.id),
+            sql`${milestoneEvents.status} IN ('auto_posted', 'notified', 'completed')`,
+            sql`${milestoneEvents.pileOnOpensAt} IS NOT NULL`,
+          ),
+        )
+        .orderBy(asc(milestoneEvents.createdAt))
+
+      const contributed = await db
+        .select({ milestoneEventId: milestoneMessages.milestoneEventId })
+        .from(milestoneMessages)
+        .where(eq(milestoneMessages.authorMemberId, member.id))
+
+      const set = new Set(contributed.map((c) => c.milestoneEventId))
+      set.add(data.milestoneEventId)
+
+      let streak = 0
+      for (const e of allEvents) {
+        if (set.has(e.id)) streak++
+        else streak = 0
+      }
+
+      if (STREAK_MILESTONES.includes(streak)) {
+        streakCount = streak
+      }
+    }
+
+    db.update(workspaceMembers)
+      .set({ lastActivityAt: new Date() })
+      .where(eq(workspaceMembers.id, member.id))
+      .catch(console.error)
+
+    return { ...message, streakCount }
   })
 
 // ── 4.6 updateMilestoneMessage ───────────────────────────────────────────
@@ -1146,4 +1231,403 @@ export const getPileOnReactions = createServerFn({ method: 'GET' })
     }
 
     return result
+  })
+
+// ── getMilestoneStats (user-level) ─────────────────────────────────────
+
+const milestoneStatsSchema = z.object({
+  slug: z.string(),
+})
+
+export const getMilestoneStats = createServerFn({ method: 'GET' })
+  .inputValidator((data: unknown) => milestoneStatsSchema.parse(data))
+  .handler(async ({ data }) => {
+    const { workspace, member } = await requireWorkspaceMember(data.slug)
+
+    const allEventIds = await db
+      .select({ id: milestoneEvents.id, createdAt: milestoneEvents.createdAt })
+      .from(milestoneEvents)
+      .where(
+        and(
+          eq(milestoneEvents.workspaceId, workspace.id),
+          sql`${milestoneEvents.status} IN ('auto_posted', 'notified', 'completed')`,
+          sql`${milestoneEvents.pileOnOpensAt} IS NOT NULL`,
+        ),
+      )
+      .orderBy(asc(milestoneEvents.createdAt))
+
+    const userContributions = await db
+      .select({ milestoneEventId: milestoneMessages.milestoneEventId })
+      .from(milestoneMessages)
+      .where(eq(milestoneMessages.authorMemberId, member.id))
+
+    const contributedSet = new Set(userContributions.map((c) => c.milestoneEventId))
+    const totalContributions = contributedSet.size
+
+    let currentStreak = 0
+    let longestStreak = 0
+    let tempStreak = 0
+
+    for (const event of allEventIds) {
+      if (contributedSet.has(event.id)) {
+        tempStreak++
+        if (tempStreak > longestStreak) longestStreak = tempStreak
+      } else {
+        tempStreak = 0
+      }
+    }
+    currentStreak = tempStreak
+
+    const thisMonth = new Date()
+    const monthStart = new Date(thisMonth.getFullYear(), thisMonth.getMonth(), 1)
+    let thisMonthContributions = 0
+    for (const event of allEventIds) {
+      if (event.createdAt && event.createdAt >= monthStart && contributedSet.has(event.id)) {
+        thisMonthContributions++
+      }
+    }
+
+    return {
+      totalContributions,
+      currentStreak,
+      longestStreak,
+      thisMonthContributions,
+    }
+  })
+
+// ── getTeamParticipation ──────────────────────────────────────────────
+
+const teamParticipationSchema = z.object({
+  slug: z.string(),
+  milestoneEventId: z.string(),
+})
+
+export const getTeamParticipation = createServerFn({ method: 'GET' })
+  .inputValidator((data: unknown) => teamParticipationSchema.parse(data))
+  .handler(async ({ data }) => {
+    const { workspace } = await requireWorkspaceMember(data.slug)
+
+    const [event] = await db
+      .select({
+        id: milestoneEvents.id,
+        memberId: milestoneEvents.memberId,
+        scope: milestoneEvents.scope,
+      })
+      .from(milestoneEvents)
+      .where(
+        and(
+          eq(milestoneEvents.id, data.milestoneEventId),
+          eq(milestoneEvents.workspaceId, workspace.id),
+        ),
+      )
+
+    if (!event) return { contributed: 0, eligible: 0 }
+
+    const [eligibleRow] = await db
+      .select({ total: sql<number>`count(*)` })
+      .from(workspaceMembers)
+      .where(
+        and(
+          eq(workspaceMembers.workspaceId, workspace.id),
+          eq(workspaceMembers.status, 'active'),
+          sql`${workspaceMembers.id} != ${event.memberId}`,
+        ),
+      )
+
+    const [contributedRow] = await db
+      .select({ total: sql<number>`count(*)` })
+      .from(milestoneMessages)
+      .where(eq(milestoneMessages.milestoneEventId, event.id))
+
+    return {
+      contributed: Number(contributedRow?.total ?? 0),
+      eligible: Number(eligibleRow?.total ?? 0),
+    }
+  })
+
+// ── getMilestoneLeaderboard ──────────────────────────────────────────
+
+const milestoneLeaderboardSchema = z.object({
+  slug: z.string(),
+  period: z.enum(['month', 'quarter', 'year', 'all_time']).default('month'),
+})
+
+export const getMilestoneLeaderboard = createServerFn({ method: 'GET' })
+  .inputValidator((data: unknown) => milestoneLeaderboardSchema.parse(data))
+  .handler(async ({ data }) => {
+    const { workspace } = await requireWorkspaceMember(data.slug)
+
+    const now = new Date()
+    let periodStart: Date | null = null
+    if (data.period === 'month') {
+      periodStart = new Date(now.getFullYear(), now.getMonth(), 1)
+    } else if (data.period === 'quarter') {
+      const q = Math.floor(now.getMonth() / 3) * 3
+      periodStart = new Date(now.getFullYear(), q, 1)
+    } else if (data.period === 'year') {
+      periodStart = new Date(now.getFullYear(), 0, 1)
+    }
+
+    const periodFilter = periodStart
+      ? sql`AND ${milestoneMessages.createdAt} >= ${periodStart}`
+      : sql``
+
+    const contributions = await db.execute<{
+      member_id: string
+      contributions: string
+      events_participated: string
+    }>(sql`
+      SELECT mm.author_member_id AS member_id,
+             COUNT(*) AS contributions,
+             COUNT(DISTINCT mm.milestone_event_id) AS events_participated
+      FROM milestone_messages mm
+      JOIN milestone_events me ON me.id = mm.milestone_event_id
+      WHERE me.workspace_id = ${workspace.id}
+        AND me.status IN ('auto_posted', 'notified', 'completed')
+        ${periodFilter}
+      GROUP BY mm.author_member_id
+    `)
+
+    const reactionPeriodFilter = periodStart
+      ? sql`AND mmr.created_at >= ${periodStart}`
+      : sql``
+
+    const reactions = await db.execute<{
+      member_id: string
+      reactions_given: string
+    }>(sql`
+      SELECT mmr.member_id,
+             COUNT(*) AS reactions_given
+      FROM milestone_message_reactions mmr
+      JOIN milestone_messages mm ON mm.id = mmr.message_id
+      JOIN milestone_events me ON me.id = mm.milestone_event_id
+      WHERE me.workspace_id = ${workspace.id}
+        AND me.status IN ('auto_posted', 'notified', 'completed')
+        ${reactionPeriodFilter}
+      GROUP BY mmr.member_id
+    `)
+
+    const scoreMap = new Map<string, { contributions: number; eventsParticipated: number; reactionsGiven: number }>()
+
+    for (const row of contributions.rows) {
+      scoreMap.set(row.member_id, {
+        contributions: Number(row.contributions),
+        eventsParticipated: Number(row.events_participated),
+        reactionsGiven: 0,
+      })
+    }
+
+    for (const row of reactions.rows) {
+      const existing = scoreMap.get(row.member_id)
+      if (existing) {
+        existing.reactionsGiven = Number(row.reactions_given)
+      } else {
+        scoreMap.set(row.member_id, {
+          contributions: 0,
+          eventsParticipated: 0,
+          reactionsGiven: Number(row.reactions_given),
+        })
+      }
+    }
+
+    if (scoreMap.size === 0) return []
+
+    const memberIds = [...scoreMap.keys()]
+    const memberRows = await db
+      .select({
+        id: workspaceMembers.id,
+        userName: users.name,
+        userDisplayName: users.displayName,
+        userImage: users.image,
+      })
+      .from(workspaceMembers)
+      .innerJoin(users, eq(users.id, workspaceMembers.userId))
+      .where(inArray(workspaceMembers.id, memberIds))
+
+    const memberMap = new Map(memberRows.map((m) => [m.id, m]))
+
+    const ranked = memberIds
+      .map((id) => {
+        const s = scoreMap.get(id)!
+        const m = memberMap.get(id)
+        const score = s.contributions * 10 + s.reactionsGiven
+        return {
+          memberId: id,
+          memberName: m?.userDisplayName ?? m?.userName ?? 'Unknown',
+          memberAvatarUrl: m?.userImage ?? null,
+          contributions: s.contributions,
+          reactionsGiven: s.reactionsGiven,
+          score,
+          rank: 0,
+        }
+      })
+      .filter((e) => e.score > 0)
+      .sort((a, b) => b.score - a.score)
+      .slice(0, 20)
+
+    ranked.forEach((entry, i) => {
+      entry.rank = i + 1
+    })
+
+    return ranked
+  })
+
+// ── generateMilestoneCard ──────────────────────────────────────────────
+
+const generateCardSchema = z.object({
+  slug: z.string(),
+  milestoneEventId: z.uuid(),
+})
+
+export const generateMilestoneCard = createServerFn({ method: 'POST' })
+  .inputValidator((data: unknown) => generateCardSchema.parse(data))
+  .handler(async ({ data }) => {
+    const { workspace } = await requireWorkspaceMember(data.slug)
+
+    const [event] = await db
+      .select()
+      .from(milestoneEvents)
+      .where(
+        and(
+          eq(milestoneEvents.id, data.milestoneEventId),
+          eq(milestoneEvents.workspaceId, workspace.id),
+        ),
+      )
+
+    if (!event) throw new Error('Milestone event not found')
+
+    const token = event.cardAccessToken ?? crypto.randomUUID().replace(/-/g, '')
+    const cardUrl = `/milestone-card/${token}`
+
+    await db
+      .update(milestoneEvents)
+      .set({
+        cardGeneratedAt: sql`now()`,
+        cardUrl,
+        cardAccessToken: token,
+        updatedAt: sql`now()`,
+      })
+      .where(eq(milestoneEvents.id, data.milestoneEventId))
+
+    const [celebrant] = await db
+      .select({ email: users.email, name: users.name, displayName: users.displayName })
+      .from(workspaceMembers)
+      .innerJoin(users, eq(users.id, workspaceMembers.userId))
+      .where(eq(workspaceMembers.id, event.memberId))
+
+    if (celebrant?.email) {
+      const name = celebrant.displayName || celebrant.name || 'there'
+      const { sendEmail } = await import('./email')
+      await sendEmail({
+        to: celebrant.email,
+        subject: `Your milestone card is ready!`,
+        html: `<p>Hi ${name},</p><p>Your team put together a milestone card for you! View it here:</p><p><a href="${process.env.BETTER_AUTH_URL ?? ''}${cardUrl}">View Your Card</a></p>`,
+      })
+    }
+
+    return { cardUrl }
+  })
+
+// ── getMilestoneCardByToken ────────────────────────────────────────────
+
+export const getMilestoneCardByToken = createServerFn({ method: 'GET' })
+  .inputValidator((data: unknown) =>
+    z.object({ token: z.string().min(1).max(64) }).parse(data),
+  )
+  .handler(async ({ data }) => {
+    const [event] = await db
+      .select({
+        id: milestoneEvents.id,
+        type: milestoneEvents.type,
+        eventDate: milestoneEvents.eventDate,
+        yearsOfService: milestoneEvents.yearsOfService,
+        workspaceId: milestoneEvents.workspaceId,
+        memberId: milestoneEvents.memberId,
+        celebrationFormat: milestoneEvents.celebrationFormat,
+        cardTheme: milestoneEvents.cardTheme,
+      })
+      .from(milestoneEvents)
+      .where(eq(milestoneEvents.cardAccessToken, data.token))
+
+    if (!event) return null
+
+    const [celebrant] = await db
+      .select({
+        name: users.name,
+        displayName: users.displayName,
+        image: users.image,
+      })
+      .from(workspaceMembers)
+      .innerJoin(users, eq(users.id, workspaceMembers.userId))
+      .where(eq(workspaceMembers.id, event.memberId))
+
+    const [workspace] = await db
+      .select({ name: workspaces.name, logoUrl: workspaces.logoUrl })
+      .from(workspaces)
+      .where(eq(workspaces.id, event.workspaceId))
+
+    const messages = await db
+      .select({
+        id: milestoneMessages.id,
+        messageBody: milestoneMessages.messageBody,
+        gifUrl: milestoneMessages.gifUrl,
+        audioUrl: milestoneMessages.audioUrl,
+        audioDuration: milestoneMessages.audioDuration,
+        emojiStamp: milestoneMessages.emojiStamp,
+        authorName: users.name,
+        authorDisplayName: users.displayName,
+        authorImage: users.image,
+      })
+      .from(milestoneMessages)
+      .innerJoin(
+        workspaceMembers,
+        eq(workspaceMembers.id, milestoneMessages.authorMemberId),
+      )
+      .innerJoin(users, eq(users.id, workspaceMembers.userId))
+      .where(eq(milestoneMessages.milestoneEventId, event.id))
+      .orderBy(milestoneMessages.displayOrder, milestoneMessages.createdAt)
+
+    const reactionRows = await db
+      .select({
+        messageId: milestoneMessageReactions.messageId,
+        emoji: milestoneMessageReactions.emoji,
+      })
+      .from(milestoneMessageReactions)
+      .innerJoin(
+        milestoneMessages,
+        eq(milestoneMessages.id, milestoneMessageReactions.messageId),
+      )
+      .where(eq(milestoneMessages.milestoneEventId, event.id))
+
+    const reactionsByMsg = new Map<string, Array<{ emoji: string; count: number }>>()
+    for (const r of reactionRows) {
+      const arr = reactionsByMsg.get(r.messageId) ?? []
+      const existing = arr.find((e) => e.emoji === r.emoji)
+      if (existing) existing.count++
+      else arr.push({ emoji: r.emoji, count: 1 })
+      reactionsByMsg.set(r.messageId, arr)
+    }
+
+    return {
+      milestoneType: event.type,
+      eventDate: event.eventDate,
+      yearsOfService: event.yearsOfService,
+      celebrantName: celebrant?.displayName || celebrant?.name || 'Team Member',
+      celebrantImage: celebrant?.image ?? null,
+      workspaceName: workspace?.name ?? '',
+      workspaceLogoUrl: workspace?.logoUrl ?? null,
+      celebrationFormat: event.celebrationFormat ?? 'pile_on',
+      cardTheme: event.cardTheme ?? null,
+      messages: messages.map((m) => ({
+        id: m.id,
+        authorName: m.authorDisplayName || m.authorName || 'Unknown',
+        authorImage: m.authorImage,
+        messageBody: m.messageBody,
+        gifUrl: m.gifUrl,
+        audioUrl: m.audioUrl,
+        audioDuration: m.audioDuration,
+        emojiStamp: m.emojiStamp ?? null,
+        reactions: reactionsByMsg.get(m.id) ?? [],
+      })),
+    }
   })

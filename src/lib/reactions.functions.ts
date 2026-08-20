@@ -112,13 +112,19 @@ export const toggleReaction = createServerFn({ method: 'POST' })
       emoji: data.emoji,
     })
 
-    // Fire-and-forget: check reactions_received badges for nod recipients
+    // Fire-and-forget: check badges + update lastActivityAt
     db.select({ workspaceId: nods.workspaceId })
       .from(nods)
       .where(eq(nods.id, data.nodId))
       .limit(1)
       .then(async ([nod]) => {
         if (!nod?.workspaceId) return
+        await db.update(workspaceMembers)
+          .set({ lastActivityAt: new Date() })
+          .where(and(
+            eq(workspaceMembers.userId, userId),
+            eq(workspaceMembers.workspaceId, nod.workspaceId),
+          ))
         const recipients = await db
           .select({ memberId: workspaceMembers.id })
           .from(nodRecipients)
@@ -155,6 +161,22 @@ export const addNodResponse = createServerFn({ method: 'POST' })
         responseBody: data.responseBody,
       })
       .returning({ id: nodResponses.id })
+
+    // Fire-and-forget: update lastActivityAt
+    db.select({ workspaceId: nods.workspaceId })
+      .from(nods)
+      .where(eq(nods.id, data.nodId))
+      .limit(1)
+      .then(async ([nod]) => {
+        if (!nod?.workspaceId) return
+        await db.update(workspaceMembers)
+          .set({ lastActivityAt: new Date() })
+          .where(and(
+            eq(workspaceMembers.userId, userId),
+            eq(workspaceMembers.workspaceId, nod.workspaceId),
+          ))
+      })
+      .catch(console.error)
 
     return { responseId: response!.id }
   })

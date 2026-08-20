@@ -1,5 +1,6 @@
 import { createFileRoute, useRouter } from '@tanstack/react-router'
 import { useState, useRef } from 'react'
+import { usePermissions } from '@/hooks/use-permissions'
 import {
   ShoppingBag,
   Package,
@@ -37,6 +38,7 @@ import { FilterBar } from '@/components/workspace/filter-bar'
 import { EmptyState } from '@/components/workspace/empty-state'
 import { Badge } from '@/components/ui/badge'
 import { cn } from '@/lib/utils'
+import { Textarea } from '@/components/ui/textarea'
 
 export const Route = createFileRoute(
   '/_protected/workspace/$slug/store',
@@ -64,12 +66,12 @@ type TabValue = 'store' | 'history' | 'manage'
 
 function StorePage() {
   const { products, points, redemptions } = Route.useLoaderData()
-  const { member } = Route.useRouteContext()
+  const { member, isOwner } = Route.useRouteContext()
   const { slug } = Route.useParams()
   const [tab, setTab] = useState<TabValue>('store')
   const [showAddDialog, setShowAddDialog] = useState(false)
 
-  const isAdmin = member.role === 'workspace_admin'
+  const { isAdmin } = usePermissions(member.role, isOwner)
 
   const activeProducts = products.filter((p) => p.isActive)
 
@@ -801,13 +803,12 @@ function ProductFormDialog({
             <label className="mb-1.5 block text-xs font-medium text-muted-foreground">
               Description
             </label>
-            <textarea
+            <Textarea
               value={description}
               onChange={(e) => setDescription(e.target.value)}
               placeholder="A short description of this item"
               maxLength={1000}
               rows={2}
-              className="w-full rounded-lg border-[1.5px] border-border bg-transparent px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground/50 focus-visible:border-brand focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-brand/20"
             />
           </div>
 

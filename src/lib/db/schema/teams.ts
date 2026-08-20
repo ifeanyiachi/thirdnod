@@ -107,11 +107,15 @@ export const workspaceMilestoneConfigs = pgTable(
       .default('auto_post')
       .notNull(),
     advanceNoticeDays: integer('advance_notice_days').default(3).notNull(),
+    celebrationFormat: varchar('celebration_format', { length: 20 }).default('pile_on').notNull(),
+    cardTheme: varchar('card_theme', { length: 30 }).default('classic'),
     pileOnEnabled: boolean('pile_on_enabled').default(true).notNull(),
     pileOnDeadlineDays: integer('pile_on_deadline_days').default(1).notNull(),
     autoPostTemplate: text('auto_post_template'),
     pointsToAward: integer('points_to_award').default(0).notNull(),
     pointsTiers: jsonb('points_tiers'),
+    scope: varchar({ length: 20 }).default('company').notNull(),
+    scheduledPublishTime: varchar('scheduled_publish_time', { length: 5 }),
     createdAt: timestamp('created_at').defaultNow(),
     updatedAt: timestamp('updated_at').defaultNow(),
   },
@@ -146,6 +150,14 @@ export const milestoneEvents = pgTable(
     ),
     pileOnOpensAt: timestamp('pile_on_opens_at'),
     pileOnClosesAt: timestamp('pile_on_closes_at'),
+    pileOnReminderSent: boolean('pile_on_reminder_sent').default(false).notNull(),
+    scope: varchar({ length: 20 }).default('company').notNull(),
+    scheduledPublishAt: timestamp('scheduled_publish_at'),
+    cardGeneratedAt: timestamp('card_generated_at'),
+    cardUrl: varchar('card_url', { length: 500 }),
+    cardAccessToken: varchar('card_access_token', { length: 64 }),
+    celebrationFormat: varchar('celebration_format', { length: 20 }).default('pile_on'),
+    cardTheme: varchar('card_theme', { length: 30 }),
     pointsAwarded: integer('points_awarded').default(0),
     createdAt: timestamp('created_at').defaultNow(),
     updatedAt: timestamp('updated_at').defaultNow(),
@@ -174,6 +186,9 @@ export const milestoneMessages = pgTable(
       .references(() => workspaceMembers.id, { onDelete: 'cascade' }),
     messageBody: text('message_body').notNull(),
     gifUrl: varchar('gif_url', { length: 500 }),
+    audioUrl: varchar('audio_url', { length: 500 }),
+    audioDuration: integer('audio_duration'),
+    emojiStamp: varchar('emoji_stamp', { length: 10 }),
     displayOrder: integer('display_order').default(0),
     createdAt: timestamp('created_at').defaultNow(),
     updatedAt: timestamp('updated_at').defaultNow(),
@@ -323,8 +338,8 @@ export const recognitionVotes = pgTable(
   ],
 )
 
-export const workspaceSpotlightSettings = pgTable(
-  'workspace_spotlight_settings',
+export const workspaceHighlightSettings = pgTable(
+  'workspace_highlight_settings',
   {
     id: uuid().primaryKey().defaultRandom(),
     workspaceId: uuid('workspace_id')
@@ -334,9 +349,9 @@ export const workspaceSpotlightSettings = pgTable(
     managersCanCreate: boolean('managers_can_create').default(true),
     requireApproval: boolean('require_approval').default(false),
     defaultPinDurationHours: integer('default_pin_duration_hours').default(72),
-    maxPointsPerSpotlight: integer('max_points_per_spotlight').default(1000),
-    monthlySpotlightBudget: integer('monthly_spotlight_budget'),
-    monthlySpotlightBudgetUsed: integer('monthly_spotlight_budget_used').default(
+    maxPointsPerHighlight: integer('max_points_per_highlight').default(1000),
+    monthlyHighlightBudget: integer('monthly_highlight_budget'),
+    monthlyHighlightBudgetUsed: integer('monthly_highlight_budget_used').default(
       0,
     ),
     budgetPeriodStart: timestamp('budget_period_start'),
@@ -347,7 +362,7 @@ export const workspaceSpotlightSettings = pgTable(
     updatedAt: timestamp('updated_at').defaultNow(),
   },
   (t) => [
-    index('idx_spotlight_settings_workspace').on(t.workspaceId),
+    index('idx_highlight_settings_workspace').on(t.workspaceId),
   ],
 )
 

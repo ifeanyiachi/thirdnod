@@ -69,6 +69,7 @@ export function PhoneWithCountryCode({
         value={dialCode}
         onChange={(e) => handleDialChange(e.target.value)}
         disabled={disabled}
+        aria-label="Country dialing code"
         className={selectClass}
       >
         {DIALING_CODES.map((c) => (

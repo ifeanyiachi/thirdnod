@@ -53,7 +53,7 @@ export function EconomySection({ workspace }: { workspace: WorkspaceCtx }) {
           <label className="mb-1.5 block text-xs font-medium text-foreground">
             Recognition Mode
           </label>
-          <select
+          <select aria-label="Recognition mode"
             value={recMode}
             onChange={(e) => setRecMode(e.target.value)}
             className={selectClass}
@@ -102,7 +102,7 @@ export function EconomySection({ workspace }: { workspace: WorkspaceCtx }) {
               <label className="mb-1.5 block text-xs font-medium text-foreground">
                 Vote Cost Model
               </label>
-              <select
+              <select aria-label="Vote mode"
                 value={voteMode}
                 onChange={(e) => setVoteMode(e.target.value)}
                 className={selectClass}
@@ -133,7 +133,7 @@ export function EconomySection({ workspace }: { workspace: WorkspaceCtx }) {
               <label className="mb-1.5 block text-xs font-medium text-foreground">
                 Peer Recognition Points
               </label>
-              <select
+              <select aria-label="Peer points requirement"
                 value={peerPtsReq}
                 onChange={(e) => setPeerPtsReq(e.target.value)}
                 className={selectClass}

@@ -4,6 +4,7 @@ import { bulkImportMembers } from '@/lib/workspace-import.functions'
 import { cn } from '@/lib/utils'
 import { Badge } from '@/components/ui/badge'
 import { Dialog, DialogContent } from '@/components/ui/dialog'
+import { Textarea } from '@/components/ui/textarea'
 
 type ParsedRow = {
   email: string
@@ -270,12 +271,12 @@ export function CsvImportModal({
                 <div className="h-px flex-1 bg-border" />
               </div>
 
-              <textarea
+              <Textarea
                 value={pasteValue}
                 onChange={(e) => setPasteValue(e.target.value)}
                 placeholder="email,name,role,department,jobTitle,managerEmail,dateOfBirth,employmentStartDate"
                 rows={6}
-                className="w-full rounded-lg border border-border bg-transparent p-3 font-mono text-xs text-foreground placeholder:text-muted-foreground/40 focus:outline-none focus:ring-1 focus:ring-border"
+                className="p-3 font-mono text-xs"
               />
 
               <button

@@ -1,5 +1,6 @@
 import { createFileRoute, Link, useRouter } from '@tanstack/react-router'
-import { useState } from 'react'
+import { useState, useEffect, useRef } from 'react'
+import { usePermissions } from '@/hooks/use-permissions'
 import {
   Award,
   Plus,
@@ -14,6 +15,8 @@ import {
   Send,
   Inbox,
   Mail,
+  ImagePlus,
+  X,
 } from 'lucide-react'
 import {
   getAwardPrograms,
@@ -24,6 +27,8 @@ import {
   deleteAwardProgram,
   getMyNominations,
 } from '@/lib/workspace-awards.functions'
+import { listValues } from '@/lib/workspace-values.functions'
+import { uploadAwardImage } from '@/lib/upload.functions'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import {
@@ -37,6 +42,7 @@ import { PageHeader } from '@/components/workspace/page-header'
 import { FilterBar } from '@/components/workspace/filter-bar'
 import { EmptyState } from '@/components/workspace/empty-state'
 import { cn } from '@/lib/utils'
+import { Textarea } from '@/components/ui/textarea'
 
 export const Route = createFileRoute('/_protected/workspace/$slug/awards')({
   loader: async ({ params }) => {
@@ -76,12 +82,12 @@ const RECURRENCE_LABELS: Record<string, string> = {
 
 function AwardsPage() {
   const { programs, myNominations } = Route.useLoaderData()
-  const { member } = Route.useRouteContext()
+  const { member, isOwner } = Route.useRouteContext()
   const { slug } = Route.useParams()
   const [tab, setTab] = useState<TabValue>('all')
   const [showCreateDialog, setShowCreateDialog] = useState(false)
 
-  const isAdmin = member.role === 'workspace_admin'
+  const { isAdmin } = usePermissions(member.role, isOwner)
 
   const filtered = programs.filter((p) => {
     if (tab === 'all') return true
@@ -197,9 +203,20 @@ function ProgramCard({
     >
       <div className="flex items-start justify-between gap-3">
         <div className="flex items-center gap-3">
-          <span className="flex size-10 items-center justify-center rounded-lg bg-muted text-lg">
-            {program.emoji || '🏆'}
-          </span>
+          {program.imageUrl ? (
+            <img
+              src={program.imageUrl}
+              alt={program.name}
+              className="size-10 rounded-lg object-cover"
+            />
+          ) : (
+            <span
+              className="flex size-10 items-center justify-center rounded-lg"
+              style={{ backgroundColor: program.themeColor ? `${program.themeColor}20` : undefined }}
+            >
+              <Trophy className="size-5" style={{ color: program.themeColor || '#d97706' }} />
+            </span>
+          )}
           <div className="min-w-0">
             <h3 className="font-semibold text-foreground">{program.name}</h3>
             <p className="text-xs text-muted-foreground">
@@ -278,6 +295,8 @@ function ProgramCard({
   )
 }
 
+type ValueItem = { id: string; name: string; color: string | null }
+
 function CreateProgramDialog({ slug, onClose }: { slug: string; onClose: () => void }) {
   const router = useRouter()
   const [saving, setSaving] = useState(false)
@@ -285,7 +304,11 @@ function CreateProgramDialog({ slug, onClose }: { slug: string; onClose: () => v
 
   const [name, setName] = useState('')
   const [description, setDescription] = useState('')
-  const [emoji, setEmoji] = useState('')
+  const [imageUrl, setImageUrl] = useState<string | null>(null)
+  const [uploading, setUploading] = useState(false)
+  const [themeColor, setThemeColor] = useState('')
+  const [valueId, setValueId] = useState<string | null>(null)
+  const [values, setValues] = useState<ValueItem[]>([])
   const [selectionMode, setSelectionMode] = useState<'judge_panel' | 'open_vote'>('open_vote')
   const [recurrence, setRecurrence] = useState<'one_time' | 'monthly' | 'quarterly' | 'annual'>('one_time')
   const [maxNoms, setMaxNoms] = useState('1')
@@ -294,6 +317,29 @@ function CreateProgramDialog({ slug, onClose }: { slug: string; onClose: () => v
   const [pointsNominees, setPointsNominees] = useState('0')
   const [feedbackShareMode, setFeedbackShareMode] = useState<'manual' | 'auto_on_announce' | 'disabled'>('manual')
   const [feedbackDefaultAttribution, setFeedbackDefaultAttribution] = useState<'attributed' | 'anonymous'>('attributed')
+  const fileInputRef = useRef<HTMLInputElement>(null)
+
+  useEffect(() => {
+    listValues({ data: { slug, activeOnly: true } })
+      .then((v) => setValues(v.map((x) => ({ id: x.id, name: x.name, color: x.color }))))
+      .catch(() => {})
+  }, [slug])
+
+  async function handleImageUpload(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0]
+    if (!file) return
+    setUploading(true)
+    try {
+      const formData = new FormData()
+      formData.append('file', file)
+      const result = await uploadAwardImage({ data: formData })
+      setImageUrl(result.publicUrl)
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Image upload failed')
+    } finally {
+      setUploading(false)
+    }
+  }
 
   async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault()
@@ -307,7 +353,9 @@ function CreateProgramDialog({ slug, onClose }: { slug: string; onClose: () => v
           slug,
           name: name.trim(),
           description: description.trim() || undefined,
-          emoji: emoji.trim() || undefined,
+          imageUrl: imageUrl || undefined,
+          themeColor: themeColor || undefined,
+          valueId: valueId || undefined,
           selectionMode,
           recurrence,
           maxNominationsPerMember: parseInt(maxNoms, 10) || 1,
@@ -344,19 +392,76 @@ function CreateProgramDialog({ slug, onClose }: { slug: string; onClose: () => v
 
           <div>
             <label className="mb-1.5 block text-xs font-medium text-muted-foreground">Description</label>
-            <textarea
+            <Textarea
               value={description}
               onChange={(e) => setDescription(e.target.value)}
               placeholder="What this award recognizes"
               maxLength={2000}
               rows={2}
-              className="w-full rounded-lg border-[1.5px] border-border bg-transparent px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground/50 focus-visible:border-brand focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-brand/20"
             />
           </div>
 
           <div>
-            <label className="mb-1.5 block text-xs font-medium text-muted-foreground">Emoji</label>
-            <Input value={emoji} onChange={(e) => setEmoji(e.target.value)} placeholder="🏆" maxLength={10} className="w-20" />
+            <label className="mb-1.5 block text-xs font-medium text-muted-foreground">Award Image</label>
+            <div className="flex items-center gap-3">
+              {imageUrl ? (
+                <div className="relative">
+                  <img src={imageUrl} alt="Award" className="size-14 rounded-lg object-cover" />
+                  <button
+                    type="button"
+                    onClick={() => setImageUrl(null)}
+                    className="absolute -right-1.5 -top-1.5 rounded-full bg-foreground/80 p-0.5 text-background hover:bg-foreground"
+                  >
+                    <X className="size-3" />
+                  </button>
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => fileInputRef.current?.click()}
+                  disabled={uploading}
+                  className="flex size-14 items-center justify-center rounded-lg border-2 border-dashed border-border text-muted-foreground transition-colors hover:border-brand hover:text-brand"
+                >
+                  {uploading ? <Loader2 className="size-5 animate-spin" /> : <ImagePlus className="size-5" />}
+                </button>
+              )}
+              <input ref={fileInputRef} type="file" accept="image/*" onChange={handleImageUpload} className="hidden" />
+              <p className="text-[10px] text-muted-foreground">Upload a custom image for this award (optional)</p>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className="mb-1.5 block text-xs font-medium text-muted-foreground">Theme Color</label>
+              <div className="flex items-center gap-2">
+                <input
+                  type="color"
+                  value={themeColor || '#d97706'}
+                  onChange={(e) => setThemeColor(e.target.value)}
+                  className="h-8 w-10 cursor-pointer rounded border border-border"
+                />
+                <Input
+                  value={themeColor}
+                  onChange={(e) => setThemeColor(e.target.value)}
+                  placeholder="#d97706"
+                  maxLength={7}
+                  className="flex-1"
+                />
+              </div>
+            </div>
+            <div>
+              <label className="mb-1.5 block text-xs font-medium text-muted-foreground">Company Value</label>
+              <select aria-label="Company value"
+                value={valueId ?? ''}
+                onChange={(e) => setValueId(e.target.value || null)}
+                className="w-full rounded-lg border-[1.5px] border-border bg-transparent px-3 py-2 text-sm text-foreground focus-visible:border-brand focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-brand/20"
+              >
+                <option value="">None</option>
+                {values.map((v) => (
+                  <option key={v.id} value={v.id}>{v.name}</option>
+                ))}
+              </select>
+            </div>
           </div>
 
           <div>
@@ -578,14 +683,18 @@ function NominationItem({
   item,
   personLabel,
 }: {
-  item: { id: string; programName: string; programEmoji: string | null; cycleNumber: number; cycleStatus: string | null; reason: string; status: string | null; feedbackShared?: boolean | null; createdAt: Date | null }
+  item: { id: string; programName: string; programImageUrl?: string | null; cycleNumber: number; cycleStatus: string | null; reason: string; status: string | null; feedbackShared?: boolean | null; createdAt: Date | null }
   personLabel: React.ReactNode
 }) {
   return (
     <div className="rounded-xl border border-border bg-card p-4">
       <div className="flex items-start justify-between gap-3">
         <div className="flex items-center gap-2">
-          <span className="text-base">{item.programEmoji || '🏆'}</span>
+          {item.programImageUrl ? (
+            <img src={item.programImageUrl} alt={item.programName} className="size-7 rounded object-cover" />
+          ) : (
+            <Trophy className="size-5 text-amber-600" />
+          )}
           <div>
             <p className="text-sm font-medium text-foreground">{item.programName}</p>
             <p className="text-xs text-muted-foreground">

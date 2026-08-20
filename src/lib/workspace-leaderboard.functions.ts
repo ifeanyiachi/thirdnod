@@ -3,7 +3,7 @@ import { createServerFn } from '@tanstack/react-start'
 import { eq, and } from 'drizzle-orm'
 import { db } from './db'
 import { leaderboardConfigs } from './db/schema'
-import { requireWorkspaceMember, requireWorkspaceAdmin } from './workspace-auth'
+import { requireWorkspaceMember, requirePermission } from './workspace-auth'
 
 const LEADERBOARD_METRICS = [
   'recognition_given',
@@ -72,7 +72,7 @@ export const getLeaderboardConfig = createServerFn({ method: 'GET' })
 export const updateLeaderboardConfig = createServerFn({ method: 'POST' })
   .inputValidator((d: unknown) => updateConfigSchema.parse(d))
   .handler(async ({ data }) => {
-    const { workspace } = await requireWorkspaceAdmin(data.slug)
+    const { workspace } = await requirePermission(data.slug, 'leaderboard.configure')
 
     await db.transaction(async (tx) => {
       await tx
@@ -97,7 +97,7 @@ export const updateLeaderboardConfig = createServerFn({ method: 'POST' })
 export const resetLeaderboard = createServerFn({ method: 'POST' })
   .inputValidator((d: unknown) => resetSchema.parse(d))
   .handler(async ({ data }) => {
-    const { workspace } = await requireWorkspaceAdmin(data.slug)
+    const { workspace } = await requirePermission(data.slug, 'leaderboard.configure')
 
     await db
       .update(leaderboardConfigs)

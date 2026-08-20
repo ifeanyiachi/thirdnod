@@ -1,13 +1,24 @@
 import { z } from 'zod/v4'
 import { createServerFn } from '@tanstack/react-start'
 import { getRequestHeaders } from '@tanstack/react-start/server'
-import { and, desc, eq, isNull, sql, or, ilike } from 'drizzle-orm'
+import { and, asc, desc, eq, gte, inArray, isNull, sql, or, ilike } from 'drizzle-orm'
+import { unionAll } from 'drizzle-orm/pg-core'
 import { db } from './db'
 import { rateLimitByHeaders } from './rate-limit'
-import { publishedNodConditions, timeFilterCondition, reactionCountSubquery } from './db/query-helpers'
-import { nods, nodRecipients, designAssets, nodSwatches, users } from './db/schema'
+import { timeFilterCondition, reactionCountSubquery } from './db/query-helpers'
+import {
+  nods,
+  nodRecipients,
+  designAssets,
+  nodSwatches,
+  users,
+  groupNods,
+  groupNodContributors,
+} from './db/schema'
 
 const PAGE_SIZE = 24
+const PREVIEW_MAX = 480
+const AVG_CHARS_PER_LINE = 46
 
 const wallFiltersSchema = z.object({
   search: z.string().max(200).optional(),
@@ -18,111 +29,330 @@ const wallFiltersSchema = z.object({
 
 export type WallFilters = z.infer<typeof wallFiltersSchema>
 
+/**
+ * Build a clean card preview from a message body: strip any HTML, collapse all
+ * whitespace/newlines to single spaces, and truncate at a word boundary so the
+ * preview never cuts mid-word. The full message lives on the detail page.
+ */
+function normalizeAndPreview(body: string): {
+  text: string
+  truncated: boolean
+  normalizedLength: number
+} {
+  const normalized = body
+    .replace(/<[^>]*>/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+
+  if (normalized.length <= PREVIEW_MAX) {
+    return { text: normalized, truncated: false, normalizedLength: normalized.length }
+  }
+
+  const slice = normalized.slice(0, PREVIEW_MAX)
+  const lastSpace = slice.lastIndexOf(' ')
+  const cut = lastSpace > PREVIEW_MAX * 0.6 ? slice.slice(0, lastSpace) : slice
+  return {
+    text: `${cut.trimEnd()}…`,
+    truncated: true,
+    normalizedLength: normalized.length,
+  }
+}
+
+/**
+ * Deterministic per-nod line-clamp (4–7 lines) seeded by the nod id, so the wall
+ * has organic height variation even across a run of brand-new, un-engaged nods —
+ * and the same nod is always the same height on every load and for every viewer.
+ * Engagement (featured / well-reacted) is only an accent that bumps it taller.
+ */
+function clampLinesFromId(
+  id: string,
+  featured: boolean,
+  reactionCount: number,
+): number {
+  let h = 0
+  for (let i = 0; i < id.length; i++) h = (h * 31 + id.charCodeAt(i)) >>> 0
+  const buckets = [4, 5, 5, 6, 6, 7]
+  let lines = buckets[h % buckets.length]
+  if (featured || reactionCount >= 10) lines = Math.min(8, lines + 1)
+  return lines
+}
+
 export const getWallNods = createServerFn({ method: 'GET' })
   .inputValidator((data: unknown) => wallFiltersSchema.parse(data))
   .handler(async ({ data: filters }) => {
-    const { ok } = rateLimitByHeaders(getRequestHeaders(), { name: 'public-wall', limit: 60, windowMs: 60_000 })
+    const { ok } = rateLimitByHeaders(getRequestHeaders(), {
+      name: 'public-wall',
+      limit: 60,
+      windowMs: 60_000,
+    })
     if (!ok) throw new Error('Too many requests')
 
-    const timeFilter = timeFilterCondition(filters.time)
-    const conditions = [
-      ...publishedNodConditions(),
+    const sort = filters.sort ?? 'recent'
+    const offset = filters.offset ?? 0
+    const term = filters.search?.trim()
+      ? `%${filters.search.trim().replace(/[%_\\]/g, '\\$&')}%`
+      : null
+
+    // ── Combined index: individual public nods + public group nods ──────────
+    const rcIndex = reactionCountSubquery()
+
+    const individualTime = timeFilterCondition(filters.time)
+    const individualConditions = [
+      eq(nods.status, 'published'),
+      isNull(nods.deletedAt),
       isNull(nods.workspaceId),
       eq(nods.hiddenFromWall, false),
       eq(nods.nodType, 'individual'),
-      ...(timeFilter ? [timeFilter] : []),
+      ...(individualTime ? [individualTime] : []),
     ]
-
-    if (filters.search?.trim()) {
-      const escaped = filters.search.trim().replace(/[%_\\]/g, '\\$&')
-      const term = `%${escaped}%`
-      conditions.push(
+    if (term) {
+      individualConditions.push(
         or(
-          ilike(nodRecipients.recipientName, term),
-          ilike(users.name, term),
           ilike(nods.summary, term),
+          sql`EXISTS (SELECT 1 FROM nod_recipients r WHERE r.nod_id = ${nods.id} AND r.recipient_name ILIKE ${term})`,
+          sql`EXISTS (SELECT 1 FROM users u WHERE u.id = ${nods.senderId} AND u.name ILIKE ${term})`,
         )!,
       )
     }
 
-    const reactionCountSq = reactionCountSubquery()
-
-    let query = db
+    const individualIndex = db
       .select({
         id: nods.id,
-        slug: nods.slug,
-        summary: nods.summary,
-        messageBody: nods.messageBody,
+        kind: sql<'individual' | 'group'>`'individual'`.as('kind'),
         publishedAt: nods.publishedAt,
-        featuredOnWall: nods.featuredOnWall,
-        recipientName: nodRecipients.recipientName,
-        senderName: users.name,
-        senderDisplayName: users.displayName,
-        backgroundColorHex: designAssets.colorHex,
-        backgroundFileUrl: designAssets.fileUrl,
-        swatchPreviewUrl: nodSwatches.previewUrl,
-        hasGiftCard: sql<boolean>`EXISTS (
-          SELECT 1 FROM gift_card_transactions
-          WHERE gift_card_transactions.nod_id = ${nods.id}
-        )`,
-        reactionCount: sql<number>`coalesce(${reactionCountSq.count}, 0)`.as('total_reactions'),
+        featured: sql<boolean>`coalesce(${nods.featuredOnWall}, false)`.as('featured'),
+        reactionCount: sql<number>`coalesce(${rcIndex.count}, 0)`.as('reactionCount'),
       })
       .from(nods)
-      .leftJoin(nodRecipients, eq(nodRecipients.nodId, nods.id))
-      .leftJoin(users, eq(users.id, nods.senderId))
-      .leftJoin(
-        designAssets,
-        eq(
-          designAssets.id,
-          sql`(${nods.customization}->>'backgroundId')::uuid`,
-        ),
-      )
-      .leftJoin(
-        nodSwatches,
-        eq(
-          nodSwatches.id,
-          sql`(${nods.customization}->>'swatchId')::uuid`,
-        ),
-      )
-      .leftJoin(reactionCountSq, eq(reactionCountSq.nodId, nods.id))
-      .where(and(...conditions))
-      .$dynamic()
+      .leftJoin(rcIndex, eq(rcIndex.nodId, nods.id))
+      .where(and(...individualConditions))
 
-    const sort = filters.sort ?? 'recent'
-    if (sort === 'featured') {
-      query = query.orderBy(
-        desc(nods.featuredOnWall),
-        desc(sql`coalesce(${reactionCountSq.count}, 0)`),
-        desc(nods.publishedAt),
+    const groupTime =
+      filters.time === 'week'
+        ? gte(groupNods.publishedAt, sql`now() - interval '7 days'`)
+        : filters.time === 'month'
+          ? gte(groupNods.publishedAt, sql`now() - interval '30 days'`)
+          : undefined
+    const groupConditions = [
+      eq(groupNods.status, 'published'),
+      isNull(groupNods.workspaceId),
+      ...(groupTime ? [groupTime] : []),
+    ]
+    if (term) {
+      groupConditions.push(
+        or(
+          ilike(groupNods.title, term),
+          sql`EXISTS (SELECT 1 FROM nod_recipients r WHERE r.group_nod_id = ${groupNods.id} AND r.recipient_name ILIKE ${term})`,
+        )!,
       )
-    } else if (sort === 'popular') {
-      query = query.orderBy(
-        desc(sql`coalesce(${reactionCountSq.count}, 0)`),
-        desc(nods.publishedAt),
-      )
-    } else {
-      query = query.orderBy(desc(nods.publishedAt))
     }
 
-    const offset = filters.offset ?? 0
-    const rows = await query.limit(PAGE_SIZE + 1).offset(offset)
+    const groupIndex = db
+      .select({
+        id: groupNods.id,
+        kind: sql<'individual' | 'group'>`'group'`.as('kind'),
+        publishedAt: groupNods.publishedAt,
+        featured: sql<boolean>`false`.as('featured'),
+        reactionCount: sql<number>`0`.as('reactionCount'),
+      })
+      .from(groupNods)
+      .where(and(...groupConditions))
 
-    const hasMore = rows.length > PAGE_SIZE
-    const items = rows.slice(0, PAGE_SIZE).map((row) => ({
-      id: row.id,
-      slug: row.slug,
-      summary: row.summary,
-      messagePreview: row.messageBody.slice(0, 200),
-      publishedAt: row.publishedAt,
-      featured: row.featuredOnWall ?? false,
-      recipientName: row.recipientName ?? null,
-      senderName: row.senderDisplayName || row.senderName || null,
-      backgroundColorHex: row.backgroundColorHex ?? null,
-      backgroundFileUrl: row.backgroundFileUrl ?? null,
-      swatchPreviewUrl: row.swatchPreviewUrl ?? null,
-      hasGiftCard: row.hasGiftCard ?? false,
-      reactionCount: Number(row.reactionCount) || 0,
-    }))
+    const combined = unionAll(individualIndex, groupIndex).as('wall_index')
+
+    let indexQuery = db.select().from(combined).$dynamic()
+    if (sort === 'featured') {
+      indexQuery = indexQuery.orderBy(
+        desc(combined.featured),
+        desc(combined.reactionCount),
+        desc(combined.publishedAt),
+      )
+    } else if (sort === 'popular') {
+      indexQuery = indexQuery.orderBy(
+        desc(combined.reactionCount),
+        desc(combined.publishedAt),
+      )
+    } else {
+      indexQuery = indexQuery.orderBy(desc(combined.publishedAt))
+    }
+
+    const indexRows = await indexQuery.limit(PAGE_SIZE + 1).offset(offset)
+    const hasMore = indexRows.length > PAGE_SIZE
+    const page = indexRows.slice(0, PAGE_SIZE)
+
+    const individualIds = page.filter((r) => r.kind === 'individual').map((r) => r.id)
+    const groupIds = page.filter((r) => r.kind === 'group').map((r) => r.id)
+
+    // ── Hydrate individual nods ─────────────────────────────────────────────
+    type IndividualItem = {
+      kind: 'individual'
+      id: string
+      slug: string | null
+      messagePreview: string
+      clampLines: number
+      likelyClamped: boolean
+      recipientName: string | null
+      senderName: string | null
+      backgroundColorHex: string | null
+      backgroundFileUrl: string | null
+      swatchPreviewUrl: string | null
+      hasGiftCard: boolean
+      reactionCount: number
+      featured: boolean
+    }
+    const individualMap = new Map<string, IndividualItem>()
+
+    if (individualIds.length) {
+      const rcDetail = reactionCountSubquery()
+      const rows = await db
+        .select({
+          id: nods.id,
+          slug: nods.slug,
+          messageBody: nods.messageBody,
+          featuredOnWall: nods.featuredOnWall,
+          recipientName: nodRecipients.recipientName,
+          senderName: users.name,
+          senderDisplayName: users.displayName,
+          backgroundColorHex: designAssets.colorHex,
+          backgroundFileUrl: designAssets.fileUrl,
+          swatchPreviewUrl: nodSwatches.previewUrl,
+          hasGiftCard: sql<boolean>`EXISTS (
+            SELECT 1 FROM gift_card_transactions
+            WHERE gift_card_transactions.nod_id = ${nods.id}
+          )`,
+          reactionCount: sql<number>`coalesce(${rcDetail.count}, 0)`,
+        })
+        .from(nods)
+        .leftJoin(nodRecipients, eq(nodRecipients.nodId, nods.id))
+        .leftJoin(users, eq(users.id, nods.senderId))
+        .leftJoin(
+          designAssets,
+          eq(designAssets.id, sql`(${nods.customization}->>'backgroundId')::uuid`),
+        )
+        .leftJoin(
+          nodSwatches,
+          eq(nodSwatches.id, sql`(${nods.customization}->>'swatchId')::uuid`),
+        )
+        .leftJoin(rcDetail, eq(rcDetail.nodId, nods.id))
+        .where(inArray(nods.id, individualIds))
+
+      for (const row of rows) {
+        const preview = normalizeAndPreview(row.messageBody)
+        const featured = row.featuredOnWall ?? false
+        const reactionCount = Number(row.reactionCount) || 0
+        const clampLines = clampLinesFromId(row.id, featured, reactionCount)
+        individualMap.set(row.id, {
+          kind: 'individual',
+          id: row.id,
+          slug: row.slug,
+          messagePreview: preview.text,
+          clampLines,
+          likelyClamped:
+            preview.truncated ||
+            preview.normalizedLength > clampLines * AVG_CHARS_PER_LINE,
+          recipientName: row.recipientName ?? null,
+          senderName: row.senderDisplayName || row.senderName || null,
+          backgroundColorHex: row.backgroundColorHex ?? null,
+          backgroundFileUrl: row.backgroundFileUrl ?? null,
+          swatchPreviewUrl: row.swatchPreviewUrl ?? null,
+          hasGiftCard: row.hasGiftCard ?? false,
+          reactionCount,
+          featured,
+        })
+      }
+    }
+
+    // ── Hydrate group nods ──────────────────────────────────────────────────
+    type GroupItem = {
+      kind: 'group'
+      id: string
+      title: string | null
+      recipientName: string | null
+      contributorCount: number
+      contributors: { name: string; photoUrl: string | null }[]
+      hasGift: boolean
+      publishedAt: Date | null
+    }
+    const groupMap = new Map<string, GroupItem>()
+
+    if (groupIds.length) {
+      const [groupRows, recipientRows, contributorRows] = await Promise.all([
+        db
+          .select({
+            id: groupNods.id,
+            title: groupNods.title,
+            publishedAt: groupNods.publishedAt,
+            giftMode: groupNods.giftMode,
+          })
+          .from(groupNods)
+          .where(inArray(groupNods.id, groupIds)),
+        db
+          .select({
+            groupNodId: nodRecipients.groupNodId,
+            recipientName: nodRecipients.recipientName,
+          })
+          .from(nodRecipients)
+          .where(inArray(nodRecipients.groupNodId, groupIds)),
+        db
+          .select({
+            groupNodId: groupNodContributors.groupNodId,
+            contributorName: groupNodContributors.contributorName,
+            photoUrl: groupNodContributors.photoUrl,
+          })
+          .from(groupNodContributors)
+          .where(
+            and(
+              inArray(groupNodContributors.groupNodId, groupIds),
+              eq(groupNodContributors.isApproved, true),
+            ),
+          )
+          .orderBy(asc(groupNodContributors.displayOrder)),
+      ])
+
+      const recipientByGroup = new Map<string, string>()
+      for (const r of recipientRows) {
+        if (r.groupNodId && !recipientByGroup.has(r.groupNodId)) {
+          recipientByGroup.set(r.groupNodId, r.recipientName)
+        }
+      }
+
+      const contributorsByGroup = new Map<
+        string,
+        { contributors: { name: string; photoUrl: string | null }[]; count: number }
+      >()
+      for (const c of contributorRows) {
+        if (!c.groupNodId) continue
+        const entry = contributorsByGroup.get(c.groupNodId) ?? {
+          contributors: [],
+          count: 0,
+        }
+        entry.count += 1
+        if (entry.contributors.length < 4) {
+          entry.contributors.push({ name: c.contributorName, photoUrl: c.photoUrl ?? null })
+        }
+        contributorsByGroup.set(c.groupNodId, entry)
+      }
+
+      for (const g of groupRows) {
+        const entry = contributorsByGroup.get(g.id) ?? { contributors: [], count: 0 }
+        groupMap.set(g.id, {
+          kind: 'group',
+          id: g.id,
+          title: g.title ?? null,
+          recipientName: recipientByGroup.get(g.id) ?? null,
+          contributorCount: entry.count,
+          contributors: entry.contributors,
+          hasGift: g.giftMode != null && g.giftMode !== 'none',
+          publishedAt: g.publishedAt,
+        })
+      }
+    }
+
+    const items = page
+      .map((r) =>
+        r.kind === 'individual' ? individualMap.get(r.id) : groupMap.get(r.id),
+      )
+      .filter((item): item is IndividualItem | GroupItem => item != null)
 
     return { items, hasMore, nextOffset: hasMore ? offset + PAGE_SIZE : null }
   })

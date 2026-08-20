@@ -10,6 +10,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { cn } from '@/lib/utils'
 import { inputClass, type WorkspaceCtx } from './types'
+import { Textarea } from '@/components/ui/textarea'
 
 export function GeneralSection({ workspace }: { workspace: WorkspaceCtx }) {
   const router = useRouter()
@@ -134,11 +135,11 @@ export function GeneralSection({ workspace }: { workspace: WorkspaceCtx }) {
           <label className="mb-1.5 block text-sm font-medium text-foreground">
             Description
           </label>
-          <textarea
+          <Textarea
             value={description}
             onChange={(e) => setDescription(e.target.value)}
             rows={3}
-            className="w-full resize-none rounded-lg border border-border bg-transparent px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground/50 focus:outline-none focus:ring-1 focus:ring-ring/50"
+            className="resize-none"
             maxLength={1000}
             placeholder="What is this workspace for?"
           />
@@ -167,10 +168,11 @@ export function GeneralSection({ workspace }: { workspace: WorkspaceCtx }) {
         </div>
 
         <div>
-          <label className="mb-1.5 block text-sm font-medium text-foreground">
+          <label htmlFor="ws-slug" className="mb-1.5 block text-sm font-medium text-foreground">
             Slug
           </label>
           <input
+            id="ws-slug"
             type="text"
             value={workspace.slug}
             disabled

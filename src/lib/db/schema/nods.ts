@@ -59,7 +59,7 @@ export const nods = pgTable(
     ),
     approvalNote: text('approval_note'),
     approvalDecidedAt: timestamp('approval_decided_at'),
-    spotlightBadgeId: uuid('spotlight_badge_id'),
+    highlightBadgeId: uuid('highlight_badge_id'),
     pointsPerRecipient: integer('points_per_recipient'),
     pointsDistributionMode: varchar('points_distribution_mode', { length: 20 }),
     reactionCount: integer('reaction_count').default(0),

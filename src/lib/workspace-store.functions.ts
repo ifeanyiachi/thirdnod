@@ -9,7 +9,7 @@ import {
   workspaceMembers,
   users,
 } from './db/schema'
-import { requireWorkspaceMember, requireWorkspaceAdmin } from './workspace-auth'
+import { requireWorkspaceMember, requirePermission } from './workspace-auth'
 import { awardPoints } from './services/points'
 import { storeInR2, optimizeImage, sanitizeFilename, replaceExtension } from './services/storage'
 
@@ -25,7 +25,7 @@ export const uploadStoreProductImage = createServerFn({ method: 'POST' })
   .handler(async ({ data: formData }) => {
     const slug = formData.get('slug') as string | null
     if (!slug) throw new Error('Missing workspace slug')
-    await requireWorkspaceAdmin(slug)
+    await requirePermission(slug, 'store.manage')
 
     const file = formData.get('file') as File | null
     if (!file) throw new Error('Missing file')
@@ -121,7 +121,7 @@ const createProductSchema = z.object({
 export const createStoreProduct = createServerFn({ method: 'POST' })
   .inputValidator((data: unknown) => createProductSchema.parse(data))
   .handler(async ({ data }) => {
-    const { workspace } = await requireWorkspaceAdmin(data.slug)
+    const { workspace } = await requirePermission(data.slug, 'store.manage')
 
     const [product] = await db
       .insert(workspaceStoreProducts)
@@ -159,7 +159,7 @@ const updateProductSchema = z.object({
 export const updateStoreProduct = createServerFn({ method: 'POST' })
   .inputValidator((data: unknown) => updateProductSchema.parse(data))
   .handler(async ({ data }) => {
-    const { workspace } = await requireWorkspaceAdmin(data.slug)
+    const { workspace } = await requirePermission(data.slug, 'store.manage')
 
     const updates: Record<string, unknown> = { updatedAt: new Date() }
     if (data.name !== undefined) updates.name = data.name
@@ -198,7 +198,7 @@ const deleteProductSchema = z.object({
 export const deleteStoreProduct = createServerFn({ method: 'POST' })
   .inputValidator((data: unknown) => deleteProductSchema.parse(data))
   .handler(async ({ data }) => {
-    const { workspace } = await requireWorkspaceAdmin(data.slug)
+    const { workspace } = await requirePermission(data.slug, 'store.manage')
 
     const [product] = await db
       .update(workspaceStoreProducts)
@@ -360,7 +360,7 @@ const fulfillmentSchema = z.object({
 export const getFulfillmentQueue = createServerFn({ method: 'GET' })
   .inputValidator((data: unknown) => fulfillmentSchema.parse(data))
   .handler(async ({ data }) => {
-    const { workspace } = await requireWorkspaceAdmin(data.slug)
+    const { workspace } = await requirePermission(data.slug, 'fulfillment.manage')
 
     const conditions = [
       eq(workspaceStoreRedemptions.workspaceId, workspace.id),
@@ -408,7 +408,7 @@ const redemptionActionSchema = z.object({
 export const approveRedemption = createServerFn({ method: 'POST' })
   .inputValidator((data: unknown) => redemptionActionSchema.parse(data))
   .handler(async ({ data }) => {
-    const { workspace, session } = await requireWorkspaceAdmin(data.slug)
+    const { workspace, session } = await requirePermission(data.slug, 'fulfillment.manage')
 
     const [updated] = await db
       .update(workspaceStoreRedemptions)
@@ -435,7 +435,7 @@ export const approveRedemption = createServerFn({ method: 'POST' })
 export const markFulfilled = createServerFn({ method: 'POST' })
   .inputValidator((data: unknown) => redemptionActionSchema.parse(data))
   .handler(async ({ data }) => {
-    const { workspace, session } = await requireWorkspaceAdmin(data.slug)
+    const { workspace, session } = await requirePermission(data.slug, 'fulfillment.manage')
 
     const [updated] = await db
       .update(workspaceStoreRedemptions)
@@ -529,6 +529,6 @@ async function processRejection(
 export const rejectRedemption = createServerFn({ method: 'POST' })
   .inputValidator((data: unknown) => redemptionActionSchema.parse(data))
   .handler(async ({ data }) => {
-    const { workspace, session } = await requireWorkspaceAdmin(data.slug)
+    const { workspace, session } = await requirePermission(data.slug, 'fulfillment.manage')
     return processRejection(workspace, session, data)
   })

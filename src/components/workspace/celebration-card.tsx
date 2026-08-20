@@ -1,14 +1,9 @@
 import { Cake, Trophy, Sparkles } from 'lucide-react'
-import { cn } from '@/lib/utils'
+import { cn, formatShortDate } from '@/lib/utils'
 
 const TYPE_CONFIG: Record<string, { icon: typeof Cake; color: string; bgColor: string; label: string }> = {
   birthday: { icon: Cake, color: 'text-pink-500', bgColor: 'bg-pink-50', label: 'Birthday' },
   work_anniversary: { icon: Trophy, color: 'text-blue-500', bgColor: 'bg-blue-50', label: 'Work Anniversary' },
-}
-
-function formatDate(dateStr: string): string {
-  const d = new Date(dateStr + 'T00:00:00')
-  return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
 }
 
 function relativeDays(dateStr: string): { label: string; className: string } {
@@ -59,7 +54,7 @@ export function CelebrationCard({
       <div className="min-w-0 flex-1">
         <p className="truncate text-sm font-medium text-foreground">{name}</p>
         <p className="text-xs text-muted-foreground">
-          {anniversaryLabel} &middot; {formatDate(eventDate)}
+          {anniversaryLabel} &middot; {formatShortDate(eventDate)}
           {departmentName && (
             <> &middot; {departmentName}</>
           )}

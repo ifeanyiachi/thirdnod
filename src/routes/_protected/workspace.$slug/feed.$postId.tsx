@@ -1,4 +1,5 @@
 import { createFileRoute, Link } from '@tanstack/react-router'
+import { usePermissions } from '@/hooks/use-permissions'
 import { ArrowLeft } from 'lucide-react'
 import { getFeedPost } from '@/lib/workspace-feed.functions'
 import { FeedCard } from '@/components/workspace/feed/feed-card'
@@ -16,8 +17,8 @@ export const Route = createFileRoute(
 function FeedPostDetailPage() {
   const post = Route.useLoaderData()
   const { slug } = Route.useParams()
-  const { user, member } = Route.useRouteContext()
-  const isAdmin = member.role === 'workspace_admin'
+  const { user, member, isOwner } = Route.useRouteContext()
+  const { isAdmin } = usePermissions(member.role, isOwner)
 
   return (
     <div className="flex-1 overflow-y-auto">

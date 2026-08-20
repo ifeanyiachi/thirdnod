@@ -27,6 +27,10 @@ export const groupNods = pgTable(
       .references(() => users.id),
     workspaceId: uuid('workspace_id').references(() => workspaces.id),
     title: varchar({ length: 255 }),
+    // Occasion key (see src/lib/occasions.ts) — drives the "Gathering" palette
+    // across the contribute/reveal acts. Nullable: pre-existing rows and
+    // untagged nods fall back to the base coral palette.
+    occasion: varchar({ length: 32 }),
     status: nodStatusEnum().default('draft'),
     isOpen: boolean('is_open').default(true),
     inviteCode: varchar('invite_code', { length: 20 }).unique().notNull(),

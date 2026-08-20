@@ -1,34 +1,97 @@
-import { Link } from '@tanstack/react-router'
+import { Link, useMatches } from '@tanstack/react-router'
 import { Send } from 'lucide-react'
 
+import { Avatar } from '@/components/ui/avatar'
+import { useSendNod } from '@/components/workspace/send-nod-modal'
+
+const ROUTE_PREFIX = '/_protected/workspace/$slug/'
+
+// Exact sub-path → title (checked before the first-segment fallback below).
+const EXACT_TITLES: Record<string, string> = {
+  'awards/hall-of-fame': 'Hall of Fame',
+  'highlights/new': 'Create Highlight',
+  'highlights/pending': 'Pending Highlights',
+  'bonuses/pending': 'Pending Bonuses',
+}
+
+// First path segment → title (covers index and detail routes in a section).
+const SECTION_TITLES: Record<string, string> = {
+  dashboard: 'Dashboard',
+  feed: 'Recognition Feed',
+  members: 'Members',
+  team: 'My Team',
+  leaderboard: 'Leaderboard',
+  awards: 'Awards',
+  projects: 'Projects',
+  celebrations: 'Celebrations',
+  store: 'Company Store',
+  fulfillment: 'Fulfillment Queue',
+  insights: 'Insights',
+  nods: 'Nod',
+  highlights: 'Highlights',
+  bonus: 'Bonus',
+  'my-bonuses': 'My Bonuses',
+  bonuses: 'Bonuses',
+  admin: 'Settings',
+}
+
+function usePageTitle(): string {
+  const matches = useMatches()
+  const leaf = matches[matches.length - 1]
+  const subPath = leaf?.routeId?.startsWith(ROUTE_PREFIX)
+    ? leaf.routeId.slice(ROUTE_PREFIX.length)
+    : ''
+  if (!subPath) return ''
+  return EXACT_TITLES[subPath] ?? SECTION_TITLES[subPath.split('/')[0]] ?? ''
+}
+
 export function WorkspaceTopBar({
-  workspace,
   userName,
   userImage,
   userEmail,
+  points,
 }: {
-  workspace: { name: string; slug: string }
   userName?: string | null
   userImage?: string | null
   userEmail: string
+  points: {
+    allowanceRemaining: number
+    monthlyAllowance: number
+    recognitionMode: string | null
+  }
 }) {
-  const initial = (userName ?? userEmail).charAt(0).toUpperCase()
+  const openSendNod = useSendNod()
+  const pageTitle = usePageTitle()
+  const showAllowance = points.recognitionMode !== 'cash'
 
   return (
     <header className="flex h-14 shrink-0 items-center justify-between border-b border-border bg-card/60 px-6">
-      <p className="text-[13px] font-medium text-muted-foreground">
-        {workspace.name}
+      <p className="font-heading text-[15px] font-normal text-foreground">
+        {pageTitle}
       </p>
 
       <div className="flex items-center gap-3">
-        <Link
-          to="/workspace/$slug/nods/new"
-          params={{ slug: workspace.slug }}
+        {showAllowance && (
+          <div className="rounded-lg border border-border bg-card px-3 py-1.5 text-xs">
+            <span className="text-muted-foreground">Allowance: </span>
+            <span className="font-semibold text-foreground">
+              {points.allowanceRemaining}
+            </span>
+            <span className="text-muted-foreground">
+              {' '}
+              / {points.monthlyAllowance} pts
+            </span>
+          </div>
+        )}
+
+        <button
+          type="button"
+          onClick={() => openSendNod()}
           className="inline-flex items-center gap-1.5 rounded-lg bg-brand px-3 py-1.5 text-xs font-semibold text-white shadow-sm transition-all hover:shadow-md hover:brightness-110"
         >
           <Send className="size-3" />
           Send Nod
-        </Link>
+        </button>
 
         <div className="h-5 w-px bg-border" />
 
@@ -36,17 +99,12 @@ export function WorkspaceTopBar({
           to="/nods"
           className="group flex items-center gap-2"
         >
-          {userImage ? (
-            <img
-              src={userImage}
-              alt={userName ?? ''}
-              className="size-8 rounded-full object-cover ring-2 ring-border transition-all group-hover:ring-brand/30"
-            />
-          ) : (
-            <span className="flex size-8 items-center justify-center rounded-full bg-muted text-[11px] font-bold text-muted-foreground ring-2 ring-border transition-all group-hover:ring-brand/30">
-              {initial}
-            </span>
-          )}
+          <Avatar
+            src={userImage}
+            name={userName ?? userEmail}
+            size="md"
+            className="ring-2 ring-border transition-all group-hover:ring-brand/30"
+          />
         </Link>
       </div>
     </header>

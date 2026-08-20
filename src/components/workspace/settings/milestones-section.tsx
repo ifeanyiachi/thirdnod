@@ -20,6 +20,7 @@ import {
   DialogFooter,
 } from '@/components/ui/dialog'
 import type { WorkspaceCtx } from './types'
+import { Textarea } from '@/components/ui/textarea'
 
 const MilestoneImportModal = lazy(() =>
   import('../milestone-import-modal').then((m) => ({
@@ -34,11 +35,15 @@ type MilestoneConfig = {
   enabled: boolean | null
   celebrationMode: string | null
   advanceNoticeDays: number | null
+  celebrationFormat: string | null
+  cardTheme: string | null
   pileOnEnabled: boolean | null
   pileOnDeadlineDays: number | null
   autoPostTemplate: string | null
   pointsToAward: number | null
   pointsTiers: Record<string, number> | null
+  scope: string | null
+  scheduledPublishTime: string | null
 }
 
 type CustomMilestoneType = {
@@ -62,6 +67,14 @@ type Settings = {
 
 const selectClass =
   'w-full rounded-lg border border-border bg-transparent px-3 py-2 text-sm text-foreground focus:outline-none focus:ring-1 focus:ring-border'
+
+const CARD_THEME_OPTIONS = [
+  { value: 'classic', label: 'Classic', swatch: 'bg-pink-400' },
+  { value: 'confetti', label: 'Confetti', swatch: 'bg-gradient-to-r from-yellow-400 via-pink-400 to-purple-400' },
+  { value: 'elegant', label: 'Elegant', swatch: 'bg-amber-400' },
+  { value: 'modern', label: 'Modern', swatch: 'bg-gradient-to-r from-blue-400 to-indigo-500' },
+  { value: 'minimal', label: 'Minimal', swatch: 'bg-stone-400' },
+]
 
 export function MilestonesSection({ workspace }: { workspace: WorkspaceCtx }) {
   const router = useRouter()
@@ -344,8 +357,12 @@ function MilestoneToggleRow({
   const [localAdvance, setLocalAdvance] = useState(config?.advanceNoticeDays ?? 3)
   const [localPileOn, setLocalPileOn] = useState(config?.pileOnEnabled !== false)
   const [localPileOnDays, setLocalPileOnDays] = useState(config?.pileOnDeadlineDays ?? 1)
+  const [localFormat, setLocalFormat] = useState(config?.celebrationFormat ?? 'pile_on')
+  const [localCardTheme, setLocalCardTheme] = useState(config?.cardTheme ?? 'classic')
   const [localPoints, setLocalPoints] = useState(config?.pointsToAward ?? 0)
   const [localTemplate, setLocalTemplate] = useState(config?.autoPostTemplate ?? '')
+  const [localScope, setLocalScope] = useState(config?.scope ?? 'company')
+  const [localPublishTime, setLocalPublishTime] = useState(config?.scheduledPublishTime ?? '')
 
   useEffect(() => {
     if (config) {
@@ -353,8 +370,12 @@ function MilestoneToggleRow({
       setLocalAdvance(config.advanceNoticeDays ?? 3)
       setLocalPileOn(config.pileOnEnabled !== false)
       setLocalPileOnDays(config.pileOnDeadlineDays ?? 1)
+      setLocalFormat(config.celebrationFormat ?? 'pile_on')
+      setLocalCardTheme(config.cardTheme ?? 'classic')
       setLocalPoints(config.pointsToAward ?? 0)
       setLocalTemplate(config.autoPostTemplate ?? '')
+      setLocalScope(config.scope ?? 'company')
+      setLocalPublishTime(config.scheduledPublishTime ?? '')
     }
   }, [config])
 
@@ -362,10 +383,14 @@ function MilestoneToggleRow({
     onSaveConfig({
       celebrationMode: localMode,
       advanceNoticeDays: localAdvance,
+      celebrationFormat: localFormat,
+      cardTheme: localCardTheme,
       pileOnEnabled: localPileOn,
       pileOnDeadlineDays: localPileOnDays,
       pointsToAward: localPoints,
       autoPostTemplate: localTemplate || null,
+      scope: localScope,
+      scheduledPublishTime: localPublishTime || null,
     })
   }
 
@@ -400,7 +425,7 @@ function MilestoneToggleRow({
               <label className="mb-1 block text-xs font-medium text-muted-foreground">
                 Celebration Mode
               </label>
-              <select
+              <select aria-label="Milestone mode"
                 value={localMode}
                 onChange={(e) => setLocalMode(e.target.value)}
                 className={selectClass}
@@ -425,9 +450,55 @@ function MilestoneToggleRow({
             </div>
           </div>
 
+          {localMode === 'auto_post' && (
+            <div>
+              <label className="mb-1 block text-xs font-medium text-muted-foreground">
+                Publish Time (UTC)
+              </label>
+              <select aria-label="Publish time"
+                value={localPublishTime}
+                onChange={(e) => setLocalPublishTime(e.target.value)}
+                className={selectClass}
+              >
+                <option value="">Immediately (when cron runs)</option>
+                <option value="06:00">6:00 AM</option>
+                <option value="07:00">7:00 AM</option>
+                <option value="08:00">8:00 AM</option>
+                <option value="09:00">9:00 AM</option>
+                <option value="10:00">10:00 AM</option>
+                <option value="11:00">11:00 AM</option>
+                <option value="12:00">12:00 PM</option>
+                <option value="13:00">1:00 PM</option>
+                <option value="14:00">2:00 PM</option>
+                <option value="15:00">3:00 PM</option>
+                <option value="16:00">4:00 PM</option>
+                <option value="17:00">5:00 PM</option>
+                <option value="18:00">6:00 PM</option>
+              </select>
+              <p className="mt-0.5 text-[10px] text-muted-foreground">
+                Schedule when the milestone post appears on the feed
+              </p>
+            </div>
+          )}
+
+          <div>
+            <label className="mb-1 block text-xs font-medium text-muted-foreground">
+              Visibility
+            </label>
+            <select aria-label="Scope"
+              value={localScope}
+              onChange={(e) => setLocalScope(e.target.value)}
+              className={selectClass}
+            >
+              <option value="company">Company-wide — All workspace members</option>
+              <option value="department">Department — Same department only</option>
+              <option value="team">Team — Same team(s) only</option>
+            </select>
+          </div>
+
           <div className="flex items-center justify-between">
             <div>
-              <p className="text-xs font-medium text-foreground">Pile-on messages</p>
+              <p className="text-xs font-medium text-foreground">Team messages</p>
               <p className="text-[11px] text-muted-foreground">
                 Let teammates add messages before the celebration
               </p>
@@ -439,18 +510,83 @@ function MilestoneToggleRow({
           </div>
 
           {localPileOn && (
-            <div>
-              <label className="mb-1 block text-xs font-medium text-muted-foreground">
-                Pile-on deadline (days before event)
-              </label>
-              <Input
-                type="number"
-                min={1}
-                max={14}
-                value={localPileOnDays}
-                onChange={(e) => setLocalPileOnDays(Number(e.target.value))}
-              />
-            </div>
+            <>
+              <div>
+                <label className="mb-1.5 block text-xs font-medium text-muted-foreground">
+                  Celebration format
+                </label>
+                <div className="grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setLocalFormat('pile_on')}
+                    className={`rounded-lg border p-3 text-left transition-colors ${
+                      localFormat === 'pile_on'
+                        ? 'border-brand bg-brand/5 ring-1 ring-brand/20'
+                        : 'border-border hover:border-brand/30'
+                    }`}
+                  >
+                    <p className="text-xs font-medium text-foreground">Message board</p>
+                    <p className="mt-0.5 text-[10px] text-muted-foreground">
+                      Team adds messages to a list, card generated at the end
+                    </p>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setLocalFormat('card_signing')}
+                    className={`rounded-lg border p-3 text-left transition-colors ${
+                      localFormat === 'card_signing'
+                        ? 'border-brand bg-brand/5 ring-1 ring-brand/20'
+                        : 'border-border hover:border-brand/30'
+                    }`}
+                  >
+                    <p className="text-xs font-medium text-foreground">Card signing</p>
+                    <p className="mt-0.5 text-[10px] text-muted-foreground">
+                      Team signs a visual card together in real time
+                    </p>
+                  </button>
+                </div>
+              </div>
+
+              {localFormat === 'card_signing' && (
+                <div>
+                  <label className="mb-1.5 block text-xs font-medium text-muted-foreground">
+                    Card theme
+                  </label>
+                  <div className="flex flex-wrap gap-2">
+                    {CARD_THEME_OPTIONS.map((theme) => (
+                      <button
+                        key={theme.value}
+                        type="button"
+                        onClick={() => setLocalCardTheme(theme.value)}
+                        className={`flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs transition-colors ${
+                          localCardTheme === theme.value
+                            ? 'border-brand bg-brand/5 font-medium text-brand'
+                            : 'border-border text-muted-foreground hover:border-brand/30'
+                        }`}
+                      >
+                        <span
+                          className={`size-3 rounded-full ${theme.swatch}`}
+                        />
+                        {theme.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              <div>
+                <label className="mb-1 block text-xs font-medium text-muted-foreground">
+                  {localFormat === 'card_signing' ? 'Signing deadline (days)' : 'Pile-on deadline (days before event)'}
+                </label>
+                <Input
+                  type="number"
+                  min={1}
+                  max={14}
+                  value={localPileOnDays}
+                  onChange={(e) => setLocalPileOnDays(Number(e.target.value))}
+                />
+              </div>
+            </>
           )}
 
           <div>
@@ -470,12 +606,11 @@ function MilestoneToggleRow({
               <label className="mb-1 block text-xs font-medium text-muted-foreground">
                 Post Template (optional)
               </label>
-              <textarea
+              <Textarea
                 value={localTemplate}
                 onChange={(e) => setLocalTemplate(e.target.value)}
                 placeholder="Happy {milestone}, {name}! 🎉"
                 rows={2}
-                className="w-full rounded-lg border border-border bg-transparent px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground/50 focus:outline-none focus:ring-1 focus:ring-ring/50"
               />
               <p className="mt-0.5 text-[10px] text-muted-foreground">
                 Use {'{name}'}, {'{milestone}'}, {'{years}'} as placeholders
@@ -626,7 +761,7 @@ function CustomMilestoneDialog({
 
           <div>
             <label className="mb-1 block text-xs font-medium text-muted-foreground">Trigger Rule</label>
-            <select
+            <select aria-label="Trigger type"
               value={triggerType}
               onChange={(e) => setTriggerType(e.target.value)}
               className={selectClass}

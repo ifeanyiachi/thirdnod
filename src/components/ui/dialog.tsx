@@ -1,6 +1,7 @@
 import * as React from 'react'
 import { cn } from '@/lib/utils'
 import { X } from 'lucide-react'
+import { useScrollLock, useInertBackground } from '@/components/ui/overlay-utils'
 
 const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
 
@@ -42,10 +43,22 @@ function useFocusTrap(containerRef: React.RefObject<HTMLElement | null>, active:
   }, [active, containerRef])
 }
 
-const DialogContext = React.createContext<{ titleId: string; descriptionId: string; onOpenChange: (open: boolean) => void }>({
+const DialogContext = React.createContext<{
+  titleId: string
+  descriptionId: string
+  onOpenChange: (open: boolean) => void
+  hasTitle: boolean
+  hasDescription: boolean
+  registerTitle: (present: boolean) => void
+  registerDescription: (present: boolean) => void
+}>({
   titleId: '',
   descriptionId: '',
   onOpenChange: () => {},
+  hasTitle: false,
+  hasDescription: false,
+  registerTitle: () => {},
+  registerDescription: () => {},
 })
 
 function Dialog({
@@ -59,15 +72,13 @@ function Dialog({
 }) {
   const id = React.useId()
   const overlayRef = React.useRef<HTMLDivElement>(null)
+  const [hasTitle, setHasTitle] = React.useState(false)
+  const [hasDescription, setHasDescription] = React.useState(false)
+  const registerTitle = React.useCallback((present: boolean) => setHasTitle(present), [])
+  const registerDescription = React.useCallback((present: boolean) => setHasDescription(present), [])
 
-  React.useEffect(() => {
-    if (open) {
-      document.body.style.overflow = 'hidden'
-      return () => {
-        document.body.style.overflow = ''
-      }
-    }
-  }, [open])
+  useScrollLock(open)
+  useInertBackground(overlayRef, open)
 
   React.useEffect(() => {
     if (!open) return
@@ -83,7 +94,17 @@ function Dialog({
   if (!open) return null
 
   return (
-    <DialogContext.Provider value={{ titleId: `${id}-title`, descriptionId: `${id}-desc`, onOpenChange }}>
+    <DialogContext.Provider
+      value={{
+        titleId: `${id}-title`,
+        descriptionId: `${id}-desc`,
+        onOpenChange,
+        hasTitle,
+        hasDescription,
+        registerTitle,
+        registerDescription,
+      }}
+    >
       <div
         ref={overlayRef}
         data-slot="dialog"
@@ -104,17 +125,17 @@ function DialogContent({
   onClose,
   ...props
 }: React.ComponentProps<'div'> & { onClose?: () => void }) {
-  const { titleId, descriptionId } = React.useContext(DialogContext)
+  const { titleId, descriptionId, hasTitle, hasDescription } = React.useContext(DialogContext)
 
   return (
     <div
       role="dialog"
       aria-modal="true"
-      aria-labelledby={titleId}
-      aria-describedby={descriptionId}
+      aria-labelledby={hasTitle ? titleId : undefined}
+      aria-describedby={hasDescription ? descriptionId : undefined}
       data-slot="dialog-content"
       className={cn(
-        'relative mx-4 w-full max-w-md rounded-[20px] bg-card p-6 shadow-xl',
+        'relative mx-4 w-full max-w-md rounded-2xl bg-card p-6 shadow-xl',
         className,
       )}
       {...props}
@@ -145,7 +166,12 @@ function DialogHeader({ className, ...props }: React.ComponentProps<'div'>) {
 }
 
 function DialogTitle({ className, ...props }: React.ComponentProps<'h3'>) {
-  const { titleId } = React.useContext(DialogContext)
+  const { titleId, registerTitle } = React.useContext(DialogContext)
+
+  React.useEffect(() => {
+    registerTitle(true)
+    return () => registerTitle(false)
+  }, [registerTitle])
 
   return (
     <h3
@@ -161,7 +187,12 @@ function DialogDescription({
   className,
   ...props
 }: React.ComponentProps<'p'>) {
-  const { descriptionId } = React.useContext(DialogContext)
+  const { descriptionId, registerDescription } = React.useContext(DialogContext)
+
+  React.useEffect(() => {
+    registerDescription(true)
+    return () => registerDescription(false)
+  }, [registerDescription])
 
   return (
     <p

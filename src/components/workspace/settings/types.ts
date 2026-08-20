@@ -22,6 +22,16 @@ export type WorkspaceCtx = {
   maxVotesPerRecognition: number | null
   pointsExpireMonths: number | null
   peerRecognitionPointsRequirement: string | null
+  allowMemberCardCreation: boolean | null
+  dashboardConfig: {
+    showNodsSent?: boolean
+    showNodsReceived?: boolean
+    showTotalRecognition?: boolean
+    showMemberCount?: boolean
+    showUpcomingMilestones?: boolean
+    showMilestoneLeaderboard?: boolean
+    showRecentNods?: boolean
+  } | null
 }
 
 export const inputClass =

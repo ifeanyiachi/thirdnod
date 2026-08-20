@@ -20,7 +20,7 @@ import {
 } from './db/schema'
 import { creditWallet, debitWallet } from './store-credit.functions'
 import { createNotification } from './notification.functions'
-import { sendSpotlightReceivedEmail } from './services/email-dispatch'
+import { sendHighlightReceivedEmail } from './services/email-dispatch'
 import { expireGiftLinks } from './gift-link.functions'
 import { registerEventHandler } from './event-queue'
 
@@ -138,11 +138,11 @@ registerEventHandler('stale_order_check', async (payload) => {
   }
 })
 
-registerEventHandler('spotlight_publish', async (payload) => {
-  const spotlightId = payload.spotlightId as string
-  if (!spotlightId) return
+registerEventHandler('highlight_publish', async (payload) => {
+  const highlightId = payload.highlightId as string
+  if (!highlightId) return
 
-  const [spotlight] = await db
+  const [highlight] = await db
     .select({
       id: nods.id,
       workspaceId: nods.workspaceId,
@@ -157,28 +157,28 @@ registerEventHandler('spotlight_publish', async (payload) => {
     .innerJoin(workspaces, eq(workspaces.id, nods.workspaceId))
     .where(
       and(
-        eq(nods.id, spotlightId),
-        eq(nods.postType, 'spotlight'),
+        eq(nods.id, highlightId),
+        eq(nods.postType, 'highlight'),
         eq(nods.status, 'scheduled'),
         isNull(nods.deletedAt),
       ),
     )
     .limit(1)
 
-  if (!spotlight) return
-  if (spotlight.scheduledAt && spotlight.scheduledAt > new Date()) return
+  if (!highlight) return
+  if (highlight.scheduledAt && highlight.scheduledAt > new Date()) return
 
   const now = new Date()
-  const wsId = spotlight.workspaceId
+  const wsId = highlight.workspaceId
   if (!wsId) return
 
   await db.transaction(async (tx) => {
     await tx
       .update(nods)
       .set({ status: 'published', publishedAt: now, updatedAt: now })
-      .where(eq(nods.id, spotlightId))
+      .where(eq(nods.id, highlightId))
 
-    const pts = spotlight.pointsPerRecipient ?? 0
+    const pts = highlight.pointsPerRecipient ?? 0
     if (pts > 0) {
       const recipients = await tx
         .select({
@@ -193,9 +193,9 @@ registerEventHandler('spotlight_publish', async (payload) => {
             eq(workspaceMembers.workspaceId, wsId),
           ),
         )
-        .where(eq(nodRecipients.nodId, spotlightId))
+        .where(eq(nodRecipients.nodId, highlightId))
 
-      const mode = spotlight.pointsDistributionMode ?? 'each'
+      const mode = highlight.pointsDistributionMode ?? 'each'
       const perPerson =
         mode === 'split' ? Math.floor(pts / recipients.length) : pts
 
@@ -205,9 +205,9 @@ registerEventHandler('spotlight_publish', async (payload) => {
           workspaceId: wsId,
           memberId: r.memberId,
           balanceType: 'redeemable',
-          type: 'spotlight_received',
+          type: 'highlight_received',
           points: perPerson,
-          nodId: spotlightId,
+          nodId: highlightId,
         })
         await tx.execute(
           sql`UPDATE workspace_members
@@ -227,20 +227,20 @@ registerEventHandler('spotlight_publish', async (payload) => {
       email: nodRecipients.email,
     })
     .from(nodRecipients)
-    .where(eq(nodRecipients.nodId, spotlightId))
+    .where(eq(nodRecipients.nodId, highlightId))
 
   let senderName = 'Someone'
-  if (spotlight.senderId) {
+  if (highlight.senderId) {
     const [sender] = await db
       .select({ name: users.name })
       .from(users)
-      .where(eq(users.id, spotlight.senderId))
+      .where(eq(users.id, highlight.senderId))
       .limit(1)
     senderName = sender?.name || 'Someone'
   }
 
-  const pts = spotlight.pointsPerRecipient ?? 0
-  const mode = spotlight.pointsDistributionMode ?? 'each'
+  const pts = highlight.pointsPerRecipient ?? 0
+  const mode = highlight.pointsDistributionMode ?? 'each'
   const perPerson =
     mode === 'split' && recipientUsers.length > 0
       ? Math.floor(pts / recipientUsers.length)
@@ -250,36 +250,36 @@ registerEventHandler('spotlight_publish', async (payload) => {
     if (!r.userId) continue
     createNotification({
       userId: r.userId,
-      type: 'spotlight_received',
-      title: "You've been spotlighted!",
-      body: `${senderName} spotlighted you${perPerson > 0 ? ` and awarded ${perPerson} points` : ''}.`,
-      data: { spotlightId, workspaceSlug: spotlight.workspaceSlug },
+      type: 'highlight_received',
+      title: "You've been highlighted!",
+      body: `${senderName} highlighted you${perPerson > 0 ? ` and awarded ${perPerson} points` : ''}.`,
+      data: { highlightId, workspaceSlug: highlight.workspaceSlug },
     }).catch(() => {})
 
     if (r.email) {
-      sendSpotlightReceivedEmail({
+      sendHighlightReceivedEmail({
         recipientEmail: r.email,
         recipientName: r.recipientName,
         senderName,
-        workspaceSlug: spotlight.workspaceSlug,
-        spotlightId,
+        workspaceSlug: highlight.workspaceSlug,
+        highlightId,
         pointsAwarded: perPerson > 0 ? perPerson : undefined,
       }).catch(() => {})
     }
   }
 })
 
-registerEventHandler('spotlight_unpin', async (payload) => {
-  const spotlightId = payload.spotlightId as string
-  if (!spotlightId) return
+registerEventHandler('highlight_unpin', async (payload) => {
+  const highlightId = payload.highlightId as string
+  if (!highlightId) return
 
   await db
     .update(nods)
     .set({ pinnedUntil: null, updatedAt: new Date() })
     .where(
       and(
-        eq(nods.id, spotlightId),
-        eq(nods.postType, 'spotlight'),
+        eq(nods.id, highlightId),
+        eq(nods.postType, 'highlight'),
         isNotNull(nods.pinnedUntil),
         lte(nods.pinnedUntil, new Date()),
       ),

@@ -1,0 +1,2 @@
+ALTER TABLE "milestone_events" ADD COLUMN "scope" varchar(20) DEFAULT 'company' NOT NULL;--> statement-breakpoint
+ALTER TABLE "workspace_milestone_configs" ADD COLUMN "scope" varchar(20) DEFAULT 'company' NOT NULL;

@@ -1,5 +1,6 @@
 import { createFileRoute, useNavigate, useRouter } from '@tanstack/react-router'
 import { useState, useCallback, useEffect, useRef } from 'react'
+import { usePermissions } from '@/hooks/use-permissions'
 import { Heart } from 'lucide-react'
 import { getFeedPosts, getNewPostsCount } from '@/lib/workspace-feed.functions'
 import { listValues } from '@/lib/workspace-values.functions'
@@ -16,10 +17,9 @@ import { FeedSidebar } from '@/components/workspace/feed/feed-sidebar'
 
 type FeedPostType =
   | 'peer_recognition'
-  | 'spotlight'
+  | 'highlight'
   | 'milestone'
   | 'nomination_winner'
-  | 'incentive_completion'
   | 'badge_earned'
   | 'level_up'
   | 'group_recognition'
@@ -79,8 +79,8 @@ export const Route = createFileRoute('/_protected/workspace/$slug/feed')({
 function WorkspaceFeedPage() {
   const { feedData: initialData, values, members, points } = Route.useLoaderData()
   const { slug } = Route.useParams()
-  const { user, member } = Route.useRouteContext()
-  const isAdmin = member.role === 'workspace_admin'
+  const { user, member, isOwner } = Route.useRouteContext()
+  const { isAdmin } = usePermissions(member.role, isOwner)
   const searchParams = Route.useSearch()
   const navigate = useNavigate()
   const router = useRouter()
@@ -224,15 +224,6 @@ function WorkspaceFeedPage() {
         <PageHeader
           title="Recognition Feed"
           subtitle="Celebrate your team's achievements"
-          action={
-            points.recognitionMode !== 'cash' ? (
-              <div className="rounded-lg border border-border bg-card px-3 py-1.5 text-xs">
-                <span className="text-muted-foreground">Allowance: </span>
-                <span className="font-semibold text-foreground">{points.allowanceRemaining}</span>
-                <span className="text-muted-foreground"> / {points.monthlyAllowance} pts</span>
-              </div>
-            ) : undefined
-          }
           className="mb-6"
         />
 

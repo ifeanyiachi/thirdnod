@@ -13,7 +13,7 @@ import {
 } from './db/schema'
 import { generateSlug } from './slug'
 import { sanitizeFilename, replaceExtension, resizeSquare, storeInR2 } from './services/storage'
-import { requireWorkspaceAdmin } from './workspace-auth'
+import { requirePermission } from './workspace-auth'
 
 export const getUserWorkspaces = createServerFn({ method: 'GET' }).handler(
   async () => {
@@ -65,10 +65,12 @@ export const getWorkspaceSession = createServerFn({ method: 'GET' })
           maxVotesPerRecognition: workspaces.maxVotesPerRecognition,
           pointsExpireMonths: workspaces.pointsExpireMonths,
           peerRecognitionPointsRequirement: workspaces.peerRecognitionPointsRequirement,
+          dashboardConfig: workspaces.dashboardConfig,
           giftBudgetPeriod: workspaces.giftBudgetPeriod,
           autoCelebrateBirthdays: workspaces.autoCelebrateBirthdays,
           autoCelebrateAnniversaries: workspaces.autoCelebrateAnniversaries,
           celebrationMode: workspaces.celebrationMode,
+          allowMemberCardCreation: workspaces.allowMemberCardCreation,
           createdAt: workspaces.createdAt,
         },
         member: {
@@ -95,7 +97,10 @@ export const getWorkspaceSession = createServerFn({ method: 'GET' })
       .limit(1)
 
     if (!row) return null
-    if (row.member.role !== 'workspace_admin') {
+    const isAdminOrOwner =
+      row.member.role === 'workspace_admin' ||
+      row.workspace.ownerId === session.user.id
+    if (!isAdminOrOwner) {
       row.workspace.joinLinkToken = null
     }
 
@@ -149,7 +154,7 @@ export const createWorkspace = createServerFn({ method: 'POST' })
     await db.insert(workspaceMembers).values({
       workspaceId: workspace!.id,
       userId: session.user.id,
-      role: 'workspace_admin',
+      role: 'owner',
     })
 
     return { workspace: workspace! }
@@ -165,12 +170,22 @@ const updateWorkspaceSchema = z.object({
   autoCelebrateBirthdays: z.boolean().optional(),
   autoCelebrateAnniversaries: z.boolean().optional(),
   celebrationMode: z.enum(['notify', 'auto_post']).optional(),
+  allowMemberCardCreation: z.boolean().optional(),
+  dashboardConfig: z.object({
+    showNodsSent: z.boolean().optional(),
+    showNodsReceived: z.boolean().optional(),
+    showTotalRecognition: z.boolean().optional(),
+    showMemberCount: z.boolean().optional(),
+    showUpcomingMilestones: z.boolean().optional(),
+    showMilestoneLeaderboard: z.boolean().optional(),
+    showRecentNods: z.boolean().optional(),
+  }).optional(),
 })
 
 export const updateWorkspace = createServerFn({ method: 'POST' })
   .inputValidator((data: unknown) => updateWorkspaceSchema.parse(data))
   .handler(async ({ data }) => {
-    const { workspace } = await requireWorkspaceAdmin(data.slug)
+    const { workspace } = await requirePermission(data.slug, 'workspace.update')
 
     const updates: Record<string, unknown> = { updatedAt: new Date() }
     if (data.name !== undefined) updates.name = data.name
@@ -181,6 +196,8 @@ export const updateWorkspace = createServerFn({ method: 'POST' })
     if (data.autoCelebrateBirthdays !== undefined) updates.autoCelebrateBirthdays = data.autoCelebrateBirthdays
     if (data.autoCelebrateAnniversaries !== undefined) updates.autoCelebrateAnniversaries = data.autoCelebrateAnniversaries
     if (data.celebrationMode !== undefined) updates.celebrationMode = data.celebrationMode
+    if (data.allowMemberCardCreation !== undefined) updates.allowMemberCardCreation = data.allowMemberCardCreation
+    if (data.dashboardConfig !== undefined) updates.dashboardConfig = data.dashboardConfig
 
     const [updated] = await db
       .update(workspaces)
@@ -199,7 +216,7 @@ export const uploadWorkspaceLogo = createServerFn({ method: 'POST' })
   .handler(async ({ data: formData }) => {
     const slug = formData.get('slug') as string | null
     if (!slug) throw new Error('Missing workspace slug')
-    const { workspace } = await requireWorkspaceAdmin(slug)
+    const { workspace } = await requirePermission(slug, 'workspace.update')
 
     const file = formData.get('file') as File | null
     if (!file) throw new Error('Missing file')
@@ -233,10 +250,7 @@ const deleteWorkspaceSchema = z.object({
 export const deleteWorkspace = createServerFn({ method: 'POST' })
   .inputValidator((data: unknown) => deleteWorkspaceSchema.parse(data))
   .handler(async ({ data }) => {
-    const { session, workspace } = await requireWorkspaceAdmin(data.slug)
-    if (workspace.ownerId !== session.user.id) {
-      throw new Error('Only the workspace owner can delete it')
-    }
+    const { workspace } = await requirePermission(data.slug, 'workspace.delete')
     await db.delete(workspaces).where(eq(workspaces.id, workspace.id))
     return { deleted: true }
   })

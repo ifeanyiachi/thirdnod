@@ -1,8 +1,9 @@
 import { useState, useCallback } from 'react'
 import { Send, Trash2, Loader2 } from 'lucide-react'
 import { Avatar } from '@/components/ui/avatar'
+import { EmptyState } from '@/components/workspace/empty-state'
 import { addFeedComment, deleteFeedComment, getFeedComments } from '@/lib/workspace-feed.functions'
-import { cn } from '@/lib/utils'
+import { cn, formatShortDate } from '@/lib/utils'
 
 export type FeedComment = {
   id: string
@@ -104,9 +105,7 @@ export function CommentSection({
       ) : (
         <>
           {comments.length === 0 && commentCount === 0 && (
-            <p className="py-2 text-center text-xs text-muted-foreground">
-              No comments yet. Be the first!
-            </p>
+            <EmptyState size="compact" title="No comments yet. Be the first!" />
           )}
 
           {comments.map((comment) => (
@@ -203,8 +202,5 @@ function formatCommentTime(dateStr: string): string {
   const diffHours = Math.floor(diffMins / 60)
   if (diffHours < 24) return `${diffHours}h ago`
 
-  return new Date(dateStr).toLocaleDateString('en-US', {
-    month: 'short',
-    day: 'numeric',
-  })
+  return formatShortDate(dateStr)
 }

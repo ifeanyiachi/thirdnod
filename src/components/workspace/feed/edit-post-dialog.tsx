@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Pencil, Loader2, X } from 'lucide-react'
 import { updateFeedPost } from '@/lib/workspace-feed.functions'
+import { Textarea } from '@/components/ui/textarea'
 
 export function EditPostDialog({
   slug,
@@ -56,12 +57,12 @@ export function EditPostDialog({
           </button>
         </div>
 
-        <textarea
+        <Textarea
           value={body}
           onChange={(e) => setBody(e.target.value)}
           rows={5}
           maxLength={5000}
-          className="mb-3 w-full resize-none rounded-md border border-border px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-border"
+          className="mb-3 resize-none"
         />
 
         <p className="mb-3 text-[10px] text-muted-foreground">

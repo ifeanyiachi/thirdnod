@@ -18,6 +18,7 @@ import {
   nominationStatusEnum,
 } from './enums'
 import { workspaces, workspaceMembers } from './workspaces'
+import { workspaceValues } from './teams'
 import { nods } from './nods'
 
 export const awardPrograms = pgTable(
@@ -29,8 +30,11 @@ export const awardPrograms = pgTable(
       .references(() => workspaces.id, { onDelete: 'cascade' }),
     name: varchar({ length: 255 }).notNull(),
     description: text(),
-    emoji: varchar({ length: 10 }),
-    iconUrl: varchar('icon_url', { length: 500 }),
+    imageUrl: varchar('image_url', { length: 500 }),
+    themeColor: varchar('theme_color', { length: 7 }),
+    valueId: uuid('value_id').references(() => workspaceValues.id, {
+      onDelete: 'set null',
+    }),
     status: awardProgramStatusEnum().default('draft'),
     selectionMode: awardSelectionModeEnum('selection_mode').notNull(),
     recurrence: awardRecurrenceEnum().notNull(),

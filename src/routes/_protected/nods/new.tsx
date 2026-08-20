@@ -1,4 +1,3 @@
-import { useClickOutside } from '@/lib/hooks/use-click-outside'
 import { useLoadFonts } from '@/lib/hooks/use-load-fonts'
 import { createFileRoute, Link, useNavigate } from '@tanstack/react-router'
 import { useEffect, useRef, useState } from 'react'
@@ -24,6 +23,7 @@ import { CardPreview } from '@/components/nods/card-preview'
 import type { Background, Swatch, AppFont } from '@/components/nods/nod-editor.types'
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '@/components/ui/dialog'
 import { Spinner } from '@/components/ui/spinner'
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { cn } from '@/lib/utils'
 import { getActiveCart, clearCart, syncNodGiftCart } from '@/lib/cart.functions'
 import type { GiftItem } from '@/lib/gift-cart.types'
@@ -647,15 +647,15 @@ function MessageTab({
   return (
     <div className="pt-8">
       <div className="flex items-baseline justify-between">
-        <label className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground/60">
+        <label className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
           Message
         </label>
         <span
           className={cn(
             'text-[11px] tabular-nums transition-colors',
             message.length > 2700
-              ? 'text-amber-500'
-              : 'text-muted-foreground/40',
+              ? 'text-amber-600'
+              : 'text-muted-foreground',
             message.length === 0 && 'invisible',
           )}
         >
@@ -678,10 +678,7 @@ function EnhanceMessage({ message, onEnhanced }: { message: string; onEnhanced: 
   const [open, setOpen] = useState(false)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const ref = useRef<HTMLDivElement>(null)
   const isEmpty = !message.trim()
-
-  useClickOutside(ref, () => setOpen(false))
 
   const handleToneSelect = async (tone: string) => {
     setOpen(false)
@@ -700,37 +697,41 @@ function EnhanceMessage({ message, onEnhanced }: { message: string; onEnhanced: 
   }
 
   return (
-    <div className="relative" ref={ref}>
-      <button
-        type="button"
-        onClick={() => !isEmpty && !loading && setOpen(!open)}
-        className={cn(
-          'flex items-center gap-1.5 text-sm transition-colors',
-          isEmpty || loading
-            ? 'cursor-not-allowed text-muted-foreground/40'
-            : 'text-muted-foreground hover:text-foreground',
-        )}
-        title={isEmpty ? 'Write a message first' : undefined}
-      >
-        {loading ? (
-          <>
-            <Spinner className="size-3.5" />
-            Enhancing...
-          </>
-        ) : (
-          <>
-            <span className={isEmpty ? 'text-muted-foreground/40' : 'text-brand'}>✦</span>
-            Enhance this message
-          </>
-        )}
-      </button>
-
-      {error && (
-        <p className="mt-1 text-xs text-destructive">{error}</p>
-      )}
-
-      {open && (
-        <div className="absolute bottom-full left-0 z-10 mb-2 w-64 rounded-xl border border-border/60 bg-background p-3 shadow-lg">
+    <div>
+      <Popover open={open} onOpenChange={setOpen}>
+        <PopoverTrigger
+          render={
+            <button
+              type="button"
+              disabled={isEmpty || loading}
+              className={cn(
+                'flex items-center gap-1.5 text-sm transition-colors',
+                isEmpty || loading
+                  ? 'cursor-not-allowed text-muted-foreground/40'
+                  : 'text-muted-foreground hover:text-foreground',
+              )}
+              title={isEmpty ? 'Write a message first' : undefined}
+            >
+              {loading ? (
+                <>
+                  <Spinner className="size-3.5" />
+                  Enhancing...
+                </>
+              ) : (
+                <>
+                  <span className={isEmpty ? 'text-muted-foreground/40' : 'text-brand'}>✦</span>
+                  Enhance this message
+                </>
+              )}
+            </button>
+          }
+        />
+        <PopoverContent
+          side="top"
+          align="start"
+          sideOffset={8}
+          className="w-64 rounded-xl border border-border/60 bg-background p-3 shadow-lg ring-0"
+        >
           <p className="mb-2.5 text-xs font-medium text-muted-foreground">Choose a tone</p>
           <div className="grid grid-cols-2 gap-1.5">
             {ENHANCE_TONES.map((tone) => (
@@ -745,7 +746,11 @@ function EnhanceMessage({ message, onEnhanced }: { message: string; onEnhanced: 
               </button>
             ))}
           </div>
-        </div>
+        </PopoverContent>
+      </Popover>
+
+      {error && (
+        <p className="mt-1 text-xs text-destructive">{error}</p>
       )}
     </div>
   )

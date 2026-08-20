@@ -1,5 +1,6 @@
 import { createFileRoute, Link, useRouter } from '@tanstack/react-router'
 import { useState } from 'react'
+import { usePermissions } from '@/hooks/use-permissions'
 import {
   ArrowLeft,
   Calendar,
@@ -36,6 +37,7 @@ import {
   removeJudge,
 } from '@/lib/workspace-awards.functions'
 import { getWorkspaceMembers } from '@/lib/workspace-members.functions'
+import { Avatar } from '@/components/ui/avatar'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import {
@@ -48,7 +50,8 @@ import {
 import { ShareFeedbackDialog } from '@/components/workspace/awards/share-feedback-dialog'
 import { PageHeader } from '@/components/workspace/page-header'
 import { EmptyState } from '@/components/workspace/empty-state'
-import { cn } from '@/lib/utils'
+import { cn, formatShortDate } from '@/lib/utils'
+import { Textarea } from '@/components/ui/textarea'
 
 export const Route = createFileRoute(
   '/_protected/workspace/$slug/awards/$programId',
@@ -96,7 +99,7 @@ const RECURRENCE_LABELS: Record<string, string> = {
 function ProgramDetailPage() {
   const { program, currentCycle, nominations, judges, pastCycles, members, myVotes } =
     Route.useLoaderData()
-  const { member } = Route.useRouteContext()
+  const { member, isOwner } = Route.useRouteContext()
   const { slug } = Route.useParams()
   const router = useRouter()
   const [showNominateDialog, setShowNominateDialog] = useState(false)
@@ -106,7 +109,7 @@ function ProgramDetailPage() {
   const [showShareFeedbackDialog, setShowShareFeedbackDialog] = useState(false)
   const [transitioning, setTransitioning] = useState(false)
 
-  const isAdmin = member.role === 'workspace_admin'
+  const { isAdmin } = usePermissions(member.role, isOwner)
   const canNominate = currentCycle?.status === 'nominations_open'
   const isVotingOpen = currentCycle?.status === 'voting_open'
   const isJudging = currentCycle?.status === 'judging'
@@ -226,9 +229,16 @@ function ProgramDetailPage() {
 
         <div className="flex items-start justify-between gap-4">
           <div className="flex items-center gap-3">
-            <span className="flex size-12 items-center justify-center rounded-xl bg-muted text-xl">
-              {program.emoji || '🏆'}
-            </span>
+            {program.imageUrl ? (
+              <img src={program.imageUrl} alt={program.name} className="size-12 rounded-xl object-cover" />
+            ) : (
+              <span
+                className="flex size-12 items-center justify-center rounded-xl"
+                style={{ backgroundColor: program.themeColor ? `${program.themeColor}20` : undefined }}
+              >
+                <Trophy className="size-6" style={{ color: program.themeColor || '#d97706' }} />
+              </span>
+            )}
             <div>
               <h1 className="text-xl font-semibold text-foreground">{program.name}</h1>
               <p className="mt-0.5 text-sm text-muted-foreground">
@@ -480,13 +490,7 @@ function ProgramDetailPage() {
                     key={judge.id}
                     className="flex items-center gap-2 rounded-lg border border-border bg-card px-3 py-2"
                   >
-                    {judge.memberAvatar ? (
-                      <img src={judge.memberAvatar} alt="" className="size-6 rounded-full object-cover" />
-                    ) : (
-                      <span className="flex size-6 items-center justify-center rounded-full bg-muted text-[10px] font-bold">
-                        {(judge.memberName ?? 'J').charAt(0)}
-                      </span>
-                    )}
+                    <Avatar src={judge.memberAvatar} name={judge.memberName} size="sm" />
                     <span className="text-sm font-medium text-foreground">{judge.memberName}</span>
                     {isAdmin && currentCycle && currentCycle.status !== 'completed' && (
                       <button
@@ -651,17 +655,7 @@ function NomineeCard({
     )}>
       <div className="flex items-start justify-between gap-3">
         <div className="flex items-center gap-3">
-          {nomination.nomineeAvatar ? (
-            <img
-              src={nomination.nomineeAvatar}
-              alt=""
-              className="size-10 rounded-full object-cover"
-            />
-          ) : (
-            <span className="flex size-10 items-center justify-center rounded-full bg-muted text-sm font-bold">
-              {(nomination.nomineeName ?? 'N').charAt(0)}
-            </span>
-          )}
+          <Avatar src={nomination.nomineeAvatar} name={nomination.nomineeName} size="lg" />
           <div>
             <p className="font-medium text-foreground">
               {nomination.nomineeName}
@@ -699,7 +693,7 @@ function NomineeCard({
       <p className="mt-2 text-xs text-muted-foreground">
         Nominated by {nomination.nominatorName}
         {nomination.createdAt && (
-          <> · {new Date(nomination.createdAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}</>
+          <> · {formatShortDate(nomination.createdAt)}</>
         )}
         {nomination.feedbackShared && (
           <span className="ml-2 inline-flex items-center gap-0.5 text-emerald-600" title="Feedback shared with nominee">
@@ -869,13 +863,7 @@ function NominateDialog({
                 {selectedMember ? (
                   <div className="flex items-center justify-between rounded-lg border border-brand bg-brand/5 p-2.5">
                     <div className="flex items-center gap-2">
-                      {selectedMember.userImage ? (
-                        <img src={selectedMember.userImage} alt="" className="size-7 rounded-full object-cover" />
-                      ) : (
-                        <span className="flex size-7 items-center justify-center rounded-full bg-muted text-xs font-bold">
-                          {(selectedMember.userName ?? 'U').charAt(0)}
-                        </span>
-                      )}
+                      <Avatar src={selectedMember.userImage} name={selectedMember.userName} size="sm" />
                       <div>
                         <p className="text-sm font-medium text-foreground">{selectedMember.userName}</p>
                         <p className="text-xs text-muted-foreground">{selectedMember.jobTitle}</p>
@@ -908,13 +896,7 @@ function NominateDialog({
                             onClick={() => { setNomineeMemberId(m.id); setSearch('') }}
                             className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm transition-colors hover:bg-muted/50"
                           >
-                            {m.userImage ? (
-                              <img src={m.userImage} alt="" className="size-6 rounded-full object-cover" />
-                            ) : (
-                              <span className="flex size-6 items-center justify-center rounded-full bg-muted text-[10px] font-bold">
-                                {(m.userName ?? 'U').charAt(0)}
-                              </span>
-                            )}
+                            <Avatar src={m.userImage} name={m.userName} size="sm" />
                             <div>
                               <p className="font-medium text-foreground">{m.userName}</p>
                               {m.jobTitle && <p className="text-xs text-muted-foreground">{m.jobTitle}</p>}
@@ -931,13 +913,12 @@ function NominateDialog({
                 <label className="mb-1.5 block text-xs font-medium text-muted-foreground">
                   Reason <span className="text-red-500">*</span>
                 </label>
-                <textarea
+                <Textarea
                   value={reason}
                   onChange={(e) => setReason(e.target.value)}
                   placeholder="Why does this person deserve this award? (min 10 characters)"
                   maxLength={2000}
                   rows={4}
-                  className="w-full rounded-lg border-[1.5px] border-border bg-transparent px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground/50 focus-visible:border-brand focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-brand/20"
                 />
                 <p className="mt-1 text-right text-xs text-muted-foreground">
                   {reason.length}/2000
@@ -1120,13 +1101,12 @@ function AnnounceWinnerDialog({
             <label className="mb-1.5 block text-xs font-medium text-muted-foreground">
               Custom Message (optional)
             </label>
-            <textarea
+            <Textarea
               value={customMessage}
               onChange={(e) => setCustomMessage(e.target.value)}
               placeholder="Add a congratulatory message..."
               maxLength={2000}
               rows={3}
-              className="w-full rounded-lg border-[1.5px] border-border bg-transparent px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground/50 focus-visible:border-brand focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-brand/20"
             />
           </div>
 
@@ -1215,13 +1195,7 @@ function AddJudgeDialog({
                   disabled={saving}
                   className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm transition-colors hover:bg-muted/50 disabled:opacity-50"
                 >
-                  {m.userImage ? (
-                    <img src={m.userImage} alt="" className="size-6 rounded-full object-cover" />
-                  ) : (
-                    <span className="flex size-6 items-center justify-center rounded-full bg-muted text-[10px] font-bold">
-                      {(m.userName ?? 'U').charAt(0)}
-                    </span>
-                  )}
+                  <Avatar src={m.userImage} name={m.userName} size="sm" />
                   <div>
                     <p className="font-medium text-foreground">{m.userName}</p>
                     {m.jobTitle && <p className="text-xs text-muted-foreground">{m.jobTitle}</p>}
@@ -1237,8 +1211,7 @@ function AddJudgeDialog({
 }
 
 function formatDate(date: Date | string | null): string {
-  if (!date) return '—'
-  return new Date(date).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
+  return date ? formatShortDate(date) : '—'
 }
 
 function toDateInputValue(date: Date): string {

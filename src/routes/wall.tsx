@@ -1,6 +1,7 @@
 import { createFileRoute, Link, useNavigate } from '@tanstack/react-router'
 import { useState, useCallback } from 'react'
-import { Search } from 'lucide-react'
+import { Search, Users, Gift } from 'lucide-react'
+import { EmptyState } from '@/components/workspace/empty-state'
 import { getWallNods } from '@/lib/wall.functions'
 import { getDesignDefaults, type ResolvedDefaults } from '@/lib/assets.functions'
 import { PublicNav } from '@/components/layout/public-nav'
@@ -62,6 +63,8 @@ export const Route = createFileRoute('/wall')({
 
 
 type WallNod = Awaited<ReturnType<typeof getWallNods>>['items'][number]
+type WallIndividual = Extract<WallNod, { kind: 'individual' }>
+type WallGroup = Extract<WallNod, { kind: 'group' }>
 
 function WallPage() {
   const initialData = Route.useLoaderData()
@@ -156,6 +159,7 @@ function WallPage() {
 
           <div className="flex items-center gap-3">
             <select
+              aria-label="Sort by"
               value={currentSort}
               onChange={(e) =>
                 updateFilters({
@@ -170,6 +174,7 @@ function WallPage() {
             </select>
 
             <select
+              aria-label="Time range"
               value={currentTime}
               onChange={(e) =>
                 updateFilters({
@@ -192,9 +197,18 @@ function WallPage() {
           <WallEmptyState hasSearch={!!searchParams.search} />
         ) : (
           <>
-            <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
+            <div className="columns-1 [column-gap:1.25rem] sm:columns-2 lg:columns-4">
               {nods.map((nod) => (
-                <WallCard key={nod.id} nod={nod} defaults={defaults} />
+                <div
+                  key={`${nod.kind}-${nod.id}`}
+                  className="mb-5 break-inside-avoid"
+                >
+                  {nod.kind === 'group' ? (
+                    <GroupTile group={nod} />
+                  ) : (
+                    <WallCard nod={nod} defaults={defaults} />
+                  )}
+                </div>
               ))}
             </div>
 
@@ -217,10 +231,10 @@ function WallPage() {
   )
 }
 
-/* ─── Wall Card ─────────────────────────────────────────────────────────── */
+/* ─── Wall Card (individual nod) ────────────────────────────────────────── */
 
 function getBackgroundStyle(
-  nod: WallNod,
+  nod: WallIndividual,
   defaults: ResolvedDefaults,
 ): React.CSSProperties {
   if (nod.backgroundColorHex) return { backgroundColor: nod.backgroundColorHex }
@@ -242,7 +256,7 @@ function getBackgroundStyle(
 }
 
 function getSwatchStyle(
-  nod: WallNod,
+  nod: WallIndividual,
   defaults: ResolvedDefaults,
 ): React.CSSProperties | undefined {
   const url = nod.swatchPreviewUrl ?? defaults.swatch?.previewUrl
@@ -258,12 +272,19 @@ function WallCard({
   nod,
   defaults,
 }: {
-  nod: WallNod
+  nod: WallIndividual
   defaults: ResolvedDefaults
 }) {
   const bgStyle = getBackgroundStyle(nod, defaults)
   const swatchStyle = getSwatchStyle(nod, defaults)
   const hasSwatch = !!swatchStyle
+
+  const clampStyle: React.CSSProperties = {
+    display: '-webkit-box',
+    WebkitBoxOrient: 'vertical',
+    WebkitLineClamp: nod.clampLines,
+    overflow: 'hidden',
+  }
 
   return (
     <Link
@@ -272,37 +293,146 @@ function WallCard({
       className="block"
     >
       <div
-        className="group overflow-hidden rounded-2xl p-2.5 transition-shadow hover:shadow-lg"
+        className={cn(
+          'group overflow-hidden rounded-2xl p-2.5 transition-shadow hover:shadow-lg',
+          nod.featured && 'ring-2 ring-brand',
+        )}
         style={bgStyle}
       >
         <div
           className={cn(
-            'relative flex min-h-[220px] flex-col rounded-xl px-5 pb-4 pt-5',
+            'relative flex flex-col rounded-xl px-5 pb-4 pt-4',
             !hasSwatch && 'bg-white',
           )}
           style={hasSwatch ? swatchStyle : undefined}
         >
-          {/* Top row: gift icon */}
-          <div className="mb-3 flex items-center">
-            {nod.hasGiftCard && (
-              <span className="text-lg" role="img" aria-label="Gift attached">
-                🎁
+          {/* Top row: featured / gift */}
+          {(nod.featured || nod.hasGiftCard) && (
+            <div className="mb-2.5 flex items-center gap-2">
+              {nod.featured && (
+                <span className="inline-flex items-center gap-1 rounded-full bg-brand px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-white">
+                  ★ Featured
+                </span>
+              )}
+              {nod.hasGiftCard && (
+                <span className="text-base" role="img" aria-label="Gift attached">
+                  🎁
+                </span>
+              )}
+            </div>
+          )}
+
+          {/* Message preview — clamped by a deterministic per-nod line count */}
+          <div className="relative">
+            <p
+              className="text-sm leading-relaxed text-foreground"
+              style={clampStyle}
+            >
+              {nod.messagePreview}
+            </p>
+            {nod.likelyClamped && (
+              <div className="pointer-events-none absolute inset-x-0 bottom-0 h-7 bg-gradient-to-b from-transparent to-white" />
+            )}
+          </div>
+
+          {nod.likelyClamped && (
+            <span className="mt-2 text-[11px] font-semibold text-brand">
+              Read full nod →
+            </span>
+          )}
+
+          {/* Reactions */}
+          {nod.reactionCount > 0 && (
+            <div className="mt-2.5">
+              <span className="inline-flex items-center gap-1 rounded-full bg-accent px-2 py-0.5 text-[11px] text-accent-foreground">
+                ❤️ {nod.reactionCount}
+              </span>
+            </div>
+          )}
+
+          {/* Bottom: recipient */}
+          <div className="mt-3 rounded-lg bg-muted/60 px-3 py-2">
+            <span className="truncate text-xs text-muted-foreground">
+              To {nod.recipientName ?? 'Someone special'}
+            </span>
+          </div>
+        </div>
+      </div>
+    </Link>
+  )
+}
+
+/* ─── Group Tile (collective nod) ───────────────────────────────────────── */
+
+function initials(name: string): string {
+  return name
+    .trim()
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((p) => p[0]?.toUpperCase() ?? '')
+    .join('')
+}
+
+const AVATAR_COLORS = ['#c2553a', '#6b5cc7', '#2d8a5e', '#b58a2e']
+
+function GroupTile({ group }: { group: WallGroup }) {
+  const shown = group.contributors.slice(0, 3)
+  const remaining = group.contributorCount - shown.length
+
+  return (
+    <Link to="/n/group/$groupId" params={{ groupId: group.id }} className="block">
+      <div className="group relative rounded-2xl transition-shadow hover:shadow-lg">
+        {/* Stacked-card edges to signal more than one voice */}
+        <div className="absolute inset-0 -z-10 translate-y-1 rotate-2 rounded-2xl border border-border bg-white" />
+        <div className="absolute inset-0 -z-10 translate-y-0.5 -rotate-2 rounded-2xl border border-border bg-white" />
+
+        <div className="rounded-2xl border border-border bg-white p-4">
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-[#f0ecfe] px-2.5 py-1 text-[10.5px] font-bold uppercase tracking-wide text-[#6b5cc7]">
+            <Users className="size-3" />
+            Group nod
+          </span>
+
+          <p className="mt-3 font-heading text-[15px] font-normal leading-snug text-foreground">
+            {group.title ??
+              `Thank you, ${group.recipientName ?? 'someone special'}`}
+          </p>
+
+          {/* Contributor avatar cluster */}
+          <div className="mt-3 flex items-center">
+            {shown.map((c, i) => (
+              <span
+                key={i}
+                className="-ml-2 flex size-7 items-center justify-center rounded-full border-2 border-white text-[10px] font-bold text-white first:ml-0"
+                style={{
+                  backgroundColor: AVATAR_COLORS[i % AVATAR_COLORS.length],
+                  backgroundImage: c.photoUrl ? `url(${c.photoUrl})` : undefined,
+                  backgroundSize: 'cover',
+                  backgroundPosition: 'center',
+                }}
+              >
+                {c.photoUrl ? '' : initials(c.name)}
+              </span>
+            ))}
+            {remaining > 0 && (
+              <span className="-ml-2 flex size-7 items-center justify-center rounded-full border-2 border-white bg-muted text-[10px] font-bold text-muted-foreground">
+                +{remaining}
               </span>
             )}
           </div>
 
-          {/* Centered message */}
-          <div className="flex flex-1 items-center justify-center px-1">
-            <p className="line-clamp-6 text-center text-sm font-medium leading-relaxed text-foreground">
-              {nod.summary || nod.messagePreview || 'A nod of appreciation'}
-            </p>
-          </div>
-
-          {/* Bottom: recipient */}
-          <div className="mt-4 rounded-lg bg-muted/60 px-3 py-2">
-            <span className="truncate text-xs text-muted-foreground">
-              To {nod.recipientName ?? 'Someone special'}
+          <div className="mt-2 flex items-center gap-1.5 text-[11.5px] font-semibold text-[#6b5cc7]">
+            <span>
+              {group.contributorCount}{' '}
+              {group.contributorCount === 1 ? 'person signed' : 'people signed'}
             </span>
+            {group.hasGift && (
+              <>
+                <span className="text-muted-foreground/50">·</span>
+                <span className="inline-flex items-center gap-1 text-muted-foreground">
+                  <Gift className="size-3" /> gift
+                </span>
+              </>
+            )}
           </div>
         </div>
       </div>
@@ -314,26 +444,27 @@ function WallCard({
 
 function WallEmptyState({ hasSearch }: { hasSearch: boolean }) {
   return (
-    <div className="mt-16 flex flex-col items-center justify-center text-center">
-      <WallIllustration />
-      <h2 className="mt-6 font-heading text-xl font-normal tracking-tight text-foreground">
-        {hasSearch ? 'No nods found' : 'The wall is empty'}
-      </h2>
-      <p className="mt-2 max-w-sm text-sm text-muted-foreground">
-        {hasSearch
+    <EmptyState
+      className="mt-16"
+      illustration={<WallIllustration />}
+      title={hasSearch ? 'No nods found' : 'The wall is empty'}
+      description={
+        hasSearch
           ? 'Try a different search term or adjust your filters.'
-          : 'Be the first to share a nod of gratitude with the world.'}
-      </p>
-      {!hasSearch && (
-        <Link
-          to="/signup"
-          className="mt-6 inline-flex rounded-full px-6 py-2.5 text-sm font-medium text-white transition-opacity hover:opacity-90"
-          style={{ backgroundColor: 'var(--brand)' }}
-        >
-          Send your first nod
-        </Link>
-      )}
-    </div>
+          : 'Be the first to share a nod of gratitude with the world.'
+      }
+      action={
+        !hasSearch && (
+          <Link
+            to="/signup"
+            className="inline-flex rounded-full px-6 py-2.5 text-sm font-medium text-white transition-opacity hover:opacity-90"
+            style={{ backgroundColor: 'var(--brand)' }}
+          >
+            Send your first nod
+          </Link>
+        )
+      }
+    />
   )
 }
 

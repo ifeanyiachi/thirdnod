@@ -11,7 +11,9 @@ import {
   Users,
   ArrowRightLeft,
 } from 'lucide-react'
+import { Avatar } from '@/components/ui/avatar'
 import { Button } from '@/components/ui/button'
+import { UserRow, UserRowSkeleton } from '@/components/workspace/user-row'
 import {
   Dialog,
   DialogContent,
@@ -37,6 +39,7 @@ import {
   transferMember,
 } from '@/lib/teams.functions'
 import { getWorkspaceMembers } from '@/lib/workspace-members.functions'
+import { Textarea } from '@/components/ui/textarea'
 
 const selectClass =
   'w-full rounded-lg border border-border bg-transparent px-3 py-2 text-sm text-foreground focus:outline-none focus:ring-1 focus:ring-ring/50'
@@ -416,8 +419,8 @@ function CreateTeamDialog({
           </div>
           <div>
             <label className="text-xs font-medium text-muted-foreground">Description (optional)</label>
-            <textarea
-              className={`${inputClass} resize-none`}
+            <Textarea
+              className="resize-none"
               value={description}
               onChange={(e) => setDescription(e.target.value)}
               placeholder="What does this team work on?"
@@ -499,8 +502,8 @@ function EditTeamDialog({
           </div>
           <div>
             <label className="text-xs font-medium text-muted-foreground">Description (optional)</label>
-            <textarea
-              className={`${inputClass} resize-none`}
+            <Textarea
+              className="resize-none"
               value={description}
               onChange={(e) => setDescription(e.target.value)}
               maxLength={2000}
@@ -616,14 +619,7 @@ function TeamDetailDialog({
         </DialogHeader>
 
         {loading ? (
-          <div className="space-y-2 py-4">
-            {[1, 2, 3].map((i) => (
-              <div key={i} className="flex animate-pulse items-center gap-3">
-                <div className="size-8 rounded-full bg-muted" />
-                <div className="h-4 w-32 rounded bg-muted" />
-              </div>
-            ))}
-          </div>
+          <UserRowSkeleton count={3} size="md" className="py-4" />
         ) : (
           <div className="space-y-4">
             {/* Team Leads */}
@@ -645,28 +641,23 @@ function TeamDetailDialog({
               ) : (
                 <div className="space-y-1">
                   {leads.map((m) => (
-                    <div key={m.memberId} className="flex items-center gap-2">
-                      {m.userImage ? (
-                        <img src={m.userImage} alt="" className="size-7 rounded-full object-cover" />
-                      ) : (
-                        <span className="flex size-7 items-center justify-center rounded-full bg-brand/10 text-[10px] font-bold text-brand">
-                          {(m.userName || '?').charAt(0).toUpperCase()}
-                        </span>
-                      )}
-                      <div className="min-w-0 flex-1">
-                        <p className="truncate text-sm font-medium text-foreground">{m.userName}</p>
-                        {m.jobTitle && (
-                          <p className="truncate text-xs text-muted-foreground">{m.jobTitle}</p>
-                        )}
-                      </div>
-                      <button
-                        className="text-xs text-muted-foreground transition-colors hover:text-red-600"
-                        onClick={() => handleRemoveLead(m.memberId)}
-                        disabled={busy}
-                      >
-                        Remove
-                      </button>
-                    </div>
+                    <UserRow
+                      key={m.memberId}
+                      src={m.userImage}
+                      name={m.userName}
+                      subtitle={m.jobTitle}
+                      size="sm"
+                      className="gap-2"
+                      trailing={
+                        <button
+                          className="text-xs text-muted-foreground transition-colors hover:text-red-600"
+                          onClick={() => handleRemoveLead(m.memberId)}
+                          disabled={busy}
+                        >
+                          Remove
+                        </button>
+                      }
+                    />
                   ))}
                 </div>
               )}
@@ -697,40 +688,34 @@ function TeamDetailDialog({
               ) : (
                 <div className="max-h-60 overflow-y-auto rounded-lg border border-border">
                   {regularMembers.map((m) => (
-                    <div
+                    <UserRow
                       key={m.memberId}
-                      className="flex items-center gap-2 px-3 py-2 transition-colors hover:bg-muted/30"
-                    >
-                      {m.userImage ? (
-                        <img src={m.userImage} alt="" className="size-7 rounded-full object-cover" />
-                      ) : (
-                        <span className="flex size-7 items-center justify-center rounded-full bg-brand/10 text-[10px] font-bold text-brand">
-                          {(m.userName || '?').charAt(0).toUpperCase()}
-                        </span>
-                      )}
-                      <div className="min-w-0 flex-1">
-                        <p className="truncate text-sm text-foreground">{m.userName || m.userEmail}</p>
-                        {m.jobTitle && (
-                          <p className="truncate text-xs text-muted-foreground">{m.jobTitle}</p>
-                        )}
-                      </div>
-                      <button
-                        className="rounded-md p-1 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-                        title="Transfer to another team"
-                        onClick={() => setTransferTarget(m)}
-                        disabled={busy}
-                      >
-                        <ArrowRightLeft className="size-3.5" />
-                      </button>
-                      <button
-                        className="rounded-md p-1 text-muted-foreground transition-colors hover:bg-red-50 hover:text-red-600"
-                        title="Remove from team"
-                        onClick={() => handleRemoveMember(m.memberId, m.userName)}
-                        disabled={busy}
-                      >
-                        <UserMinus className="size-3.5" />
-                      </button>
-                    </div>
+                      src={m.userImage}
+                      name={m.userName || m.userEmail}
+                      subtitle={m.jobTitle}
+                      size="sm"
+                      className="gap-2 px-3 py-2 transition-colors hover:bg-muted/30"
+                      trailing={
+                        <>
+                          <button
+                            className="rounded-md p-1 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+                            title="Transfer to another team"
+                            onClick={() => setTransferTarget(m)}
+                            disabled={busy}
+                          >
+                            <ArrowRightLeft className="size-3.5" />
+                          </button>
+                          <button
+                            className="rounded-md p-1 text-muted-foreground transition-colors hover:bg-red-50 hover:text-red-600"
+                            title="Remove from team"
+                            onClick={() => handleRemoveMember(m.memberId, m.userName)}
+                            disabled={busy}
+                          >
+                            <UserMinus className="size-3.5" />
+                          </button>
+                        </>
+                      }
+                    />
                   ))}
                 </div>
               )}
@@ -860,13 +845,7 @@ function AddTeamMemberDialog({
                   onClick={() => handleAdd(m.id)}
                   disabled={saving}
                 >
-                  {m.userImage ? (
-                    <img src={m.userImage} alt="" className="size-6 rounded-full object-cover" />
-                  ) : (
-                    <span className="flex size-6 items-center justify-center rounded-full bg-brand/10 text-[10px] font-bold text-brand">
-                      {(m.userName || '?').charAt(0).toUpperCase()}
-                    </span>
-                  )}
+                  <Avatar src={m.userImage} name={m.userName} size="sm" />
                   <span className="truncate">{m.userName || 'Unknown'}</span>
                 </button>
               ))
@@ -958,13 +937,7 @@ function SetTeamLeadDialog({
                   onClick={() => handleSet(m.id)}
                   disabled={saving}
                 >
-                  {m.userImage ? (
-                    <img src={m.userImage} alt="" className="size-6 rounded-full object-cover" />
-                  ) : (
-                    <span className="flex size-6 items-center justify-center rounded-full bg-brand/10 text-[10px] font-bold text-brand">
-                      {(m.userName || '?').charAt(0).toUpperCase()}
-                    </span>
-                  )}
+                  <Avatar src={m.userImage} name={m.userName} size="sm" />
                   <span className="truncate">{m.userName || 'Unknown'}</span>
                   {teamMemberIds.has(m.id) && (
                     <span className="rounded-full bg-muted px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground">
@@ -1043,7 +1016,7 @@ function TransferMemberDialog({
         <div className="space-y-3">
           <div>
             <label className="text-xs font-medium text-muted-foreground">Target Team</label>
-            <select
+            <select aria-label="Target team"
               className={selectClass}
               value={toTeamId}
               onChange={(e) => setToTeamId(e.target.value)}
@@ -1055,7 +1028,7 @@ function TransferMemberDialog({
           </div>
           <div>
             <label className="text-xs font-medium text-muted-foreground">Mode</label>
-            <select
+            <select aria-label="Mode"
               className={selectClass}
               value={mode}
               onChange={(e) => setMode(e.target.value as 'move' | 'copy')}

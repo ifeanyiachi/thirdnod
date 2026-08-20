@@ -4,6 +4,7 @@ import { Trophy, TrendingUp, BarChart3, Flame } from 'lucide-react'
 import { getWorkspaceLeaderboard } from '@/lib/workspace-nods.functions'
 import { getTrendingValues, getFeedStats } from '@/lib/workspace-feed.functions'
 import { getMemberStreak, getMemberLevel } from '@/lib/workspace-badges.functions'
+import { EmptyState } from '@/components/workspace/empty-state'
 import { Avatar } from '@/components/ui/avatar'
 import { UpcomingMilestonesWidget } from '@/components/workspace/upcoming-milestones-widget'
 
@@ -85,7 +86,7 @@ function LeaderboardWidget({ slug }: { slug: string }) {
           ))}
         </div>
       ) : leaders.length === 0 ? (
-        <p className="text-xs text-muted-foreground">No data yet</p>
+        <EmptyState size="compact" title="No data yet" />
       ) : (
         <div className="space-y-2">
           {leaders.map((entry, i) => (

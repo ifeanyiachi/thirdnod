@@ -22,6 +22,7 @@ import {
   recognitionModeEnum,
   voteCostModeEnum,
   pointsRequirementEnum,
+  engagementTierEnum,
 } from './enums'
 import { users } from './users'
 
@@ -54,6 +55,7 @@ export const workspaces = pgTable(
     autoCelebrateBirthdays: boolean('auto_celebrate_birthdays').default(false),
     autoCelebrateAnniversaries: boolean('auto_celebrate_anniversaries').default(false),
     celebrationMode: varchar('celebration_mode', { length: 20 }).default('notify'),
+    allowMemberCardCreation: boolean('allow_member_card_creation').default(false),
     allowDonationRewards: boolean('allow_donation_rewards').default(true),
     recognitionMode: recognitionModeEnum('recognition_mode').default('points'),
     pointValue: decimal('point_value', { precision: 10, scale: 2 }),
@@ -62,6 +64,24 @@ export const workspaces = pgTable(
     maxVotesPerRecognition: integer('max_votes_per_recognition'),
     pointsExpireMonths: integer('points_expire_months'),
     peerRecognitionPointsRequirement: pointsRequirementEnum('peer_recognition_points_requirement').default('optional'),
+    dashboardConfig: jsonb('dashboard_config').$type<{
+      showNodsSent?: boolean
+      showNodsReceived?: boolean
+      showTotalRecognition?: boolean
+      showMemberCount?: boolean
+      showUpcomingMilestones?: boolean
+      showMilestoneLeaderboard?: boolean
+      showRecentNods?: boolean
+    }>(),
+    engagementWeights: jsonb('engagement_weights').$type<{
+      nodsSent?: number
+      reactionsComments?: number
+      pointsActivity?: number
+      streakHealth?: number
+      milestoneNomination?: number
+      badgeProgression?: number
+      recency?: number
+    }>(),
     createdAt: timestamp('created_at').defaultNow(),
     updatedAt: timestamp('updated_at').defaultNow(),
   },
@@ -100,6 +120,9 @@ export const workspaceMembers = pgTable(
     pointsRedeemableBalance: integer('points_redeemable_balance').default(0),
     pointsAllowancePeriodStart: timestamp('points_allowance_period_start'),
     pointsEarnedLifetime: integer('points_earned_lifetime').default(0),
+    lastEngagementScore: decimal('last_engagement_score', { precision: 5, scale: 2 }),
+    lastEngagementTier: engagementTierEnum('last_engagement_tier'),
+    lastActivityAt: timestamp('last_activity_at'),
     joinedAt: timestamp('joined_at').defaultNow(),
     createdAt: timestamp('created_at').defaultNow(),
     updatedAt: timestamp('updated_at').defaultNow(),

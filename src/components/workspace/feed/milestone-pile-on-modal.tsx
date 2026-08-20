@@ -1,6 +1,6 @@
 import { useState, useCallback } from 'react'
 import { useRouter } from '@tanstack/react-router'
-import { MessageSquarePlus, Pencil, SmilePlus } from 'lucide-react'
+import { MessageSquarePlus, Pencil, SmilePlus, ImageIcon, X, Flame } from 'lucide-react'
 import {
   Dialog,
   DialogContent,
@@ -13,7 +13,12 @@ import { Button } from '@/components/ui/button'
 import { Avatar } from '@/components/ui/avatar'
 import { cn } from '@/lib/utils'
 import { ReactionPicker } from './reaction-picker'
+import { GifPicker } from '@/components/ui/gif-picker'
+import { AudioRecorder } from '@/components/nods/audio-recorder'
+import { MiniAudioPlayer } from '@/components/ui/mini-audio-player'
 import { addMilestoneMessage, togglePileOnReaction } from '@/lib/workspace-milestones.functions'
+import { uploadMilestoneAudio } from '@/lib/upload.functions'
+import { Textarea } from '@/components/ui/textarea'
 
 type ReactionSummary = { emoji: string; count: number; userReacted: boolean }
 
@@ -23,6 +28,8 @@ type ExistingMessage = {
   authorAvatarUrl: string | null
   messageBody: string
   gifUrl: string | null
+  audioUrl: string | null
+  audioDuration: number | null
   reactions: ReactionSummary[]
 }
 
@@ -47,8 +54,13 @@ export function MilestonePileOnModal({
   const isEditing = !!currentUserMessage
   const [messageBody, setMessageBody] = useState(currentUserMessage?.messageBody ?? '')
   const [gifUrl, setGifUrl] = useState(currentUserMessage?.gifUrl ?? '')
+  const [showGifPicker, setShowGifPicker] = useState(false)
+  const [audioUrl, setAudioUrl] = useState<string | null>(currentUserMessage?.audioUrl ?? null)
+  const [audioDuration, setAudioDuration] = useState<number | null>(currentUserMessage?.audioDuration ?? null)
+  const [audioBlob, setAudioBlob] = useState<Blob | null>(null)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [streakCelebration, setStreakCelebration] = useState<number | null>(null)
   const [pickerOpenFor, setPickerOpenFor] = useState<string | null>(null)
 
   const [msgReactions, setMsgReactions] = useState<Record<string, ReactionSummary[]>>(() => {
@@ -66,14 +78,32 @@ export function MilestonePileOnModal({
     setSaving(true)
     setError(null)
     try {
-      await addMilestoneMessage({
+      let finalAudioUrl = audioUrl
+      if (audioBlob) {
+        const formData = new FormData()
+        formData.append('file', audioBlob, 'recording.webm')
+        const { publicUrl } = await uploadMilestoneAudio({ data: formData })
+        finalAudioUrl = publicUrl
+      }
+
+      const result = await addMilestoneMessage({
         data: {
           slug,
           milestoneEventId,
           messageBody: messageBody.trim(),
           gifUrl: gifUrl.trim() || null,
+          audioUrl: finalAudioUrl,
+          audioDuration,
         },
       })
+      if (result?.streakCount) {
+        setStreakCelebration(result.streakCount)
+        setTimeout(() => {
+          router.invalidate()
+          onClose()
+        }, 2500)
+        return
+      }
       router.invalidate()
       onClose()
     } catch (err) {
@@ -130,6 +160,26 @@ export function MilestonePileOnModal({
 
   const othersMessages = existingMessages?.filter((m) => m.id !== currentUserMessage?.id)
 
+  if (streakCelebration) {
+    return (
+      <Dialog open onOpenChange={(open) => { if (!open) { router.invalidate(); onClose() } }}>
+        <DialogContent onClose={() => { router.invalidate(); onClose() }}>
+          <div className="flex flex-col items-center justify-center py-10 text-center">
+            <div className="mb-3 flex items-center justify-center gap-1 text-4xl">
+              <Flame className="size-10 text-orange-500" />
+            </div>
+            <p className="text-lg font-semibold text-foreground">
+              {streakCelebration}-milestone streak!
+            </p>
+            <p className="mt-1 text-sm text-muted-foreground">
+              You&apos;ve contributed to {streakCelebration} milestones in a row. Keep it going!
+            </p>
+          </div>
+        </DialogContent>
+      </Dialog>
+    )
+  }
+
   return (
     <Dialog open onOpenChange={(open) => { if (!open) onClose() }}>
       <DialogContent onClose={onClose}>
@@ -168,6 +218,9 @@ export function MilestonePileOnModal({
                     <div className="min-w-0 flex-1">
                       <span className="text-xs font-medium text-foreground">{msg.authorName}</span>
                       <p className="text-xs text-foreground/80">{msg.messageBody}</p>
+                      {msg.audioUrl && (
+                        <MiniAudioPlayer src={msg.audioUrl} duration={msg.audioDuration} />
+                      )}
                       {/* Reactions */}
                       <div className="relative mt-1 flex flex-wrap items-center gap-1">
                         {reactions.map((r) => (
@@ -217,28 +270,64 @@ export function MilestonePileOnModal({
             <label className="mb-1 block text-xs font-medium text-muted-foreground">
               Your message
             </label>
-            <textarea
+            <Textarea
               value={messageBody}
               onChange={(e) => setMessageBody(e.target.value)}
               placeholder={`Happy ${label}, ${celebrantName}!`}
               rows={3}
               maxLength={5000}
-              className="w-full rounded-lg border border-border bg-transparent px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground/50 focus:outline-none focus:ring-1 focus:ring-ring/50"
             />
           </div>
 
           <div>
-            <label className="mb-1 block text-xs font-medium text-muted-foreground">
-              GIF URL (optional)
-            </label>
-            <input
-              type="url"
-              value={gifUrl}
-              onChange={(e) => setGifUrl(e.target.value)}
-              placeholder="https://media.giphy.com/..."
-              className="w-full rounded-lg border border-border bg-transparent px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground/50 focus:outline-none focus:ring-1 focus:ring-ring/50"
-            />
+            {gifUrl ? (
+              <div className="relative inline-block">
+                <img src={gifUrl} alt="" className="max-h-32 rounded" />
+                <button
+                  type="button"
+                  onClick={() => setGifUrl('')}
+                  className="absolute -right-1.5 -top-1.5 rounded-full border border-border bg-white p-0.5 text-muted-foreground shadow-sm hover:text-foreground"
+                >
+                  <X className="size-3" />
+                </button>
+              </div>
+            ) : (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => setShowGifPicker((v) => !v)}
+              >
+                <ImageIcon className="mr-1.5 size-3.5" />
+                Add GIF
+              </Button>
+            )}
+            {showGifPicker && !gifUrl && (
+              <div className="mt-2">
+                <GifPicker
+                  onSelect={(url) => {
+                    setGifUrl(url)
+                    setShowGifPicker(false)
+                  }}
+                  onClose={() => setShowGifPicker(false)}
+                />
+              </div>
+            )}
           </div>
+
+          <AudioRecorder
+            audioUrl={audioUrl}
+            audioDuration={audioDuration}
+            onRecorded={(blob, durationSecs) => {
+              setAudioBlob(blob)
+              setAudioDuration(durationSecs)
+            }}
+            onClear={() => {
+              setAudioUrl(null)
+              setAudioDuration(null)
+              setAudioBlob(null)
+            }}
+          />
 
           {error && (
             <p className="text-xs text-red-600">{error}</p>

@@ -3,6 +3,8 @@ import { useState, useEffect, useCallback } from 'react'
 import { Trophy } from 'lucide-react'
 import { getWorkspaceLeaderboard } from '@/lib/workspace-nods.functions'
 import { getStreakLeaderboard } from '@/lib/workspace-badges.functions'
+import { Avatar } from '@/components/ui/avatar'
+import { UserRowSkeleton } from '@/components/workspace/user-row'
 import { PageHeader } from '@/components/workspace/page-header'
 import { FilterBar } from '@/components/workspace/filter-bar'
 import { EmptyState } from '@/components/workspace/empty-state'
@@ -181,19 +183,7 @@ function LeaderboardRow({ entry }: { entry: LeaderboardEntry }) {
       </td>
       <td className="px-4 py-3">
         <div className="flex items-center gap-3">
-          {entry.userImage ? (
-            <img
-              src={entry.userImage}
-              alt=""
-              loading="lazy"
-              decoding="async"
-              className="size-8 shrink-0 rounded-full object-cover"
-            />
-          ) : (
-            <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-brand/10 text-xs font-bold text-brand">
-              {(entry.userName ?? 'M').charAt(0).toUpperCase()}
-            </span>
-          )}
+          <Avatar src={entry.userImage} name={entry.userName} size="md" />
           <div className="min-w-0">
             <p className={cn(
               'truncate text-sm text-foreground',
@@ -244,14 +234,7 @@ function StreakLeaderboard({ slug }: { slug: string }) {
 
   if (loading) {
     return (
-      <div className="space-y-2">
-        {[1, 2, 3, 4, 5].map((i) => (
-          <div key={i} className="flex animate-pulse items-center gap-3 rounded-xl bg-card p-4">
-            <div className="size-8 rounded-full bg-muted" />
-            <div className="h-4 flex-1 rounded bg-muted" />
-          </div>
-        ))}
-      </div>
+      <UserRowSkeleton count={5} size="md" rowClassName="rounded-xl bg-card p-4" />
     )
   }
 
@@ -305,19 +288,7 @@ function StreakLeaderboard({ slug }: { slug: string }) {
                 </td>
                 <td className="px-4 py-3">
                   <div className="flex items-center gap-3">
-                    {entry.userImage ? (
-                      <img
-                        src={entry.userImage}
-                        alt=""
-                        loading="lazy"
-                        decoding="async"
-                        className="size-8 shrink-0 rounded-full object-cover"
-                      />
-                    ) : (
-                      <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-brand/10 text-xs font-bold text-brand">
-                        {name.charAt(0).toUpperCase()}
-                      </span>
-                    )}
+                    <Avatar src={entry.userImage} name={name} size="md" />
                     <div className="min-w-0">
                       <p className={cn(
                         'truncate text-sm text-foreground',

@@ -8,13 +8,14 @@ import { CardMenu } from './card-menu'
 import { ReportDialog } from './report-dialog'
 import { EditPostDialog } from './edit-post-dialog'
 import { FeedCardPeer } from './feed-card-peer'
-import { FeedCardSpotlight } from './feed-card-spotlight'
+import { FeedCardHighlight } from './feed-card-highlight'
 import { FeedCardMilestone } from './feed-card-milestone'
 import { FeedCardBadge } from './feed-card-badge'
 import { FeedCardLevelUp } from './feed-card-levelup'
 import { FeedCardAwardWinner } from './feed-card-award-winner'
-import { FeedCardChallenge } from './feed-card-challenge'
-import { cn } from '@/lib/utils'
+import { FeedCardBonus } from './feed-card-bonus'
+import { FeedCardSigning } from './feed-card-signing'
+import { cn, formatShortDate } from '@/lib/utils'
 
 export type FeedPost = {
   id: string
@@ -66,12 +67,18 @@ export type FeedPost = {
     pileOnClosesAt: string | null
     celebrantUserId: string | null
     currentUserMessageId: string | null
+    cardUrl: string | null
+    celebrationFormat: string | null
+    cardTheme: string | null
     messages: Array<{
       id: string
       authorName: string
       authorAvatarUrl: string | null
       messageBody: string
       gifUrl: string | null
+      audioUrl: string | null
+      audioDuration: number | null
+      emojiStamp: string | null
       reactions: Array<{ emoji: string; count: number; userReacted: boolean }>
     }>
   } | null
@@ -79,13 +86,14 @@ export type FeedPost = {
 
 const POST_TYPE_VERB: Record<string, string> = {
   peer_recognition: 'recognized',
-  spotlight: 'spotlighted',
+  highlight: 'highlighted',
   milestone: 'celebrates',
   nomination_winner: 'won an award for',
   badge_earned: 'earned a badge',
   level_up: 'leveled up',
   group_recognition: 'was recognized by the team',
-  incentive_completion: 'completed a challenge',
+  bonus: 'gave a bonus to',
+  card_signing: 'created a card for',
 }
 
 export const FeedCard = memo(function FeedCard({
@@ -296,8 +304,8 @@ export const FeedCard = memo(function FeedCard({
 
 function FeedCardBody({ post, slug, currentUserId }: { post: FeedPost; slug: string; currentUserId: string }) {
   switch (post.postType) {
-    case 'spotlight':
-      return <FeedCardSpotlight post={post} workspaceSlug={slug} />
+    case 'highlight':
+      return <FeedCardHighlight post={post} workspaceSlug={slug} />
     case 'milestone':
       return <FeedCardMilestone post={post} workspaceSlug={slug} currentUserId={currentUserId} />
     case 'badge_earned':
@@ -306,8 +314,10 @@ function FeedCardBody({ post, slug, currentUserId }: { post: FeedPost; slug: str
       return <FeedCardLevelUp post={post} workspaceSlug={slug} />
     case 'nomination_winner':
       return <FeedCardAwardWinner post={post} workspaceSlug={slug} />
-    case 'incentive_completion':
-      return <FeedCardChallenge post={post} workspaceSlug={slug} />
+    case 'bonus':
+      return <FeedCardBonus post={post} workspaceSlug={slug} />
+    case 'card_signing':
+      return <FeedCardSigning post={post} workspaceSlug={slug} />
     case 'peer_recognition':
     default:
       return <FeedCardPeer post={post} workspaceSlug={slug} />
@@ -329,8 +339,5 @@ function formatTimeAgo(dateStr: string): string {
   const diffDays = Math.floor(diffHours / 24)
   if (diffDays < 7) return `${diffDays}d`
 
-  return new Date(dateStr).toLocaleDateString('en-US', {
-    month: 'short',
-    day: 'numeric',
-  })
+  return formatShortDate(dateStr)
 }

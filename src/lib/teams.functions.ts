@@ -10,7 +10,8 @@ import {
   departments,
   users,
 } from './db/schema'
-import { requireWorkspaceMember, requireWorkspaceAdmin } from './workspace-auth'
+import { requireWorkspaceMember, requirePermission } from './workspace-auth'
+import { hasMinRole } from './permissions'
 
 // ── Schemas ──────────────────────────────────────────────────────────────────
 
@@ -72,9 +73,9 @@ async function requireTeamLeadOrAdmin(
   slug: string,
   teamId: string,
 ) {
-  const { workspace, member, session } = await requireWorkspaceMember(slug)
-  if (member.role === 'workspace_admin') {
-    return { workspace, member, session }
+  const { workspace, member, session, effectiveRole } = await requireWorkspaceMember(slug)
+  if (hasMinRole(effectiveRole, 'workspace_admin')) {
+    return { workspace, member, session, effectiveRole }
   }
 
   const [lead] = await db
@@ -90,16 +91,16 @@ async function requireTeamLeadOrAdmin(
     .limit(1)
 
   if (!lead) throw new Error('Admin or team lead access required')
-  return { workspace, member, session }
+  return { workspace, member, session, effectiveRole }
 }
 
 async function requireAdminOrDeptHead(
   slug: string,
   memberId: string,
 ) {
-  const { workspace, member: actor, session } = await requireWorkspaceMember(slug)
-  if (actor.role === 'workspace_admin') {
-    return { workspace, member: actor, session }
+  const { workspace, member: actor, session, effectiveRole } = await requireWorkspaceMember(slug)
+  if (hasMinRole(effectiveRole, 'workspace_admin')) {
+    return { workspace, member: actor, session, effectiveRole }
   }
 
   // Check if actor is a department head for the target member's department
@@ -128,7 +129,7 @@ async function requireAdminOrDeptHead(
     throw new Error('Admin or department head access required')
   }
 
-  return { workspace, member: actor, session }
+  return { workspace, member: actor, session, effectiveRole }
 }
 
 // ── Functions ────────────────────────────────────────────────────────────────
@@ -243,7 +244,7 @@ export const getTeam = createServerFn({ method: 'GET' })
 export const createTeam = createServerFn({ method: 'POST' })
   .inputValidator((data: unknown) => createTeamInput.parse(data))
   .handler(async ({ data }) => {
-    const { workspace, member } = await requireWorkspaceAdmin(data.slug)
+    const { workspace, member } = await requirePermission(data.slug, 'teams.manage')
 
     const [team] = await db
       .insert(orgTeams)
@@ -285,7 +286,7 @@ export const updateTeam = createServerFn({ method: 'POST' })
 export const getArchivedTeams = createServerFn({ method: 'GET' })
   .inputValidator((data: unknown) => slugInput.parse(data))
   .handler(async ({ data }) => {
-    const { workspace } = await requireWorkspaceAdmin(data.slug)
+    const { workspace } = await requirePermission(data.slug, 'teams.manage')
 
     const rows = await db
       .select({
@@ -321,7 +322,7 @@ export const getArchivedTeams = createServerFn({ method: 'GET' })
 export const unarchiveTeam = createServerFn({ method: 'POST' })
   .inputValidator((data: unknown) => teamIdInput.parse(data))
   .handler(async ({ data }) => {
-    const { workspace } = await requireWorkspaceAdmin(data.slug)
+    const { workspace } = await requirePermission(data.slug, 'teams.manage')
 
     const [team] = await db
       .update(orgTeams)
@@ -341,7 +342,7 @@ export const unarchiveTeam = createServerFn({ method: 'POST' })
 export const archiveTeam = createServerFn({ method: 'POST' })
   .inputValidator((data: unknown) => teamIdInput.parse(data))
   .handler(async ({ data }) => {
-    const { workspace } = await requireWorkspaceAdmin(data.slug)
+    const { workspace } = await requirePermission(data.slug, 'teams.manage')
 
     const [team] = await db
       .update(orgTeams)
@@ -361,7 +362,7 @@ export const archiveTeam = createServerFn({ method: 'POST' })
 export const deleteTeam = createServerFn({ method: 'POST' })
   .inputValidator((data: unknown) => teamIdInput.parse(data))
   .handler(async ({ data }) => {
-    const { workspace } = await requireWorkspaceAdmin(data.slug)
+    const { workspace } = await requirePermission(data.slug, 'teams.manage')
 
     const [deleted] = await db
       .delete(orgTeams)
@@ -432,7 +433,7 @@ export const removeTeamMember = createServerFn({ method: 'POST' })
 export const setTeamLead = createServerFn({ method: 'POST' })
   .inputValidator((data: unknown) => setTeamLeadInput.parse(data))
   .handler(async ({ data }) => {
-    const { workspace } = await requireWorkspaceAdmin(data.slug)
+    const { workspace } = await requirePermission(data.slug, 'teams.manage')
 
     // Ensure the member is on this team, or add them
     const [existing] = await db
@@ -479,7 +480,7 @@ export const setTeamLead = createServerFn({ method: 'POST' })
 export const removeTeamLead = createServerFn({ method: 'POST' })
   .inputValidator((data: unknown) => setTeamLeadInput.parse(data))
   .handler(async ({ data }) => {
-    await requireWorkspaceAdmin(data.slug)
+    await requirePermission(data.slug, 'teams.manage')
 
     const [updated] = await db
       .update(orgTeamMembers)

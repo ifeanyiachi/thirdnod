@@ -2,7 +2,7 @@ import { randomBytes } from 'node:crypto'
 import { z } from 'zod/v4'
 import { createServerFn } from '@tanstack/react-start'
 import { eq, and, inArray, count, sql } from 'drizzle-orm'
-import { workspaceRoleSchema } from '@/lib/schemas'
+import { assignableRoleSchema } from '@/lib/schemas'
 import { BRAND_COLOR } from './constants'
 import { db } from './db'
 import { env } from './env'
@@ -12,14 +12,14 @@ import {
   users,
   verifications,
 } from './db/schema'
-import { requireWorkspaceAdmin } from './workspace-auth'
+import { requirePermission } from './workspace-auth'
 import { sendEmail } from './email'
 import { buildEmailHtml } from './email-templates'
 
 const importRowSchema = z.object({
   email: z.email(),
   name: z.string().max(255).optional(),
-  role: workspaceRoleSchema.optional(),
+  role: assignableRoleSchema.optional(),
   department: z.string().max(255).optional(),
   jobTitle: z.string().max(255).optional(),
   managerEmail: z.email().optional(),
@@ -42,7 +42,7 @@ type ImportResult = {
 export const bulkImportMembers = createServerFn({ method: 'POST' })
   .inputValidator((data: unknown) => bulkImportSchema.parse(data))
   .handler(async ({ data }) => {
-    const { session, workspace } = await requireWorkspaceAdmin(data.slug)
+    const { session, workspace } = await requirePermission(data.slug, 'import.members')
     const workspaceId = workspace.id
 
     const deduped = new Map<string, (typeof data.rows)[number]>()

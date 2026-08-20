@@ -197,6 +197,13 @@ export const saveWorkspaceNod = createServerFn({ method: 'POST' })
       }).catch(console.error)
     }
 
+    if (data.publish) {
+      db.update(workspaceMembers)
+        .set({ lastActivityAt: new Date() })
+        .where(eq(workspaceMembers.id, senderMember.id))
+        .catch(console.error)
+    }
+
     // Badge engine + streak hooks (fire-and-forget on publish)
     if (data.publish) {
       const senderTriggers = ['recognition_given_count', 'unique_recipients', 'value_tag_count', 'points_given_total']

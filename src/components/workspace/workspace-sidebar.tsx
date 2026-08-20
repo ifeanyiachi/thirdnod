@@ -1,9 +1,10 @@
 import { Link } from '@tanstack/react-router'
+import { usePermissions } from '@/hooks/use-permissions'
 import {
   LayoutDashboard,
   Heart,
-  Send,
   Star,
+  Zap,
   Trophy,
   Award,
   CalendarHeart,
@@ -13,9 +14,9 @@ import {
   BarChart3,
   ShoppingBag,
   ClipboardList,
+  FolderKanban,
   Settings as SettingsIcon,
   CircleDot,
-  Target,
   ArrowLeft,
 } from 'lucide-react'
 
@@ -39,8 +40,8 @@ const NAV_GROUPS: NavGroup[] = [
     items: [
       { label: 'Dashboard', to: '/dashboard', icon: LayoutDashboard },
       { label: 'Feed', to: '/feed', icon: Heart, key: 'wall' },
-      { label: 'Send Nod', to: '/nods/new', icon: Send },
-      { label: 'Spotlight', to: '/spotlights/new', icon: Star, managerOnly: true },
+      { label: 'Highlight', to: '/highlights/new', icon: Star, managerOnly: true },
+      { label: 'Bonus', to: '/bonus', icon: Zap, managerOnly: true },
     ],
   },
   {
@@ -49,8 +50,8 @@ const NAV_GROUPS: NavGroup[] = [
       { label: 'Members', to: '/members', icon: Users },
       { label: 'My Team', to: '/team', icon: UsersRound, managerOnly: true },
       { label: 'Leaderboard', to: '/leaderboard', icon: Trophy, key: 'leaderboard' },
-      { label: 'Challenges', to: '/challenges', icon: Target },
       { label: 'Awards', to: '/awards', icon: Award },
+      { label: 'Projects', to: '/projects', icon: FolderKanban },
       { label: 'Celebrations', to: '/celebrations', icon: CalendarHeart },
     ],
   },
@@ -64,8 +65,10 @@ const NAV_GROUPS: NavGroup[] = [
   {
     label: 'Manage',
     items: [
-      { label: 'Insights', to: '/insights', icon: BarChart3, managerOnly: true },
-      { label: 'Pending Spotlights', to: '/spotlights/pending', icon: CircleDot, adminOnly: true },
+      { label: 'Insights', to: '/insights', icon: BarChart3, adminOnly: true },
+      { label: 'My Bonuses', to: '/my-bonuses', icon: Zap, managerOnly: true },
+      { label: 'Pending Highlights', to: '/highlights/pending', icon: CircleDot, adminOnly: true },
+      { label: 'Pending Bonuses', to: '/bonuses/pending', icon: Zap, adminOnly: true },
       { label: 'Admin', to: '/admin', icon: SettingsIcon, adminOnly: true },
     ],
   },
@@ -80,6 +83,7 @@ type MemberTeam = {
 export function WorkspaceSidebar({
   workspace,
   memberRole,
+  isOwner,
   memberTeams,
 }: {
   workspace: {
@@ -92,14 +96,15 @@ export function WorkspaceSidebar({
     recognitionMode: string | null
   }
   memberRole: string
+  isOwner: boolean
   memberTeams?: MemberTeam[]
 }) {
   const basePath = `/workspace/${workspace.slug}`
-  const isAdmin = memberRole === 'workspace_admin'
+  const { isAdmin, isManager } = usePermissions(memberRole, isOwner)
   const initial = workspace.name.charAt(0).toUpperCase()
 
   function isItemVisible(item: NavItem) {
-    if (item.managerOnly && !isAdmin && memberRole !== 'manager') return false
+    if (item.managerOnly && !isManager) return false
     if (item.adminOnly && !isAdmin) return false
     if (item.key === 'wall' && workspace.allowPublicWall === false) return false
     if (item.key === 'leaderboard' && workspace.showLeaderboard === false) return false

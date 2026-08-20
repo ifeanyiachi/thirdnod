@@ -1,5 +1,8 @@
-import { createFileRoute, useNavigate, useRouter } from '@tanstack/react-router'
+import { createFileRoute, useNavigate, useRouter, redirect } from '@tanstack/react-router'
 import { useState } from 'react'
+import { usePermissions } from '@/hooks/use-permissions'
+import { effectiveRole, hasPermission } from '@/lib/permissions'
+import type { StoredWorkspaceRole } from '@/lib/permissions'
 import { ClipboardList, Check, X as XIcon, Package } from 'lucide-react'
 import {
   getFulfillmentQueue,
@@ -24,6 +27,12 @@ type FulfillmentSearch = {
 export const Route = createFileRoute(
   '/_protected/workspace/$slug/fulfillment',
 )({
+  beforeLoad: ({ context }) => {
+    const role = effectiveRole(context.member.role as StoredWorkspaceRole, context.isOwner)
+    if (!hasPermission(role, 'fulfillment.manage')) {
+      throw redirect({ to: `/workspace/${context.workspace.slug}/dashboard` as '/' })
+    }
+  },
   validateSearch: (search: Record<string, unknown>): FulfillmentSearch => ({
     status:
       typeof search.status === 'string' &&
@@ -61,14 +70,14 @@ const FILTER_OPTIONS: { value: FilterStatus; label: string }[] = [
 ]
 
 function FulfillmentPage() {
-  const { member } = Route.useRouteContext()
+  const { member, isOwner } = Route.useRouteContext()
   const { queue } = Route.useLoaderData()
   const { slug } = Route.useParams()
   const searchParams = Route.useSearch()
   const navigate = useNavigate()
   const router = useRouter()
 
-  const isAdmin = member.role === 'workspace_admin'
+  const { isAdmin } = usePermissions(member.role, isOwner)
 
   if (!isAdmin) {
     return (

@@ -33,8 +33,11 @@ import {
   milestoneEvents,
   milestoneMessages,
   milestoneMessageReactions,
+  workspaceMilestoneConfigs,
+  orgTeamMembers,
 } from './db/schema'
-import { requireWorkspaceMember, requireWorkspaceAdmin } from './workspace-auth'
+import { requireWorkspaceMember, requirePermission } from './workspace-auth'
+import { hasMinRole } from './permissions'
 import { generateSlug } from './slug'
 import { awardPoints } from './services/points'
 import { sendWorkspaceNodEmail } from './services/email-dispatch'
@@ -43,13 +46,13 @@ import { createNotification } from './notification.functions'
 
 const POST_TYPES = [
   'peer_recognition',
-  'spotlight',
+  'highlight',
   'milestone',
   'nomination_winner',
-  'incentive_completion',
   'badge_earned',
   'level_up',
   'group_recognition',
+  'card_signing',
 ] as const
 
 const FEED_PAGE_SIZE = 20
@@ -215,16 +218,28 @@ export const getFeedPosts = createServerFn({ method: 'GET' })
     const allRows = [...pinned, ...pageRows]
     const allNodIds = allRows.map((r) => r.id)
 
-    const [valueTagsMap, recipientsMap, userReactionsMap, userBoostSet, pileOnMap] =
-      allNodIds.length > 0
-        ? await Promise.all([
-            loadValueTags(allNodIds),
-            loadRecipients(allNodIds),
-            loadUserReactions(allNodIds, session.user.id),
-            loadUserBoosts(allNodIds, member.id),
-            loadMilestonePileOnData(allRows, session.user.id, member.id),
-          ])
-        : [new Map(), new Map(), new Map(), new Set<string>(), new Map()]
+    let valueTagsMap = new Map<string, { id: string; name: string; emoji: string | null; color: string | null }[]>()
+    let recipientsMap = new Map<string, { id: string; name: string; avatarUrl: string | null; memberId: string | null }[]>()
+    let userReactionsMap = new Map<string, string[]>()
+    let userBoostSet = new Set<string>()
+    let pileOnMap = new Map<string, PileOnData>()
+    let hiddenMilestoneNodIds = new Set<string>()
+
+    if (allNodIds.length > 0) {
+      const [vt, rp, ur, ub, po] = await Promise.all([
+        loadValueTags(allNodIds),
+        loadRecipients(allNodIds),
+        loadUserReactions(allNodIds, session.user.id),
+        loadUserBoosts(allNodIds, member.id),
+        loadMilestonePileOnData(allRows, session.user.id, member.id),
+      ])
+      valueTagsMap = vt
+      recipientsMap = rp
+      userReactionsMap = ur
+      userBoostSet = ub
+      pileOnMap = po.pileOnMap
+      hiddenMilestoneNodIds = po.hiddenNodIds
+    }
 
     const mapRow = (row: (typeof allRows)[number]) => ({
       id: row.id,
@@ -271,8 +286,8 @@ export const getFeedPosts = createServerFn({ method: 'GET' })
       : null
 
     return {
-      pinned: pinned.map(mapRow),
-      items: pageRows.map(mapRow),
+      pinned: pinned.filter((r) => !hiddenMilestoneNodIds.has(r.id)).map(mapRow),
+      items: pageRows.filter((r) => !hiddenMilestoneNodIds.has(r.id)).map(mapRow),
       nextCursor,
     }
   })
@@ -736,7 +751,7 @@ const deleteFeedCommentSchema = z.object({
 export const deleteFeedComment = createServerFn({ method: 'POST' })
   .inputValidator((data: unknown) => deleteFeedCommentSchema.parse(data))
   .handler(async ({ data }) => {
-    const { session, member } = await requireWorkspaceMember(data.slug)
+    const { session, effectiveRole } = await requireWorkspaceMember(data.slug)
 
     const [comment] = await db
       .select({
@@ -750,7 +765,7 @@ export const deleteFeedComment = createServerFn({ method: 'POST' })
     if (!comment) throw new Error('Comment not found')
 
     const isOwner = comment.userId === session.user.id
-    const isAdmin = member.role === 'workspace_admin'
+    const isAdmin = hasMinRole(effectiveRole, 'workspace_admin')
     if (!isOwner && !isAdmin) throw new Error('Not authorized')
 
     await db.transaction(async (tx) => {
@@ -1025,7 +1040,7 @@ const pinFeedPostSchema = z.object({
 export const pinFeedPost = createServerFn({ method: 'POST' })
   .inputValidator((data: unknown) => pinFeedPostSchema.parse(data))
   .handler(async ({ data }) => {
-    const { workspace } = await requireWorkspaceAdmin(data.slug)
+    const { workspace } = await requirePermission(data.slug, 'feed.moderate')
 
     const [post] = await db
       .select({ id: nods.id })
@@ -1063,7 +1078,7 @@ const unpinFeedPostSchema = z.object({
 export const unpinFeedPost = createServerFn({ method: 'POST' })
   .inputValidator((data: unknown) => unpinFeedPostSchema.parse(data))
   .handler(async ({ data }) => {
-    const { workspace } = await requireWorkspaceAdmin(data.slug)
+    const { workspace } = await requirePermission(data.slug, 'feed.moderate')
 
     await db
       .update(nods)
@@ -1085,7 +1100,7 @@ const deleteFeedPostSchema = z.object({
 export const deleteFeedPost = createServerFn({ method: 'POST' })
   .inputValidator((data: unknown) => deleteFeedPostSchema.parse(data))
   .handler(async ({ data }) => {
-    const { session, workspace, member } =
+    const { session, workspace, effectiveRole } =
       await requireWorkspaceMember(data.slug)
 
     const [post] = await db
@@ -1106,7 +1121,7 @@ export const deleteFeedPost = createServerFn({ method: 'POST' })
     if (!post) throw new Error('Post not found')
 
     const isOwner = post.senderId === session.user.id
-    const isAdmin = member.role === 'workspace_admin'
+    const isAdmin = hasMinRole(effectiveRole, 'workspace_admin')
     if (!isOwner && !isAdmin) throw new Error('Not authorized')
 
     await db.transaction(async (tx) => {
@@ -1433,7 +1448,7 @@ export const getFeedPost = createServerFn({ method: 'GET' })
     const row = rows[0]
     if (!row) throw new Error('Post not found')
 
-    const [valueTagsMap, recipientsMap, userReactionsMap, userBoostSet, pileOnMap] =
+    const [singleVt, singleRp, singleUr, singleUb, singlePo] =
       await Promise.all([
         loadValueTags([row.id]),
         loadRecipients([row.id]),
@@ -1441,6 +1456,14 @@ export const getFeedPost = createServerFn({ method: 'GET' })
         loadUserBoosts([row.id], member.id),
         loadMilestonePileOnData([row], session.user.id, member.id),
       ])
+    const valueTagsMap = singleVt
+    const recipientsMap = singleRp
+    const userReactionsMap = singleUr
+    const userBoostSet = singleUb
+    const pileOnMap = singlePo.pileOnMap
+    if (singlePo.hiddenNodIds.has(row.id)) {
+      throw new Error('Post not found')
+    }
 
     return {
       id: row.id,
@@ -1491,7 +1514,7 @@ const hideFeedPostSchema = z.object({
 export const hideFeedPost = createServerFn({ method: 'POST' })
   .inputValidator((data: unknown) => hideFeedPostSchema.parse(data))
   .handler(async ({ data }) => {
-    const { workspace, member } = await requireWorkspaceAdmin(data.slug)
+    const { workspace, member } = await requirePermission(data.slug, 'feed.moderate')
 
     const [nod] = await db
       .select({ id: nods.id, workspaceId: nods.workspaceId, customization: nods.customization })
@@ -1530,7 +1553,7 @@ const unhideFeedPostSchema = z.object({
 export const unhideFeedPost = createServerFn({ method: 'POST' })
   .inputValidator((data: unknown) => unhideFeedPostSchema.parse(data))
   .handler(async ({ data }) => {
-    const { workspace, member } = await requireWorkspaceAdmin(data.slug)
+    const { workspace, member } = await requirePermission(data.slug, 'feed.moderate')
 
     const [nod] = await db
       .select({ id: nods.id, workspaceId: nods.workspaceId, customization: nods.customization })
@@ -1702,12 +1725,18 @@ type PileOnData = {
   pileOnClosesAt: string | null
   celebrantUserId: string | null
   currentUserMessageId: string | null
+  cardUrl: string | null
+  celebrationFormat: string | null
+  cardTheme: string | null
   messages: Array<{
     id: string
     authorName: string
     authorAvatarUrl: string | null
     messageBody: string
     gifUrl: string | null
+    audioUrl: string | null
+    audioDuration: number | null
+    emojiStamp: string | null
     reactions: PileOnReactionSummary[]
   }>
 }
@@ -1718,7 +1747,7 @@ async function loadMilestonePileOnData(
   currentMemberId: string,
 ) {
   const milestoneNods = rows.filter((r) => r.postType === 'milestone')
-  if (milestoneNods.length === 0) return new Map<string, PileOnData>()
+  if (milestoneNods.length === 0) return { pileOnMap: new Map<string, PileOnData>(), hiddenNodIds: new Set<string>() }
 
   const eventIds: string[] = []
   const nodToEventId = new Map<string, string>()
@@ -1731,7 +1760,7 @@ async function loadMilestonePileOnData(
     }
   }
 
-  if (eventIds.length === 0) return new Map<string, PileOnData>()
+  if (eventIds.length === 0) return { pileOnMap: new Map<string, PileOnData>(), hiddenNodIds: new Set<string>() }
 
   const [events, messages, reactionRows] = await Promise.all([
     db
@@ -1740,9 +1769,24 @@ async function loadMilestonePileOnData(
         pileOnOpensAt: milestoneEvents.pileOnOpensAt,
         pileOnClosesAt: milestoneEvents.pileOnClosesAt,
         celebrantUserId: workspaceMembers.userId,
+        scope: milestoneEvents.scope,
+        cardUrl: milestoneEvents.cardUrl,
+        celebrantMemberId: milestoneEvents.memberId,
+        celebrantDepartmentId: workspaceMembers.departmentId,
+        eventCelebrationFormat: milestoneEvents.celebrationFormat,
+        eventCardTheme: milestoneEvents.cardTheme,
+        configCelebrationFormat: workspaceMilestoneConfigs.celebrationFormat,
+        configCardTheme: workspaceMilestoneConfigs.cardTheme,
       })
       .from(milestoneEvents)
       .innerJoin(workspaceMembers, eq(workspaceMembers.id, milestoneEvents.memberId))
+      .leftJoin(
+        workspaceMilestoneConfigs,
+        and(
+          eq(workspaceMilestoneConfigs.workspaceId, milestoneEvents.workspaceId),
+          eq(workspaceMilestoneConfigs.milestoneType, milestoneEvents.type),
+        ),
+      )
       .where(inArray(milestoneEvents.id, eventIds)),
     db
       .select({
@@ -1750,6 +1794,9 @@ async function loadMilestonePileOnData(
         milestoneEventId: milestoneMessages.milestoneEventId,
         messageBody: milestoneMessages.messageBody,
         gifUrl: milestoneMessages.gifUrl,
+        audioUrl: milestoneMessages.audioUrl,
+        audioDuration: milestoneMessages.audioDuration,
+        emojiStamp: milestoneMessages.emojiStamp,
         authorMemberId: milestoneMessages.authorMemberId,
         authorName: users.name,
         authorDisplayName: users.displayName,
@@ -1772,7 +1819,63 @@ async function loadMilestonePileOnData(
       .where(inArray(milestoneMessages.milestoneEventId, eventIds)),
   ])
 
-  const eventMap = new Map(events.map((e) => [e.id, e]))
+  const scopedEvents = events.filter((e) => e.scope === 'company')
+  const deptScopedEvents = events.filter((e) => e.scope === 'department')
+  const teamScopedEvents = events.filter((e) => e.scope === 'team')
+
+  let viewerDeptId: string | null = null
+  let viewerTeamIds: string[] = []
+
+  if (deptScopedEvents.length > 0 || teamScopedEvents.length > 0) {
+    const [memberInfo, teamMemberships] = await Promise.all([
+      db
+        .select({ departmentId: workspaceMembers.departmentId })
+        .from(workspaceMembers)
+        .where(eq(workspaceMembers.id, currentMemberId))
+        .limit(1),
+      teamScopedEvents.length > 0
+        ? db
+            .select({ teamId: orgTeamMembers.teamId })
+            .from(orgTeamMembers)
+            .where(eq(orgTeamMembers.memberId, currentMemberId))
+        : Promise.resolve([]),
+    ])
+    viewerDeptId = memberInfo[0]?.departmentId ?? null
+    viewerTeamIds = teamMemberships.map((t) => t.teamId)
+  }
+
+  const visibleEventIds = new Set<string>()
+  for (const e of scopedEvents) visibleEventIds.add(e.id)
+  for (const e of deptScopedEvents) {
+    if (viewerDeptId && e.celebrantDepartmentId === viewerDeptId) {
+      visibleEventIds.add(e.id)
+    }
+  }
+  if (teamScopedEvents.length > 0) {
+    const viewerTeamSet = new Set(viewerTeamIds)
+    const celebrantMemberIds = teamScopedEvents.map((e) => e.celebrantMemberId)
+    const celebrantTeams = await db
+      .select({
+        memberId: orgTeamMembers.memberId,
+        teamId: orgTeamMembers.teamId,
+      })
+      .from(orgTeamMembers)
+      .where(inArray(orgTeamMembers.memberId, celebrantMemberIds))
+    const celebrantTeamsByMember = new Map<string, string[]>()
+    for (const ct of celebrantTeams) {
+      const arr = celebrantTeamsByMember.get(ct.memberId) ?? []
+      arr.push(ct.teamId)
+      celebrantTeamsByMember.set(ct.memberId, arr)
+    }
+    for (const e of teamScopedEvents) {
+      const cTeams = celebrantTeamsByMember.get(e.celebrantMemberId) ?? []
+      if (cTeams.some((tid) => viewerTeamSet.has(tid))) {
+        visibleEventIds.add(e.id)
+      }
+    }
+  }
+
+  const eventMap = new Map(events.filter((e) => visibleEventIds.has(e.id)).map((e) => [e.id, e]))
   const msgsByEvent = new Map<string, typeof messages>()
   for (const m of messages) {
     const arr = msgsByEvent.get(m.milestoneEventId) ?? []
@@ -1804,8 +1907,13 @@ async function loadMilestonePileOnData(
     )
   }
 
+  const hiddenNodIds = new Set<string>()
   const result = new Map<string, PileOnData>()
   for (const [nodId, eventId] of nodToEventId) {
+    if (!visibleEventIds.has(eventId)) {
+      hiddenNodIds.add(nodId)
+      continue
+    }
     const event = eventMap.get(eventId)
     if (!event) continue
 
@@ -1818,15 +1926,21 @@ async function loadMilestonePileOnData(
       pileOnClosesAt: event.pileOnClosesAt?.toISOString() ?? null,
       celebrantUserId: event.celebrantUserId,
       currentUserMessageId: currentUserMsg?.id ?? null,
+      cardUrl: event.cardUrl ?? null,
+      celebrationFormat: event.eventCelebrationFormat ?? event.configCelebrationFormat ?? null,
+      cardTheme: event.eventCardTheme ?? event.configCardTheme ?? null,
       messages: eventMsgs.map((m) => ({
         id: m.id,
         authorName: m.authorDisplayName || m.authorName || 'Unknown',
         authorAvatarUrl: m.authorImage,
         messageBody: m.messageBody,
         gifUrl: m.gifUrl,
+        audioUrl: m.audioUrl,
+        audioDuration: m.audioDuration,
+        emojiStamp: m.emojiStamp ?? null,
         reactions: reactionsByMsg.get(m.id) ?? [],
       })),
     })
   }
-  return result
+  return { pileOnMap: result, hiddenNodIds }
 }

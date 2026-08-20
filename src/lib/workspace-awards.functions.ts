@@ -17,8 +17,9 @@ import {
 } from './db/schema'
 import {
   requireWorkspaceMember,
-  requireWorkspaceAdmin,
+  requirePermission,
 } from './workspace-auth'
+import { hasMinRole } from './permissions'
 import { createNotification } from './notification.functions'
 import { awardPoints } from './services/points'
 import { sendNominationFeedbackEmail } from './services/email-dispatch'
@@ -61,7 +62,9 @@ export const createAwardProgram = createServerFn({ method: 'POST' })
         slug: z.string().min(1),
         name: z.string().min(1).max(255),
         description: z.string().max(2000).optional(),
-        emoji: z.string().max(10).optional(),
+        imageUrl: z.string().max(500).optional(),
+        themeColor: z.string().max(7).optional(),
+        valueId: z.uuid().optional(),
         selectionMode: z.enum(['judge_panel', 'open_vote']),
         recurrence: z.enum(['one_time', 'monthly', 'quarterly', 'annual']),
         maxNominationsPerMember: z.number().int().min(1).max(20).default(1),
@@ -80,7 +83,7 @@ export const createAwardProgram = createServerFn({ method: 'POST' })
   )
   .handler(async ({ data }) => {
     const { session: _s, workspace, member } =
-      await requireWorkspaceAdmin(data.slug)
+      await requirePermission(data.slug, 'awards.managePrograms')
 
     const [program] = await db
       .insert(awardPrograms)
@@ -88,7 +91,9 @@ export const createAwardProgram = createServerFn({ method: 'POST' })
         workspaceId: workspace.id,
         name: data.name,
         description: data.description,
-        emoji: data.emoji,
+        imageUrl: data.imageUrl,
+        themeColor: data.themeColor,
+        valueId: data.valueId,
         selectionMode: data.selectionMode,
         recurrence: data.recurrence,
         maxNominationsPerMember: data.maxNominationsPerMember,
@@ -113,7 +118,9 @@ export const updateAwardProgram = createServerFn({ method: 'POST' })
         programId: z.uuid(),
         name: z.string().min(1).max(255).optional(),
         description: z.string().max(2000).optional(),
-        emoji: z.string().max(10).optional(),
+        imageUrl: z.string().max(500).nullable().optional(),
+        themeColor: z.string().max(7).nullable().optional(),
+        valueId: z.uuid().nullable().optional(),
         selectionMode: z.enum(['judge_panel', 'open_vote']).optional(),
         recurrence: z
           .enum(['one_time', 'monthly', 'quarterly', 'annual'])
@@ -133,7 +140,7 @@ export const updateAwardProgram = createServerFn({ method: 'POST' })
       .parse(data),
   )
   .handler(async ({ data }) => {
-    const { workspace } = await requireWorkspaceAdmin(data.slug)
+    const { workspace } = await requirePermission(data.slug, 'awards.managePrograms')
 
     const [program] = await db
       .select()
@@ -190,7 +197,7 @@ export const deleteAwardProgram = createServerFn({ method: 'POST' })
       .parse(data),
   )
   .handler(async ({ data }) => {
-    const { workspace } = await requireWorkspaceAdmin(data.slug)
+    const { workspace } = await requirePermission(data.slug, 'awards.managePrograms')
 
     const [program] = await db
       .select()
@@ -250,9 +257,9 @@ export const getAwardPrograms = createServerFn({ method: 'GET' })
       .parse(data),
   )
   .handler(async ({ data }) => {
-    const { workspace, member } = await requireWorkspaceMember(data.slug)
+    const { workspace, effectiveRole } = await requireWorkspaceMember(data.slug)
 
-    const isAdmin = member.role === 'workspace_admin'
+    const isAdmin = hasMinRole(effectiveRole, 'workspace_admin')
 
     const conditions = [eq(awardPrograms.workspaceId, workspace.id)]
 
@@ -311,9 +318,9 @@ export const getAwardProgram = createServerFn({ method: 'GET' })
       .parse(data),
   )
   .handler(async ({ data }) => {
-    const { workspace, member } = await requireWorkspaceMember(data.slug)
+    const { workspace, effectiveRole } = await requireWorkspaceMember(data.slug)
 
-    const isAdmin = member.role === 'workspace_admin'
+    const isAdmin = hasMinRole(effectiveRole, 'workspace_admin')
 
     const [program] = await db
       .select()
@@ -501,7 +508,7 @@ export const activateProgram = createServerFn({ method: 'POST' })
       .parse(data),
   )
   .handler(async ({ data }) => {
-    const { workspace } = await requireWorkspaceAdmin(data.slug)
+    const { workspace } = await requirePermission(data.slug, 'awards.managePrograms')
 
     const [program] = await db
       .select()
@@ -537,7 +544,7 @@ export const pauseProgram = createServerFn({ method: 'POST' })
       .parse(data),
   )
   .handler(async ({ data }) => {
-    const { workspace } = await requireWorkspaceAdmin(data.slug)
+    const { workspace } = await requirePermission(data.slug, 'awards.managePrograms')
 
     const [program] = await db
       .select()
@@ -573,7 +580,7 @@ export const resumeProgram = createServerFn({ method: 'POST' })
       .parse(data),
   )
   .handler(async ({ data }) => {
-    const { workspace } = await requireWorkspaceAdmin(data.slug)
+    const { workspace } = await requirePermission(data.slug, 'awards.managePrograms')
 
     const [program] = await db
       .select()
@@ -616,7 +623,7 @@ export const startNewCycle = createServerFn({ method: 'POST' })
       .parse(data),
   )
   .handler(async ({ data }) => {
-    const { workspace, member } = await requireWorkspaceAdmin(data.slug)
+    const { workspace, member } = await requirePermission(data.slug, 'awards.managePrograms')
 
     const [program] = await db
       .select()
@@ -755,7 +762,7 @@ export const extendNominationDeadline = createServerFn({ method: 'POST' })
       .parse(data),
   )
   .handler(async ({ data }) => {
-    await requireWorkspaceAdmin(data.slug)
+    await requirePermission(data.slug, 'awards.managePrograms')
 
     const [cycle] = await db
       .select()
@@ -791,7 +798,7 @@ export const transitionCycleToVoting = createServerFn({ method: 'POST' })
       .parse(data),
   )
   .handler(async ({ data }) => {
-    const { workspace } = await requireWorkspaceAdmin(data.slug)
+    const { workspace } = await requirePermission(data.slug, 'awards.managePrograms')
 
     const [cycle] = await db
       .select()
@@ -873,7 +880,7 @@ export const transitionCycleToJudging = createServerFn({ method: 'POST' })
       .parse(data),
   )
   .handler(async ({ data }) => {
-    await requireWorkspaceAdmin(data.slug)
+    await requirePermission(data.slug, 'awards.managePrograms')
 
     const [cycle] = await db
       .select()
@@ -922,7 +929,7 @@ export const closeCycle = createServerFn({ method: 'POST' })
       .parse(data),
   )
   .handler(async ({ data }) => {
-    await requireWorkspaceAdmin(data.slug)
+    await requirePermission(data.slug, 'awards.managePrograms')
 
     const [cycle] = await db
       .select()
@@ -1171,6 +1178,11 @@ export const submitNomination = createServerFn({ method: 'POST' })
       }).catch(console.error)
     }
 
+    db.update(workspaceMembers)
+      .set({ lastActivityAt: new Date() })
+      .where(eq(workspaceMembers.id, member.id))
+      .catch(console.error)
+
     return nomination
   })
 
@@ -1222,9 +1234,9 @@ export const getNominations = createServerFn({ method: 'GET' })
       .parse(data),
   )
   .handler(async ({ data }) => {
-    const { member } = await requireWorkspaceMember(data.slug)
+    const { member, effectiveRole } = await requireWorkspaceMember(data.slug)
 
-    const isAdmin = member.role === 'workspace_admin'
+    const isAdmin = hasMinRole(effectiveRole, 'workspace_admin')
 
     const [cycle] = await db
       .select()
@@ -1295,7 +1307,7 @@ export const getMyNominations = createServerFn({ method: 'GET' })
       .select({
         id: awardNominations.id,
         programName: awardPrograms.name,
-        programEmoji: awardPrograms.emoji,
+        programImageUrl: awardPrograms.imageUrl,
         cycleNumber: awardProgramCycles.cycleNumber,
         cycleStatus: awardProgramCycles.status,
         nomineeName: users.name,
@@ -1329,7 +1341,7 @@ export const getMyNominations = createServerFn({ method: 'GET' })
       .select({
         id: awardNominations.id,
         programName: awardPrograms.name,
-        programEmoji: awardPrograms.emoji,
+        programImageUrl: awardPrograms.imageUrl,
         cycleNumber: awardProgramCycles.cycleNumber,
         cycleStatus: awardProgramCycles.status,
         nominatorName: users.name,
@@ -1471,9 +1483,9 @@ export const getVoteCounts = createServerFn({ method: 'GET' })
       .parse(data),
   )
   .handler(async ({ data }) => {
-    const { member } = await requireWorkspaceMember(data.slug)
+    const { effectiveRole } = await requireWorkspaceMember(data.slug)
 
-    const isAdmin = member.role === 'workspace_admin'
+    const isAdmin = hasMinRole(effectiveRole, 'workspace_admin')
 
     const [cycle] = await db
       .select()
@@ -1519,7 +1531,7 @@ export const addJudge = createServerFn({ method: 'POST' })
       .parse(data),
   )
   .handler(async ({ data }) => {
-    const { workspace, member } = await requireWorkspaceAdmin(data.slug)
+    const { workspace, member } = await requirePermission(data.slug, 'awards.managePrograms')
 
     const [cycle] = await db
       .select()
@@ -1593,7 +1605,7 @@ export const removeJudge = createServerFn({ method: 'POST' })
       .parse(data),
   )
   .handler(async ({ data }) => {
-    await requireWorkspaceAdmin(data.slug)
+    await requirePermission(data.slug, 'awards.managePrograms')
 
     const [cycle] = await db
       .select()
@@ -1628,7 +1640,7 @@ export const shortlistNomination = createServerFn({ method: 'POST' })
       .parse(data),
   )
   .handler(async ({ data }) => {
-    const { member } = await requireWorkspaceMember(data.slug)
+    const { member, effectiveRole } = await requireWorkspaceMember(data.slug)
 
     const [nomination] = await db
       .select()
@@ -1647,7 +1659,7 @@ export const shortlistNomination = createServerFn({ method: 'POST' })
     if (!cycle || cycle.status !== 'judging')
       throw new Error('Cycle must be in judging phase')
 
-    const isAdmin = member.role === 'workspace_admin'
+    const isAdmin = hasMinRole(effectiveRole, 'workspace_admin')
     if (!isAdmin) {
       const [isJudge] = await db
         .select()
@@ -1685,7 +1697,7 @@ export const selectWinner = createServerFn({ method: 'POST' })
       .parse(data),
   )
   .handler(async ({ data }) => {
-    await requireWorkspaceAdmin(data.slug)
+    await requirePermission(data.slug, 'awards.managePrograms')
 
     const [cycle] = await db
       .select()
@@ -1751,8 +1763,8 @@ export const announceWinner = createServerFn({ method: 'POST' })
       .parse(data),
   )
   .handler(async ({ data }) => {
-    const { session, workspace, member } = await requireWorkspaceAdmin(
-      data.slug,
+    const { session, workspace, member } = await requirePermission(
+      data.slug, 'awards.managePrograms',
     )
 
     const [cycle] = await db
@@ -1807,8 +1819,7 @@ export const announceWinner = createServerFn({ method: 'POST' })
 
     const reason = winningNomination?.reason ?? ''
 
-    const emoji = program.emoji ?? '🏆'
-    let messageBody = `<p>${emoji} <strong>${winner.name}</strong> has won <strong>${program.name}</strong>!</p>`
+    let messageBody = `<p>🏆 <strong>${winner.name}</strong> has won <strong>${program.name}</strong>!</p>`
     if (reason) messageBody += `<p>${reason}</p>`
     if (data.customMessage) messageBody += `<p>${data.customMessage}</p>`
     if ((program.pointsForWinner ?? 0) > 0)
@@ -1824,7 +1835,8 @@ export const announceWinner = createServerFn({ method: 'POST' })
       cycleId: cycle.id,
       winnerId: cycle.winnerId,
       programName: program.name,
-      programEmoji: program.emoji,
+      programImageUrl: program.imageUrl,
+      programThemeColor: program.themeColor,
       reason,
       pointsAwarded: program.pointsForWinner ?? 0,
     }
@@ -2007,7 +2019,7 @@ export const getHallOfFame = createServerFn({ method: 'GET' })
     const winners = await db
       .select({
         programName: awardPrograms.name,
-        programEmoji: awardPrograms.emoji,
+        programImageUrl: awardPrograms.imageUrl,
         cycleNumber: awardProgramCycles.cycleNumber,
         nominationStartDate: awardProgramCycles.nominationStartDate,
         nominationEndDate: awardProgramCycles.nominationEndDate,
@@ -2075,7 +2087,7 @@ export const getAwardProgramAnalytics = createServerFn({ method: 'GET' })
       .parse(data),
   )
   .handler(async ({ data }) => {
-    const { workspace } = await requireWorkspaceAdmin(data.slug)
+    const { workspace } = await requirePermission(data.slug, 'awards.managePrograms')
 
     const [program] = await db
       .select()
@@ -2229,7 +2241,7 @@ export const getUnsharedNominations = createServerFn({ method: 'GET' })
       .parse(data),
   )
   .handler(async ({ data }) => {
-    const { workspace } = await requireWorkspaceAdmin(data.slug)
+    const { workspace } = await requirePermission(data.slug, 'awards.managePrograms')
 
     const [cycle] = await db
       .select()
@@ -2301,7 +2313,7 @@ export const getUnsharedNominations = createServerFn({ method: 'GET' })
 
     return {
       programName: program.name,
-      programEmoji: program.emoji,
+      programImageUrl: program.imageUrl,
       feedbackDefaultAttribution: program.feedbackDefaultAttribution,
       nominations: nominations.map((n) => ({
         ...n,
@@ -2323,7 +2335,7 @@ export const shareNominationFeedback = createServerFn({ method: 'POST' })
       .parse(data),
   )
   .handler(async ({ data }) => {
-    const { workspace, member } = await requireWorkspaceAdmin(data.slug)
+    const { workspace, member } = await requirePermission(data.slug, 'awards.managePrograms')
 
     const [nomination] = await db
       .select({
@@ -2421,7 +2433,6 @@ export const shareNominationFeedback = createServerFn({ method: 'POST' })
     dispatchFeedbackEmail({
       userId: nominee.userId,
       programName: program.name,
-      programEmoji: program.emoji,
       feedbackLines: [`${source}: "${nomination.reason}"`],
       workspaceId: workspace.id,
       workspaceSlug: data.slug,
@@ -2565,7 +2576,6 @@ async function shareCycleFeedbackInternal(params: {
     dispatchFeedbackEmail({
       userId: nominee.userId,
       programName: program.name,
-      programEmoji: program.emoji,
       feedbackLines,
       workspaceId,
       workspaceSlug,
@@ -2605,7 +2615,7 @@ export const shareCycleFeedback = createServerFn({ method: 'POST' })
       .parse(data),
   )
   .handler(async ({ data }) => {
-    const { workspace, member } = await requireWorkspaceAdmin(data.slug)
+    const { workspace, member } = await requirePermission(data.slug, 'awards.managePrograms')
 
     return shareCycleFeedbackInternal({
       workspaceId: workspace.id,
@@ -2619,7 +2629,6 @@ export const shareCycleFeedback = createServerFn({ method: 'POST' })
 async function dispatchFeedbackEmail(params: {
   userId: string
   programName: string
-  programEmoji: string | null
   feedbackLines: string[]
   workspaceId: string
   workspaceSlug: string
@@ -2656,7 +2665,7 @@ async function dispatchFeedbackEmail(params: {
   await sendNominationFeedbackEmail({
     recipientEmail: user.email,
     programName: params.programName,
-    programEmoji: params.programEmoji,
+    programEmoji: null,
     feedbackLines: params.feedbackLines,
     workspaceName: ws?.name ?? 'your workspace',
     workspaceSlug: params.workspaceSlug,

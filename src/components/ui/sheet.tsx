@@ -1,6 +1,7 @@
 import * as React from 'react'
 import { cn } from '@/lib/utils'
 import { X } from 'lucide-react'
+import { useScrollLock, useInertBackground } from '@/components/ui/overlay-utils'
 
 const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
 
@@ -42,9 +43,16 @@ function useFocusTrap(containerRef: React.RefObject<HTMLElement | null>, active:
   }, [active, containerRef])
 }
 
-const SheetContext = React.createContext<{ titleId: string; onOpenChange: (open: boolean) => void }>({
+const SheetContext = React.createContext<{
+  titleId: string
+  onOpenChange: (open: boolean) => void
+  hasTitle: boolean
+  registerTitle: (present: boolean) => void
+}>({
   titleId: '',
   onOpenChange: () => {},
+  hasTitle: false,
+  registerTitle: () => {},
 })
 
 function Sheet({
@@ -58,15 +66,11 @@ function Sheet({
 }) {
   const id = React.useId()
   const overlayRef = React.useRef<HTMLDivElement>(null)
+  const [hasTitle, setHasTitle] = React.useState(false)
+  const registerTitle = React.useCallback((present: boolean) => setHasTitle(present), [])
 
-  React.useEffect(() => {
-    if (open) {
-      document.body.style.overflow = 'hidden'
-      return () => {
-        document.body.style.overflow = ''
-      }
-    }
-  }, [open])
+  useScrollLock(open)
+  useInertBackground(overlayRef, open)
 
   React.useEffect(() => {
     if (!open) return
@@ -82,7 +86,7 @@ function Sheet({
   if (!open) return null
 
   return (
-    <SheetContext.Provider value={{ titleId: `${id}-title`, onOpenChange }}>
+    <SheetContext.Provider value={{ titleId: `${id}-title`, onOpenChange, hasTitle, registerTitle }}>
       <div
         ref={overlayRef}
         data-slot="sheet"
@@ -108,13 +112,13 @@ function SheetContent({
   side?: 'left' | 'right'
   onClose?: () => void
 }) {
-  const { titleId } = React.useContext(SheetContext)
+  const { titleId, hasTitle } = React.useContext(SheetContext)
 
   return (
     <div
       role="dialog"
       aria-modal="true"
-      aria-labelledby={ariaLabel ? undefined : titleId}
+      aria-labelledby={ariaLabel || !hasTitle ? undefined : titleId}
       aria-label={ariaLabel}
       data-slot="sheet-content"
       className={cn(
@@ -151,7 +155,12 @@ function SheetHeader({ className, ...props }: React.ComponentProps<'div'>) {
 }
 
 function SheetTitle({ className, ...props }: React.ComponentProps<'h3'>) {
-  const { titleId } = React.useContext(SheetContext)
+  const { titleId, registerTitle } = React.useContext(SheetContext)
+
+  React.useEffect(() => {
+    registerTitle(true)
+    return () => registerTitle(false)
+  }, [registerTitle])
 
   return (
     <h3

@@ -11,16 +11,17 @@ import {
   voteCostModeEnum,
   physicalDeliveryTypeEnum,
   pointsRequirementEnum,
-  challengeTypeEnum,
-  challengeStatusEnum,
-  challengeTrackingModeEnum,
-  challengeParticipantStatusEnum,
+  cardOccasionTypeEnum,
+  cardStatusEnum,
 } from '@/lib/db/schema/enums'
 
 // ── Workspace ────────────────────────────────────────────────────────────────
 
 export const workspaceRoleSchema = z.enum(workspaceRoleEnum.enumValues)
 export type WorkspaceRole = z.infer<typeof workspaceRoleSchema>
+
+export const assignableRoleSchema = z.enum(['workspace_admin', 'manager', 'team_lead', 'member'])
+export type AssignableRole = z.infer<typeof assignableRoleSchema>
 
 export const teamMemberRoleSchema = z.enum(teamMemberRoleEnum.enumValues)
 export type TeamMemberRole = z.infer<typeof teamMemberRoleSchema>
@@ -62,16 +63,11 @@ export type PointsRequirement = z.infer<typeof pointsRequirementSchema>
 export const physicalDeliveryTypeSchema = z.enum(physicalDeliveryTypeEnum.enumValues)
 export type PhysicalDeliveryType = z.infer<typeof physicalDeliveryTypeSchema>
 
-// ── Challenges ─────────────────────────────────────────────────────────────
+// ── Cards ───────────────────────────────────────────────────────────────────
 
-export const challengeTypeSchema = z.enum(challengeTypeEnum.enumValues)
-export type ChallengeType = z.infer<typeof challengeTypeSchema>
+export const cardOccasionTypeSchema = z.enum(cardOccasionTypeEnum.enumValues)
+export type CardOccasionType = z.infer<typeof cardOccasionTypeSchema>
 
-export const challengeStatusSchema = z.enum(challengeStatusEnum.enumValues)
-export type ChallengeStatus = z.infer<typeof challengeStatusSchema>
+export const cardStatusSchema = z.enum(cardStatusEnum.enumValues)
+export type CardStatus = z.infer<typeof cardStatusSchema>
 
-export const challengeTrackingModeSchema = z.enum(challengeTrackingModeEnum.enumValues)
-export type ChallengeTrackingMode = z.infer<typeof challengeTrackingModeSchema>
-
-export const challengeParticipantStatusSchema = z.enum(challengeParticipantStatusEnum.enumValues)
-export type ChallengeParticipantStatus = z.infer<typeof challengeParticipantStatusSchema>

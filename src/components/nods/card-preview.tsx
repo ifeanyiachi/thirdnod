@@ -91,12 +91,12 @@ export function CardPreview({
             ) : emptyIllustration ? (
               <>
                 <MeditationIllustration />
-                <p className="mt-6 text-sm text-muted-foreground/60">
+                <p className="mt-6 text-sm text-muted-foreground">
                   Add a message to display...
                 </p>
               </>
             ) : (
-              <p className="text-sm text-muted-foreground/60">
+              <p className="text-sm text-muted-foreground">
                 Write a message to preview...
               </p>
             )}

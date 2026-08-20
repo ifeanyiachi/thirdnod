@@ -3,10 +3,8 @@ import { createServerFn } from '@tanstack/react-start'
 import { eq, and, count, sql } from 'drizzle-orm'
 import { db } from './db'
 import { departments, workspaceMembers, users } from './db/schema'
-import {
-  requireWorkspaceMember,
-  requireWorkspaceAdmin,
-} from './workspace-auth'
+import { requireWorkspaceMember, requirePermission } from './workspace-auth'
+import { hasMinRole } from './permissions'
 
 // ── Schemas ──────────────────────────────────────────────────────────────────
 
@@ -146,7 +144,7 @@ export const getDepartment = createServerFn({ method: 'GET' })
 export const createDepartment = createServerFn({ method: 'POST' })
   .inputValidator((data: unknown) => createDepartmentInput.parse(data))
   .handler(async ({ data }) => {
-    const { workspace } = await requireWorkspaceAdmin(data.slug)
+    const { workspace } = await requirePermission(data.slug, 'departments.manage')
 
     const [dept] = await db
       .insert(departments)
@@ -163,7 +161,7 @@ export const createDepartment = createServerFn({ method: 'POST' })
 export const updateDepartment = createServerFn({ method: 'POST' })
   .inputValidator((data: unknown) => updateDepartmentInput.parse(data))
   .handler(async ({ data }) => {
-    const { workspace } = await requireWorkspaceAdmin(data.slug)
+    const { workspace } = await requirePermission(data.slug, 'departments.manage')
 
     const updates: Record<string, unknown> = { updatedAt: new Date() }
     if (data.name !== undefined) updates.name = data.name
@@ -187,7 +185,7 @@ export const updateDepartment = createServerFn({ method: 'POST' })
 export const deleteDepartment = createServerFn({ method: 'POST' })
   .inputValidator((data: unknown) => departmentIdInput.parse(data))
   .handler(async ({ data }) => {
-    const { workspace } = await requireWorkspaceAdmin(data.slug)
+    const { workspace } = await requirePermission(data.slug, 'departments.manage')
 
     await db
       .update(workspaceMembers)
@@ -216,7 +214,7 @@ export const deleteDepartment = createServerFn({ method: 'POST' })
 export const setDepartmentHead = createServerFn({ method: 'POST' })
   .inputValidator((data: unknown) => setHeadInput.parse(data))
   .handler(async ({ data }) => {
-    const { workspace } = await requireWorkspaceAdmin(data.slug)
+    const { workspace } = await requirePermission(data.slug, 'departments.manage')
 
     const [member] = await db
       .select({ id: workspaceMembers.id })
@@ -258,7 +256,7 @@ export const setDepartmentHead = createServerFn({ method: 'POST' })
 export const removeDepartmentHead = createServerFn({ method: 'POST' })
   .inputValidator((data: unknown) => departmentIdInput.parse(data))
   .handler(async ({ data }) => {
-    const { workspace } = await requireWorkspaceAdmin(data.slug)
+    const { workspace } = await requirePermission(data.slug, 'departments.manage')
 
     const [dept] = await db
       .select({ headMemberId: departments.headMemberId })
@@ -303,7 +301,7 @@ export const removeDepartmentHead = createServerFn({ method: 'POST' })
 export const assignMemberDepartment = createServerFn({ method: 'POST' })
   .inputValidator((data: unknown) => assignMemberInput.parse(data))
   .handler(async ({ data }) => {
-    const { workspace, member: actor } = await requireWorkspaceMember(data.slug)
+    const { workspace, member: actor, effectiveRole } = await requireWorkspaceMember(data.slug)
 
     const [dept] = await db
       .select({ headMemberId: departments.headMemberId })
@@ -318,7 +316,7 @@ export const assignMemberDepartment = createServerFn({ method: 'POST' })
 
     if (!dept) throw new Error('Department not found')
 
-    const isAdmin = actor.role === 'workspace_admin'
+    const isAdmin = hasMinRole(effectiveRole, 'workspace_admin')
     if (!isAdmin && dept.headMemberId !== actor.id) {
       throw new Error('Admin or department head access required')
     }
@@ -349,7 +347,7 @@ export const assignMemberDepartment = createServerFn({ method: 'POST' })
 export const removeMemberFromDepartment = createServerFn({ method: 'POST' })
   .inputValidator((data: unknown) => removeMemberDeptInput.parse(data))
   .handler(async ({ data }) => {
-    const { workspace, member: actor } = await requireWorkspaceMember(data.slug)
+    const { workspace, member: actor, effectiveRole } = await requireWorkspaceMember(data.slug)
 
     const [target] = await db
       .select({
@@ -374,7 +372,7 @@ export const removeMemberFromDepartment = createServerFn({ method: 'POST' })
       .where(eq(departments.id, target.departmentId))
       .limit(1)
 
-    const isAdmin = actor.role === 'workspace_admin'
+    const isAdmin = hasMinRole(effectiveRole, 'workspace_admin')
     if (!isAdmin && (!dept || dept.headMemberId !== actor.id)) {
       throw new Error('Admin or department head access required')
     }

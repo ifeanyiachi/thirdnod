@@ -222,7 +222,7 @@ export function NodCheckout({
           <div className="mt-3 space-y-3">
             <div>
               <label className="mb-1 block text-xs font-medium text-muted-foreground">Country</label>
-              <select
+              <select aria-label="Country"
                 value={shippingAddress.country}
                 onChange={(e) => handleCountryChange(e.target.value)}
                 className={inputCls}
@@ -236,7 +236,7 @@ export function NodCheckout({
             <div>
               <label className="mb-1 block text-xs font-medium text-muted-foreground">State / Region</label>
               {states.length > 0 ? (
-                <select
+                <select aria-label="State"
                   value={shippingAddress.state}
                   onChange={(e) => setShippingAddress((p) => ({ ...p, state: e.target.value }))}
                   className={inputCls}

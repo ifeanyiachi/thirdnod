@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react'
 import { Link } from '@tanstack/react-router'
 import { Cake, Trophy, Sparkles, CalendarHeart, EyeOff } from 'lucide-react'
+import { UserRowSkeleton } from '@/components/workspace/user-row'
 import { getUpcomingMilestones, toggleBirthdayOptOut } from '@/lib/workspace-milestones.functions'
 import { Switch } from '@/components/ui/switch'
 
@@ -81,14 +82,7 @@ export function UpcomingMilestonesWidget({
       </div>
 
       {loading ? (
-        <div className="space-y-2.5">
-          {[1, 2, 3].map((i) => (
-            <div key={i} className="flex animate-pulse items-center gap-2">
-              <div className="size-5 rounded-full bg-muted" />
-              <div className="h-3 flex-1 rounded bg-muted" />
-            </div>
-          ))}
-        </div>
+        <UserRowSkeleton count={3} size="xs" className="space-y-2.5" />
       ) : (
         <div className="space-y-2">
           {events.slice(0, 8).map((e) => {

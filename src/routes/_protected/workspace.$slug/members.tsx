@@ -14,6 +14,7 @@ import {
   User,
   Pencil,
   Users,
+  PenLine,
 } from 'lucide-react'
 import {
   getWorkspaceMembers,
@@ -36,6 +37,7 @@ import {
   provisionMember,
   resendClaimEmail,
 } from '@/lib/workspace-provision.functions'
+import { Avatar } from '@/components/ui/avatar'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -55,6 +57,11 @@ import {
 } from '@/components/ui/dialog'
 const CsvImportModal = lazy(() =>
   import('@/components/workspace/csv-import-modal').then((m) => ({ default: m.CsvImportModal })),
+)
+const CreateCardDialog = lazy(() =>
+  import('@/components/workspace/cards/create-card-dialog').then((m) => ({
+    default: m.CreateCardDialog,
+  })),
 )
 import { PageHeader } from '@/components/workspace/page-header'
 import { EmptyState } from '@/components/workspace/empty-state'
@@ -87,7 +94,7 @@ export const Route = createFileRoute(
 
 function WorkspaceMembersPage() {
   const { members, invitations, departments, teams } = Route.useLoaderData()
-  const { workspace, member: currentMember } = Route.useRouteContext()
+  const { workspace, member: currentMember, user } = Route.useRouteContext()
   const router = useRouter()
 
   const isAdmin = currentMember.role === 'workspace_admin'
@@ -108,6 +115,27 @@ function WorkspaceMembersPage() {
   const [provisioning, setProvisioning] = useState(false)
   const [actionLoading, setActionLoading] = useState<string | null>(null)
   const [editingMemberId, setEditingMemberId] = useState<string | null>(null)
+  const [cardRecipientMember, setCardRecipientMember] = useState<Member | null>(null)
+
+  const canCreateCard =
+    currentMember.role === 'workspace_admin' ||
+    currentMember.role === 'manager' ||
+    currentMember.role === 'team_lead' ||
+    workspace.allowMemberCardCreation === true
+
+  const pickableMembers = members.map((m) => ({
+    userId: m.userId,
+    userName: m.userName,
+    userEmail: m.userEmail,
+    userImage: m.userImage,
+    jobTitle: m.jobTitle,
+    department: m.department,
+  }))
+
+  const memberIdMap: Record<string, string> = {}
+  for (const m of members) {
+    memberIdMap[m.userId] = m.id
+  }
 
   const filtered = members.filter((m) => {
     if (deptFilter && m.departmentId !== deptFilter) return false
@@ -307,7 +335,7 @@ function WorkspaceMembersPage() {
                 <label className="mb-1 block text-xs font-medium text-muted-foreground">
                   Role
                 </label>
-                <select
+                <select aria-label="Invite role"
                   value={inviteRole}
                   onChange={(e) => setInviteRole(e.target.value)}
                   className="h-9 w-full rounded-lg border border-border bg-transparent px-3 py-2 text-sm text-foreground focus:outline-none focus:ring-1 focus:ring-ring/50"
@@ -361,7 +389,7 @@ function WorkspaceMembersPage() {
                   <label className="mb-1 block text-xs font-medium text-muted-foreground">
                     Role
                   </label>
-                  <select
+                  <select aria-label="Role"
                     value={provisionRole}
                     onChange={(e) => setProvisionRole(e.target.value)}
                     className="h-9 w-full rounded-lg border border-border bg-transparent px-3 py-2 text-sm text-foreground focus:outline-none focus:ring-1 focus:ring-ring/50"
@@ -526,7 +554,7 @@ function WorkspaceMembersPage() {
                   <th className="px-4 py-3 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
                     Role
                   </th>
-                  {isAdmin && (
+                  {(isAdmin || canCreateCard) && (
                     <th className="w-16 px-4 py-3" />
                   )}
                 </tr>
@@ -542,19 +570,7 @@ function WorkspaceMembersPage() {
                     >
                       <td className="px-4 py-3">
                         <div className="flex items-center gap-2.5">
-                          {m.userImage ? (
-                            <img
-                              src={m.userImage}
-                              alt=""
-                              loading="lazy"
-                              decoding="async"
-                              className="size-8 shrink-0 rounded-full object-cover"
-                            />
-                          ) : (
-                            <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-muted text-xs font-medium text-muted-foreground">
-                              {(m.userName ?? '?').charAt(0).toUpperCase()}
-                            </span>
-                          )}
+                          <Avatar src={m.userImage} name={m.userName} size="md" />
                           <div className="min-w-0">
                             <p className="truncate font-medium text-foreground">
                               {m.userName ?? 'Unknown'}
@@ -622,11 +638,11 @@ function WorkspaceMembersPage() {
                           {(m.role ?? 'member').replace('_', ' ')}
                         </span>
                       </td>
-                      {isAdmin && (
+                      {(isAdmin || canCreateCard) && (
                         <td className="px-4 py-3 text-right">
-                          {!isSelf && !isOwner && (
+                          {!isSelf && (
                             <div className="flex items-center justify-end gap-0.5">
-                              {m.status !== 'pending_claim' && (
+                              {isAdmin && !isOwner && m.status !== 'pending_claim' && (
                                 <button
                                   type="button"
                                   onClick={() => setEditingMemberId(m.id)}
@@ -644,40 +660,52 @@ function WorkspaceMembersPage() {
                                   <MoreHorizontal className="size-4" />
                                 </DropdownMenuTrigger>
                                 <DropdownMenuContent align="end">
-                                  {m.status === 'pending_claim' ? (
+                                  {canCreateCard && m.status !== 'pending_claim' && (
+                                    <DropdownMenuItem
+                                      onClick={() => setCardRecipientMember(m)}
+                                    >
+                                      <PenLine className="mr-2 size-3.5" />
+                                      Create a Card
+                                    </DropdownMenuItem>
+                                  )}
+                                  {isAdmin && !isOwner && (
                                     <>
-                                      <DropdownMenuItem
-                                        onClick={() => handleResendClaim(m.id)}
-                                      >
-                                        <RefreshCw className="mr-2 size-3.5" />
-                                        Resend setup email
-                                      </DropdownMenuItem>
-                                      <DropdownMenuItem
-                                        className="text-destructive focus:text-destructive"
-                                        onClick={() => handleRemove(m.id)}
-                                      >
-                                        <X className="mr-2 size-3.5" />
-                                        Remove
-                                      </DropdownMenuItem>
-                                    </>
-                                  ) : (
-                                    <>
-                                      {ROLES.filter((r) => r.value !== m.role).map((r) => (
-                                        <DropdownMenuItem
-                                          key={r.value}
-                                          onClick={() => handleRoleChange(m.id, r.value)}
-                                        >
-                                          <r.icon className="mr-2 size-3.5" />
-                                          Make {r.label}
-                                        </DropdownMenuItem>
-                                      ))}
-                                      <DropdownMenuItem
-                                        className="text-destructive focus:text-destructive"
-                                        onClick={() => handleRemove(m.id)}
-                                      >
-                                        <X className="mr-2 size-3.5" />
-                                        Remove
-                                      </DropdownMenuItem>
+                                      {m.status === 'pending_claim' ? (
+                                        <>
+                                          <DropdownMenuItem
+                                            onClick={() => handleResendClaim(m.id)}
+                                          >
+                                            <RefreshCw className="mr-2 size-3.5" />
+                                            Resend setup email
+                                          </DropdownMenuItem>
+                                          <DropdownMenuItem
+                                            className="text-destructive focus:text-destructive"
+                                            onClick={() => handleRemove(m.id)}
+                                          >
+                                            <X className="mr-2 size-3.5" />
+                                            Remove
+                                          </DropdownMenuItem>
+                                        </>
+                                      ) : (
+                                        <>
+                                          {ROLES.filter((r) => r.value !== m.role).map((r) => (
+                                            <DropdownMenuItem
+                                              key={r.value}
+                                              onClick={() => handleRoleChange(m.id, r.value)}
+                                            >
+                                              <r.icon className="mr-2 size-3.5" />
+                                              Make {r.label}
+                                            </DropdownMenuItem>
+                                          ))}
+                                          <DropdownMenuItem
+                                            className="text-destructive focus:text-destructive"
+                                            onClick={() => handleRemove(m.id)}
+                                          >
+                                            <X className="mr-2 size-3.5" />
+                                            Remove
+                                          </DropdownMenuItem>
+                                        </>
+                                      )}
                                     </>
                                   )}
                                 </DropdownMenuContent>
@@ -788,6 +816,27 @@ function WorkspaceMembersPage() {
           />
         </Suspense>
       )}
+
+      {/* Create card dialog */}
+      {cardRecipientMember && (
+        <Suspense fallback={null}>
+          <CreateCardDialog
+            slug={workspace.slug}
+            currentUserId={user.id}
+            members={pickableMembers}
+            memberIdMap={memberIdMap}
+            prefillRecipient={{
+              userId: cardRecipientMember.userId,
+              userName: cardRecipientMember.userName,
+              userEmail: cardRecipientMember.userEmail,
+              userImage: cardRecipientMember.userImage,
+              jobTitle: cardRecipientMember.jobTitle,
+              department: cardRecipientMember.department,
+            }}
+            onClose={() => setCardRecipientMember(null)}
+          />
+        </Suspense>
+      )}
     </div>
   )
 }
@@ -892,7 +941,7 @@ function MemberEditDialog({
               <label className="mb-1 block text-xs font-medium text-muted-foreground">
                 Department
               </label>
-              <select
+              <select aria-label="Filter by department"
                 value={departmentId ?? ''}
                 onChange={(e) => setDepartmentId(e.target.value || null)}
                 className="h-9 w-full rounded-lg border border-border bg-transparent px-3 py-2 text-sm text-foreground focus:outline-none focus:ring-1 focus:ring-ring/50"
@@ -910,7 +959,7 @@ function MemberEditDialog({
               <label className="mb-1 block text-xs font-medium text-muted-foreground">
                 Manager
               </label>
-              <select
+              <select aria-label="Manager"
                 value={managerMemberId ?? ''}
                 onChange={(e) =>
                   setManagerMemberId(e.target.value || null)

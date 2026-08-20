@@ -15,6 +15,7 @@ import {
 } from './db/schema'
 import { env } from './env'
 import { sendEmail } from './email'
+import { resolveOccasionKey } from './occasions'
 
 function generateInviteCode(): string {
   return randomBytes(10).toString('base64url').slice(0, 12).toLowerCase()
@@ -31,6 +32,7 @@ const customGiftItemSchema = z.object({
 
 const createGroupNodSchema = z.object({
   title: z.string().max(255),
+  occasion: z.string().max(32).optional(),
   recipientName: z.string().min(1).max(255),
   recipientEmail: z.string().max(255).optional(),
   recipientPhone: z.string().max(30).optional(),
@@ -63,6 +65,7 @@ export const createGroupNod = createServerFn({ method: 'POST' })
       .values({
         organizerId: userId,
         title: data.title || null,
+        occasion: resolveOccasionKey(data.occasion),
         status: 'draft',
         isOpen: data.isOpen ?? true,
         inviteCode,
@@ -285,6 +288,7 @@ export const getGroupNod = createServerFn({ method: 'GET' })
         isApproved: groupNodContributors.isApproved,
         displayOrder: groupNodContributors.displayOrder,
         createdAt: groupNodContributors.createdAt,
+        nudgeSentAt: groupNodContributors.nudgeSentAt,
       })
       .from(groupNodContributors)
       .where(eq(groupNodContributors.groupNodId, groupId))
@@ -371,6 +375,7 @@ export const getGroupNodByInvite = createServerFn({ method: 'GET' })
       .select({
         id: groupNods.id,
         title: groupNods.title,
+        occasion: groupNods.occasion,
         status: groupNods.status,
         isOpen: groupNods.isOpen,
         inviteCode: groupNods.inviteCode,
@@ -398,11 +403,13 @@ export const getGroupNodByInvite = createServerFn({ method: 'GET' })
       db
         .select({
           contributorName: groupNodContributors.contributorName,
+          photoUrl: groupNodContributors.photoUrl,
           nodId: groupNodContributors.nodId,
+          userId: groupNodContributors.userId,
         })
         .from(groupNodContributors)
         .where(eq(groupNodContributors.groupNodId, group.id))
-        .orderBy(asc(groupNodContributors.createdAt)),
+        .orderBy(asc(groupNodContributors.displayOrder), asc(groupNodContributors.createdAt)),
       userId
         ? db.select({ id: groupNodContributors.id }).from(groupNodContributors).where(and(eq(groupNodContributors.groupNodId, group.id), eq(groupNodContributors.userId, userId)))
         : Promise.resolve([]),
@@ -411,6 +418,17 @@ export const getGroupNodByInvite = createServerFn({ method: 'GET' })
     const alreadyContributed = existingContribution.length > 0
     const contributorsWithNods = contributorRows.filter((c) => c.nodId !== null)
 
+    // Seats for the Gathering surface: everyone at the table so far. A lit seat
+    // = message written (nodId present); a dim seat = invited/awaited. Capped so
+    // the payload stays small; the surface collapses the rest into a "+N" tile.
+    const seats = contributorRows.slice(0, 30).map((c, i) => ({
+      id: String(i),
+      name: c.contributorName,
+      photoUrl: c.photoUrl,
+      filled: c.nodId !== null,
+      isOrganizer: c.userId != null && c.userId === group.organizerId,
+    }))
+
     const deadlinePassed = group.submissionDeadline
       ? new Date() > new Date(group.submissionDeadline)
       : false
@@ -418,6 +436,7 @@ export const getGroupNodByInvite = createServerFn({ method: 'GET' })
     return {
       groupId: group.id,
       title: group.title,
+      occasion: resolveOccasionKey(group.occasion),
       status: group.status,
       isOpen: group.isOpen,
       recipientName: recipient?.recipientName ?? null,
@@ -427,6 +446,7 @@ export const getGroupNodByInvite = createServerFn({ method: 'GET' })
       contributorNames: contributorsWithNods
         .slice(0, 3)
         .map((c) => c.contributorName),
+      seats,
       submissionDeadline: group.submissionDeadline,
       deadlinePassed,
       alreadyContributed,
@@ -455,8 +475,17 @@ export const deleteGroupNod = createServerFn({ method: 'POST' })
 const NUDGE_COOLDOWN_MS = 24 * 60 * 60 * 1000
 
 export const sendNudge = createServerFn({ method: 'POST' })
-  .inputValidator((data: unknown) => z.uuid().parse(data))
-  .handler(async ({ data: groupId }) => {
+  // Accepts either a groupId (remind everyone still waiting, one group-level
+  // cooldown) or { groupId, contributorId } (the Act 2 "save a seat" spatial
+  // nudge — remind one person, cooldown tracked per contributor).
+  .inputValidator((data: unknown) =>
+    z
+      .union([z.uuid(), z.object({ groupId: z.uuid(), contributorId: z.uuid() })])
+      .parse(data),
+  )
+  .handler(async ({ data }) => {
+    const groupId = typeof data === 'string' ? data : data.groupId
+    const targetContributorId = typeof data === 'string' ? null : data.contributorId
     const session = await ensureSession()
     const userId = session.user.id
 
@@ -475,7 +504,9 @@ export const sendNudge = createServerFn({ method: 'POST' })
     if (group.organizerId !== userId) throw new Error('Not authorized')
     if (group.status !== 'draft') throw new Error('Can only nudge draft groups')
 
-    if (group.lastManualNudgeAt) {
+    // Group-wide nudge shares one cooldown; a single-seat nudge is gated per
+    // contributor (checked below against that contributor's nudgeSentAt).
+    if (!targetContributorId && group.lastManualNudgeAt) {
       const elapsed = Date.now() - new Date(group.lastManualNudgeAt).getTime()
       if (elapsed < NUDGE_COOLDOWN_MS) {
         const hoursLeft = Math.ceil((NUDGE_COOLDOWN_MS - elapsed) / (60 * 60 * 1000))
@@ -488,6 +519,7 @@ export const sendNudge = createServerFn({ method: 'POST' })
         id: groupNodContributors.id,
         contributorEmail: groupNodContributors.contributorEmail,
         contributorName: groupNodContributors.contributorName,
+        nudgeSentAt: groupNodContributors.nudgeSentAt,
       })
       .from(groupNodContributors)
       .where(
@@ -495,11 +527,23 @@ export const sendNudge = createServerFn({ method: 'POST' })
           eq(groupNodContributors.groupNodId, groupId),
           isNull(groupNodContributors.nodId),
           ne(groupNodContributors.userId, userId),
+          ...(targetContributorId ? [eq(groupNodContributors.id, targetContributorId)] : []),
         ),
       )
 
     if (pendingContributors.length === 0) {
-      throw new Error('Everyone has already contributed')
+      throw new Error(targetContributorId ? 'This person has already contributed' : 'Everyone has already contributed')
+    }
+
+    if (targetContributorId) {
+      const target = pendingContributors[0]!
+      if (target.nudgeSentAt) {
+        const elapsed = Date.now() - new Date(target.nudgeSentAt).getTime()
+        if (elapsed < NUDGE_COOLDOWN_MS) {
+          const hoursLeft = Math.ceil((NUDGE_COOLDOWN_MS - elapsed) / (60 * 60 * 1000))
+          throw new Error(`You can remind ${target.contributorName} again in ${hoursLeft} hour${hoursLeft === 1 ? '' : 's'}`)
+        }
+      }
     }
 
     const [recipient] = await db
@@ -534,12 +578,16 @@ export const sendNudge = createServerFn({ method: 'POST' })
       sentCount++
     }
 
-    await db
-      .update(groupNods)
-      .set({ lastManualNudgeAt: now, updatedAt: now })
-      .where(eq(groupNods.id, groupId))
+    // Only a group-wide nudge consumes the shared group cooldown; a single-seat
+    // nudge is rate-limited by the contributor's own nudgeSentAt (set above).
+    if (!targetContributorId) {
+      await db
+        .update(groupNods)
+        .set({ lastManualNudgeAt: now, updatedAt: now })
+        .where(eq(groupNods.id, groupId))
+    }
 
-    return { sentCount }
+    return { sentCount, contributorId: targetContributorId }
   })
 
 export const toggleAutoNudge = createServerFn({ method: 'POST' })

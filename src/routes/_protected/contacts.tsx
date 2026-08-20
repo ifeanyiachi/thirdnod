@@ -17,6 +17,7 @@ import {
 import { getCartItemCount } from '@/lib/cart.functions'
 import { AppShell } from '@/components/layout/app-shell'
 import { Button } from '@/components/ui/button'
+import { UserRow } from '@/components/workspace/user-row'
 import { Spinner } from '@/components/ui/spinner'
 import { getProfileUrl } from '@/lib/constants'
 import { cn } from '@/lib/utils'
@@ -248,19 +249,12 @@ function ContactsPage() {
                       editingId === contact.id && 'bg-muted',
                     )}
                   >
-                    <div className="flex size-9 shrink-0 items-center justify-center rounded-full bg-muted text-sm font-semibold text-muted-foreground">
-                      {contact.name.charAt(0).toUpperCase()}
-                    </div>
-                    <div className="min-w-0 flex-1">
-                      <p className="truncate text-sm font-medium text-foreground">
-                        {contact.name}
-                      </p>
-                      {(contact.email || contact.phoneNumber) && (
-                        <p className="truncate text-xs text-muted-foreground">
-                          {contact.email || contact.phoneNumber}
-                        </p>
-                      )}
-                    </div>
+                    <UserRow
+                      name={contact.name}
+                      subtitle={contact.email || contact.phoneNumber || undefined}
+                      size="md"
+                      className="flex-1 gap-3"
+                    />
                   </button>
                 ))
               )}

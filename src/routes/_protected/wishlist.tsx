@@ -29,6 +29,7 @@ import { GiftStoreModal } from '@/components/shop/gift-store-modal'
 import { AppShell } from '@/components/layout/app-shell'
 import { Button } from '@/components/ui/button'
 import { Spinner } from '@/components/ui/spinner'
+import { EmptyState } from '@/components/workspace/empty-state'
 import {
   Dialog,
   DialogContent,
@@ -39,6 +40,7 @@ import {
 } from '@/components/ui/dialog'
 import { cn, formatPrice } from '@/lib/utils'
 import { getProfileUrl } from '@/lib/constants'
+import { Textarea } from '@/components/ui/textarea'
 
 const inputClass =
   'w-full rounded-lg border border-border bg-transparent px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground/50 focus:outline-none focus:ring-1 focus:ring-border'
@@ -102,7 +104,7 @@ function WishlistPage() {
     >
       <div className="px-4 pb-8 pt-5 md:px-8 md:pt-7">
         {!wishlist ? (
-          <EmptyState
+          <CreateWishlistPrompt
             onCreated={(w) => setWishlist({ ...w, items: [] })}
           />
         ) : (
@@ -121,7 +123,7 @@ function WishlistPage() {
 
 /* ─── Empty State ──────────────────────────────────────────────── */
 
-function EmptyState({ onCreated }: { onCreated: (w: NonNullable<Awaited<ReturnType<typeof getMyWishlist>>>) => void }) {
+function CreateWishlistPrompt({ onCreated }: { onCreated: (w: NonNullable<Awaited<ReturnType<typeof getMyWishlist>>>) => void }) {
   const [creating, setCreating] = useState(false)
   const [title, setTitle] = useState('')
 
@@ -287,12 +289,10 @@ function WishlistManager({
       </div>
 
       {wishlist.items.length === 0 ? (
-        <div className="rounded-xl border border-dashed border-border py-16 text-center">
-          <Heart className="mx-auto mb-3 size-8 text-muted-foreground/30" />
-          <p className="text-sm text-muted-foreground">
-            No items yet. Add custom items or browse the store.
-          </p>
-        </div>
+        <EmptyState
+          icon={Heart}
+          title="No items yet. Add custom items or browse the store."
+        />
       ) : (
         <div className="space-y-3">
           {wishlist.items.map((item, index) => (
@@ -639,14 +639,14 @@ function AddCustomItemDialog({
 
           <div className="space-y-1.5">
             <label htmlFor="item-desc" className="text-sm font-medium text-foreground">Description</label>
-            <textarea
+            <Textarea
               id="item-desc"
               value={description}
               onChange={(e) => setDescription(e.target.value)}
               rows={2}
               maxLength={1000}
               placeholder="Size, color, or any notes"
-              className={cn(inputClass, 'resize-none')}
+              className="resize-none"
             />
           </div>
 

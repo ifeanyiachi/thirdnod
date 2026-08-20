@@ -1,0 +1,1 @@
+ALTER TABLE "milestone_events" ADD COLUMN "pile_on_reminder_sent" boolean DEFAULT false NOT NULL;

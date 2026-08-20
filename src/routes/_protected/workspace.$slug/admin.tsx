@@ -1,4 +1,4 @@
-import { createFileRoute, Link, Outlet } from '@tanstack/react-router'
+import { createFileRoute, Link, Outlet, redirect } from '@tanstack/react-router'
 import {
   Settings,
   Eye,
@@ -7,12 +7,15 @@ import {
   CalendarHeart,
   Medal,
   Star,
+  Zap,
   LinkIcon,
   Building2,
   Users2,
   Trash2,
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
+import { effectiveRole, hasMinRole } from '@/lib/permissions'
+import type { StoredWorkspaceRole } from '@/lib/permissions'
 
 const ADMIN_NAV = [
   { label: 'General', to: '.', icon: Settings },
@@ -21,7 +24,8 @@ const ADMIN_NAV = [
   { label: 'Points & Economy', to: './economy', icon: Coins },
   { label: 'Milestones', to: './milestones', icon: CalendarHeart },
   { label: 'Badges & Levels', to: './badges', icon: Medal },
-  { label: 'Spotlights', to: './spotlights', icon: Star },
+  { label: 'Highlights', to: './highlights', icon: Star },
+  { label: 'Bonuses', to: './bonuses', icon: Zap },
   { label: 'Departments', to: './departments', icon: Building2 },
   { label: 'Teams', to: './teams', icon: Users2 },
   { label: 'Join & Access', to: './access', icon: LinkIcon },
@@ -30,8 +34,9 @@ const ADMIN_NAV = [
 
 export const Route = createFileRoute('/_protected/workspace/$slug/admin')({
   beforeLoad: ({ context }) => {
-    if (context.member.role !== 'workspace_admin') {
-      throw new Error('Only workspace admins can access this page.')
+    const role = effectiveRole(context.member.role as StoredWorkspaceRole, context.isOwner)
+    if (!hasMinRole(role, 'workspace_admin')) {
+      throw redirect({ to: `/workspace/${context.workspace.slug}/dashboard` as '/' })
     }
   },
   component: AdminLayout,

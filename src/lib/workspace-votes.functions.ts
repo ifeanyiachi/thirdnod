@@ -141,7 +141,14 @@ export const voteOnRecognition = createServerFn({ method: 'POST' })
   .inputValidator((data: unknown) => voteSchema.parse(data))
   .handler(async ({ data }) => {
     const { workspace, member } = await requireWorkspaceMember(data.slug)
-    return castVote(workspace, member, data.nodId)
+    const result = await castVote(workspace, member, data.nodId)
+    if (!result.alreadyVoted) {
+      db.update(workspaceMembers)
+        .set({ lastActivityAt: new Date() })
+        .where(eq(workspaceMembers.id, member.id))
+        .catch(console.error)
+    }
+    return result
   })
 
 // ── Unvote ────────────────────────────────────────────────────────────────

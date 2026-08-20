@@ -290,7 +290,7 @@ function CheckoutPage() {
                     <label className="mb-1 block text-xs font-medium text-muted-foreground">
                       Country
                     </label>
-                    <select
+                    <select aria-label="Country"
                       value={shippingAddress.country}
                       onChange={(e) => handleCountryChange(e.target.value)}
                       className="w-full rounded-lg border border-border bg-background px-3 py-2 text-sm text-foreground focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand"
@@ -306,7 +306,7 @@ function CheckoutPage() {
                       State / Region
                     </label>
                     {states.length > 0 ? (
-                      <select
+                      <select aria-label="State"
                         value={shippingAddress.state}
                         onChange={(e) =>
                           setShippingAddress((p) => ({ ...p, state: e.target.value }))

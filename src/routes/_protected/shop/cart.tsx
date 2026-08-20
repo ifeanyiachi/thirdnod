@@ -17,6 +17,7 @@ import {
 } from '@/lib/cart.functions'
 import { AppShell } from '@/components/layout/app-shell'
 import { Button } from '@/components/ui/button'
+import { EmptyState } from '@/components/workspace/empty-state'
 import { getProfileUrl } from '@/lib/constants'
 import { formatPrice } from '@/lib/utils'
 
@@ -145,21 +146,20 @@ function CartPage() {
           </div>
 
           {items.length === 0 ? (
-            <div className="mt-16 flex flex-col items-center justify-center text-center">
-              <ShoppingCart className="size-12 text-muted-foreground/30" />
-              <p className="mt-4 text-sm font-medium text-muted-foreground">
-                Nothing in your cart yet
-              </p>
-              <p className="mt-1 text-xs text-muted-foreground/70">
-                Browse the shop to find gifts to attach to your nods
-              </p>
-              <Link to="/shop" className="mt-6">
-                <Button variant="brand" className="gap-2">
-                  <ShoppingBag className="size-4" />
-                  Browse Shop
-                </Button>
-              </Link>
-            </div>
+            <EmptyState
+              className="mt-16"
+              icon={ShoppingCart}
+              title="Nothing in your cart yet"
+              description="Browse the shop to find gifts to attach to your nods"
+              action={
+                <Link to="/shop">
+                  <Button variant="brand" className="gap-2">
+                    <ShoppingBag className="size-4" />
+                    Browse Shop
+                  </Button>
+                </Link>
+              }
+            />
           ) : (
             <div className="mt-6 space-y-4">
               {items.map((item) => {

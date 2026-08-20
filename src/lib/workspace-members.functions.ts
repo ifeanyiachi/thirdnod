@@ -1,7 +1,7 @@
 import { z } from 'zod/v4'
 import { createServerFn } from '@tanstack/react-start'
 import { eq, and, inArray } from 'drizzle-orm'
-import { workspaceRoleSchema, slugInput } from '@/lib/schemas'
+import { assignableRoleSchema, slugInput } from '@/lib/schemas'
 import { db } from './db'
 import {
   workspaceMembers,
@@ -9,10 +9,11 @@ import {
   orgTeams,
   orgTeamMembers,
   users,
+  memberDepartures,
 } from './db/schema'
 import {
   requireWorkspaceMember,
-  requireWorkspaceAdmin,
+  requirePermission,
 } from './workspace-auth'
 
 export const getWorkspaceMembers = createServerFn({ method: 'GET' })
@@ -82,13 +83,13 @@ export const getWorkspaceMembers = createServerFn({ method: 'GET' })
 const updateMemberRoleSchema = z.object({
   slug: z.string(),
   memberId: z.string(),
-  role: workspaceRoleSchema,
+  role: assignableRoleSchema,
 })
 
 export const updateMemberRole = createServerFn({ method: 'POST' })
   .inputValidator((data: unknown) => updateMemberRoleSchema.parse(data))
   .handler(async ({ data }) => {
-    const { session, workspace } = await requireWorkspaceAdmin(data.slug)
+    const { session, workspace } = await requirePermission(data.slug, 'members.manage')
 
     const [target] = await db
       .select({ userId: workspaceMembers.userId })
@@ -120,10 +121,20 @@ const removeMemberSchema = z.object({
 export const removeMember = createServerFn({ method: 'POST' })
   .inputValidator((data: unknown) => removeMemberSchema.parse(data))
   .handler(async ({ data }) => {
-    const { workspace } = await requireWorkspaceAdmin(data.slug)
+    const { workspace, session } = await requirePermission(data.slug, 'members.manage')
 
     const [target] = await db
-      .select({ userId: workspaceMembers.userId })
+      .select({
+        id: workspaceMembers.id,
+        userId: workspaceMembers.userId,
+        departmentId: workspaceMembers.departmentId,
+        department: workspaceMembers.department,
+        jobTitle: workspaceMembers.jobTitle,
+        managerMemberId: workspaceMembers.managerMemberId,
+        employmentStartDate: workspaceMembers.employmentStartDate,
+        pointsEarnedLifetime: workspaceMembers.pointsEarnedLifetime,
+        lastEngagementTier: workspaceMembers.lastEngagementTier,
+      })
       .from(workspaceMembers)
       .where(and(eq(workspaceMembers.id, data.memberId), eq(workspaceMembers.workspaceId, workspace.id)))
       .limit(1)
@@ -132,6 +143,28 @@ export const removeMember = createServerFn({ method: 'POST' })
     if (target.userId === workspace.ownerId) {
       throw new Error('Cannot remove the workspace owner')
     }
+
+    const now = new Date()
+    const tenureMonths = target.employmentStartDate
+      ? Math.floor((now.getTime() - new Date(target.employmentStartDate).getTime()) / (1000 * 60 * 60 * 24 * 30.44))
+      : null
+
+    await db.insert(memberDepartures).values({
+      workspaceId: workspace.id,
+      memberId: target.id,
+      userId: target.userId,
+      departureType: 'removed',
+      departureDate: now.toISOString().slice(0, 10),
+      departmentId: target.departmentId,
+      departmentName: target.department,
+      jobTitle: target.jobTitle,
+      managerMemberId: target.managerMemberId,
+      employmentStartDate: target.employmentStartDate,
+      tenureMonths,
+      pointsEarnedLifetime: target.pointsEarnedLifetime,
+      lastEngagementTier: target.lastEngagementTier,
+      recordedBy: session.user.id,
+    })
 
     await db
       .delete(workspaceMembers)
@@ -221,9 +254,47 @@ export const updateMemberProfile = createServerFn({ method: 'POST' })
 export const leaveWorkspace = createServerFn({ method: 'POST' })
   .inputValidator((data: unknown) => slugInput.parse(data))
   .handler(async ({ data }) => {
-    const { session, workspace } = await requireWorkspaceMember(data.slug)
+    const { session, workspace, member } = await requireWorkspaceMember(data.slug)
     if (workspace.ownerId === session.user.id) {
       throw new Error('Owner cannot leave the workspace. Delete it or transfer ownership instead.')
+    }
+
+    const [target] = await db
+      .select({
+        id: workspaceMembers.id,
+        departmentId: workspaceMembers.departmentId,
+        department: workspaceMembers.department,
+        jobTitle: workspaceMembers.jobTitle,
+        managerMemberId: workspaceMembers.managerMemberId,
+        employmentStartDate: workspaceMembers.employmentStartDate,
+        pointsEarnedLifetime: workspaceMembers.pointsEarnedLifetime,
+        lastEngagementTier: workspaceMembers.lastEngagementTier,
+      })
+      .from(workspaceMembers)
+      .where(eq(workspaceMembers.id, member.id))
+      .limit(1)
+
+    if (target) {
+      const now = new Date()
+      const tenureMonths = target.employmentStartDate
+        ? Math.floor((now.getTime() - new Date(target.employmentStartDate).getTime()) / (1000 * 60 * 60 * 24 * 30.44))
+        : null
+
+      await db.insert(memberDepartures).values({
+        workspaceId: workspace.id,
+        memberId: target.id,
+        userId: session.user.id,
+        departureType: 'resigned',
+        departureDate: now.toISOString().slice(0, 10),
+        departmentId: target.departmentId,
+        departmentName: target.department,
+        jobTitle: target.jobTitle,
+        managerMemberId: target.managerMemberId,
+        employmentStartDate: target.employmentStartDate,
+        tenureMonths,
+        pointsEarnedLifetime: target.pointsEarnedLifetime,
+        lastEngagementTier: target.lastEngagementTier,
+      })
     }
 
     await db

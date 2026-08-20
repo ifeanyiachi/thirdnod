@@ -12,7 +12,7 @@ import {
 } from './db/schema'
 import {
   requireWorkspaceMember,
-  requireWorkspaceAdmin,
+  requirePermission,
 } from './workspace-auth'
 
 const directoryInput = z.object({
@@ -166,7 +166,7 @@ const updateMemberAdminProfileSchema = z.object({
 export const updateMemberAdminProfile = createServerFn({ method: 'POST' })
   .inputValidator((data: unknown) => updateMemberAdminProfileSchema.parse(data))
   .handler(async ({ data }) => {
-    const { workspace } = await requireWorkspaceAdmin(data.slug)
+    const { workspace } = await requirePermission(data.slug, 'directory.update')
 
     const [target] = await db
       .select({ id: workspaceMembers.id })
@@ -236,7 +236,7 @@ export const updateMemberAdminProfile = createServerFn({ method: 'POST' })
 export const getMemberAdminProfile = createServerFn({ method: 'GET' })
   .inputValidator((data: unknown) => slugMemberIdInput.parse(data))
   .handler(async ({ data }) => {
-    const { workspace } = await requireWorkspaceAdmin(data.slug)
+    const { workspace } = await requirePermission(data.slug, 'directory.update')
 
     const [row] = await db
       .select({

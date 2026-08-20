@@ -3,7 +3,7 @@ import { promisify } from 'node:util'
 import { z } from 'zod/v4'
 import { createServerFn } from '@tanstack/react-start'
 import { eq, and, count, like } from 'drizzle-orm'
-import { workspaceRoleSchema } from '@/lib/schemas'
+import { assignableRoleSchema } from '@/lib/schemas'
 import { env } from './env'
 import { db } from './db'
 import {
@@ -16,7 +16,7 @@ import {
 } from './db/schema'
 import { sendEmail } from './email'
 import { buildEmailHtml } from './email-templates'
-import { requireWorkspaceAdmin } from './workspace-auth'
+import { requirePermission } from './workspace-auth'
 
 const scrypt = promisify(scryptCb) as (
   password: string,
@@ -42,7 +42,7 @@ const provisionMemberSchema = z.object({
   slug: z.string().min(1),
   email: z.email(),
   name: z.string().min(1).max(255),
-  role: workspaceRoleSchema.default('member'),
+  role: assignableRoleSchema.default('member'),
   department: z.string().max(255).optional(),
   jobTitle: z.string().max(255).optional(),
 })
@@ -50,7 +50,7 @@ const provisionMemberSchema = z.object({
 export const provisionMember = createServerFn({ method: 'POST' })
   .inputValidator((data: unknown) => provisionMemberSchema.parse(data))
   .handler(async ({ data }) => {
-    const { session, workspace } = await requireWorkspaceAdmin(data.slug)
+    const { session, workspace } = await requirePermission(data.slug, 'members.manage')
     const email = data.email.toLowerCase()
 
     if (workspace.maxSeats) {
@@ -355,7 +355,7 @@ const resendClaimSchema = z.object({
 export const resendClaimEmail = createServerFn({ method: 'POST' })
   .inputValidator((data: unknown) => resendClaimSchema.parse(data))
   .handler(async ({ data }) => {
-    const { session, workspace } = await requireWorkspaceAdmin(data.slug)
+    const { session, workspace } = await requirePermission(data.slug, 'members.manage')
 
     const [member] = await db
       .select({

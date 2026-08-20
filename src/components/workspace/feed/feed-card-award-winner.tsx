@@ -10,13 +10,14 @@ export function FeedCardAwardWinner({
 }) {
   const meta = post.metadata as {
     programName?: string
-    programEmoji?: string
+    programImageUrl?: string | null
+    programThemeColor?: string | null
     reason?: string
   } | null
 
   const winner = post.recipients[0]
-  const emoji = meta?.programEmoji ?? '🏆'
   const programName = meta?.programName ?? 'Award'
+  const themeColor = meta?.programThemeColor ?? '#d97706'
 
   return (
     <>
@@ -27,9 +28,25 @@ export function FeedCardAwardWinner({
         </span>
       </div>
 
-      <div className="rounded-xl border border-amber-200 bg-gradient-to-br from-amber-50 to-orange-50 p-4">
+      <div
+        className="rounded-xl border p-4"
+        style={{
+          borderColor: `${themeColor}33`,
+          background: `linear-gradient(135deg, ${themeColor}0D, ${themeColor}1A)`,
+        }}
+      >
         <div className="flex items-center gap-3">
-          <span className="text-3xl">{emoji}</span>
+          {meta?.programImageUrl ? (
+            <img
+              src={meta.programImageUrl}
+              alt={programName}
+              className="size-12 rounded-lg object-cover"
+            />
+          ) : (
+            <span className="flex size-12 items-center justify-center rounded-lg bg-amber-100 text-2xl">
+              <Trophy className="size-6 text-amber-600" />
+            </span>
+          )}
           <div className="min-w-0">
             <p className="text-lg font-bold text-foreground">{programName}</p>
             {winner && (

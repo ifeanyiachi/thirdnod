@@ -29,6 +29,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, Di
 import { cn } from '@/lib/utils'
 import { getProfileUrl } from '@/lib/constants'
 import { PhoneWithCountryCode } from '@/components/ui/phone-input'
+import { Textarea } from '@/components/ui/textarea'
 
 const inputClass =
   'w-full rounded-lg border border-border bg-transparent px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground/50 focus:outline-none focus:ring-1 focus:ring-border'
@@ -298,6 +299,7 @@ function ProfileTab({ data, initialBankDetails }: { data: SettingsData; initialB
             type="button"
             onClick={() => fileInputRef.current?.click()}
             disabled={uploadingAvatar}
+            aria-label="Change profile photo"
             className="absolute -bottom-1 -right-1 flex h-7 w-7 items-center justify-center rounded-full border-2 border-background bg-foreground text-background transition-colors hover:bg-foreground/80"
           >
             {uploadingAvatar ? (
@@ -378,13 +380,12 @@ function ProfileTab({ data, initialBankDetails }: { data: SettingsData; initialB
 
         <div className="space-y-1.5">
           <label htmlFor="bio" className="text-sm font-medium text-foreground">Bio</label>
-          <textarea
+          <Textarea
             id="bio"
             value={bio}
             onChange={(e) => setBio(e.target.value)}
             rows={3}
             placeholder="A short bio about yourself"
-            className="w-full rounded-lg border border-border bg-transparent px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground/50 focus:outline-none focus:ring-1 focus:ring-border"
           />
         </div>
 

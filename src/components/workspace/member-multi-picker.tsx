@@ -1,6 +1,7 @@
 import { useState, useRef, useEffect } from 'react'
 import { X } from 'lucide-react'
 import { Avatar } from '@/components/ui/avatar'
+import { UserRow } from '@/components/workspace/user-row'
 import type { PickableMember } from './member-picker'
 import { cn } from '@/lib/utils'
 
@@ -133,17 +134,13 @@ export function MemberMultiPicker({
               onMouseEnter={() => setHighlightIndex(i)}
               onClick={() => addMember(m)}
             >
-              <Avatar src={m.userImage} name={m.userName ?? m.userEmail} size="md" />
-              <div className="min-w-0">
-                <p className="truncate text-sm font-medium">
-                  {m.userName ?? m.userEmail}
-                </p>
-                <p className="truncate text-xs text-muted-foreground">
-                  {m.userEmail}
-                  {m.jobTitle && ` · ${m.jobTitle}`}
-                  {m.department && ` · ${m.department}`}
-                </p>
-              </div>
+              <UserRow
+                src={m.userImage}
+                name={m.userName ?? m.userEmail}
+                subtitle={`${m.userEmail}${m.jobTitle ? ` · ${m.jobTitle}` : ''}${m.department ? ` · ${m.department}` : ''}`}
+                size="md"
+                className="flex-1 gap-3"
+              />
             </button>
           ))}
         </div>

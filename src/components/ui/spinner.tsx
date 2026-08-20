@@ -6,16 +6,39 @@ const spinnerVariants = cva("animate-spin", {
   variants: {
     size: {
       sm: "size-4",
+      // "default" aligns Spinner with the Button/Input size vocabulary; "md" kept as alias.
+      default: "size-5",
       md: "size-5",
       lg: "size-6",
     },
   },
   defaultVariants: {
-    size: "md",
+    size: "default",
   },
 })
 
 function Spinner({
+  className,
+  size,
+  label,
+  ...props
+}: React.SVGProps<SVGSVGElement> &
+  VariantProps<typeof spinnerVariants> & {
+    /** Announce this text to screen readers (renders role="status"). Omit for purely decorative spinners. */
+    label?: string
+  }) {
+  if (label) {
+    return (
+      <span role="status" className="inline-flex items-center">
+        <SpinnerSvg className={className} size={size} {...props} />
+        <span className="sr-only">{label}</span>
+      </span>
+    )
+  }
+  return <SpinnerSvg className={className} size={size} {...props} />
+}
+
+function SpinnerSvg({
   className,
   size,
   ...props

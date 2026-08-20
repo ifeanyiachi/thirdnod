@@ -5,7 +5,7 @@ import { db } from './db'
 import { workspaceValues } from './db/schema'
 import {
   requireWorkspaceMember,
-  requireWorkspaceAdmin,
+  requirePermission,
 } from './workspace-auth'
 
 const listValuesInput = z.object({ slug: z.string().min(1), activeOnly: z.boolean().optional() })
@@ -46,7 +46,7 @@ const createValueSchema = z.object({
 export const createValue = createServerFn({ method: 'POST' })
   .inputValidator((data: unknown) => createValueSchema.parse(data))
   .handler(async ({ data }) => {
-    const { workspace } = await requireWorkspaceAdmin(data.slug)
+    const { workspace } = await requirePermission(data.slug, 'values.manage')
 
     const [value] = await db
       .insert(workspaceValues)
@@ -74,7 +74,7 @@ const updateValueSchema = z.object({
 export const updateValue = createServerFn({ method: 'POST' })
   .inputValidator((data: unknown) => updateValueSchema.parse(data))
   .handler(async ({ data }) => {
-    const { workspace } = await requireWorkspaceAdmin(data.slug)
+    const { workspace } = await requirePermission(data.slug, 'values.manage')
 
     const updates: Record<string, unknown> = { updatedAt: new Date() }
     if (data.name !== undefined) updates.name = data.name
@@ -103,7 +103,7 @@ const archiveValueSchema = z.object({
 export const archiveValue = createServerFn({ method: 'POST' })
   .inputValidator((data: unknown) => archiveValueSchema.parse(data))
   .handler(async ({ data }) => {
-    const { workspace } = await requireWorkspaceAdmin(data.slug)
+    const { workspace } = await requirePermission(data.slug, 'values.manage')
 
     await db
       .update(workspaceValues)
@@ -126,7 +126,7 @@ const reorderValuesSchema = z.object({
 export const reorderValues = createServerFn({ method: 'POST' })
   .inputValidator((data: unknown) => reorderValuesSchema.parse(data))
   .handler(async ({ data }) => {
-    const { workspace } = await requireWorkspaceAdmin(data.slug)
+    const { workspace } = await requirePermission(data.slug, 'values.manage')
 
     await Promise.all(
       data.valueIds.map((id, i) =>

@@ -20,6 +20,22 @@ export function formatRelativeDate(date: Date | string | null): string {
   return d.toLocaleDateString()
 }
 
+export function formatShortDate(
+  date: Date | string | null,
+  opts?: { year?: boolean },
+): string {
+  if (!date) return ''
+  const d =
+    typeof date === 'string'
+      ? new Date(/^\d{4}-\d{2}-\d{2}$/.test(date) ? `${date}T00:00:00` : date)
+      : date
+  return d.toLocaleDateString('en-US', {
+    month: 'short',
+    day: 'numeric',
+    ...(opts?.year ? { year: 'numeric' } : {}),
+  })
+}
+
 export function summarize(summary: string | null, messageBody: string | null, maxLen = 80): string {
   return summary ?? messageBody?.slice(0, maxLen) ?? ''
 }

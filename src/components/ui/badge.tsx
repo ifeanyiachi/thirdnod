@@ -33,7 +33,7 @@ const badgeVariants = cva(
           "bg-[#ede8e2] text-muted-foreground",
       },
       shape: {
-        default: "rounded-none",
+        default: "rounded-sm",
         pill: "rounded-full text-[11px] font-semibold px-2.5",
       },
     },

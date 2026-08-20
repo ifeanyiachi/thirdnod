@@ -3,6 +3,7 @@ import { useState } from 'react'
 import {
   ArrowLeft,
   Gift,
+  Heart,
   ImagePlus,
   X,
   Plus,
@@ -14,21 +15,14 @@ import { Spinner } from '@/components/ui/spinner'
 import { createGroupNod } from '@/lib/group-nods.functions'
 import { getShopProducts } from '@/lib/shop.functions'
 import { uploadCustomGiftImage } from '@/lib/upload.functions'
+import { OCCASIONS, getOccasion, type OccasionKey } from '@/lib/occasions'
 import { Button } from '@/components/ui/button'
 import { cn, formatPrice } from '@/lib/utils'
+import { Textarea } from '@/components/ui/textarea'
 
 export const Route = createFileRoute('/_protected/groups/new')({
   component: CreateGroupNotePage,
 })
-
-const OCCASIONS = [
-  { label: 'Birthday', emoji: '🎂', title: (name: string) => `Happy Birthday, ${name}!` },
-  { label: 'Farewell', emoji: '✈️', title: (name: string) => `Farewell, ${name}` },
-  { label: 'Thank You', emoji: '🙏', title: (name: string) => `Thank you, ${name}` },
-  { label: 'Work Anniversary', emoji: '🏆', title: (name: string) => `Congratulations, ${name}!` },
-  { label: 'Congratulations', emoji: '✨', title: (name: string) => `Congratulations, ${name}!` },
-  { label: 'Just Because', emoji: '💝', title: (_name: string) => '' },
-] as const
 
 type CustomItem = {
   id: string
@@ -42,14 +36,12 @@ type CustomItem = {
 function CreateGroupNotePage() {
   const navigate = useNavigate()
 
-  const [activeStep, setActiveStep] = useState(0)
-
-  // Step 1: Set up
-  const [occasion, setOccasion] = useState<string | null>(null)
+  // Occasion + recipient (the hero)
+  const [occasion, setOccasion] = useState<OccasionKey | null>(null)
   const [recipientName, setRecipientName] = useState('')
   const [title, setTitle] = useState('')
 
-  // Step 2: Contact details
+  // Contact details
   const [recipientEmail, setRecipientEmail] = useState('')
   const [recipientPhone, setRecipientPhone] = useState('')
   const [showSocials, setShowSocials] = useState(false)
@@ -57,7 +49,7 @@ function CreateGroupNotePage() {
   const [recipientTwitter, setRecipientTwitter] = useState('')
   const [recipientFacebook, setRecipientFacebook] = useState('')
 
-  // Step 3: Gifts
+  // Gifts
   const [giftMode, setGiftMode] = useState<'none' | 'individual' | 'collective'>('none')
   const [collectiveType, setCollectiveType] = useState<'shop' | 'custom' | null>(null)
   const [collectiveGift, setCollectiveGift] = useState<{ id: string; name: string; primaryImageUrl: string | null; basePrice: string; salePrice: string | null; currencyCode: string } | null>(null)
@@ -71,11 +63,12 @@ function CreateGroupNotePage() {
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
-  const canProceedStep0 = recipientName.trim().length > 0
+  const name = recipientName.trim()
+  const canCreate = name.length > 0
 
-  const handleOccasionSelect = (label: string) => {
-    setOccasion(label)
-    const occ = OCCASIONS.find((o) => o.label === label)
+  const handleOccasionSelect = (key: OccasionKey) => {
+    setOccasion(key)
+    const occ = getOccasion(key)
     if (occ && recipientName.trim()) {
       const suggested = occ.title(recipientName.trim())
       setTitle(suggested)
@@ -84,7 +77,7 @@ function CreateGroupNotePage() {
 
   const handleRecipientBlur = () => {
     if (occasion && recipientName.trim() && !title) {
-      const occ = OCCASIONS.find((o) => o.label === occasion)
+      const occ = getOccasion(occasion)
       if (occ) {
         const suggested = occ.title(recipientName.trim())
         if (suggested) setTitle(suggested)
@@ -155,6 +148,7 @@ function CreateGroupNotePage() {
       const result = await createGroupNod({
         data: {
           title: title.trim() || recipientName.trim(),
+          occasion: occasion ?? undefined,
           recipientName: recipientName.trim(),
           recipientEmail: recipientEmail.trim() || undefined,
           recipientPhone: recipientPhone.trim() || undefined,
@@ -177,30 +171,28 @@ function CreateGroupNotePage() {
     }
   }
 
-  const tabs = [
-    { key: 'setup', label: 'Set up' },
-    { key: 'contact', label: 'Contact details' },
-    { key: 'gifts', label: 'Add gifts' },
-  ] as const
-
   return (
-    <div className="flex h-screen flex-col overflow-hidden">
+    <div
+      className="gathering-surface min-h-screen"
+      data-occasion={occasion ?? undefined}
+      style={{ backgroundImage: 'linear-gradient(to bottom, var(--gather-surface), var(--gather-surface-2))' }}
+    >
       {/* Header */}
-      <div className="flex h-14 shrink-0 items-center gap-3 border-b border-border px-4 md:px-6">
+      <header className="sticky top-0 z-10 flex h-14 items-center gap-3 border-b border-[var(--gather-seat-dim)] bg-[var(--gather-surface)]/85 px-4 backdrop-blur md:px-6">
         <Link to="/groups">
           <Button
             variant="outline"
             size="sm"
-            className="h-8 gap-1.5 rounded-full px-3.5 text-xs font-medium"
+            className="h-8 gap-1.5 rounded-full border-[var(--gather-seat-dim)] bg-transparent px-3.5 text-xs font-medium text-[var(--gather-ink)]"
           >
             <ArrowLeft className="size-3.5" />
             <span className="hidden sm:inline">Go back</span>
           </Button>
         </Link>
-        <h1 className="font-heading text-lg font-normal tracking-tight text-foreground md:text-2xl">
-          Create group nod
+        <h1 className="font-heading text-lg font-normal tracking-tight text-[var(--gather-ink)] md:text-xl">
+          Start a gathering
         </h1>
-      </div>
+      </header>
 
       {error && (
         <div className="border-b border-destructive/20 bg-destructive/5 px-4 py-2 text-center text-xs text-destructive">
@@ -208,87 +200,163 @@ function CreateGroupNotePage() {
         </div>
       )}
 
-      {/* Content */}
-      <div className="flex-1 overflow-y-auto">
-        <div className="mx-auto flex w-full max-w-3xl flex-col md:flex-row">
-          {/* Vertical tab list */}
-          <nav className="shrink-0 border-b border-border md:w-48 md:border-b-0 md:border-r md:py-6">
-            <div className="flex md:flex-col">
-              {tabs.map((tab, idx) => (
+      <div className="mx-auto w-full max-w-xl px-4 pb-16 pt-8 md:pt-12">
+        <div className="space-y-9">
+          {/* --- Occasion: lights the room --- */}
+          <section className="space-y-4">
+            <div>
+              <h2 className="font-heading text-2xl tracking-tight text-[var(--gather-ink)]">
+                What are we getting together for?
+              </h2>
+              <p className="mt-1 text-sm text-[var(--gather-ink-soft)]">
+                Pick an occasion. It sets the mood of the room.
+              </p>
+            </div>
+
+            <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
+              {OCCASIONS.map((occ) => (
                 <button
-                  key={tab.key}
+                  key={occ.key}
                   type="button"
-                  onClick={() => setActiveStep(idx)}
+                  onClick={() => handleOccasionSelect(occ.key)}
                   className={cn(
-                    'relative flex-1 px-4 py-3 text-left text-sm font-medium transition-colors md:flex-none md:py-3',
-                    activeStep === idx
-                      ? 'text-brand'
-                      : 'text-muted-foreground hover:text-foreground',
+                    'group flex flex-col items-center gap-2 rounded-2xl border px-4 py-4 text-xs font-medium transition-all',
+                    occasion === occ.key
+                      ? 'border-[var(--gather-accent)] bg-[var(--gather-card)] text-[var(--gather-ink)] shadow-[0_4px_16px_rgba(30,26,23,0.08)] ring-1 ring-[var(--gather-accent)]/40'
+                      : 'border-[var(--gather-seat-dim)] bg-[var(--gather-card)]/50 text-[var(--gather-ink-soft)] hover:border-[var(--gather-accent)]/50 hover:bg-[var(--gather-card)]/80',
                   )}
                 >
-                  {tab.label}
-                  {/* Active indicator */}
-                  {activeStep === idx && (
-                    <span className="absolute bottom-0 left-4 right-4 h-0.5 bg-brand md:bottom-auto md:left-0 md:top-0 md:h-full md:w-0.5 md:right-auto md:rounded-r" />
-                  )}
+                  <span className="text-xl transition-transform group-hover:scale-110">{occ.emoji}</span>
+                  {occ.label}
                 </button>
               ))}
             </div>
-          </nav>
+          </section>
 
-          {/* Tab content */}
-          <div className="flex-1 px-4 py-6 md:px-8 md:py-8">
-            <div className="mx-auto max-w-md">
-              {activeStep === 0 && <StepSetup
-                occasion={occasion}
-                onOccasionSelect={handleOccasionSelect}
-                recipientName={recipientName}
-                onRecipientNameChange={setRecipientName}
-                onRecipientBlur={handleRecipientBlur}
-                title={title}
-                onTitleChange={setTitle}
-                onContinue={() => setActiveStep(1)}
-                canContinue={canProceedStep0}
-              />}
-              {activeStep === 1 && <StepContactDetails
-                recipientEmail={recipientEmail}
-                onEmailChange={setRecipientEmail}
-                recipientPhone={recipientPhone}
-                onPhoneChange={setRecipientPhone}
-                showSocials={showSocials}
-                onToggleSocials={() => setShowSocials(!showSocials)}
-                recipientInstagram={recipientInstagram}
-                onInstagramChange={setRecipientInstagram}
-                recipientTwitter={recipientTwitter}
-                onTwitterChange={setRecipientTwitter}
-                recipientFacebook={recipientFacebook}
-                onFacebookChange={setRecipientFacebook}
-                onContinue={() => setActiveStep(2)}
-              />}
-              {activeStep === 2 && <StepGifts
-                giftMode={giftMode}
-                onGiftModeChange={setGiftMode}
-                collectiveType={collectiveType}
-                onCollectiveTypeChange={setCollectiveType}
-                collectiveGift={collectiveGift}
-                onCollectiveGiftSelect={setCollectiveGift}
-                collectivePickerOpen={collectivePickerOpen}
-                onOpenCollectivePicker={openCollectivePicker}
-                collectiveProducts={collectiveProducts}
-                loadingCollectiveProducts={loadingCollectiveProducts}
-                customItems={customItems}
-                onAddCustomItem={addCustomItem}
-                onUpdateCustomItem={updateCustomItem}
-                onRemoveCustomItem={removeCustomItem}
-                onCustomItemImageUpload={handleCustomItemImageUpload}
-                collectiveGiftTarget={collectiveGiftTarget}
-                onTargetChange={setCollectiveGiftTarget}
-                fundingAccountDetails={fundingAccountDetails}
-                onAccountDetailsChange={setFundingAccountDetails}
-                onSubmit={handleCreate}
-                submitting={submitting}
-              />}
+          {/* --- Recipient: who the room is for --- */}
+          <section className="space-y-4">
+            <div>
+              <h2 className="font-heading text-2xl tracking-tight text-[var(--gather-ink)]">
+                Who&rsquo;s this for?
+              </h2>
+              <p className="mt-1 text-sm text-[var(--gather-ink-soft)]">
+                Everyone will be gathering around their name.
+              </p>
             </div>
+
+            <div className="space-y-4">
+              <div>
+                <label className="text-sm font-medium text-[var(--gather-ink)]">
+                  Their name <span className="text-destructive">*</span>
+                </label>
+                <input
+                  type="text"
+                  value={recipientName}
+                  onChange={(e) => setRecipientName(e.target.value)}
+                  onBlur={handleRecipientBlur}
+                  placeholder="Enter their name"
+                  className="mt-2 w-full rounded-xl border border-[var(--gather-seat-dim)] bg-[var(--gather-card)] px-3.5 py-3 text-base text-[var(--gather-ink)] placeholder:text-[var(--gather-ink-soft)]/60 focus:outline-none focus:ring-2 focus:ring-[var(--gather-accent)]/40"
+                />
+              </div>
+
+              <div>
+                <label className="text-sm font-medium text-[var(--gather-ink)]">Title</label>
+                <input
+                  type="text"
+                  value={title}
+                  onChange={(e) => setTitle(e.target.value)}
+                  placeholder="e.g. Happy Birthday, Sarah!"
+                  className="mt-2 w-full rounded-xl border border-[var(--gather-seat-dim)] bg-[var(--gather-card)] px-3.5 py-2.5 text-sm text-[var(--gather-ink)] placeholder:text-[var(--gather-ink-soft)]/60 focus:outline-none focus:ring-2 focus:ring-[var(--gather-accent)]/40"
+                />
+                <p className="mt-1.5 text-xs text-[var(--gather-ink-soft)]">
+                  This is the headline {name || 'they'} will see when they open it.
+                </p>
+              </div>
+            </div>
+          </section>
+
+          {/* --- Destination preview: the payoff being built --- */}
+          <DestinationPreview occasion={occasion} recipientName={name} title={title.trim()} />
+
+          {/* --- Contact (secondary, progressive) --- */}
+          <Disclosure
+            title="How do we reach them?"
+            subtitle={`Where ${name || 'they'}'ll get the finished gathering. You can add this later.`}
+          >
+            <ContactSection
+              recipientEmail={recipientEmail}
+              onEmailChange={setRecipientEmail}
+              recipientPhone={recipientPhone}
+              onPhoneChange={setRecipientPhone}
+              showSocials={showSocials}
+              onToggleSocials={() => setShowSocials(!showSocials)}
+              recipientInstagram={recipientInstagram}
+              onInstagramChange={setRecipientInstagram}
+              recipientTwitter={recipientTwitter}
+              onTwitterChange={setRecipientTwitter}
+              recipientFacebook={recipientFacebook}
+              onFacebookChange={setRecipientFacebook}
+            />
+          </Disclosure>
+
+          {/* --- Gift (secondary, progressive) --- */}
+          <Disclosure
+            title="Are we chipping in on a gift?"
+            subtitle="Optional. Skip it and it stays a card-only gathering."
+          >
+            <GiftSection
+              giftMode={giftMode}
+              onGiftModeChange={setGiftMode}
+              collectiveType={collectiveType}
+              onCollectiveTypeChange={setCollectiveType}
+              collectiveGift={collectiveGift}
+              onCollectiveGiftSelect={setCollectiveGift}
+              collectivePickerOpen={collectivePickerOpen}
+              onOpenCollectivePicker={openCollectivePicker}
+              collectiveProducts={collectiveProducts}
+              loadingCollectiveProducts={loadingCollectiveProducts}
+              customItems={customItems}
+              onAddCustomItem={addCustomItem}
+              onUpdateCustomItem={updateCustomItem}
+              onRemoveCustomItem={removeCustomItem}
+              onCustomItemImageUpload={handleCustomItemImageUpload}
+              collectiveGiftTarget={collectiveGiftTarget}
+              onTargetChange={setCollectiveGiftTarget}
+              fundingAccountDetails={fundingAccountDetails}
+              onAccountDetailsChange={setFundingAccountDetails}
+            />
+          </Disclosure>
+
+          {/* --- Set the table --- */}
+          <div className="space-y-3 border-t border-[var(--gather-seat-dim)] pt-6">
+            <p className="text-sm text-[var(--gather-ink-soft)]">
+              Next, you&rsquo;ll write the first card.{' '}
+              {name ? `Yours goes at the front of ${name}'s table.` : 'Yours goes at the front.'}
+            </p>
+            <Button
+              onClick={handleCreate}
+              disabled={!canCreate || submitting}
+              className={cn(
+                'h-12 w-full rounded-full bg-[var(--gather-accent)] text-sm font-medium text-white hover:bg-[var(--gather-accent)]/90',
+                (!canCreate || submitting) && 'cursor-default opacity-60',
+              )}
+            >
+              {submitting ? (
+                <>
+                  <Spinner size="sm" className="mr-1.5" />
+                  Setting the table&hellip;
+                </>
+              ) : name && name.length <= 24 ? (
+                `Set the table for ${name}`
+              ) : (
+                'Set the table'
+              )}
+            </Button>
+            {!canCreate && (
+              <p className="text-center text-xs text-[var(--gather-ink-soft)]">
+                Add a name above to get started.
+              </p>
+            )}
           </div>
         </div>
       </div>
@@ -296,99 +364,92 @@ function CreateGroupNotePage() {
   )
 }
 
-// --- Step 1: Set up ---
+// --- Destination preview: a dim look at the sealed envelope the recipient opens ---
 
-function StepSetup({
+function DestinationPreview({
   occasion,
-  onOccasionSelect,
   recipientName,
-  onRecipientNameChange,
-  onRecipientBlur,
   title,
-  onTitleChange,
-  onContinue,
-  canContinue,
 }: {
-  occasion: string | null
-  onOccasionSelect: (label: string) => void
+  occasion: OccasionKey | null
   recipientName: string
-  onRecipientNameChange: (v: string) => void
-  onRecipientBlur: () => void
   title: string
-  onTitleChange: (v: string) => void
-  onContinue: () => void
-  canContinue: boolean
 }) {
+  const occ = getOccasion(occasion)
   return (
-    <div className="space-y-5">
-      <div>
-        <p className="text-sm text-muted-foreground">Pick an occasion to auto-generate a title, or skip it.</p>
-      </div>
-
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-        {OCCASIONS.map((occ) => (
-          <button
-            key={occ.label}
-            type="button"
-            onClick={() => onOccasionSelect(occ.label)}
-            className={cn(
-              'group flex flex-col items-center gap-2 rounded-xl border-2 px-4 py-4 text-xs font-medium transition-all',
-              occasion === occ.label
-                ? 'border-brand bg-gradient-to-br from-brand/10 to-brand/5 text-brand shadow-sm'
-                : 'border-border bg-gradient-to-br from-muted/50 to-transparent text-foreground hover:border-foreground/30 hover:from-muted/80',
-            )}
-          >
-            <span className="text-xl transition-transform group-hover:scale-110">{occ.emoji}</span>
-            {occ.label}
-          </button>
-        ))}
-      </div>
-
-      <div className="space-y-4 rounded-2xl border border-border bg-card p-5">
-        <div>
-          <label className="text-sm font-medium text-foreground">
-            Who is this for? <span className="text-destructive">*</span>
-          </label>
-          <input
-            type="text"
-            value={recipientName}
-            onChange={(e) => onRecipientNameChange(e.target.value)}
-            onBlur={onRecipientBlur}
-            placeholder="Enter their name"
-            className="mt-2 w-full rounded-lg border border-border bg-transparent px-3 py-2.5 text-sm text-foreground placeholder:text-muted-foreground/50 focus:outline-none focus:ring-1 focus:ring-border"
-          />
-        </div>
-
-        <div>
-          <label className="text-sm font-medium text-foreground">Title</label>
-          <input
-            type="text"
-            value={title}
-            onChange={(e) => onTitleChange(e.target.value)}
-            placeholder="e.g. Birthday card for Sarah"
-            className="mt-2 w-full rounded-lg border border-border bg-transparent px-3 py-2.5 text-sm text-foreground placeholder:text-muted-foreground/50 focus:outline-none focus:ring-1 focus:ring-border"
-          />
-        </div>
-      </div>
-
-      <Button
-        variant="brand"
-        onClick={onContinue}
-        disabled={!canContinue}
-        className={cn(
-          'h-10 w-full rounded-full text-sm font-medium',
-          !canContinue && 'cursor-default opacity-60',
-        )}
+    <div className="space-y-2">
+      <p className="text-xs font-medium uppercase tracking-wide text-[var(--gather-ink-soft)]">
+        What {recipientName || 'they'}&rsquo;ll open
+      </p>
+      <div
+        className="relative overflow-hidden rounded-2xl border border-[var(--gather-seat-dim)] px-6 py-8 text-center"
+        style={{ backgroundImage: 'linear-gradient(to bottom, var(--gather-surface), var(--gather-surface-2))' }}
       >
-        Continue
-      </Button>
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute -top-16 left-1/2 h-40 w-[130%] -translate-x-1/2 opacity-70 blur-2xl"
+          style={{ background: 'radial-gradient(closest-side, var(--gather-glow), transparent)' }}
+        />
+        <div className="relative flex flex-col items-center">
+          <span className="flex size-11 items-center justify-center rounded-full bg-[var(--gather-accent)]/12">
+            <Heart className="size-5 fill-[var(--gather-accent)] text-[var(--gather-accent)]" />
+          </span>
+          <p className="mt-3 text-[11px] font-medium uppercase tracking-wide text-[var(--gather-accent)]">
+            {occ ? `${occ.emoji} ${occ.label}` : 'A gathering for'}
+          </p>
+          <p className="mt-1 font-heading text-xl tracking-tight text-[var(--gather-ink)]">
+            {recipientName || 'Someone special'}
+          </p>
+          {title && <p className="mt-1 line-clamp-1 text-sm text-[var(--gather-ink-soft)]">{title}</p>}
+          <span className="mt-4 rounded-full bg-[var(--gather-ink)]/8 px-3 py-1 text-[11px] font-medium text-[var(--gather-ink-soft)]">
+            Sealed until you send it
+          </span>
+        </div>
+      </div>
     </div>
   )
 }
 
-// --- Step 2: Contact details ---
+// --- Progressive disclosure for secondary setup ---
 
-function StepContactDetails({
+function Disclosure({
+  title,
+  subtitle,
+  children,
+}: {
+  title: string
+  subtitle?: string
+  children: React.ReactNode
+}) {
+  const [open, setOpen] = useState(false)
+  return (
+    <section className="rounded-2xl border border-[var(--gather-seat-dim)] bg-[var(--gather-card)]/50">
+      <button
+        type="button"
+        onClick={() => setOpen((o) => !o)}
+        className="flex w-full items-center justify-between gap-3 px-4 py-4 text-left"
+      >
+        <span className="min-w-0">
+          <span className="block text-sm font-medium text-[var(--gather-ink)]">{title}</span>
+          {subtitle && (
+            <span className="mt-0.5 block truncate text-xs text-[var(--gather-ink-soft)]">{subtitle}</span>
+          )}
+        </span>
+        <ChevronDown
+          className={cn(
+            'size-4 shrink-0 text-[var(--gather-ink-soft)] transition-transform',
+            open && 'rotate-180',
+          )}
+        />
+      </button>
+      {open && <div className="px-4 pb-5">{children}</div>}
+    </section>
+  )
+}
+
+// --- Contact details ---
+
+function ContactSection({
   recipientEmail,
   onEmailChange,
   recipientPhone,
@@ -401,7 +462,6 @@ function StepContactDetails({
   onTwitterChange,
   recipientFacebook,
   onFacebookChange,
-  onContinue,
 }: {
   recipientEmail: string
   onEmailChange: (v: string) => void
@@ -415,101 +475,86 @@ function StepContactDetails({
   onTwitterChange: (v: string) => void
   recipientFacebook: string
   onFacebookChange: (v: string) => void
-  onContinue: () => void
 }) {
   return (
-    <div className="space-y-5">
-      <p className="text-sm text-muted-foreground">
-        How should we reach the recipient when the nod is ready?
-      </p>
-
-      <div className="space-y-4 rounded-2xl border border-border bg-card p-5">
-        <div>
-          <label className="text-sm font-medium text-foreground">Email</label>
-          <input
-            type="email"
-            value={recipientEmail}
-            onChange={(e) => onEmailChange(e.target.value)}
-            placeholder="their@email.com"
-            className="mt-2 w-full rounded-lg border border-border bg-transparent px-3 py-2.5 text-sm text-foreground placeholder:text-muted-foreground/50 focus:outline-none focus:ring-1 focus:ring-border"
-          />
-        </div>
-
-        <div>
-          <label className="flex items-center gap-1.5 text-sm font-medium text-foreground">
-            <Phone className="size-3.5 text-muted-foreground" />
-            WhatsApp number
-          </label>
-          <input
-            type="tel"
-            value={recipientPhone}
-            onChange={(e) => onPhoneChange(e.target.value)}
-            placeholder="+234 800 000 0000"
-            className="mt-2 w-full rounded-lg border border-border bg-transparent px-3 py-2.5 text-sm text-foreground placeholder:text-muted-foreground/50 focus:outline-none focus:ring-1 focus:ring-border"
-          />
-        </div>
-
-        <div className="border-t border-border pt-4">
-          <button
-            type="button"
-            onClick={onToggleSocials}
-            className="flex w-full items-center justify-between text-sm font-medium text-muted-foreground hover:text-foreground transition-colors"
-          >
-            <span>Social media</span>
-            {showSocials ? <ChevronUp className="size-4" /> : <ChevronDown className="size-4" />}
-          </button>
-
-          {showSocials && (
-            <div className="mt-3 space-y-3">
-              <div>
-                <label className="text-xs font-medium text-muted-foreground">Instagram</label>
-                <input
-                  type="text"
-                  value={recipientInstagram}
-                  onChange={(e) => onInstagramChange(e.target.value)}
-                  placeholder="@username"
-                  className="mt-1 w-full rounded-lg border border-border bg-transparent px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground/50 focus:outline-none focus:ring-1 focus:ring-border"
-                />
-              </div>
-              <div>
-                <label className="text-xs font-medium text-muted-foreground">Twitter / X</label>
-                <input
-                  type="text"
-                  value={recipientTwitter}
-                  onChange={(e) => onTwitterChange(e.target.value)}
-                  placeholder="@username"
-                  className="mt-1 w-full rounded-lg border border-border bg-transparent px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground/50 focus:outline-none focus:ring-1 focus:ring-border"
-                />
-              </div>
-              <div>
-                <label className="text-xs font-medium text-muted-foreground">Facebook</label>
-                <input
-                  type="text"
-                  value={recipientFacebook}
-                  onChange={(e) => onFacebookChange(e.target.value)}
-                  placeholder="Profile URL or name"
-                  className="mt-1 w-full rounded-lg border border-border bg-transparent px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground/50 focus:outline-none focus:ring-1 focus:ring-border"
-                />
-              </div>
-            </div>
-          )}
-        </div>
+    <div className="space-y-4">
+      <div>
+        <label className="text-sm font-medium text-foreground">Email</label>
+        <input
+          type="email"
+          value={recipientEmail}
+          onChange={(e) => onEmailChange(e.target.value)}
+          placeholder="their@email.com"
+          className="mt-2 w-full rounded-lg border border-border bg-transparent px-3 py-2.5 text-sm text-foreground placeholder:text-muted-foreground/50 focus:outline-none focus:ring-1 focus:ring-border"
+        />
       </div>
 
-      <Button
-        variant="brand"
-        onClick={onContinue}
-        className="h-10 w-full rounded-full text-sm font-medium"
-      >
-        Continue
-      </Button>
+      <div>
+        <label className="flex items-center gap-1.5 text-sm font-medium text-foreground">
+          <Phone className="size-3.5 text-muted-foreground" />
+          WhatsApp number
+        </label>
+        <input
+          type="tel"
+          value={recipientPhone}
+          onChange={(e) => onPhoneChange(e.target.value)}
+          placeholder="+234 800 000 0000"
+          className="mt-2 w-full rounded-lg border border-border bg-transparent px-3 py-2.5 text-sm text-foreground placeholder:text-muted-foreground/50 focus:outline-none focus:ring-1 focus:ring-border"
+        />
+      </div>
+
+      <div className="border-t border-border pt-4">
+        <button
+          type="button"
+          onClick={onToggleSocials}
+          className="flex w-full items-center justify-between text-sm font-medium text-muted-foreground hover:text-foreground transition-colors"
+        >
+          <span>Social media</span>
+          {showSocials ? <ChevronUp className="size-4" /> : <ChevronDown className="size-4" />}
+        </button>
+
+        {showSocials && (
+          <div className="mt-3 space-y-3">
+            <div>
+              <label className="text-xs font-medium text-muted-foreground">Instagram</label>
+              <input
+                type="text"
+                value={recipientInstagram}
+                onChange={(e) => onInstagramChange(e.target.value)}
+                placeholder="@username"
+                className="mt-1 w-full rounded-lg border border-border bg-transparent px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground/50 focus:outline-none focus:ring-1 focus:ring-border"
+              />
+            </div>
+            <div>
+              <label className="text-xs font-medium text-muted-foreground">Twitter / X</label>
+              <input
+                type="text"
+                value={recipientTwitter}
+                onChange={(e) => onTwitterChange(e.target.value)}
+                placeholder="@username"
+                className="mt-1 w-full rounded-lg border border-border bg-transparent px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground/50 focus:outline-none focus:ring-1 focus:ring-border"
+              />
+            </div>
+            <div>
+              <label className="text-xs font-medium text-muted-foreground">Facebook</label>
+              <input
+                type="text"
+                value={recipientFacebook}
+                onChange={(e) => onFacebookChange(e.target.value)}
+                placeholder="Profile URL or name"
+                className="mt-1 w-full rounded-lg border border-border bg-transparent px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground/50 focus:outline-none focus:ring-1 focus:ring-border"
+              />
+            </div>
+          </div>
+        )}
+      </div>
     </div>
   )
 }
 
-// --- Step 3: Gifts ---
+// --- Gifts ---
 
-function StepGifts({
+function GiftSection({
   giftMode,
   onGiftModeChange,
   collectiveType,
@@ -529,8 +574,6 @@ function StepGifts({
   onTargetChange,
   fundingAccountDetails,
   onAccountDetailsChange,
-  onSubmit,
-  submitting,
 }: {
   giftMode: 'none' | 'individual' | 'collective'
   onGiftModeChange: (mode: 'none' | 'individual' | 'collective') => void
@@ -551,15 +594,9 @@ function StepGifts({
   onTargetChange: (v: string) => void
   fundingAccountDetails: string
   onAccountDetailsChange: (v: string) => void
-  onSubmit: () => void
-  submitting: boolean
 }) {
   return (
-    <div className="space-y-5">
-      <p className="text-sm text-muted-foreground">
-        How should gifts work for this group nod?
-      </p>
-
+    <div className="space-y-4">
       {/* Gift mode selector */}
       <div className="flex gap-2">
         {(['none', 'individual', 'collective'] as const).map((mode) => (
@@ -645,6 +682,7 @@ function StepGifts({
                   <button
                     type="button"
                     onClick={() => onCollectiveGiftSelect(null)}
+                    aria-label="Remove gift"
                     className="rounded-full p-1 text-muted-foreground hover:bg-muted hover:text-foreground"
                   >
                     <X className="size-4" />
@@ -722,17 +760,18 @@ function StepGifts({
                     <button
                       type="button"
                       onClick={() => onRemoveCustomItem(item.id)}
+                      aria-label="Remove item"
                       className="mt-1 rounded-full p-1 text-muted-foreground hover:bg-muted hover:text-destructive"
                     >
                       <X className="size-4" />
                     </button>
                   </div>
-                  <textarea
+                  <Textarea
                     value={item.description}
                     onChange={(e) => onUpdateCustomItem(item.id, { description: e.target.value })}
                     placeholder="Description (optional)"
                     rows={2}
-                    className="w-full resize-none rounded-lg border border-border bg-transparent px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground/50 focus:outline-none focus:ring-1 focus:ring-border"
+                    className="resize-none"
                   />
                   <div className="flex items-center gap-2">
                     <div className="relative flex-1">
@@ -755,6 +794,7 @@ function StepGifts({
                         <button
                           type="button"
                           onClick={() => onUpdateCustomItem(item.id, { imageUrl: null })}
+                          aria-label="Remove image"
                           className="absolute -right-1 -top-1 flex size-4 items-center justify-center rounded-full bg-foreground text-background opacity-0 transition-opacity group-hover:opacity-100"
                         >
                           <X className="size-2.5" />
@@ -817,38 +857,18 @@ function StepGifts({
                 <label className="text-sm font-medium text-foreground">
                   Account details
                 </label>
-                <textarea
+                <Textarea
                   value={fundingAccountDetails}
                   onChange={(e) => onAccountDetailsChange(e.target.value)}
                   placeholder="Enter bank account details or payment instructions for contributors (e.g. Bank name, Account number, Account name, or payment link)"
                   rows={3}
-                  className="mt-2 w-full resize-none rounded-lg border border-border bg-transparent px-3 py-2.5 text-sm text-foreground placeholder:text-muted-foreground/50 focus:outline-none focus:ring-1 focus:ring-border"
+                  className="mt-2 resize-none py-2.5"
                 />
               </div>
             </div>
           )}
         </div>
       )}
-
-      {/* Submit */}
-      <Button
-        variant="brand"
-        onClick={onSubmit}
-        disabled={submitting}
-        className={cn(
-          'h-11 w-full rounded-full text-sm font-medium',
-          submitting && 'cursor-default opacity-60',
-        )}
-      >
-        {submitting ? (
-          <>
-            <Spinner size="sm" className="mr-1.5" />
-            Creating...
-          </>
-        ) : (
-          'Create group nod'
-        )}
-      </Button>
     </div>
   )
 }

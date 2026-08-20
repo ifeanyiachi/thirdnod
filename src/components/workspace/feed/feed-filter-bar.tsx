@@ -19,10 +19,11 @@ type FeedFilters = {
 const POST_TYPE_OPTIONS = [
   { value: 'all', label: 'All' },
   { value: 'peer_recognition', label: 'Peer' },
-  { value: 'spotlight', label: 'Spotlight' },
+  { value: 'highlight', label: 'Highlight' },
   { value: 'milestone', label: 'Milestones' },
   { value: 'nomination_winner', label: 'Awards' },
-  { value: 'incentive_completion', label: 'Challenges' },
+  { value: 'bonus', label: 'Bonus' },
+  { value: 'card_signing', label: 'Cards' },
 ] as const
 
 const TIME_OPTIONS = [
@@ -261,7 +262,7 @@ export function FeedFilterBar({
                   {/* Person filter */}
                   <div className="mb-3">
                     <label className="mb-1 block text-[11px] font-medium text-muted-foreground">Person</label>
-                    <select
+                    <select aria-label="Person filter type"
                       value={personFilter.type}
                       onChange={(e) => setPersonFilter((p) => ({ ...p, type: e.target.value as 'sender' | 'recipient' }))}
                       className="mb-1.5 w-full rounded-md border border-border px-2 py-1 text-xs"
@@ -269,7 +270,7 @@ export function FeedFilterBar({
                       <option value="sender">Sent by</option>
                       <option value="recipient">Received by</option>
                     </select>
-                    <select
+                    <select aria-label="Filter by person"
                       value={personFilter.userId}
                       onChange={(e) => setPersonFilter((p) => ({ ...p, userId: e.target.value }))}
                       className="w-full rounded-md border border-border px-2 py-1 text-xs"
@@ -285,7 +286,7 @@ export function FeedFilterBar({
                   {departments.length > 0 && (
                     <div className="mb-3">
                       <label className="mb-1 block text-[11px] font-medium text-muted-foreground">Department</label>
-                      <select
+                      <select aria-label="Filter by department"
                         value={deptFilter}
                         onChange={(e) => setDeptFilter(e.target.value)}
                         className="w-full rounded-md border border-border px-2 py-1 text-xs"

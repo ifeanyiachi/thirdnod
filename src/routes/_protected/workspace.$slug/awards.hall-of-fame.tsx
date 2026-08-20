@@ -28,7 +28,7 @@ function HallOfFamePage() {
   const [programFilter, setProgramFilter] = useState<string>('all')
 
   const uniquePrograms = Array.from(
-    new Map(programs.map((p) => [p.name, { name: p.name, emoji: p.emoji }])).values(),
+    new Map(programs.map((p) => [p.name, { name: p.name, imageUrl: p.imageUrl }])).values(),
   )
 
   const filtered = programFilter === 'all'
@@ -67,7 +67,7 @@ function HallOfFamePage() {
                     : 'border-border text-muted-foreground hover:border-foreground/30'
                 }`}
               >
-                {p.emoji && <span className="mr-1">{p.emoji}</span>}
+                {p.imageUrl && <img src={p.imageUrl} alt="" className="mr-1 inline-block size-4 rounded object-cover" />}
                 {p.name}
               </button>
             ))}
@@ -96,9 +96,13 @@ function WinnerCard({ winner }: { winner: Winner }) {
   return (
     <div className="rounded-xl border border-amber-200 bg-gradient-to-br from-amber-50/50 to-orange-50/30 p-5">
       <div className="flex items-start gap-3">
-        <span className="flex size-10 items-center justify-center rounded-lg bg-amber-100 text-lg">
-          {winner.programEmoji || '🏆'}
-        </span>
+        {winner.programImageUrl ? (
+          <img src={winner.programImageUrl} alt={winner.programName} className="size-10 rounded-lg object-cover" />
+        ) : (
+          <span className="flex size-10 items-center justify-center rounded-lg bg-amber-100">
+            <Trophy className="size-5 text-amber-600" />
+          </span>
+        )}
         <div className="min-w-0 flex-1">
           <p className="text-xs font-medium text-amber-700">
             {winner.programName} · Cycle {winner.cycleNumber}

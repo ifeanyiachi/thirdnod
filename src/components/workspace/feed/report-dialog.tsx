@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Flag, Loader2, X } from 'lucide-react'
 import { reportFeedPost } from '@/lib/workspace-feed.functions'
+import { Textarea } from '@/components/ui/textarea'
 
 const REASONS = [
   { value: 'inappropriate', label: 'Inappropriate content' },
@@ -107,13 +108,13 @@ export function ReportDialog({
               ))}
             </div>
 
-            <textarea
+            <Textarea
               value={details}
               onChange={(e) => setDetails(e.target.value)}
               placeholder="Additional details (optional)"
               maxLength={500}
               rows={2}
-              className="mb-3 w-full resize-none rounded-md border border-border px-3 py-2 text-xs text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-border"
+              className="mb-3 min-h-0 resize-none text-xs"
             />
 
             {error && (

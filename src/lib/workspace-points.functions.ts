@@ -8,7 +8,7 @@ import {
   workspaceMembers,
   pointsTransactions,
 } from './db/schema'
-import { requireWorkspaceMember, requireWorkspaceAdmin } from './workspace-auth'
+import { requireWorkspaceMember, requirePermission } from './workspace-auth'
 import { awardPoints } from './services/points'
 
 export { awardPoints }
@@ -106,7 +106,7 @@ const policySchema = z.object({
 export const setPointsPolicy = createServerFn({ method: 'POST' })
   .inputValidator((data: unknown) => policySchema.parse(data))
   .handler(async ({ data }) => {
-    const { workspace } = await requireWorkspaceAdmin(data.slug)
+    const { workspace } = await requirePermission(data.slug, 'workspace.update')
 
     const updates: Record<string, unknown> = { updatedAt: new Date() }
     if (data.recognitionMode !== undefined) updates.recognitionMode = data.recognitionMode
@@ -135,7 +135,7 @@ const adjustSchema = z.object({
 export const adjustPoints = createServerFn({ method: 'POST' })
   .inputValidator((data: unknown) => adjustSchema.parse(data))
   .handler(async ({ data }) => {
-    const { workspace } = await requireWorkspaceAdmin(data.slug)
+    const { workspace } = await requirePermission(data.slug, 'workspace.update')
 
     if (data.points === 0) throw new Error('Points adjustment cannot be zero')
 

@@ -17,13 +17,23 @@ export default defineConfig({
     reuseExistingServer: !process.env.CI,
   },
   projects: [
+    { name: 'setup', testMatch: /auth\.setup\.ts/ },
     {
       name: 'chromium',
       use: { ...devices['Desktop Chrome'] },
+      testIgnore: [/auth\.setup\.ts/, /a11y-auth\.spec\.ts/],
     },
     {
       name: 'mobile',
       use: { ...devices['Pixel 5'] },
+      testIgnore: [/auth\.setup\.ts/, /a11y-auth\.spec\.ts/],
+    },
+    {
+      name: 'a11y-auth',
+      testMatch: /a11y-auth\.spec\.ts/,
+      dependencies: ['setup'],
+      retries: 2,
+      use: { ...devices['Desktop Chrome'], storageState: 'tests/e2e/.auth/user.json' },
     },
   ],
 })

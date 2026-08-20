@@ -8,6 +8,15 @@ import {
   Coins,
   TrendingUp,
   Star,
+  Cake,
+  BarChart3,
+  UserCheck,
+  Trophy,
+  ClipboardCheck,
+  ClipboardList,
+  PenLine,
+  Clock,
+  Gift,
 } from 'lucide-react'
 import {
   getNotifications,
@@ -33,11 +42,25 @@ const ICON_MAP: Record<string, typeof Bell> = {
   response: MessageSquare,
   points_received: Coins,
   points_voted: TrendingUp,
-  spotlight_received: Star,
-  spotlight_pending: Star,
-  spotlight_approved: Star,
-  spotlight_rejected: Star,
-  spotlight_published: Star,
+  highlight_received: Star,
+  highlight_pending: Star,
+  highlight_approved: Star,
+  highlight_rejected: Star,
+  highlight_published: Star,
+  milestone_pile_on_reminder: Cake,
+  milestone_upcoming: Cake,
+  milestone_manager_nudge: Cake,
+  milestone_team_nudge: Cake,
+  team_engagement_weekly: BarChart3,
+  recognition_gap_nudge: UserCheck,
+  team_milestone: Trophy,
+  manager_effectiveness_monthly: BarChart3,
+  project_task_overdue: ClipboardCheck,
+  project_task_assigned: ClipboardList,
+  card_signing_invite: PenLine,
+  card_signing_reminder: Clock,
+  card_delivered: Gift,
+  card_new_signature: PenLine,
 }
 
 function timeAgo(dateStr: string): string {
@@ -130,7 +153,16 @@ export function NotificationBell() {
     }
 
     const data = notif.data as Record<string, unknown> | null
-    if (data?.nodId && data?.workspaceSlug) {
+    if (data?.projectId && data?.workspaceSlug) {
+      setOpen(false)
+      navigate({
+        to: '/workspace/$slug/projects/$projectId',
+        params: {
+          slug: data.workspaceSlug as string,
+          projectId: data.projectId as string,
+        },
+      })
+    } else if (data?.nodId && data?.workspaceSlug) {
       setOpen(false)
       navigate({
         to: '/workspace/$slug/nods/$nodId',
@@ -138,6 +170,24 @@ export function NotificationBell() {
           slug: data.workspaceSlug as string,
           nodId: data.nodId as string,
         },
+      })
+    } else if (data?.navigateTo === 'my-team' && data?.workspaceSlug) {
+      setOpen(false)
+      navigate({
+        to: '/workspace/$slug/team',
+        params: { slug: data.workspaceSlug as string },
+      })
+    } else if (data?.navigateTo === 'insights' && data?.workspaceSlug) {
+      setOpen(false)
+      navigate({
+        to: '/workspace/$slug/insights',
+        params: { slug: data.workspaceSlug as string },
+      })
+    } else if (data?.workspaceSlug) {
+      setOpen(false)
+      navigate({
+        to: '/workspace/$slug/feed',
+        params: { slug: data.workspaceSlug as string },
       })
     }
   }

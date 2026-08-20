@@ -2,7 +2,7 @@ import { randomBytes } from 'node:crypto'
 import { z } from 'zod/v4'
 import { createServerFn } from '@tanstack/react-start'
 import { eq, and, desc, count } from 'drizzle-orm'
-import { workspaceRoleSchema, slugInput } from '@/lib/schemas'
+import { assignableRoleSchema, slugInput } from '@/lib/schemas'
 import { BRAND_COLOR } from './constants'
 import { env } from './env'
 import { ensureSession } from './auth.functions'
@@ -15,7 +15,7 @@ import {
   users,
 } from './db/schema'
 import { sendEmail, escapeHtml } from './email'
-import { requireWorkspaceAdmin } from './workspace-auth'
+import { requirePermission } from './workspace-auth'
 
 function generateInviteToken(): string {
   return randomBytes(16).toString('base64url').slice(0, 22).toLowerCase()
@@ -24,7 +24,7 @@ function generateInviteToken(): string {
 const inviteMemberSchema = z.object({
   slug: z.string(),
   email: z.email(),
-  role: workspaceRoleSchema.default('member'),
+  role: assignableRoleSchema.default('member'),
   departmentId: z.uuid().optional(),
   teamIds: z.array(z.uuid()).max(20).optional(),
 })
@@ -32,7 +32,7 @@ const inviteMemberSchema = z.object({
 export const inviteMember = createServerFn({ method: 'POST' })
   .inputValidator((data: unknown) => inviteMemberSchema.parse(data))
   .handler(async ({ data }) => {
-    const { session, workspace } = await requireWorkspaceAdmin(data.slug)
+    const { session, workspace } = await requirePermission(data.slug, 'invites.manage')
 
     const [existingUser] = await db
       .select({ id: users.id })
@@ -122,7 +122,7 @@ const tokenInput = z.object({ token: z.string().min(1) })
 export const getWorkspaceInvitations = createServerFn({ method: 'GET' })
   .inputValidator((data: unknown) => slugInput.parse(data))
   .handler(async ({ data }) => {
-    const { workspace } = await requireWorkspaceAdmin(data.slug)
+    const { workspace } = await requirePermission(data.slug, 'invites.manage')
     const rows = await db
       .select({
         id: workspaceInvitations.id,
@@ -149,7 +149,7 @@ export const getWorkspaceInvitations = createServerFn({ method: 'GET' })
 export const cancelInvitation = createServerFn({ method: 'POST' })
   .inputValidator((data: unknown) => slugInvitationIdInput.parse(data))
   .handler(async ({ data }) => {
-    const { workspace } = await requireWorkspaceAdmin(data.slug)
+    const { workspace } = await requirePermission(data.slug, 'invites.manage')
     await db
       .delete(workspaceInvitations)
       .where(
@@ -164,7 +164,7 @@ export const cancelInvitation = createServerFn({ method: 'POST' })
 export const resendInvitation = createServerFn({ method: 'POST' })
   .inputValidator((data: unknown) => slugInvitationIdInput.parse(data))
   .handler(async ({ data }) => {
-    const { session, workspace } = await requireWorkspaceAdmin(data.slug)
+    const { session, workspace } = await requirePermission(data.slug, 'invites.manage')
 
     const [invitation] = await db
       .select()
@@ -373,7 +373,7 @@ const generateJoinLinkSchema = z.object({
 export const generateJoinLink = createServerFn({ method: 'POST' })
   .inputValidator((data: unknown) => generateJoinLinkSchema.parse(data))
   .handler(async ({ data }) => {
-    const { workspace } = await requireWorkspaceAdmin(data.slug)
+    const { workspace } = await requirePermission(data.slug, 'invites.manage')
     const token = randomBytes(16).toString('base64url')
 
     await db
@@ -397,7 +397,7 @@ const toggleJoinLinkSchema = z.object({
 export const toggleJoinLink = createServerFn({ method: 'POST' })
   .inputValidator((data: unknown) => toggleJoinLinkSchema.parse(data))
   .handler(async ({ data }) => {
-    const { workspace } = await requireWorkspaceAdmin(data.slug)
+    const { workspace } = await requirePermission(data.slug, 'invites.manage')
 
     const updates: Record<string, unknown> = {
       joinLinkEnabled: data.enabled,
@@ -424,7 +424,7 @@ const updateAllowedDomainsSchema = z.object({
 export const updateAllowedDomains = createServerFn({ method: 'POST' })
   .inputValidator((data: unknown) => updateAllowedDomainsSchema.parse(data))
   .handler(async ({ data }) => {
-    const { workspace } = await requireWorkspaceAdmin(data.slug)
+    const { workspace } = await requirePermission(data.slug, 'invites.manage')
 
     const normalized = data.domains
       .map((d) => d.replace(/^@/, '').toLowerCase().trim())

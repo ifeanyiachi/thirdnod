@@ -101,7 +101,7 @@ export function CelebrationsSection({ workspace }: { workspace: WorkspaceCtx }) 
             <label className="mb-1.5 block text-xs font-medium text-foreground">
               Celebration Mode
             </label>
-            <select
+            <select aria-label="Celebration mode"
               value={mode}
               onChange={(e) => handleModeChange(e.target.value)}
               disabled={savingMode}

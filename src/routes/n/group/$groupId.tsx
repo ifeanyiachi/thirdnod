@@ -4,6 +4,8 @@ import { Heart } from 'lucide-react'
 import { getPublishedGroupNod } from '@/lib/group-publish.functions'
 import { getBulkReactions, toggleReaction, addNodResponse } from '@/lib/reactions.functions'
 import type { ReactionSummary, NodResponse } from '@/lib/reactions.functions'
+import { GatheringSurface, type GatheringSeat } from '@/components/nods/gathering-surface'
+import type { OccasionKey } from '@/lib/occasions'
 import { Skeleton } from '@/components/ui/skeleton'
 import { FALLBACK_BG_COLOR } from '@/lib/constants'
 import { cn } from '@/lib/utils'
@@ -45,14 +47,33 @@ export const Route = createFileRoute('/n/group/$groupId')({
   component: GroupNodViewPage,
 })
 
+/**
+ * Tracks the user's reduced-motion preference so each reveal beat (envelope
+ * open, room assemble, carousel slide) can swap its travel animation for an
+ * instant/cross-fade path. SSR-safe: starts false, resolves in an effect.
+ */
+function usePrefersReducedMotion(): boolean {
+  const [reduced, setReduced] = useState(false)
+  useEffect(() => {
+    const mq = window.matchMedia('(prefers-reduced-motion: reduce)')
+    setReduced(mq.matches)
+    const onChange = (e: MediaQueryListEvent) => setReduced(e.matches)
+    mq.addEventListener('change', onChange)
+    return () => mq.removeEventListener('change', onChange)
+  }, [])
+  return reduced
+}
+
 // --- Envelope Reveal Phase ---
 
 function EnvelopeReveal({
+  occasion,
   recipientName,
   title,
   cardCount,
   onOpen,
 }: {
+  occasion: OccasionKey | null
   recipientName: string | null
   title: string | null
   cardCount: number
@@ -60,9 +81,15 @@ function EnvelopeReveal({
 }) {
   const [opening, setOpening] = useState(false)
   const [particles, setParticles] = useState<Array<{ id: number; x: number; y: number; angle: number; speed: number; color: string }>>([])
+  const reducedMotion = usePrefersReducedMotion()
 
   const handleOpen = () => {
     setOpening(true)
+    // Reduced motion: skip the burst + open choreography, go straight in.
+    if (reducedMotion) {
+      onOpen()
+      return
+    }
     // Generate particle burst
     const colors = ['#c2553a', '#e8a090', '#fde8da', '#9b918a', '#6b5f54']
     const newParticles = Array.from({ length: 20 }, (_, i) => ({
@@ -81,7 +108,11 @@ function EnvelopeReveal({
   }
 
   return (
-    <div className="fixed inset-0 flex items-center justify-center bg-gradient-to-b from-[#fef0ec] to-[#faf7f4]">
+    <div
+      className="gathering-surface fixed inset-0 flex items-center justify-center"
+      data-occasion={occasion ?? undefined}
+      style={{ backgroundImage: 'linear-gradient(to bottom, var(--gather-surface), var(--gather-surface-2))' }}
+    >
       {/* Ambient sparkles */}
       <div className="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden="true">
         {[
@@ -142,7 +173,7 @@ function EnvelopeReveal({
                 opening && '-scale-y-100',
               )}
               style={{
-                background: 'linear-gradient(180deg, #c2553a 0%, #e8a090 100%)',
+                background: 'linear-gradient(180deg, var(--gather-accent) 0%, #e8a090 100%)',
                 clipPath: 'polygon(0 0, 50% 100%, 100% 0)',
                 borderRadius: '6px 6px 0 0',
               }}
@@ -152,14 +183,14 @@ function EnvelopeReveal({
               'absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 flex size-8 items-center justify-center rounded-full bg-white shadow-sm transition-all duration-500',
               opening && 'scale-0 opacity-0',
             )}>
-              <Heart className="size-4 fill-brand text-brand" />
+              <Heart className="size-4 fill-[var(--gather-accent)] text-[var(--gather-accent)]" />
             </div>
           </div>
         </div>
 
         {/* Text */}
-        <p className="text-center text-[11px] font-semibold uppercase tracking-widest text-brand">
-          A group of people have something for you
+        <p className="text-center text-[11px] font-semibold uppercase tracking-widest text-[var(--gather-accent)]">
+          {cardCount <= 1 ? 'Someone has something for you' : 'People have something for you'}
         </p>
 
         {recipientName && (
@@ -198,13 +229,81 @@ function EnvelopeReveal({
   )
 }
 
+// --- Assemble Beat (the room fills before the carousel) ---
+
+function AssembleBeat({
+  occasion,
+  recipientName,
+  seats,
+  onContinue,
+}: {
+  occasion: OccasionKey | null
+  recipientName: string | null
+  seats: GatheringSeat[]
+  onContinue: () => void
+}) {
+  const peopleCount = seats.length
+  const reducedMotion = usePrefersReducedMotion()
+
+  // Auto-advance into the cards once the room has assembled. Skipped under
+  // reduced motion so those users set their own pace via the button below
+  // (which is always present); nobody is forced to wait either way.
+  useEffect(() => {
+    if (reducedMotion) return
+    const t = setTimeout(onContinue, 3200)
+    return () => clearTimeout(t)
+  }, [onContinue, reducedMotion])
+
+  const headline =
+    peopleCount <= 1
+      ? 'Someone came together for you.'
+      : `${peopleCount} people came together for you.`
+
+  return (
+    <div
+      className="gathering-surface fixed inset-0 flex flex-col items-center justify-center overflow-y-auto px-5 py-10"
+      data-occasion={occasion ?? undefined}
+      style={{ backgroundImage: 'linear-gradient(to bottom, var(--gather-surface), var(--gather-surface-2))' }}
+    >
+      <div className="flex w-full max-w-md flex-col items-center">
+        <p className="text-center text-[11px] font-semibold uppercase tracking-widest text-[var(--gather-accent)]">
+          Everyone who showed up
+        </p>
+        <h1 className="mt-3 text-balance text-center font-heading text-2xl font-normal leading-snug text-[var(--gather-ink)]">
+          {headline}
+        </h1>
+
+        {peopleCount > 0 && (
+          <GatheringSurface
+            occasion={occasion}
+            seats={seats}
+            size="md"
+            className="mt-7 w-full"
+          />
+        )}
+
+        <button
+          type="button"
+          onClick={onContinue}
+          className="mt-8 flex h-12 w-full max-w-[240px] items-center justify-center rounded-full bg-[var(--gather-ink)] text-sm font-semibold text-[var(--gather-surface)] transition-all hover:opacity-90 active:scale-[0.98]"
+        >
+          {recipientName ? `Read what they wrote` : 'Read their messages'}
+        </button>
+      </div>
+    </div>
+  )
+}
+
 // --- Full-Screen Carousel ---
 
 const EMOJI_OPTIONS = ['❤️', '😊', '🎉', '👏', '🙏', '😍'] as const
 
 function GroupNodViewPage() {
   const data = Route.useLoaderData()
-  const [opened, setOpened] = useState(false)
+  // Reveal spine: envelope → assemble beat (the room fills) → cards → end card.
+  const [phase, setPhase] = useState<'envelope' | 'assemble' | 'cards'>('envelope')
+  const opened = phase === 'cards'
+  const reducedMotion = usePrefersReducedMotion()
   const [currentIndex, setCurrentIndex] = useState(0)
   const [transitioning, setTransitioning] = useState(false)
   const [slideDirection, setSlideDirection] = useState<'left' | 'right' | null>(null)
@@ -226,6 +325,19 @@ function GroupNodViewPage() {
   const cards = data?.cards ?? []
   const totalSlides = cards.length + 1
   const isEndCard = currentIndex === cards.length
+
+  const occasion = data?.occasion ?? null
+  // Seats for the assemble beat + end card "full room": the real people who
+  // showed up (the "From everyone" cover card is not a person).
+  const seats: GatheringSeat[] = cards
+    .filter((c) => !c.isCoverCard)
+    .map((c, i) => ({
+      id: String(i),
+      name: c.contributorName || 'A friend',
+      filled: true,
+      photoUrl: c.photoUrl,
+      excerpt: c.summary ?? c.messageBody,
+    }))
 
   const goTo = useCallback(
     (newIndex: number) => {
@@ -337,13 +449,25 @@ function GroupNodViewPage() {
     )
   }
 
-  if (!opened) {
+  if (phase === 'envelope') {
     return (
       <EnvelopeReveal
+        occasion={occasion}
         recipientName={data.recipientName}
         title={data.group.title}
         cardCount={cards.length}
-        onOpen={() => setOpened(true)}
+        onOpen={() => setPhase('assemble')}
+      />
+    )
+  }
+
+  if (phase === 'assemble') {
+    return (
+      <AssembleBeat
+        occasion={occasion}
+        recipientName={data.recipientName}
+        seats={seats}
+        onContinue={() => setPhase('cards')}
       />
     )
   }
@@ -352,7 +476,7 @@ function GroupNodViewPage() {
 
   // Background for current card
   const getCardBg = (): React.CSSProperties => {
-    if (isEndCard) return { backgroundColor: '#fef0ec' }
+    if (isEndCard) return { backgroundImage: 'linear-gradient(to bottom, var(--gather-surface), var(--gather-surface-2))' }
     if (!currentCard) return { backgroundColor: FALLBACK_BG_COLOR }
     if (currentCard.swatch?.previewUrl) {
       return { backgroundImage: `url(${currentCard.swatch.previewUrl})`, backgroundSize: 'cover', backgroundPosition: 'center' }
@@ -368,7 +492,8 @@ function GroupNodViewPage() {
 
   return (
     <div
-      className="fixed inset-0 flex flex-col"
+      className="gathering-surface fixed inset-0 flex flex-col"
+      data-occasion={occasion ?? undefined}
       onTouchStart={handleTouchStart}
       onTouchMove={handleTouchMove}
       onTouchEnd={handleTouchEnd}
@@ -378,11 +503,11 @@ function GroupNodViewPage() {
         className="absolute inset-0 transition-all duration-300 ease-out"
         style={{
           ...getCardBg(),
-          transform: slideDirection === 'left'
-            ? 'translateX(-15%)'
-            : slideDirection === 'right'
-              ? 'translateX(15%)'
-              : 'translateX(0)',
+          transform: reducedMotion || !slideDirection
+            ? 'translateX(0)'
+            : slideDirection === 'left'
+              ? 'translateX(-15%)'
+              : 'translateX(15%)',
         }}
       />
 
@@ -391,16 +516,18 @@ function GroupNodViewPage() {
 
       {/* Content */}
       <div className={cn(
-        'relative z-10 flex flex-1 flex-col transition-all duration-300 ease-out',
-        slideDirection === 'left' && 'translate-x-[-100%] opacity-0',
-        slideDirection === 'right' && 'translate-x-[100%] opacity-0',
+        'relative z-10 flex flex-1 flex-col overflow-hidden transition-all duration-300 ease-out',
+        slideDirection === 'left' && cn('opacity-0', !reducedMotion && 'translate-x-[-100%]'),
+        slideDirection === 'right' && cn('opacity-0', !reducedMotion && 'translate-x-[100%]'),
         !slideDirection && 'translate-x-0 opacity-100',
       )}>
-        {/* Card content area */}
-        <div className="flex flex-1 flex-col items-center justify-center px-6 py-12">
+        {/* Card content area — scrolls when a message is long (up to 3000 chars) */}
+        <div className="flex flex-1 flex-col items-center overflow-y-auto px-6 py-12">
           {isEndCard ? (
             // End Card
             <EndCard
+              occasion={occasion}
+              seats={seats}
               recipientName={data.recipientName}
               cardCount={cards.length}
               collectiveGift={data.collectiveGift}
@@ -456,6 +583,8 @@ function GroupNodViewPage() {
                 key={idx}
                 type="button"
                 onClick={() => goTo(idx)}
+                aria-label={idx === cards.length ? 'Go to closing card' : `Go to card ${idx + 1} of ${totalSlides}`}
+                aria-current={idx === currentIndex ? 'true' : undefined}
                 className={cn(
                   'rounded-full transition-all duration-200',
                   idx === currentIndex
@@ -544,7 +673,7 @@ function CardContent({
   const [showPicker, setShowPicker] = useState(false)
 
   return (
-    <div className="flex w-full max-w-lg flex-col items-center text-center">
+    <div className="my-auto flex w-full max-w-lg flex-col items-center text-center">
       {/* From label */}
       <p className="text-[11px] font-semibold uppercase tracking-widest text-white/70 drop-shadow-sm">
         {card.isCoverCard ? 'From everyone' : card.contributorName ? `From ${card.contributorName}` : 'Anonymous'}
@@ -643,6 +772,8 @@ function CardContent({
 // --- End Card ---
 
 function EndCard({
+  occasion,
+  seats,
   recipientName,
   cardCount,
   collectiveGift,
@@ -655,6 +786,8 @@ function EndCard({
   onReaction,
   groupReactions,
 }: {
+  occasion: OccasionKey | null
+  seats: GatheringSeat[]
   recipientName: string | null
   cardCount: number
   collectiveGift: { name: string; imageUrl: string | null; target: number | null } | null
@@ -667,29 +800,53 @@ function EndCard({
   onReaction: (emoji: string) => void
   groupReactions: ReactionSummary[]
 }) {
-  return (
-    <div className="flex w-full max-w-sm flex-col items-center text-center">
-      {/* Heart icon */}
-      <div className="flex size-16 items-center justify-center rounded-full bg-white/80 shadow-sm">
-        <span className="text-3xl">💝</span>
-      </div>
+  const [giftUnwrapped, setGiftUnwrapped] = useState(false)
 
-      <h2 className="mt-5 font-heading text-2xl font-normal text-foreground">
-        That's all{recipientName ? `, ${recipientName}` : ''}!
+  return (
+    <div className="my-auto flex w-full max-w-md flex-col items-center text-center">
+      {/* The full lit room — everyone who showed up, as the closing frame */}
+      {seats.length > 0 && (
+        <GatheringSurface
+          occasion={occasion}
+          seats={seats}
+          size="sm"
+          animate={false}
+          className="w-full"
+        />
+      )}
+
+      <h2 className="mt-6 text-balance font-heading text-2xl font-normal text-[var(--gather-ink)]">
+        {recipientName ? `That's your table, ${recipientName}.` : "That's your table."}
       </h2>
 
-      <p className="mt-2 text-sm text-foreground/60">
-        {cardCount} {cardCount === 1 ? 'person' : 'people'} came together to celebrate you
+      <p className="mt-2 text-sm text-[var(--gather-ink-soft)]">
+        {cardCount} {cardCount === 1 ? 'person' : 'people'} came together for you
       </p>
 
       {collectiveGift && (
-        <div className="mt-5 flex flex-col items-center gap-2 rounded-2xl border border-foreground/10 bg-white/60 px-5 py-4 shadow-sm backdrop-blur-sm">
-          <p className="text-xs font-medium uppercase tracking-wide text-foreground/50">Group Gift</p>
-          {collectiveGift.imageUrl && (
-            <img src={collectiveGift.imageUrl} alt="" className="size-16 rounded-lg object-cover" />
+        <button
+          type="button"
+          onClick={() => setGiftUnwrapped(true)}
+          disabled={giftUnwrapped}
+          className="mt-5 flex w-full flex-col items-center gap-2 rounded-2xl border border-[var(--gather-accent)]/25 bg-[var(--gather-card)]/70 px-5 py-4 shadow-sm backdrop-blur-sm transition-all disabled:cursor-default enabled:hover:-translate-y-0.5 enabled:hover:shadow-md enabled:active:scale-[0.99]"
+        >
+          <p className="text-xs font-medium uppercase tracking-wide text-[var(--gather-ink-soft)]">
+            {giftUnwrapped ? 'Group gift' : 'A group gift for you'}
+          </p>
+          {giftUnwrapped ? (
+            <>
+              {collectiveGift.imageUrl && (
+                <img src={collectiveGift.imageUrl} alt="" className="size-16 rounded-lg object-cover gather-animate-card" />
+              )}
+              <p className="text-sm font-medium text-[var(--gather-ink)]">{collectiveGift.name}</p>
+            </>
+          ) : (
+            <>
+              <span className="text-3xl" aria-hidden="true">🎁</span>
+              <span className="text-sm font-medium text-[var(--gather-accent)]">Tap to unwrap</span>
+            </>
           )}
-          <p className="text-sm font-medium text-foreground">{collectiveGift.name}</p>
-        </div>
+        </button>
       )}
 
       {/* Group-level emoji reactions */}
@@ -725,6 +882,7 @@ function EndCard({
               value={thankYouText}
               onChange={(e) => setThankYouText(e.target.value)}
               placeholder="Write a thank you note..."
+              aria-label="Thank you note"
               maxLength={500}
               className="h-10 flex-1 rounded-full border border-foreground/10 bg-white/80 px-4 text-sm text-foreground placeholder:text-foreground/40 focus:outline-none focus:ring-2 focus:ring-brand/20"
             />

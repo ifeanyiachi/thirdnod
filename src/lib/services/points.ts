@@ -6,7 +6,7 @@ export async function awardPoints(opts: {
   workspaceId: string
   memberId: string
   balanceType: 'allowance' | 'redeemable'
-  type: 'allowance_grant' | 'given' | 'received' | 'vote_given' | 'vote_received' | 'redeemed' | 'refund' | 'adjustment' | 'expired' | 'spotlight_given' | 'spotlight_received' | 'milestone_awarded' | 'badge_bonus' | 'award_winner' | 'award_nominee' | 'challenge_participation' | 'challenge_completion' | 'challenge_team_win'
+  type: 'allowance_grant' | 'given' | 'received' | 'vote_given' | 'vote_received' | 'redeemed' | 'refund' | 'adjustment' | 'expired' | 'highlight_given' | 'highlight_received' | 'milestone_awarded' | 'badge_bonus' | 'award_winner' | 'award_nominee' | 'bonus_given' | 'bonus_received'
   points: number
   nodId?: string
   refType?: string

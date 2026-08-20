@@ -7,6 +7,7 @@ import { MemberPicker, type PickableMember } from '@/components/workspace/member
 import { createFeedPost } from '@/lib/workspace-feed.functions'
 import { uploadFeedMedia } from '@/lib/upload.functions'
 import { cn } from '@/lib/utils'
+import { Textarea } from '@/components/ui/textarea'
 
 type ValueOption = {
   id: string
@@ -29,6 +30,9 @@ export function FeedComposer({
   points,
   currentUser,
   onPostCreated,
+  forceExpanded = false,
+  initialRecipientId,
+  onClose,
 }: {
   slug: string
   members: PickableMember[]
@@ -36,9 +40,20 @@ export function FeedComposer({
   points: PointsInfo
   currentUser: { id: string; name?: string | null; image?: string | null }
   onPostCreated: () => void
+  /** Render the form directly without the collapsed "Recognize someone…" trigger (e.g. inside a modal). */
+  forceExpanded?: boolean
+  /** Pre-select a recipient by userId (used when forceExpanded). */
+  initialRecipientId?: string
+  /** Called when the user dismisses the form; falls back to collapsing when omitted. */
+  onClose?: () => void
 }) {
   const [expanded, setExpanded] = useState(false)
-  const [recipient, setRecipient] = useState<PickableMember | null>(null)
+  const [recipient, setRecipient] = useState<PickableMember | null>(
+    () =>
+      (initialRecipientId
+        ? members.find((m) => m.userId === initialRecipientId)
+        : null) ?? null,
+  )
   const [message, setMessage] = useState('')
   const [selectedValueIds, setSelectedValueIds] = useState<string[]>([])
   const pointsReq = points.peerRecognitionPointsRequirement ?? 'optional'
@@ -155,7 +170,9 @@ export function FeedComposer({
     )
   }
 
-  if (!expanded) {
+  const dismiss = () => (onClose ? onClose() : resetForm())
+
+  if (!expanded && !forceExpanded) {
     return (
       <button
         type="button"
@@ -193,7 +210,7 @@ export function FeedComposer({
         </div>
         <button
           type="button"
-          onClick={resetForm}
+          onClick={dismiss}
           className="rounded-md p-1 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
         >
           <X className="size-4" />
@@ -219,13 +236,13 @@ export function FeedComposer({
           <label className="mb-1.5 block text-xs font-medium text-muted-foreground">
             Message
           </label>
-          <textarea
+          <Textarea
             value={message}
             onChange={(e) => setMessage(e.target.value)}
             placeholder="What did they do that was great?"
             rows={3}
             maxLength={5000}
-            className="w-full resize-none rounded-lg border border-border bg-transparent px-3 py-2.5 text-sm text-foreground placeholder:text-muted-foreground/50 focus:outline-none focus:ring-1 focus:ring-border"
+            className="resize-none py-2.5"
           />
           <div className="mt-1 text-right text-[11px] tabular-nums text-muted-foreground">
             {message.length.toLocaleString()}/5,000
@@ -384,7 +401,7 @@ export function FeedComposer({
         <Button
           variant="ghost"
           size="sm"
-          onClick={resetForm}
+          onClick={dismiss}
           disabled={sending}
         >
           Cancel

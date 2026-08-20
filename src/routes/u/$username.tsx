@@ -15,6 +15,7 @@ import {
 import { Avatar } from '@/components/ui/avatar'
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs'
 import { Button } from '@/components/ui/button'
+import { EmptyState } from '@/components/workspace/empty-state'
 import { Spinner } from '@/components/ui/spinner'
 import {
   Dialog,
@@ -884,9 +885,6 @@ function StoreFulfillDialog({
 
 function EmptyNods({ message }: { message: string }) {
   return (
-    <div className="flex flex-col items-center justify-center rounded-2xl bg-muted/40 px-8 py-16 text-center">
-      <Heart className="size-8 text-muted-foreground/40" />
-      <p className="mt-3 text-sm text-muted-foreground">{message}</p>
-    </div>
+    <EmptyState icon={Heart} title={message} />
   )
 }

@@ -7,6 +7,7 @@ import { getActiveCart, getCartItemCount, updateCartItemQuantity, removeCartItem
 import { ProductCard } from '@/components/shop/product-card'
 import { FloatingChatButton } from '@/components/ai-chat/floating-chat-button'
 import { AppShell } from '@/components/layout/app-shell'
+import { EmptyState } from '@/components/workspace/empty-state'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Spinner } from '@/components/ui/spinner'
@@ -295,15 +296,11 @@ function ShopPage() {
                 ))}
               </div>
             ) : products.length === 0 ? (
-              <div className="flex flex-col items-center justify-center rounded-2xl bg-muted/30 py-20 text-center">
-                <Package className="size-12 text-muted-foreground/30" />
-                <p className="mt-4 text-sm font-medium text-muted-foreground">
-                  No products found
-                </p>
-                <p className="mt-1 text-xs text-muted-foreground/70">
-                  {search ? 'Try a different search term' : 'Check back later for new products'}
-                </p>
-              </div>
+              <EmptyState
+                icon={Package}
+                title="No products found"
+                description={search ? 'Try a different search term' : 'Check back later for new products'}
+              />
             ) : (
               <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
                 {products.map((product) => (

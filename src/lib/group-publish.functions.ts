@@ -15,6 +15,7 @@ import {
   productImages,
 } from './db/schema'
 import { deliverGroupNodEmail, notifyContributorsOfPublish } from './services/email-dispatch'
+import { resolveOccasionKey } from './occasions'
 
 import type { NodCustomization } from './nod.types'
 
@@ -74,6 +75,7 @@ export const getPublishedGroupNod = createServerFn({ method: 'GET' })
       .select({
         id: groupNods.id,
         title: groupNods.title,
+        occasion: groupNods.occasion,
         publishedAt: groupNods.publishedAt,
         giftMode: groupNods.giftMode,
         collectiveGiftId: groupNods.collectiveGiftId,
@@ -268,6 +270,7 @@ export const getPublishedGroupNod = createServerFn({ method: 'GET' })
 
     return {
       group,
+      occasion: resolveOccasionKey(group.occasion),
       recipientName: recipient?.recipientName ?? null,
       cards: validCards,
       collectiveGift,

@@ -49,7 +49,7 @@ export function WorkspaceSwitcher({
   return (
     <div className="space-y-2">
       <DropdownMenu>
-        <DropdownMenuTrigger className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-sm text-muted-foreground transition-colors hover:bg-muted/60 hover:text-foreground">
+        <DropdownMenuTrigger className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-sm text-sidebar-foreground transition-colors hover:bg-sidebar-accent hover:text-sidebar-primary">
           <Building2 className="size-4 shrink-0" />
           <span className="flex-1 text-left">Workspaces</span>
           {workspaces.length > 0 && (

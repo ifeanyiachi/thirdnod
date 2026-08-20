@@ -7,6 +7,7 @@ import {
   Trash2,
   MessageCircle,
 } from 'lucide-react'
+import { Avatar } from '@/components/ui/avatar'
 import { getWorkspaceNod } from '@/lib/workspace-nods.functions'
 import {
   getNodInteractions,
@@ -93,17 +94,7 @@ function WorkspaceNoteDetailPage() {
 
             {/* Sender + date */}
             <div className="mt-6 flex items-center gap-3">
-              {nod.senderImage ? (
-                <img
-                  src={nod.senderImage}
-                  alt=""
-                  className="size-8 rounded-full object-cover"
-                />
-              ) : (
-                <span className="flex size-8 items-center justify-center rounded-full bg-brand/10 text-xs font-bold text-brand">
-                  {(nod.senderName ?? '?').charAt(0).toUpperCase()}
-                </span>
-              )}
+              <Avatar src={nod.senderImage} name={nod.senderName} size="md" />
               <div>
                 {nod.senderName && (
                   <p className="text-sm font-medium text-foreground">

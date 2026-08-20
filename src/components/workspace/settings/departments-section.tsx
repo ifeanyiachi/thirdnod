@@ -9,7 +9,9 @@ import {
   Crown,
   Users,
 } from 'lucide-react'
+import { Avatar } from '@/components/ui/avatar'
 import { Button } from '@/components/ui/button'
+import { UserRow } from '@/components/workspace/user-row'
 import {
   Dialog,
   DialogContent,
@@ -31,6 +33,7 @@ import {
   removeMemberFromDepartment,
 } from '@/lib/departments.functions'
 import { getWorkspaceMembers } from '@/lib/workspace-members.functions'
+import { Textarea } from '@/components/ui/textarea'
 
 type DepartmentRow = {
   id: string
@@ -284,8 +287,8 @@ function CreateDepartmentDialog({
           </div>
           <div>
             <label className="text-xs font-medium text-muted-foreground">Description (optional)</label>
-            <textarea
-              className={`${inputClass} resize-none`}
+            <Textarea
+              className="resize-none"
               value={description}
               onChange={(e) => setDescription(e.target.value)}
               placeholder="What does this department do?"
@@ -367,8 +370,8 @@ function EditDepartmentDialog({
           </div>
           <div>
             <label className="text-xs font-medium text-muted-foreground">Description (optional)</label>
-            <textarea
-              className={`${inputClass} resize-none`}
+            <Textarea
+              className="resize-none"
               value={description}
               onChange={(e) => setDescription(e.target.value)}
               maxLength={2000}
@@ -516,21 +519,13 @@ function DepartmentDetailDialog({
                 )}
               </div>
               {headMember ? (
-                <div className="flex items-center gap-2">
-                  {headMember.userImage ? (
-                    <img src={headMember.userImage} alt="" className="size-7 rounded-full object-cover" />
-                  ) : (
-                    <span className="flex size-7 items-center justify-center rounded-full bg-brand/10 text-[10px] font-bold text-brand">
-                      {(headMember.userName || '?').charAt(0).toUpperCase()}
-                    </span>
-                  )}
-                  <div className="min-w-0">
-                    <p className="truncate text-sm font-medium text-foreground">{headMember.userName}</p>
-                    {headMember.jobTitle && (
-                      <p className="truncate text-xs text-muted-foreground">{headMember.jobTitle}</p>
-                    )}
-                  </div>
-                </div>
+                <UserRow
+                  src={headMember.userImage}
+                  name={headMember.userName}
+                  subtitle={headMember.jobTitle}
+                  size="sm"
+                  className="gap-2"
+                />
               ) : (
                 <p className="text-xs text-muted-foreground">No department head assigned.</p>
               )}
@@ -561,32 +556,24 @@ function DepartmentDetailDialog({
               ) : (
                 <div className="max-h-60 overflow-y-auto rounded-lg border border-border">
                   {nonHeadMembers.map((m) => (
-                    <div
+                    <UserRow
                       key={m.id}
-                      className="flex items-center gap-2 px-3 py-2 transition-colors hover:bg-muted/30"
-                    >
-                      {m.userImage ? (
-                        <img src={m.userImage} alt="" className="size-7 rounded-full object-cover" />
-                      ) : (
-                        <span className="flex size-7 items-center justify-center rounded-full bg-brand/10 text-[10px] font-bold text-brand">
-                          {(m.userName || '?').charAt(0).toUpperCase()}
-                        </span>
-                      )}
-                      <div className="min-w-0 flex-1">
-                        <p className="truncate text-sm text-foreground">{m.userName || m.userEmail}</p>
-                        {m.jobTitle && (
-                          <p className="truncate text-xs text-muted-foreground">{m.jobTitle}</p>
-                        )}
-                      </div>
-                      <button
-                        className="rounded-md p-1 text-muted-foreground transition-colors hover:bg-red-50 hover:text-red-600"
-                        title="Remove from department"
-                        onClick={() => handleRemoveMember(m.id, m.userName)}
-                        disabled={busy}
-                      >
-                        <UserMinus className="size-3.5" />
-                      </button>
-                    </div>
+                      src={m.userImage}
+                      name={m.userName || m.userEmail}
+                      subtitle={m.jobTitle}
+                      size="sm"
+                      className="gap-2 px-3 py-2 transition-colors hover:bg-muted/30"
+                      trailing={
+                        <button
+                          className="rounded-md p-1 text-muted-foreground transition-colors hover:bg-red-50 hover:text-red-600"
+                          title="Remove from department"
+                          onClick={() => handleRemoveMember(m.id, m.userName)}
+                          disabled={busy}
+                        >
+                          <UserMinus className="size-3.5" />
+                        </button>
+                      }
+                    />
                   ))}
                 </div>
               )}
@@ -702,13 +689,7 @@ function AddMemberDialog({
                   onClick={() => handleAdd(m.id)}
                   disabled={saving}
                 >
-                  {m.userImage ? (
-                    <img src={m.userImage} alt="" className="size-6 rounded-full object-cover" />
-                  ) : (
-                    <span className="flex size-6 items-center justify-center rounded-full bg-brand/10 text-[10px] font-bold text-brand">
-                      {(m.userName || '?').charAt(0).toUpperCase()}
-                    </span>
-                  )}
+                  <Avatar src={m.userImage} name={m.userName} size="sm" />
                   <span className="truncate">{m.userName || 'Unknown'}</span>
                 </button>
               ))
@@ -802,13 +783,7 @@ function SetHeadDialog({
                   onClick={() => handleSet(m.id)}
                   disabled={saving}
                 >
-                  {m.userImage ? (
-                    <img src={m.userImage} alt="" className="size-6 rounded-full object-cover" />
-                  ) : (
-                    <span className="flex size-6 items-center justify-center rounded-full bg-brand/10 text-[10px] font-bold text-brand">
-                      {(m.userName || '?').charAt(0).toUpperCase()}
-                    </span>
-                  )}
+                  <Avatar src={m.userImage} name={m.userName} size="sm" />
                   <span className="truncate">{m.userName || 'Unknown'}</span>
                   {deptMemberIds.has(m.id) && (
                     <span className="rounded-full bg-muted px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground">

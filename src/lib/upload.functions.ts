@@ -117,6 +117,25 @@ export const uploadNodAudio = createServerFn({ method: 'POST' })
     return { publicUrl }
   })
 
+export const uploadMilestoneAudio = createServerFn({ method: 'POST' })
+  .inputValidator((formData: FormData) => formData)
+  .handler(async ({ data: formData }) => {
+    const session = await ensureSession()
+    const { ok } = rateLimit({ name: 'upload', key: session.user.id, limit: 20, windowMs: 300_000 })
+    if (!ok) throw new Error('Upload rate limit exceeded. Please try again later.')
+
+    const rawFile = formData.get('file') as File | null
+    const file = await validateFile(rawFile, ALLOWED_AUDIO_TYPES, MAX_AUDIO_SIZE_MB, 'Audio')
+
+    const buffer = Buffer.from(await file.arrayBuffer())
+    const ext = audioExtension(file.type)
+    const baseName = sanitizeFilename(replaceExtension(file.name || 'recording.webm', ext))
+    const key = `milestone-audio/${crypto.randomUUID()}-${baseName}`
+    const publicUrl = await storeInR2(key, buffer, file.type)
+
+    return { publicUrl }
+  })
+
 export const uploadWishlistItemImage = createServerFn({ method: 'POST' })
   .inputValidator((formData: FormData) => formData)
   .handler(async ({ data: formData }) => {
@@ -167,7 +186,8 @@ export const uploadCustomGiftImage = createServerFn({ method: 'POST' })
     }
   })
 
-export const uploadChallengeImage = createServerFn({ method: 'POST' })
+
+export const uploadAwardImage = createServerFn({ method: 'POST' })
   .inputValidator((formData: FormData) => formData)
   .handler(async ({ data: formData }) => {
     const session = await ensureSession()
@@ -183,7 +203,7 @@ export const uploadChallengeImage = createServerFn({ method: 'POST' })
       const { data, contentType, ext } = await optimizeImage(rawBuffer, file.type)
 
       const baseName = sanitizeFilename(replaceExtension(file.name, ext))
-      const key = `challenge-images/${crypto.randomUUID()}-${baseName}`
+      const key = `award-images/${crypto.randomUUID()}-${baseName}`
       const publicUrl = await storeInR2(key, data, contentType)
 
       return { publicUrl }

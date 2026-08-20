@@ -2,6 +2,14 @@ import { eq, and } from 'drizzle-orm'
 import { ensureSession } from './auth.functions'
 import { db } from './db'
 import { workspaces, workspaceMembers, departments, orgTeamMembers } from './db/schema'
+import {
+  effectiveRole,
+  hasMinRole,
+  hasPermission,
+  type Permission,
+  type StoredWorkspaceRole,
+  type WorkspaceRole,
+} from './permissions'
 
 type MemberResult = Awaited<ReturnType<typeof queryWorkspaceMember>>
 
@@ -39,6 +47,8 @@ async function queryWorkspaceMember(slug: string, userId: string) {
         autoCelebrateBirthdays: workspaces.autoCelebrateBirthdays,
         autoCelebrateAnniversaries: workspaces.autoCelebrateAnniversaries,
         celebrationMode: workspaces.celebrationMode,
+        allowMemberCardCreation: workspaces.allowMemberCardCreation,
+        engagementWeights: workspaces.engagementWeights,
         createdAt: workspaces.createdAt,
       },
       member: {
@@ -69,25 +79,28 @@ export async function requireWorkspaceMember(slug: string) {
   const session = await ensureSession()
   const cacheKey = `${session.user.id}:${slug}`
 
+  let row: MemberResult
   const existing = pendingChecks.get(cacheKey)
   if (existing) {
-    const row = await existing
-    if (row.member.status !== 'active') throw new Error('Membership suspended')
-    return { session, workspace: row.workspace, member: row.member }
+    row = await existing
+  } else {
+    const check = queryWorkspaceMember(slug, session.user.id)
+    pendingChecks.set(cacheKey, check)
+    check.finally(() => pendingChecks.delete(cacheKey))
+    row = await check
   }
 
-  const check = queryWorkspaceMember(slug, session.user.id)
-  pendingChecks.set(cacheKey, check)
-  check.finally(() => pendingChecks.delete(cacheKey))
-
-  const row = await check
   if (row.member.status !== 'active') throw new Error('Membership suspended')
-  return { session, workspace: row.workspace, member: row.member }
+  const role = effectiveRole(
+    row.member.role as StoredWorkspaceRole,
+    row.workspace.ownerId === session.user.id,
+  )
+  return { session, workspace: row.workspace, member: row.member, effectiveRole: role }
 }
 
 export async function requireWorkspaceAdmin(slug: string) {
   const result = await requireWorkspaceMember(slug)
-  if (result.member.role !== 'workspace_admin') {
+  if (!hasMinRole(result.effectiveRole, 'workspace_admin')) {
     throw new Error('Admin access required')
   }
   return result
@@ -95,25 +108,23 @@ export async function requireWorkspaceAdmin(slug: string) {
 
 export async function requireWorkspaceManager(slug: string) {
   const result = await requireWorkspaceMember(slug)
-  const { role } = result.member
-  if (role !== 'workspace_admin' && role !== 'manager' && role !== 'team_lead') {
+  if (!hasMinRole(result.effectiveRole, 'team_lead')) {
     throw new Error('Manager or admin access required')
   }
   return result
 }
 
-export async function requireTeamLeadRole(slug: string) {
+export async function requirePermission(slug: string, permission: Permission) {
   const result = await requireWorkspaceMember(slug)
-  const { role } = result.member
-  if (role !== 'workspace_admin' && role !== 'manager' && role !== 'team_lead') {
-    throw new Error('Team lead or higher access required')
+  if (!hasPermission(result.effectiveRole, permission)) {
+    throw new Error('Insufficient permissions')
   }
   return result
 }
 
 export async function requireTeamLead(slug: string, teamId: string) {
   const result = await requireWorkspaceMember(slug)
-  if (result.member.role === 'workspace_admin') return result
+  if (hasMinRole(result.effectiveRole, 'workspace_admin')) return result
 
   const [lead] = await db
     .select({ id: orgTeamMembers.id })
@@ -133,7 +144,7 @@ export async function requireTeamLead(slug: string, teamId: string) {
 
 export async function requireDepartmentHead(slug: string, departmentId: string) {
   const result = await requireWorkspaceMember(slug)
-  if (result.member.role === 'workspace_admin') return result
+  if (hasMinRole(result.effectiveRole, 'workspace_admin')) return result
 
   const [dept] = await db
     .select({ headMemberId: departments.headMemberId })

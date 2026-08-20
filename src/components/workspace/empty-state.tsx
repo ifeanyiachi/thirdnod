@@ -1,28 +1,51 @@
 import type { LucideIcon } from 'lucide-react'
 
+import { cn } from '@/lib/utils'
+
 export function EmptyState({
   icon: Icon,
   illustration,
   title,
   description,
   action,
+  size = 'default',
+  className,
 }: {
   icon?: LucideIcon
   illustration?: React.ReactNode
-  title: string
-  description?: string
+  title: React.ReactNode
+  description?: React.ReactNode
   action?: React.ReactNode
+  size?: 'default' | 'compact'
+  className?: string
 }) {
+  const compact = size === 'compact'
   return (
-    <div className="rounded-xl border border-dashed border-border bg-muted/30 px-6 py-12 text-center">
-      {illustration ?? (
-        Icon && <Icon className="mx-auto size-10 text-muted-foreground/20" />
+    <div
+      className={cn(
+        'rounded-xl border border-dashed border-border bg-muted/30 text-center',
+        compact ? 'px-4 py-6' : 'px-6 py-12',
+        className,
       )}
-      <p className="mt-3 text-sm font-medium text-foreground">{title}</p>
+    >
+      {illustration ??
+        (Icon && (
+          <Icon
+            className={cn(
+              'mx-auto text-muted-foreground/20',
+              compact ? 'size-8' : 'size-10',
+            )}
+          />
+        ))}
+      <p className={cn('font-medium text-foreground', compact ? 'mt-2 text-xs' : 'mt-3 text-sm')}>
+        {title}
+      </p>
       {description && (
-        <p className="mt-1 text-sm text-muted-foreground">{description}</p>
+        <p className={cn('text-muted-foreground', compact ? 'mt-1 text-xs' : 'mt-1 text-sm')}>
+          {description}
+        </p>
       )}
-      {action && <div className="mt-4">{action}</div>}
+      {action && <div className={compact ? 'mt-3' : 'mt-4'}>{action}</div>}
     </div>
   )
 }

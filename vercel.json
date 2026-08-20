@@ -11,6 +11,10 @@
     {
       "path": "/api/cron/award-cycles",
       "schedule": "0 * * * *"
+    },
+    {
+      "path": "/api/cron/engagement-snapshots",
+      "schedule": "0 0 * * 0"
     }
   ]
 }

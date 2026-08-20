@@ -5,6 +5,7 @@ import {
   Gift,
 } from 'lucide-react'
 import { Spinner } from '@/components/ui/spinner'
+import { EmptyState } from '@/components/workspace/empty-state'
 import { cn, formatPrice, formatRelativeDate } from '@/lib/utils'
 
 type GiftLink = {
@@ -64,10 +65,7 @@ export function GiftLinksList({
 
   if (links.length === 0 && !loading) {
     return (
-      <div className="flex flex-col items-center gap-2 py-12 text-center">
-        <Gift className="size-8 text-muted-foreground/30" />
-        <p className="text-sm text-muted-foreground">No gift links sent yet</p>
-      </div>
+      <EmptyState icon={Gift} title="No gift links sent yet" />
     )
   }
 

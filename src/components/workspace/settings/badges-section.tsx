@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback } from 'react'
 import { useRouter } from '@tanstack/react-router'
 import { Shield, Award, Plus, Pencil, Trash2, Gift, ChevronDown, ChevronUp } from 'lucide-react'
+import { Avatar } from '@/components/ui/avatar'
 import { Button } from '@/components/ui/button'
 import {
   Dialog,
@@ -404,7 +405,7 @@ function CreateBadgeDialog({
 
           <div>
             <label className="text-xs font-medium text-muted-foreground">Category</label>
-            <select
+            <select aria-label="Badge category"
               className={selectClass}
               value={category}
               onChange={(e) => setCategory(e.target.value as 'automatic' | 'manual')}
@@ -418,7 +419,7 @@ function CreateBadgeDialog({
             <div className="rounded-lg border border-border bg-muted/30 p-3 space-y-3">
               <div>
                 <label className="text-xs font-medium text-muted-foreground">Trigger Type</label>
-                <select
+                <select aria-label="Trigger type"
                   className={selectClass}
                   value={triggerType}
                   onChange={(e) => setTriggerType(e.target.value)}
@@ -705,13 +706,7 @@ function AwardBadgeDialog({
                   }`}
                   onClick={() => setSelectedMemberId(m.id)}
                 >
-                  {m.userImage ? (
-                    <img src={m.userImage} alt="" className="size-6 rounded-full object-cover" />
-                  ) : (
-                    <span className="flex size-6 items-center justify-center rounded-full bg-brand/10 text-[10px] font-bold text-brand">
-                      {(m.userName || '?').charAt(0).toUpperCase()}
-                    </span>
-                  )}
+                  <Avatar src={m.userImage} name={m.userName} size="sm" />
                   <span className="truncate">{m.userName || 'Unknown'}</span>
                 </button>
               ))
@@ -965,7 +960,7 @@ function LeaderboardConfigEditor({ slug }: { slug: string }) {
             <span className="text-xs font-medium text-foreground">
               {METRIC_LABELS[config.metricType] || config.metricType}
             </span>
-            <select
+            <select aria-label="Visibility"
               className={selectClass}
               value={config.visibility}
               onChange={(e) => updateConfig(i, 'visibility', e.target.value)}
@@ -975,7 +970,7 @@ function LeaderboardConfigEditor({ slug }: { slug: string }) {
               <option value="admins">Admins</option>
               <option value="off">Off</option>
             </select>
-            <select
+            <select aria-label="Reset period"
               className={selectClass}
               value={config.resetPeriod}
               onChange={(e) => updateConfig(i, 'resetPeriod', e.target.value)}

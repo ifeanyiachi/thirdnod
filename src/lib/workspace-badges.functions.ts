@@ -18,7 +18,7 @@ import {
   workspaces,
   notificationPreferences,
 } from './db/schema'
-import { requireWorkspaceMember, requireWorkspaceAdmin, requireWorkspaceManager } from './workspace-auth'
+import { requireWorkspaceMember, requirePermission, requireWorkspaceManager } from './workspace-auth'
 import { awardPoints } from './services/points'
 import { createNotification } from './notification.functions'
 import { sendBadgeEarnedEmail, sendLevelUpEmail } from './services/email-dispatch'
@@ -228,7 +228,7 @@ export const getRecentBadgeAwards = createServerFn({ method: 'GET' })
 export const createBadgeDefinition = createServerFn({ method: 'POST' })
   .inputValidator((d: unknown) => createBadgeSchema.parse(d))
   .handler(async ({ data }) => {
-    const { workspace } = await requireWorkspaceAdmin(data.slug)
+    const { workspace } = await requirePermission(data.slug, 'badges.manage')
 
     if (data.category === 'automatic' && !data.triggerRule) {
       throw new Error('Automatic badges require a trigger rule')
@@ -254,7 +254,7 @@ export const createBadgeDefinition = createServerFn({ method: 'POST' })
 export const updateBadgeDefinition = createServerFn({ method: 'POST' })
   .inputValidator((d: unknown) => updateBadgeSchema.parse(d))
   .handler(async ({ data }) => {
-    await requireWorkspaceAdmin(data.slug)
+    await requirePermission(data.slug, 'badges.manage')
 
     const { slug: _s, badgeDefinitionId, ...updates } = data
     const setValues: Record<string, unknown> = { updatedAt: new Date() }
@@ -280,7 +280,7 @@ export const updateBadgeDefinition = createServerFn({ method: 'POST' })
 export const deleteBadgeDefinition = createServerFn({ method: 'POST' })
   .inputValidator((d: unknown) => deleteBadgeSchema.parse(d))
   .handler(async ({ data }) => {
-    await requireWorkspaceAdmin(data.slug)
+    await requirePermission(data.slug, 'badges.manage')
 
     await db
       .update(badgeDefinitions)
@@ -369,7 +369,7 @@ export const awardBadge = createServerFn({ method: 'POST' })
 export const revokeBadge = createServerFn({ method: 'POST' })
   .inputValidator((d: unknown) => revokeBadgeSchema.parse(d))
   .handler(async ({ data }) => {
-    const { workspace } = await requireWorkspaceAdmin(data.slug)
+    const { workspace } = await requirePermission(data.slug, 'badges.manage')
 
     const [award] = await db
       .select({
@@ -950,7 +950,7 @@ export const getLevelDefinitions = createServerFn({ method: 'GET' })
 export const updateLevelDefinitions = createServerFn({ method: 'POST' })
   .inputValidator((d: unknown) => updateLevelDefsSchema.parse(d))
   .handler(async ({ data }) => {
-    const { workspace } = await requireWorkspaceAdmin(data.slug)
+    const { workspace } = await requirePermission(data.slug, 'badges.manage')
 
     const sorted = [...data.levels].sort((a, b) => a.level - b.level)
     if (sorted[0]!.minPoints !== 0) throw new Error('Level 1 must start at 0 points')
