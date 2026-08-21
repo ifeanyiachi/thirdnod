@@ -1,6 +1,7 @@
 import { z } from 'zod/v4'
 import { createServerFn } from '@tanstack/react-start'
 import { eq, and, desc, gte, asc, inArray, sql } from 'drizzle-orm'
+import { alias } from 'drizzle-orm/pg-core'
 import { db } from './db'
 import {
   nods,
@@ -12,6 +13,7 @@ import {
   bonuses,
   bonusTemplates,
   bonusBudgetDelegations,
+  departments,
 } from './db/schema'
 import {
   requireWorkspaceMember,
@@ -335,6 +337,12 @@ export const getBonusById = createServerFn({ method: 'GET' })
   .handler(async ({ data }) => {
     const { workspace } = await requireWorkspaceMember(data.slug)
 
+    const senderMember = alias(workspaceMembers, 'sender_member')
+    const senderUser = alias(users, 'sender_user')
+    const recipientMember = alias(workspaceMembers, 'recipient_member')
+    const recipientUser = alias(users, 'recipient_user')
+    const recipientDept = alias(departments, 'recipient_dept')
+
     const [bonus] = await db
       .select({
         id: bonuses.id,
@@ -342,15 +350,24 @@ export const getBonusById = createServerFn({ method: 'GET' })
         reason: bonuses.reason,
         approvalStatus: bonuses.approvalStatus,
         createdAt: bonuses.createdAt,
-        senderName: users.name,
-        senderDisplayName: users.displayName,
+        nodId: bonuses.nodId,
+        senderName: senderUser.name,
+        senderDisplayName: senderUser.displayName,
+        recipientName: recipientUser.name,
+        recipientDisplayName: recipientUser.displayName,
+        recipientImage: recipientUser.image,
+        recipientJobTitle: recipientMember.jobTitle,
+        recipientDepartment: recipientDept.name,
       })
       .from(bonuses)
+      .innerJoin(senderMember, eq(senderMember.id, bonuses.senderMemberId))
+      .innerJoin(senderUser, eq(senderUser.id, senderMember.userId))
       .innerJoin(
-        workspaceMembers,
-        eq(workspaceMembers.id, bonuses.senderMemberId),
+        recipientMember,
+        eq(recipientMember.id, bonuses.recipientMemberId),
       )
-      .innerJoin(users, eq(users.id, workspaceMembers.userId))
+      .innerJoin(recipientUser, eq(recipientUser.id, recipientMember.userId))
+      .leftJoin(recipientDept, eq(recipientDept.id, recipientMember.departmentId))
       .where(
         and(
           eq(bonuses.id, data.bonusId),
@@ -359,7 +376,7 @@ export const getBonusById = createServerFn({ method: 'GET' })
       )
       .limit(1)
 
-    if (!bonus) throw new Error('Spot bonus not found')
+    if (!bonus) throw new Error('Bonus not found')
     return bonus
   })
 
