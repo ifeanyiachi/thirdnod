@@ -14,17 +14,21 @@ export async function awardPoints(opts: {
   tx?: Pick<typeof db, 'execute' | 'insert' | 'select'>
 }) {
   const d = opts.tx ?? db
-  const col = opts.balanceType === 'allowance'
-    ? workspaceMembers.pointsAllowanceRemaining
-    : workspaceMembers.pointsRedeemableBalance
+  // Unqualified column identifier — Postgres rejects a table-qualified column
+  // on the left of SET (e.g. `SET "workspace_members"."col" = …`).
+  const bal = sql.identifier(
+    opts.balanceType === 'allowance'
+      ? 'points_allowance_remaining'
+      : 'points_redeemable_balance',
+  )
 
   const result = await d.execute(
     sql`UPDATE workspace_members
-        SET ${col} = ${col} + ${opts.points},
+        SET ${bal} = ${bal} + ${opts.points},
             updated_at = now()
         WHERE id = ${opts.memberId}
-          AND ${col} + ${opts.points} >= 0
-        RETURNING id, ${col} as new_balance`
+          AND ${bal} + ${opts.points} >= 0
+        RETURNING id, ${bal} as new_balance`
   )
 
   const updated = result.rows[0] as { id: string; new_balance: number } | undefined
