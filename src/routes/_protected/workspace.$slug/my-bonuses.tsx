@@ -21,7 +21,7 @@ function MyBonusesPage() {
 
   return (
     <div className="flex-1 overflow-y-auto">
-      <div className="mx-auto max-w-3xl px-6 py-8 sm:px-8">
+      <div className="mx-auto max-w-5xl px-6 py-8 sm:px-8">
         <PageHeader
           title="My Bonuses"
           subtitle="Bonuses you’ve received from your team"
