@@ -1,5 +1,5 @@
 import { Link } from '@tanstack/react-router'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Bell, Check, Copy, Globe, Heart, LogOut, Settings, User } from 'lucide-react'
 import { Sheet, SheetContent, SheetHeader } from '@/components/ui/sheet'
 import { Button } from '@/components/ui/button'
@@ -30,6 +30,11 @@ export function MobileDrawer({
   }>
 }) {
   const [copied, setCopied] = useState(false)
+  const [origin, setOrigin] = useState('')
+
+  useEffect(() => {
+    setOrigin(window.location.origin)
+  }, [])
 
   function handleCopy() {
     navigator.clipboard.writeText(`${window.location.origin}${profileUrl}`)
@@ -63,7 +68,7 @@ export function MobileDrawer({
           <div className="rounded-xl border border-border bg-card p-3">
             <div className="mb-2 flex items-center gap-2 overflow-hidden rounded-md border border-border bg-background px-2.5 py-1.5">
               <span className="flex-1 truncate text-[11px] text-muted-foreground">
-                {window.location.origin}{profileUrl}
+                {origin}{profileUrl}
               </span>
             </div>
             <Button
