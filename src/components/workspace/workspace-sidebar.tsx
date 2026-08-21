@@ -3,7 +3,6 @@ import { usePermissions } from '@/hooks/use-permissions'
 import {
   LayoutDashboard,
   Heart,
-  Star,
   Zap,
   Trophy,
   Award,
@@ -41,7 +40,6 @@ const NAV_GROUPS: NavGroup[] = [
     items: [
       { label: 'Dashboard', to: '/dashboard', icon: LayoutDashboard },
       { label: 'Feed', to: '/feed', icon: Heart, key: 'wall' },
-      { label: 'Highlight', to: '/highlights/new', icon: Star, managerOnly: true },
       { label: 'Bonus', to: '/bonus', icon: Zap, managerOnly: true },
     ],
   },
