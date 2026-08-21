@@ -1,14 +1,16 @@
 import { useState, type KeyboardEvent } from 'react'
 import { createFileRoute, useRouter, redirect } from '@tanstack/react-router'
-import { Plus, Zap, Coins, ChevronRight, AlertTriangle } from 'lucide-react'
+import { Plus, Zap, Coins, ChevronRight, AlertTriangle, Share2 } from 'lucide-react'
 import {
   getManagerBudget,
   getMyBonuses,
   getReceivedBonuses,
   getBonusSuggestions,
+  getMyDelegations,
 } from '@/lib/workspace-bonus.functions'
 import { getWorkspaceMembers } from '@/lib/workspace-members.functions'
 import { BonusModal } from '@/components/workspace/bonus-modal'
+import { BonusDelegateModal } from '@/components/workspace/bonus-delegate-modal'
 import { BonusDetailModal } from '@/components/workspace/bonus-detail-modal'
 import { BonusTeamTab } from '@/components/workspace/bonus-team-tab'
 import { BonusApprovalsTab } from '@/components/workspace/bonus-approvals-tab'
@@ -35,14 +37,16 @@ export const Route = createFileRoute('/_protected/workspace/$slug/bonus')({
     }
   },
   loader: async ({ params }) => {
-    const [budget, bonuses, received, suggestions, members] = await Promise.all([
-      getManagerBudget({ data: { slug: params.slug } }),
-      getMyBonuses({ data: { slug: params.slug, limit: 50 } }),
-      getReceivedBonuses({ data: { slug: params.slug, limit: 50 } }),
-      getBonusSuggestions({ data: { slug: params.slug, limit: 5 } }),
-      getWorkspaceMembers({ data: { slug: params.slug } }),
-    ])
-    return { budget, bonuses, received, suggestions, members }
+    const [budget, bonuses, received, suggestions, members, delegations] =
+      await Promise.all([
+        getManagerBudget({ data: { slug: params.slug } }),
+        getMyBonuses({ data: { slug: params.slug, limit: 50 } }),
+        getReceivedBonuses({ data: { slug: params.slug, limit: 50 } }),
+        getBonusSuggestions({ data: { slug: params.slug, limit: 5 } }),
+        getWorkspaceMembers({ data: { slug: params.slug } }),
+        getMyDelegations({ data: { slug: params.slug } }),
+      ])
+    return { budget, bonuses, received, suggestions, members, delegations }
   },
   component: BonusPage,
 })
@@ -58,7 +62,7 @@ function periodLabel(period?: string) {
 }
 
 function BonusPage() {
-  const { budget, bonuses, received, suggestions, members } =
+  const { budget, bonuses, received, suggestions, members, delegations } =
     Route.useLoaderData()
   const { slug } = Route.useParams()
   const { user, member, isOwner } = Route.useRouteContext()
@@ -69,6 +73,7 @@ function BonusPage() {
 
   const [tab, setTab] = useState<Tab>('given')
   const [showGive, setShowGive] = useState(false)
+  const [showDelegate, setShowDelegate] = useState(false)
   const [preselected, setPreselected] = useState<PickableMember | undefined>(
     undefined,
   )
@@ -181,15 +186,26 @@ function BonusPage() {
                   No budget allocated for this period yet.
                 </p>
               )}
-              <Button
-                variant="brand"
-                className="mt-4 gap-1.5"
-                onClick={() => setShowGive(true)}
-                disabled={!budget || budget.remaining <= 0}
-              >
-                <Plus className="size-4" />
-                Give a bonus
-              </Button>
+              <div className="mt-4 flex flex-wrap gap-2">
+                <Button
+                  variant="brand"
+                  className="gap-1.5"
+                  onClick={() => setShowGive(true)}
+                  disabled={!budget || budget.remaining <= 0}
+                >
+                  <Plus className="size-4" />
+                  Give a bonus
+                </Button>
+                <Button
+                  variant="outline"
+                  className="gap-1.5"
+                  onClick={() => setShowDelegate(true)}
+                  disabled={!budget || budget.remaining <= 0}
+                >
+                  <Share2 className="size-4" />
+                  Delegate
+                </Button>
+              </div>
             </div>
 
             {/* This period */}
@@ -205,6 +221,29 @@ function BonusPage() {
             </div>
           </div>
         </Card>
+
+        {/* Delegated this period */}
+        {delegations.length > 0 && (
+          <Card className="mb-6 p-5">
+            <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+              Delegated this period
+            </p>
+            <div className="mt-3 flex flex-col gap-2">
+              {delegations.map((d) => (
+                <div
+                  key={d.id}
+                  className="flex items-center justify-between text-sm"
+                >
+                  <span className="text-foreground">{d.toName}</span>
+                  <span className="inline-flex items-center gap-1 font-medium text-amber-700">
+                    <Coins className="size-3.5" />
+                    {d.points} pts
+                  </span>
+                </div>
+              ))}
+            </div>
+          </Card>
+        )}
 
         {/* Tabs */}
         <div
@@ -268,6 +307,20 @@ function BonusPage() {
           onClose={() => {
             setShowGive(false)
             setPreselected(undefined)
+            router.invalidate()
+          }}
+        />
+      )}
+
+      {showDelegate && budget && (
+        <BonusDelegateModal
+          slug={slug}
+          currentUserId={user.id}
+          members={members}
+          memberIdMap={memberIdMap}
+          remaining={budget.remaining}
+          onClose={() => {
+            setShowDelegate(false)
             router.invalidate()
           }}
         />

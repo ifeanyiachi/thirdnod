@@ -26,6 +26,7 @@ type NavItem = {
   icon: typeof LayoutDashboard
   adminOnly?: boolean
   managerOnly?: boolean
+  nonManagerOnly?: boolean
   key?: 'wall' | 'leaderboard' | 'store' | 'fulfillment'
 }
 
@@ -59,6 +60,7 @@ const NAV_GROUPS: NavGroup[] = [
     label: 'Rewards',
     items: [
       { label: 'Store', to: '/store', icon: ShoppingBag, key: 'store' },
+      { label: 'My Bonuses', to: '/my-bonuses', icon: Zap, nonManagerOnly: true },
       { label: 'Fulfillment', to: '/fulfillment', icon: ClipboardList, adminOnly: true, key: 'fulfillment' },
     ],
   },
@@ -103,6 +105,7 @@ export function WorkspaceSidebar({
 
   function isItemVisible(item: NavItem) {
     if (item.managerOnly && !isManager) return false
+    if (item.nonManagerOnly && isManager) return false
     if (item.adminOnly && !isAdmin) return false
     if (item.key === 'wall' && workspace.allowPublicWall === false) return false
     if (item.key === 'leaderboard' && workspace.showLeaderboard === false) return false
