@@ -459,7 +459,7 @@ export const getPendingBonuses = createServerFn({ method: 'GET' })
       .where(
         and(
           eq(workspaceMembers.workspaceId, workspace.id),
-          sql`${workspaceMembers.id} = ANY(${memberIds})`,
+          inArray(workspaceMembers.id, memberIds),
         ),
       )
 
@@ -833,7 +833,7 @@ export const getBonusAnalytics = createServerFn({ method: 'GET' })
         })
         .from(workspaceMembers)
         .innerJoin(users, eq(users.id, workspaceMembers.userId))
-        .where(sql`${workspaceMembers.id} = ANY(${allMemberIds})`)
+        .where(inArray(workspaceMembers.id, allMemberIds))
 
       nameMap = new Map(
         members.map((m) => [m.memberId, { name: m.displayName || m.name || 'Unknown', image: m.image }]),
