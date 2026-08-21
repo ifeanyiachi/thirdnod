@@ -1,10 +1,18 @@
-import { useState } from 'react'
+import { useState, type KeyboardEvent } from 'react'
 import { createFileRoute, useRouter, redirect } from '@tanstack/react-router'
-import { Plus, Zap, Coins, ChevronRight } from 'lucide-react'
-import { getManagerBudget, getMyBonuses } from '@/lib/workspace-bonus.functions'
+import { Plus, Zap, Coins, ChevronRight, AlertTriangle } from 'lucide-react'
+import {
+  getManagerBudget,
+  getMyBonuses,
+  getReceivedBonuses,
+  getBonusSuggestions,
+} from '@/lib/workspace-bonus.functions'
 import { getWorkspaceMembers } from '@/lib/workspace-members.functions'
 import { BonusModal } from '@/components/workspace/bonus-modal'
 import { BonusDetailModal } from '@/components/workspace/bonus-detail-modal'
+import { BonusTeamTab } from '@/components/workspace/bonus-team-tab'
+import { BonusApprovalsTab } from '@/components/workspace/bonus-approvals-tab'
+import type { PickableMember } from '@/components/workspace/member-picker'
 import { Card } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Avatar } from '@/components/ui/avatar'
@@ -27,12 +35,14 @@ export const Route = createFileRoute('/_protected/workspace/$slug/bonus')({
     }
   },
   loader: async ({ params }) => {
-    const [budget, bonuses, members] = await Promise.all([
+    const [budget, bonuses, received, suggestions, members] = await Promise.all([
       getManagerBudget({ data: { slug: params.slug } }),
       getMyBonuses({ data: { slug: params.slug, limit: 50 } }),
+      getReceivedBonuses({ data: { slug: params.slug, limit: 50 } }),
+      getBonusSuggestions({ data: { slug: params.slug, limit: 5 } }),
       getWorkspaceMembers({ data: { slug: params.slug } }),
     ])
-    return { budget, bonuses, members }
+    return { budget, bonuses, received, suggestions, members }
   },
   component: BonusPage,
 })
@@ -48,7 +58,8 @@ function periodLabel(period?: string) {
 }
 
 function BonusPage() {
-  const { budget, bonuses, members } = Route.useLoaderData()
+  const { budget, bonuses, received, suggestions, members } =
+    Route.useLoaderData()
   const { slug } = Route.useParams()
   const { user, member, isOwner } = Route.useRouteContext()
   const router = useRouter()
@@ -58,10 +69,18 @@ function BonusPage() {
 
   const [tab, setTab] = useState<Tab>('given')
   const [showGive, setShowGive] = useState(false)
+  const [preselected, setPreselected] = useState<PickableMember | undefined>(
+    undefined,
+  )
   const [selectedBonusId, setSelectedBonusId] = useState<string | null>(null)
 
   const memberIdMap: Record<string, string> = {}
   for (const m of members) memberIdMap[m.userId] = m.id
+
+  function giveTo(userId: string) {
+    setPreselected(members.find((m) => m.userId === userId))
+    setShowGive(true)
+  }
 
   // Period stats derived from the loaded "given" bonuses
   const periodStart = budget ? new Date(budget.periodStart) : null
@@ -130,6 +149,32 @@ function BonusPage() {
                       {budget.used} pts
                     </span>
                   </p>
+                  {budget.remaining > 0 && daysLeft <= 7 && (
+                    <p
+                      className={cn(
+                        'mt-2 flex items-start gap-1.5 text-xs',
+                        budget.rolloverEnabled
+                          ? 'text-muted-foreground'
+                          : 'text-amber-700',
+                      )}
+                    >
+                      <AlertTriangle className="mt-px size-3.5 shrink-0" />
+                      {budget.rolloverEnabled ? (
+                        <span>
+                          {Math.round(
+                            (budget.remaining * budget.rolloverPercentage) / 100,
+                          )}{' '}
+                          pts ({budget.rolloverPercentage}% of what’s left) roll
+                          over to next period — the rest expires.
+                        </span>
+                      ) : (
+                        <span>
+                          {budget.remaining} unused pts expire when the period
+                          resets — they don’t roll over.
+                        </span>
+                      )}
+                    </p>
+                  )}
                 </>
               ) : (
                 <p className="mt-2 text-sm text-muted-foreground">
@@ -162,16 +207,22 @@ function BonusPage() {
         </Card>
 
         {/* Tabs */}
-        <div className="mb-5 flex gap-1 border-b border-border">
+        <div
+          role="tablist"
+          aria-label="Bonus views"
+          className="mb-5 flex gap-1 overflow-x-auto border-b border-border"
+        >
           {tabs
             .filter((t) => t.show)
             .map((t) => (
               <button
                 key={t.id}
                 type="button"
+                role="tab"
+                aria-selected={tab === t.id}
                 onClick={() => setTab(t.id)}
                 className={cn(
-                  'border-b-2 px-3.5 py-2.5 text-sm transition-colors',
+                  'whitespace-nowrap border-b-2 px-3.5 py-2.5 text-sm transition-colors',
                   tab === t.id
                     ? 'border-brand font-semibold text-foreground'
                     : 'border-transparent text-muted-foreground hover:text-foreground',
@@ -183,13 +234,26 @@ function BonusPage() {
         </div>
 
         {/* Tab content */}
-        {tab === 'given' ? (
-          <GivenTable bonuses={bonuses} onSelect={setSelectedBonusId} />
+        {tab === 'given' || tab === 'received' ? (
+          <div className="grid gap-5 lg:grid-cols-[1.9fr_1fr]">
+            <div>
+              {tab === 'given' ? (
+                <GivenTable bonuses={bonuses} onSelect={setSelectedBonusId} />
+              ) : (
+                <ReceivedTable
+                  bonuses={received}
+                  onSelect={setSelectedBonusId}
+                />
+              )}
+            </div>
+            <RecognizeSoonRail suggestions={suggestions} onGive={giveTo} />
+          </div>
+        ) : tab === 'team' ? (
+          <BonusTeamTab slug={slug} />
         ) : (
-          <EmptyState
-            icon={Zap}
-            title="Coming soon"
-            description="This section is being built."
+          <BonusApprovalsTab
+            slug={slug}
+            onDecided={() => router.invalidate()}
           />
         )}
       </div>
@@ -200,8 +264,10 @@ function BonusPage() {
           currentUserId={user.id}
           members={members}
           memberIdMap={memberIdMap}
+          preselectedRecipient={preselected}
           onClose={() => {
             setShowGive(false)
+            setPreselected(undefined)
             router.invalidate()
           }}
         />
@@ -230,6 +296,13 @@ function Stat({ value, label }: { value: number; label: string }) {
 }
 
 type BonusRow = Awaited<ReturnType<typeof getMyBonuses>>[number]
+
+function rowKeyDown(e: KeyboardEvent, onActivate: () => void) {
+  if (e.key === 'Enter' || e.key === ' ') {
+    e.preventDefault()
+    onActivate()
+  }
+}
 
 function statusMeta(status: string) {
   if (status === 'pending')
@@ -265,7 +338,8 @@ function GivenTable({
           Click a row for details
         </span>
       </div>
-      <table className="w-full">
+      <div className="overflow-x-auto">
+      <table className="w-full min-w-[32rem]">
         <thead>
           <tr className="text-left text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
             <th className="px-5 pb-2.5 font-medium">Recipient</th>
@@ -282,8 +356,12 @@ function GivenTable({
             return (
               <tr
                 key={b.id}
+                role="button"
+                tabIndex={0}
+                aria-label={`Bonus to ${name}, ${b.points} points, ${st.label}`}
                 onClick={() => onSelect(b.id)}
-                className="cursor-pointer border-t border-border/60 transition-colors hover:bg-muted/40"
+                onKeyDown={(e) => rowKeyDown(e, () => onSelect(b.id))}
+                className="cursor-pointer border-t border-border/60 transition-colors hover:bg-muted/40 focus:bg-muted/40 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand/50"
               >
                 <td className="px-5 py-3">
                   <div className="flex items-center gap-2.5">
@@ -325,6 +403,170 @@ function GivenTable({
           })}
         </tbody>
       </table>
+      </div>
+    </Card>
+  )
+}
+
+type Suggestion = Awaited<ReturnType<typeof getBonusSuggestions>>[number]
+
+function RecognizeSoonRail({
+  suggestions,
+  onGive,
+}: {
+  suggestions: Suggestion[]
+  onGive: (userId: string) => void
+}) {
+  return (
+    <Card className="self-start p-5">
+      <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+        Recognize soon
+      </p>
+      <p className="mt-0.5 text-xs text-muted-foreground">
+        Haven’t been bonused lately · from engagement signals.
+      </p>
+      {suggestions.length === 0 ? (
+        <p className="mt-4 text-xs text-muted-foreground">
+          No suggestions right now.
+        </p>
+      ) : (
+        <div className="mt-4 flex flex-col gap-3">
+          {suggestions.map((s) => {
+            const atRisk =
+              s.tier === 'cooling' ||
+              s.tier === 'at_risk' ||
+              s.tier === 'disengaged'
+            const days =
+              s.daysSince == null ? 'never bonused' : `${s.daysSince}d since last`
+            const tierLabel =
+              s.tier === 'disengaged'
+                ? 'disengaged'
+                : s.tier === 'at_risk'
+                  ? 'at risk'
+                  : 'cooling'
+            return (
+              <div
+                key={s.memberId}
+                className="flex items-center justify-between gap-2"
+              >
+                <div className="flex min-w-0 items-center gap-2.5">
+                  <Avatar src={s.image} name={s.name} size="sm" />
+                  <div className="min-w-0">
+                    <div className="truncate text-sm font-medium text-foreground">
+                      {s.name}
+                    </div>
+                    <div className="truncate text-xs">
+                      {atRisk ? (
+                        <span className="text-red-600">
+                          ● {tierLabel} · {days}
+                        </span>
+                      ) : (
+                        <span className="text-muted-foreground">
+                          {s.jobTitle || days}
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                </div>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="shrink-0"
+                  onClick={() => onGive(s.userId)}
+                >
+                  Give
+                </Button>
+              </div>
+            )
+          })}
+        </div>
+      )}
+    </Card>
+  )
+}
+
+type ReceivedRow = Awaited<ReturnType<typeof getReceivedBonuses>>[number]
+
+function ReceivedTable({
+  bonuses,
+  onSelect,
+}: {
+  bonuses: ReceivedRow[]
+  onSelect: (id: string) => void
+}) {
+  if (bonuses.length === 0) {
+    return (
+      <EmptyState
+        icon={Zap}
+        title="No bonuses received yet"
+        description="Bonuses you receive will show up here."
+      />
+    )
+  }
+  return (
+    <Card className="overflow-hidden">
+      <div className="flex items-center justify-between px-5 pb-2 pt-4">
+        <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+          Bonuses you received
+        </p>
+        <span className="text-xs text-muted-foreground">
+          Click a row for details
+        </span>
+      </div>
+      <div className="overflow-x-auto">
+      <table className="w-full min-w-[28rem]">
+        <thead>
+          <tr className="text-left text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
+            <th className="px-5 pb-2.5 font-medium">From</th>
+            <th className="px-3 pb-2.5 font-medium">Points</th>
+            <th className="px-3 pb-2.5 font-medium">When</th>
+            <th className="px-3 pb-2.5"></th>
+          </tr>
+        </thead>
+        <tbody>
+          {bonuses.map((b) => {
+            const name = b.senderDisplayName || b.senderName
+            return (
+              <tr
+                key={b.id}
+                role="button"
+                tabIndex={0}
+                aria-label={`Bonus from ${name}, ${b.points} points`}
+                onClick={() => onSelect(b.id)}
+                onKeyDown={(e) => rowKeyDown(e, () => onSelect(b.id))}
+                className="cursor-pointer border-t border-border/60 transition-colors hover:bg-muted/40 focus:bg-muted/40 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand/50"
+              >
+                <td className="px-5 py-3">
+                  <div className="flex items-center gap-2.5">
+                    <Avatar src={b.senderImage} name={name} size="sm" />
+                    <span className="text-sm font-medium text-foreground">
+                      {name}
+                    </span>
+                  </div>
+                </td>
+                <td className="px-3 py-3">
+                  <span className="inline-flex items-center gap-1 rounded-full border border-amber-200 bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-700">
+                    <Coins className="size-3" />
+                    {b.points}
+                  </span>
+                </td>
+                <td className="px-3 py-3 text-xs text-muted-foreground">
+                  {b.createdAt
+                    ? new Date(b.createdAt).toLocaleDateString('en-US', {
+                        month: 'short',
+                        day: 'numeric',
+                      })
+                    : ''}
+                </td>
+                <td className="px-3 py-3 pr-5 text-right">
+                  <ChevronRight className="ml-auto size-4 text-muted-foreground" />
+                </td>
+              </tr>
+            )
+          })}
+        </tbody>
+      </table>
+      </div>
     </Card>
   )
 }

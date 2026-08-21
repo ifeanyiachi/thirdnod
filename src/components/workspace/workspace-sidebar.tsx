@@ -66,9 +66,7 @@ const NAV_GROUPS: NavGroup[] = [
     label: 'Manage',
     items: [
       { label: 'Insights', to: '/insights', icon: BarChart3, adminOnly: true },
-      { label: 'My Bonuses', to: '/my-bonuses', icon: Zap, managerOnly: true },
       { label: 'Pending Highlights', to: '/highlights/pending', icon: CircleDot, adminOnly: true },
-      { label: 'Pending Bonuses', to: '/bonuses/pending', icon: Zap, adminOnly: true },
       { label: 'Admin', to: '/admin', icon: SettingsIcon, adminOnly: true },
     ],
   },
