@@ -102,10 +102,10 @@ export const Route = createFileRoute(
 
 function WorkspaceMembersPage() {
   const { members, invitations, departments, teams } = Route.useLoaderData()
-  const { workspace, member: currentMember, user } = Route.useRouteContext()
+  const { workspace, member: currentMember, isOwner, user } = Route.useRouteContext()
   const router = useRouter()
 
-  const isAdmin = currentMember.role === 'workspace_admin'
+  const isAdmin = isOwner || currentMember.role === 'workspace_admin'
   const [search, setSearch] = useState('')
   const [deptFilter, setDeptFilter] = useState<Set<string>>(new Set())
   const [teamFilter, setTeamFilter] = useState<Set<string>>(new Set())
