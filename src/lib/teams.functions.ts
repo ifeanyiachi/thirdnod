@@ -59,14 +59,6 @@ const setTeamLeadInput = z.object({
   memberId: z.uuid(),
 })
 
-const transferMemberInput = z.object({
-  slug: z.string().min(1),
-  memberId: z.uuid(),
-  fromTeamId: z.uuid(),
-  toTeamId: z.uuid(),
-  mode: z.enum(['move', 'copy']),
-})
-
 // ── Helpers ──────────────────────────────────────────────────────────────────
 
 async function requireTeamLeadOrAdmin(
@@ -92,44 +84,6 @@ async function requireTeamLeadOrAdmin(
 
   if (!lead) throw new Error('Admin or team lead access required')
   return { workspace, member, session, effectiveRole }
-}
-
-async function requireAdminOrDeptHead(
-  slug: string,
-  memberId: string,
-) {
-  const { workspace, member: actor, session, effectiveRole } = await requireWorkspaceMember(slug)
-  if (hasMinRole(effectiveRole, 'workspace_admin')) {
-    return { workspace, member: actor, session, effectiveRole }
-  }
-
-  // Check if actor is a department head for the target member's department
-  const [target] = await db
-    .select({ departmentId: workspaceMembers.departmentId })
-    .from(workspaceMembers)
-    .where(
-      and(
-        eq(workspaceMembers.id, memberId),
-        eq(workspaceMembers.workspaceId, workspace.id),
-      ),
-    )
-    .limit(1)
-
-  if (!target?.departmentId) {
-    throw new Error('Admin or department head access required')
-  }
-
-  const [dept] = await db
-    .select({ headMemberId: departments.headMemberId })
-    .from(departments)
-    .where(eq(departments.id, target.departmentId))
-    .limit(1)
-
-  if (!dept || dept.headMemberId !== actor.id) {
-    throw new Error('Admin or department head access required')
-  }
-
-  return { workspace, member: actor, session, effectiveRole }
 }
 
 // ── Functions ────────────────────────────────────────────────────────────────
@@ -168,27 +122,34 @@ export const getTeams = createServerFn({ method: 'GET' })
       .orderBy(orgTeams.name)
 
     // Get leads for each team
+    type TeamLead = {
+      teamId: string
+      memberId: string
+      userName: string | null
+      userImage: string | null
+    }
     const teamIds = rows.map((r) => r.id)
-    if (teamIds.length === 0) return rows
+    const leads: TeamLead[] =
+      teamIds.length === 0
+        ? []
+        : await db
+            .select({
+              teamId: orgTeamMembers.teamId,
+              memberId: orgTeamMembers.memberId,
+              userName: users.displayName,
+              userImage: users.image,
+            })
+            .from(orgTeamMembers)
+            .innerJoin(workspaceMembers, eq(workspaceMembers.id, orgTeamMembers.memberId))
+            .innerJoin(users, eq(users.id, workspaceMembers.userId))
+            .where(
+              and(
+                inArray(orgTeamMembers.teamId, teamIds),
+                eq(orgTeamMembers.role, 'lead'),
+              ),
+            )
 
-    const leads = await db
-      .select({
-        teamId: orgTeamMembers.teamId,
-        memberId: orgTeamMembers.memberId,
-        userName: users.displayName,
-        userImage: users.image,
-      })
-      .from(orgTeamMembers)
-      .innerJoin(workspaceMembers, eq(workspaceMembers.id, orgTeamMembers.memberId))
-      .innerJoin(users, eq(users.id, workspaceMembers.userId))
-      .where(
-        and(
-          inArray(orgTeamMembers.teamId, teamIds),
-          eq(orgTeamMembers.role, 'lead'),
-        ),
-      )
-
-    const leadsByTeam = new Map<string, typeof leads>()
+    const leadsByTeam = new Map<string, TeamLead[]>()
     for (const lead of leads) {
       const existing = leadsByTeam.get(lead.teamId) ?? []
       existing.push(lead)
@@ -228,6 +189,7 @@ export const getTeam = createServerFn({ method: 'GET' })
         userId: workspaceMembers.userId,
         workspaceRole: workspaceMembers.role,
         jobTitle: workspaceMembers.jobTitle,
+        departmentName: departments.name,
         userName: users.displayName,
         userEmail: users.email,
         userImage: users.image,
@@ -235,6 +197,7 @@ export const getTeam = createServerFn({ method: 'GET' })
       .from(orgTeamMembers)
       .innerJoin(workspaceMembers, eq(workspaceMembers.id, orgTeamMembers.memberId))
       .innerJoin(users, eq(users.id, workspaceMembers.userId))
+      .leftJoin(departments, eq(departments.id, workspaceMembers.departmentId))
       .where(eq(orgTeamMembers.teamId, data.teamId))
       .orderBy(users.displayName)
 
@@ -496,42 +459,6 @@ export const removeTeamLead = createServerFn({ method: 'POST' })
 
     if (!updated) throw new Error('Member is not a lead of this team')
     return { updated: true }
-  })
-
-export const transferMember = createServerFn({ method: 'POST' })
-  .inputValidator((data: unknown) => transferMemberInput.parse(data))
-  .handler(async ({ data }) => {
-    await requireAdminOrDeptHead(data.slug, data.memberId)
-
-    if (data.mode === 'move') {
-      const [removed] = await db
-        .delete(orgTeamMembers)
-        .where(
-          and(
-            eq(orgTeamMembers.teamId, data.fromTeamId),
-            eq(orgTeamMembers.memberId, data.memberId),
-          ),
-        )
-        .returning({ id: orgTeamMembers.id })
-
-      if (!removed) throw new Error('Member is not on the source team')
-    }
-
-    const [row] = await db
-      .insert(orgTeamMembers)
-      .values({
-        teamId: data.toTeamId,
-        memberId: data.memberId,
-        role: 'member',
-      })
-      .onConflictDoNothing()
-      .returning()
-
-    if (!row && data.mode === 'copy') {
-      throw new Error('Member is already on the target team')
-    }
-
-    return { transferred: true }
   })
 
 export const getMyTeams = createServerFn({ method: 'GET' })

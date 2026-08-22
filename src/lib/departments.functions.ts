@@ -4,7 +4,6 @@ import { eq, and, count, sql } from 'drizzle-orm'
 import { db } from './db'
 import { departments, workspaceMembers, users } from './db/schema'
 import { requireWorkspaceMember, requirePermission } from './workspace-auth'
-import { hasMinRole } from './permissions'
 
 // ── Schemas ──────────────────────────────────────────────────────────────────
 
@@ -39,16 +38,48 @@ const setHeadInput = z.object({
   memberId: z.uuid(),
 })
 
-const assignMemberInput = z.object({
-  slug: z.string().min(1),
-  memberId: z.uuid(),
-  departmentId: z.uuid(),
-})
+// ── Internal helpers ───────────────────────────────────────────────────────────
 
-const removeMemberDeptInput = z.object({
-  slug: z.string().min(1),
-  memberId: z.uuid(),
-})
+/**
+ * Find-or-create departments by name within a workspace, returning a Map keyed
+ * by lowercased name → department id. Used during the department string →
+ * departmentId transition so bulk write paths (provision, import) populate
+ * departmentId alongside the legacy free-text `department` string.
+ */
+export async function resolveDepartmentIds(
+  workspaceId: string,
+  names: string[],
+): Promise<Map<string, string>> {
+  const cleaned = [...new Set(names.map((n) => n.trim()).filter(Boolean))]
+  const byLower = new Map<string, string>()
+  if (cleaned.length === 0) return byLower
+
+  const existing = await db
+    .select({ id: departments.id, name: departments.name })
+    .from(departments)
+    .where(eq(departments.workspaceId, workspaceId))
+  for (const d of existing) byLower.set(d.name.toLowerCase(), d.id)
+
+  const toCreate = cleaned.filter((n) => !byLower.has(n.toLowerCase()))
+  if (toCreate.length > 0) {
+    const inserted = await db
+      .insert(departments)
+      .values(toCreate.map((name) => ({ workspaceId, name })))
+      .onConflictDoNothing()
+      .returning({ id: departments.id, name: departments.name })
+    for (const d of inserted) byLower.set(d.name.toLowerCase(), d.id)
+
+    // Re-fetch if a concurrent insert won the conflict (returns no row).
+    if (inserted.length < toCreate.length) {
+      const refetched = await db
+        .select({ id: departments.id, name: departments.name })
+        .from(departments)
+        .where(eq(departments.workspaceId, workspaceId))
+      for (const d of refetched) byLower.set(d.name.toLowerCase(), d.id)
+    }
+  }
+  return byLower
+}
 
 // ── Functions ────────────────────────────────────────────────────────────────
 
@@ -292,110 +323,6 @@ export const removeDepartmentHead = createServerFn({ method: 'POST' })
         and(
           eq(departments.id, data.departmentId),
           eq(departments.workspaceId, workspace.id),
-        ),
-      )
-
-    return { updated: true }
-  })
-
-export const assignMemberDepartment = createServerFn({ method: 'POST' })
-  .inputValidator((data: unknown) => assignMemberInput.parse(data))
-  .handler(async ({ data }) => {
-    const { workspace, member: actor, effectiveRole } = await requireWorkspaceMember(data.slug)
-
-    const [dept] = await db
-      .select({ headMemberId: departments.headMemberId })
-      .from(departments)
-      .where(
-        and(
-          eq(departments.id, data.departmentId),
-          eq(departments.workspaceId, workspace.id),
-        ),
-      )
-      .limit(1)
-
-    if (!dept) throw new Error('Department not found')
-
-    const isAdmin = hasMinRole(effectiveRole, 'workspace_admin')
-    if (!isAdmin && dept.headMemberId !== actor.id) {
-      throw new Error('Admin or department head access required')
-    }
-
-    const updates: Record<string, unknown> = {
-      departmentId: data.departmentId,
-      updatedAt: new Date(),
-    }
-    if (dept.headMemberId) {
-      updates.managerMemberId = dept.headMemberId
-    }
-
-    const [updated] = await db
-      .update(workspaceMembers)
-      .set(updates)
-      .where(
-        and(
-          eq(workspaceMembers.id, data.memberId),
-          eq(workspaceMembers.workspaceId, workspace.id),
-        ),
-      )
-      .returning({ id: workspaceMembers.id })
-
-    if (!updated) throw new Error('Member not found')
-    return { updated: true }
-  })
-
-export const removeMemberFromDepartment = createServerFn({ method: 'POST' })
-  .inputValidator((data: unknown) => removeMemberDeptInput.parse(data))
-  .handler(async ({ data }) => {
-    const { workspace, member: actor, effectiveRole } = await requireWorkspaceMember(data.slug)
-
-    const [target] = await db
-      .select({
-        departmentId: workspaceMembers.departmentId,
-        managerMemberId: workspaceMembers.managerMemberId,
-      })
-      .from(workspaceMembers)
-      .where(
-        and(
-          eq(workspaceMembers.id, data.memberId),
-          eq(workspaceMembers.workspaceId, workspace.id),
-        ),
-      )
-      .limit(1)
-
-    if (!target) throw new Error('Member not found')
-    if (!target.departmentId) throw new Error('Member has no department')
-
-    const [dept] = await db
-      .select({ headMemberId: departments.headMemberId })
-      .from(departments)
-      .where(eq(departments.id, target.departmentId))
-      .limit(1)
-
-    const isAdmin = hasMinRole(effectiveRole, 'workspace_admin')
-    if (!isAdmin && (!dept || dept.headMemberId !== actor.id)) {
-      throw new Error('Admin or department head access required')
-    }
-
-    const clearManager =
-      target.managerMemberId &&
-      dept?.headMemberId === target.managerMemberId
-
-    const updates: Record<string, unknown> = {
-      departmentId: null,
-      updatedAt: new Date(),
-    }
-    if (clearManager) {
-      updates.managerMemberId = null
-    }
-
-    await db
-      .update(workspaceMembers)
-      .set(updates)
-      .where(
-        and(
-          eq(workspaceMembers.id, data.memberId),
-          eq(workspaceMembers.workspaceId, workspace.id),
         ),
       )
 

@@ -1,20 +1,8 @@
-import { createFileRoute } from '@tanstack/react-router'
-import { DepartmentsSection } from '@/components/workspace/settings'
-import { PageHeader } from '@/components/workspace/page-header'
+import { createFileRoute, redirect } from '@tanstack/react-router'
 
-export const Route = createFileRoute(
-  '/_protected/workspace/$slug/admin/departments',
-)({
-  component: AdminDepartmentsPage,
+// Departments moved into the People & Teams hub (Phase 2). This route now redirects.
+export const Route = createFileRoute('/_protected/workspace/$slug/admin/departments')({
+  beforeLoad: ({ params }) => {
+    throw redirect({ to: `/workspace/${params.slug}/org/departments` as '/' })
+  },
 })
-
-function AdminDepartmentsPage() {
-  const { workspace } = Route.useRouteContext()
-
-  return (
-    <>
-      <PageHeader title="Departments" className="mb-8" />
-      <DepartmentsSection workspace={workspace} />
-    </>
-  )
-}

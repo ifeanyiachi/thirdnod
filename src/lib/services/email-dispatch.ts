@@ -414,36 +414,6 @@ export async function sendRecognitionGapNudgeEmail(opts: {
   }).catch(console.error)
 }
 
-export async function sendTaskOverdueEmail(opts: {
-  recipientEmail: string
-  recipientName: string
-  taskTitle: string
-  projectName: string
-  dueDate: string
-  workspaceSlug: string
-  projectId: string
-}) {
-  const appUrl = env.APP_URL
-  const projectUrl = `${appUrl}/workspace/${opts.workspaceSlug}/projects/${opts.projectId}`
-  const firstName = opts.recipientName.split(' ')[0]
-
-  const html = buildNotificationEmailHtml({
-    headerTitle: '⚠️ Task Overdue',
-    bodyHtml: `<p style="margin:0;font-size:15px;line-height:1.6;color:#44403c;">
-          Hey ${firstName}, the task <strong>"${opts.taskTitle}"</strong> in <strong>${opts.projectName}</strong> was due on <strong>${opts.dueDate}</strong> and is now overdue.
-        </p>`,
-    ctaUrl: projectUrl,
-    ctaLabel: 'View Project',
-  })
-
-  await sendEmail({
-    to: opts.recipientEmail,
-    subject: `⚠️ "${opts.taskTitle}" in ${opts.projectName} is overdue`,
-    html,
-    text: `Hey ${firstName}, "${opts.taskTitle}" in ${opts.projectName} was due ${opts.dueDate} and is overdue.\n\nView project: ${projectUrl}\n\nSent with love via Thirdnod`,
-  }).catch(console.error)
-}
-
 export async function sendNominationFeedbackEmail(opts: {
   recipientEmail: string
   programName: string

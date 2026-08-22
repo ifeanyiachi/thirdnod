@@ -110,7 +110,7 @@ async function canCreateCard(
   effectiveRole: WorkspaceRole,
   workspace: { id: string; allowMemberCardCreation: boolean | null },
 ): Promise<boolean> {
-  if (hasMinRole(effectiveRole, 'team_lead')) {
+  if (hasMinRole(effectiveRole, 'manager')) {
     return true
   }
   return workspace.allowMemberCardCreation === true

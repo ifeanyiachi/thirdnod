@@ -1,20 +1,8 @@
-import { createFileRoute } from '@tanstack/react-router'
-import { TeamsSection } from '@/components/workspace/settings'
-import { PageHeader } from '@/components/workspace/page-header'
+import { createFileRoute, redirect } from '@tanstack/react-router'
 
-export const Route = createFileRoute(
-  '/_protected/workspace/$slug/admin/teams',
-)({
-  component: AdminTeamsPage,
+// Teams moved into the People & Teams hub (Phase 2). This route now redirects.
+export const Route = createFileRoute('/_protected/workspace/$slug/admin/teams')({
+  beforeLoad: ({ params }) => {
+    throw redirect({ to: `/workspace/${params.slug}/org/teams` as '/' })
+  },
 })
-
-function AdminTeamsPage() {
-  const { workspace } = Route.useRouteContext()
-
-  return (
-    <>
-      <PageHeader title="Teams" className="mb-8" />
-      <TeamsSection workspace={workspace} />
-    </>
-  )
-}

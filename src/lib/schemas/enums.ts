@@ -20,7 +20,9 @@ import {
 export const workspaceRoleSchema = z.enum(workspaceRoleEnum.enumValues)
 export type WorkspaceRole = z.infer<typeof workspaceRoleSchema>
 
-export const assignableRoleSchema = z.enum(['workspace_admin', 'manager', 'team_lead', 'member'])
+// 'team_lead' was removed as a workspace access level (2026-08-22). Team leadership
+// lives on orgTeamMembers.role instead. Assignable roles below exclude 'owner'.
+export const assignableRoleSchema = z.enum(['workspace_admin', 'manager', 'member'])
 export type AssignableRole = z.infer<typeof assignableRoleSchema>
 
 export const teamMemberRoleSchema = z.enum(teamMemberRoleEnum.enumValues)

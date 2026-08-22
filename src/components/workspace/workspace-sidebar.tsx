@@ -13,7 +13,6 @@ import {
   BarChart3,
   ShoppingBag,
   ClipboardList,
-  FolderKanban,
   Settings as SettingsIcon,
   CircleDot,
   ArrowLeft,
@@ -46,11 +45,10 @@ const NAV_GROUPS: NavGroup[] = [
   {
     label: 'Team',
     items: [
-      { label: 'Members', to: '/members', icon: Users },
+      { label: 'People', to: '/org/people', icon: Users },
       { label: 'My Team', to: '/team', icon: UsersRound, managerOnly: true },
       { label: 'Leaderboard', to: '/leaderboard', icon: Trophy, key: 'leaderboard' },
       { label: 'Awards', to: '/awards', icon: Award },
-      { label: 'Projects', to: '/projects', icon: FolderKanban },
       { label: 'Celebrations', to: '/celebrations', icon: CalendarHeart },
     ],
   },
@@ -172,7 +170,7 @@ export function WorkspaceSidebar({
               My Teams
             </p>
             {memberTeams.map((team) => {
-              const teamLink = `${basePath}/members` as '/'
+              const teamLink = `${basePath}/org/people` as '/'
               return (
                 <Link
                   key={team.teamId}

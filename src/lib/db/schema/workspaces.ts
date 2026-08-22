@@ -105,6 +105,9 @@ export const workspaceMembers = pgTable(
     role: workspaceRoleEnum().default('member'),
     jobTitle: varchar('job_title', { length: 255 }),
     department: varchar({ length: 255 }),
+    // FK to departments(id) ON DELETE SET NULL enforced at the DB level (see 1c
+    // migration). Not declared via .references() here to avoid a circular type
+    // import (departments.ts already references workspaceMembers).
     departmentId: uuid('department_id'),
     workPhone: varchar('work_phone', { length: 50 }),
     deliveryAddress: jsonb('delivery_address'),
@@ -150,6 +153,7 @@ export const workspaceInvitations = pgTable(
     role: workspaceRoleEnum().default('member'),
     status: workspaceInviteStatusEnum().default('pending'),
     token: varchar({ length: 255 }).unique().notNull(),
+    // FK to departments(id) ON DELETE SET NULL enforced at the DB level (see 1c migration).
     departmentId: uuid('department_id'),
     teamIds: jsonb('team_ids').$type<string[]>(),
     expiresAt: timestamp('expires_at').notNull(),

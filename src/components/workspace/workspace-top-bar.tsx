@@ -29,7 +29,6 @@ const SECTION_TITLES: Record<string, string> = {
   team: 'My Team',
   leaderboard: 'Leaderboard',
   awards: 'Awards',
-  projects: 'Projects',
   celebrations: 'Celebrations',
   store: 'Company Store',
   fulfillment: 'Fulfillment Queue',
