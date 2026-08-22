@@ -1134,6 +1134,133 @@ export const getCelebrations = createServerFn({ method: 'GET' })
     )
   })
 
+// ── 3.18b getCelebrationsYear ───────────────────────────────────────────
+// Lightweight year-wide markers for the calendar's Year overview. Returns one
+// entry per birthday / anniversary in the given year (cron events + projected
+// recurring dates), just enough to render per-day dots and per-month counts.
+
+const celebrationsYearSchema = z.object({
+  slug: z.string(),
+  year: z.number().int().min(2020).max(2100),
+})
+
+export const getCelebrationsYear = createServerFn({ method: 'GET' })
+  .inputValidator((data: unknown) => celebrationsYearSchema.parse(data))
+  .handler(async ({ data }) => {
+    const { session, workspace } = await requireWorkspaceMember(data.slug)
+
+    const startDate = `${data.year}-01-01`
+    const endDate = `${data.year}-12-31`
+
+    const cronEvents = await db
+      .select({
+        memberId: workspaceMembers.id,
+        type: milestoneEvents.type,
+        eventDate: milestoneEvents.eventDate,
+        status: milestoneEvents.status,
+        celebrantUserId: users.id,
+      })
+      .from(milestoneEvents)
+      .innerJoin(workspaceMembers, eq(workspaceMembers.id, milestoneEvents.memberId))
+      .innerJoin(users, eq(users.id, workspaceMembers.userId))
+      .where(
+        and(
+          eq(milestoneEvents.workspaceId, workspace.id),
+          gte(milestoneEvents.eventDate, startDate),
+          lte(milestoneEvents.eventDate, endDate),
+          inArray(milestoneEvents.status, ['pending', 'notified', 'auto_posted', 'completed']),
+        ),
+      )
+
+    // month (1-12) of each cron event, keyed by member+type, so a projected
+    // date in the same month is not double-counted.
+    const cronKey = (memberId: string, type: string, month: number) =>
+      `${memberId}:${type}:${month}`
+    const cronSet = new Set(
+      cronEvents.map((e) => cronKey(e.memberId, e.type, Number(e.eventDate.slice(5, 7)))),
+    )
+
+    type YearMarker = {
+      celebrantUserId: string
+      type: 'birthday' | 'work_anniversary'
+      eventDate: string
+      projected: boolean
+      status: string | null
+    }
+
+    const markers: YearMarker[] = cronEvents.map((e) => ({
+      celebrantUserId: e.celebrantUserId,
+      type: e.type,
+      eventDate: e.eventDate,
+      projected: false,
+      status: e.status,
+    }))
+
+    const projectedMembers = await db
+      .select({
+        memberId: workspaceMembers.id,
+        userId: users.id,
+        dateOfBirth: workspaceMembers.dateOfBirth,
+        employmentStartDate: workspaceMembers.employmentStartDate,
+        birthdayOptOut: workspaceMembers.birthdayOptOut,
+      })
+      .from(workspaceMembers)
+      .innerJoin(users, eq(users.id, workspaceMembers.userId))
+      .where(
+        and(
+          eq(workspaceMembers.workspaceId, workspace.id),
+          eq(workspaceMembers.status, 'active'),
+        ),
+      )
+
+    for (const m of projectedMembers) {
+      if (workspace.autoCelebrateBirthdays && m.dateOfBirth && !m.birthdayOptOut) {
+        const dob = new Date(m.dateOfBirth + 'T00:00:00')
+        const month = dob.getMonth() + 1
+        if (!cronSet.has(cronKey(m.memberId, 'birthday', month))) {
+          const mm = String(month).padStart(2, '0')
+          const dd = String(dob.getDate()).padStart(2, '0')
+          markers.push({
+            celebrantUserId: m.userId,
+            type: 'birthday',
+            eventDate: `${data.year}-${mm}-${dd}`,
+            projected: true,
+            status: null,
+          })
+        }
+      }
+
+      if (workspace.autoCelebrateAnniversaries && m.employmentStartDate) {
+        const esd = new Date(m.employmentStartDate + 'T00:00:00')
+        const month = esd.getMonth() + 1
+        const years = data.year - esd.getFullYear()
+        if (years > 0 && !cronSet.has(cronKey(m.memberId, 'work_anniversary', month))) {
+          const mm = String(month).padStart(2, '0')
+          const dd = String(esd.getDate()).padStart(2, '0')
+          markers.push({
+            celebrantUserId: m.userId,
+            type: 'work_anniversary',
+            eventDate: `${data.year}-${mm}-${dd}`,
+            projected: true,
+            status: null,
+          })
+        }
+      }
+    }
+
+    markers.sort((a, b) => a.eventDate.localeCompare(b.eventDate))
+
+    // Match getCelebrations: hide the viewer's own not-yet-public birthday.
+    return markers.filter(
+      (e) =>
+        !(
+          e.celebrantUserId === session.user.id &&
+          e.type === 'birthday' &&
+          (e.projected || e.status === 'pending')
+        ),
+    )
+  })
+
 // ── 5.1 togglePileOnReaction ────────────────────────────────────────────
 
 const ALLOWED_EMOJIS = ['❤️', '😊', '🎉', '👏', '🙏', '😍'] as const

@@ -16,10 +16,33 @@ import {
   Check,
   Send,
   Heart,
+  List,
+  CalendarDays,
+  CalendarRange,
+  ExternalLink,
+  Trash2,
 } from 'lucide-react'
+import {
+  DropdownMenu,
+  DropdownMenuTrigger,
+  DropdownMenuContent,
+  DropdownMenuItem,
+} from '@/components/ui/dropdown-menu'
+import { Sheet, SheetContent } from '@/components/ui/sheet'
 import { useSendNod } from '@/components/workspace/send-nod-modal'
-import { getCelebrations, toggleBirthdayOptOut } from '@/lib/workspace-milestones.functions'
-import { listCards, getCard } from '@/lib/workspace-cards.functions'
+import {
+  getCelebrations,
+  getCelebrationsYear,
+  toggleBirthdayOptOut,
+} from '@/lib/workspace-milestones.functions'
+import {
+  listCards,
+  getCard,
+  closeCard,
+  deliverCard,
+  deleteCard,
+  openCard,
+} from '@/lib/workspace-cards.functions'
 import { getWorkspaceMembers } from '@/lib/workspace-members.functions'
 import { EmptyState } from '@/components/workspace/empty-state'
 import { Avatar } from '@/components/ui/avatar'
@@ -60,8 +83,12 @@ export const Route = createFileRoute('/_protected/workspace/$slug/celebrations')
 })
 
 type Celebration = Awaited<ReturnType<typeof getCelebrations>>[number]
+type YearMarker = Awaited<ReturnType<typeof getCelebrationsYear>>[number]
 type CardItem = Awaited<ReturnType<typeof listCards>>[number]
+type FullCard = Awaited<ReturnType<typeof getCard>>
 type TypeFilter = 'all' | 'birthday' | 'work_anniversary'
+type CelebrationView = 'list' | 'calendar'
+type CalendarMode = 'month' | 'year'
 
 // ── Milestone visual config ──────────────────────────────────────────────
 const MILESTONE = {
@@ -142,16 +169,31 @@ function anniversaryLabel(c: Celebration): string {
 }
 
 function CelebrationsPage() {
-  const { celebrations: initial, openCards, myCards, allMembers } = Route.useLoaderData()
+  const {
+    celebrations: initial,
+    openCards: openCardsInitial,
+    myCards: myCardsInitial,
+    allMembers,
+  } = Route.useLoaderData()
   const { workspace, member, user, isOwner } = Route.useRouteContext()
   const { slug } = Route.useParams()
   const openSendNod = useSendNod()
+
+  const [openCards, setOpenCards] = useState<CardItem[]>(openCardsInitial)
+  const [myCards, setMyCards] = useState<CardItem[]>(myCardsInitial)
+  const [detailCard, setDetailCard] = useState<FullCard | null>(null)
+  const [loadingDetail, setLoadingDetail] = useState(false)
 
   const [month, setMonth] = useState(now.getMonth())
   const [year, setYear] = useState(now.getFullYear())
   const [celebrations, setCelebrations] = useState<Celebration[]>(initial)
   const [loading, setLoading] = useState(false)
   const [typeFilter, setTypeFilter] = useState<TypeFilter>('all')
+  const [view, setView] = useState<CelebrationView>('list')
+  const [calendarMode, setCalendarMode] = useState<CalendarMode>('month')
+  const [yearMarkers, setYearMarkers] = useState<YearMarker[] | null>(null)
+  const [loadingYear, setLoadingYear] = useState(false)
+  const [dayFilter, setDayFilter] = useState<string | null>(null)
   const [showCreateCard, setShowCreateCard] = useState(false)
   const [prefillRecipient, setPrefillRecipient] = useState<PickableMember | undefined>(undefined)
   const [signingCard, setSigningCard] = useState<{
@@ -209,10 +251,40 @@ function CelebrationsPage() {
       .finally(() => setLoading(false))
   }, [slug, month, year, isInitialMonth, initial])
 
+  // Fetch year-wide markers on demand when the Year overview is shown.
+  useEffect(() => {
+    if (view !== 'calendar' || calendarMode !== 'year') return
+    let cancelled = false
+    setLoadingYear(true)
+    getCelebrationsYear({ data: { slug, year } })
+      .then((data) => {
+        if (!cancelled) setYearMarkers(data)
+      })
+      .catch(() => {
+        if (!cancelled) setYearMarkers([])
+      })
+      .finally(() => {
+        if (!cancelled) setLoadingYear(false)
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [slug, year, view, calendarMode])
+
   function shiftMonth(delta: number) {
     const d = new Date(year, month + delta, 1)
     setMonth(d.getMonth())
     setYear(d.getFullYear())
+  }
+
+  function selectCalendarMonth(monthIndex: number) {
+    setMonth(monthIndex)
+    setCalendarMode('month')
+  }
+
+  function selectCalendarDay(dateStr: string) {
+    setDayFilter(dateStr)
+    setView('list')
   }
 
   const monthLabel = new Date(year, month).toLocaleDateString('en-US', {
@@ -309,6 +381,28 @@ function CelebrationsPage() {
     }
   }
 
+  // Refetch both card lists after a mutation so previews + counts stay in sync.
+  async function refreshCards() {
+    const [open, mine] = await Promise.all([
+      listCards({ data: { slug, status: 'open' } }),
+      listCards({ data: { slug, createdByMe: true } }),
+    ])
+    setOpenCards(open)
+    setMyCards(mine)
+  }
+
+  async function openCardDetail(cardId: string) {
+    setLoadingDetail(true)
+    try {
+      const full = await getCard({ data: { slug, cardEventId: cardId } })
+      setDetailCard(full)
+    } catch {
+      // Card may have been closed/delivered/deleted since page load
+    } finally {
+      setLoadingDetail(false)
+    }
+  }
+
   // Cards the user can sign (open, not a recipient)
   const signableCards = openCards.filter((c) => !c.isRecipient)
 
@@ -348,8 +442,6 @@ function CelebrationsPage() {
     { value: 'work_anniversary', label: 'Anniversaries' },
   ]
 
-  const hasAny = celebrations.length > 0
-  const anyCards = signableCards.length > 0 || myCards.length > 0
 
   return (
     <div className="flex-1 overflow-y-auto">
@@ -437,14 +529,14 @@ function CelebrationsPage() {
               />
             )}
 
-            {/* ── Upcoming milestones (timeline) ── */}
-            {hasAny && (
-              <section className="mt-9">
-                <div className="mb-1 flex items-center justify-between">
-                  <h2 className="flex items-center gap-2 text-base font-semibold text-foreground">
-                    <Clock className="size-4 text-brand" />
-                    {isInitialMonth ? 'Upcoming milestones' : `Milestones in ${monthLabel}`}
-                  </h2>
+            {/* ── Upcoming milestones (list ⇄ calendar) ── */}
+            <section className="mt-9">
+              <div className="mb-1 flex flex-wrap items-center justify-between gap-2">
+                <h2 className="flex items-center gap-2 text-base font-semibold text-foreground">
+                  <Clock className="size-4 text-brand" />
+                  {isInitialMonth ? 'Upcoming milestones' : `Milestones in ${monthLabel}`}
+                </h2>
+                <div className="flex flex-wrap items-center gap-2">
                   <div className="flex gap-1 rounded-lg border border-border bg-white p-0.5 text-xs">
                     {filterOptions.map((opt) => (
                       <button
@@ -462,60 +554,111 @@ function CelebrationsPage() {
                       </button>
                     ))}
                   </div>
-                </div>
-
-                {filtered.length === 0 ? (
-                  <EmptyState
-                    icon={CalendarHeart}
-                    title={`No ${filterNoun} this month`}
-                    description={
-                      typeFilter === 'all'
-                        ? 'Birthdays and work anniversaries will show up here.'
-                        : 'Try switching the milestone type above.'
-                    }
-                    action={
-                      typeFilter !== 'all' ? (
-                        <Button size="sm" variant="outline" onClick={() => setTypeFilter('all')}>
-                          Show all
-                        </Button>
-                      ) : undefined
-                    }
-                  />
-                ) : (
-                  <div className="mt-3">
-                    <TimelineGroup label="Today" items={groups.todayEvents} celebrateFor={celebrateFor} onAct={runAction} onSendNote={sendNote} loadingSigning={loadingSigning} />
-                    <TimelineGroup label="This week" items={groups.thisWeek} celebrateFor={celebrateFor} onAct={runAction} onSendNote={sendNote} loadingSigning={loadingSigning} />
-                    <TimelineGroup label={isInitialMonth ? 'Later this month' : monthLabel} items={groups.later} celebrateFor={celebrateFor} onAct={runAction} onSendNote={sendNote} loadingSigning={loadingSigning} />
-                    {!hasUpcoming && groups.passed.length > 0 && (
-                      <div className="mt-3 rounded-xl border border-dashed border-border bg-white/60 px-4 py-3 text-sm text-muted-foreground">
-                        No upcoming {filterNoun}
-                        {typeFilter !== 'all' && (
-                          <button
-                            type="button"
-                            onClick={() => setTypeFilter('all')}
-                            className="ml-2 font-semibold text-brand hover:underline"
-                          >
-                            Show all
-                          </button>
-                        )}
-                        <span className="ml-1">— recently passed ones are below.</span>
-                      </div>
-                    )}
-                    <TimelineGroup label="Recently passed" hint="still worth a note" items={groups.passed} celebrateFor={celebrateFor} onAct={runAction} onSendNote={sendNote} loadingSigning={loadingSigning} />
+                  <div className="flex gap-1 rounded-lg border border-border bg-white p-0.5 text-xs">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setView('list')
+                        setDayFilter(null)
+                      }}
+                      className={cn(
+                        'flex items-center gap-1.5 rounded-md px-2.5 py-1 font-medium transition-colors',
+                        view === 'list'
+                          ? 'bg-muted text-foreground'
+                          : 'text-muted-foreground hover:text-foreground',
+                      )}
+                    >
+                      <List className="size-3.5" />
+                      List
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setView('calendar')}
+                      className={cn(
+                        'flex items-center gap-1.5 rounded-md px-2.5 py-1 font-medium transition-colors',
+                        view === 'calendar'
+                          ? 'bg-muted text-foreground'
+                          : 'text-muted-foreground hover:text-foreground',
+                      )}
+                    >
+                      <CalendarDays className="size-3.5" />
+                      Calendar
+                    </button>
                   </div>
-                )}
-              </section>
-            )}
+                </div>
+              </div>
 
-            {!hasAny && !anyCards && (
-              <div className="mt-8">
+              {view === 'calendar' ? (
+                <CelebrationCalendar
+                  month={month}
+                  year={year}
+                  mode={calendarMode}
+                  onModeChange={setCalendarMode}
+                  monthCelebrations={filtered}
+                  yearMarkers={yearMarkers}
+                  loadingYear={loadingYear}
+                  typeFilter={typeFilter}
+                  monthLabel={monthLabel}
+                  onShiftMonth={shiftMonth}
+                  onSelectMonth={selectCalendarMonth}
+                  onSelectDay={selectCalendarDay}
+                  celebrateFor={celebrateFor}
+                  onAct={runAction}
+                  onSendNote={sendNote}
+                  loadingSigning={loadingSigning}
+                  userMeta={userMeta}
+                />
+              ) : dayFilter ? (
+                <DayFilteredList
+                  dayFilter={dayFilter}
+                  items={filtered.filter((c) => c.eventDate === dayFilter)}
+                  onClear={() => setDayFilter(null)}
+                  celebrateFor={celebrateFor}
+                  onAct={runAction}
+                  onSendNote={sendNote}
+                  loadingSigning={loadingSigning}
+                />
+              ) : filtered.length === 0 ? (
                 <EmptyState
                   icon={CalendarHeart}
-                  title="No celebrations this month"
-                  description="Birthdays and work anniversaries will show up here."
+                  title={`No ${filterNoun} this month`}
+                  description={
+                    typeFilter === 'all'
+                      ? 'Birthdays and work anniversaries will show up here.'
+                      : 'Try switching the milestone type above.'
+                  }
+                  action={
+                    typeFilter !== 'all' ? (
+                      <Button size="sm" variant="outline" onClick={() => setTypeFilter('all')}>
+                        Show all
+                      </Button>
+                    ) : undefined
+                  }
                 />
-              </div>
-            )}
+              ) : (
+                <div className="mt-3">
+                  <TimelineGroup label="Today" items={groups.todayEvents} celebrateFor={celebrateFor} onAct={runAction} onSendNote={sendNote} loadingSigning={loadingSigning} />
+                  <TimelineGroup label="This week" items={groups.thisWeek} celebrateFor={celebrateFor} onAct={runAction} onSendNote={sendNote} loadingSigning={loadingSigning} />
+                  <TimelineGroup label={isInitialMonth ? 'Later this month' : monthLabel} items={groups.later} celebrateFor={celebrateFor} onAct={runAction} onSendNote={sendNote} loadingSigning={loadingSigning} />
+                  {!hasUpcoming && groups.passed.length > 0 && (
+                    <div className="mt-3 rounded-xl border border-dashed border-border bg-white/60 px-4 py-3 text-sm text-muted-foreground">
+                      No upcoming {filterNoun}
+                      {typeFilter !== 'all' && (
+                        <button
+                          type="button"
+                          onClick={() => setTypeFilter('all')}
+                          className="ml-2 font-semibold text-brand hover:underline"
+                        >
+                          Show all
+                        </button>
+                      )}
+                      <span className="ml-1">— recently passed ones are below.</span>
+                    </div>
+                  )}
+                  <TimelineGroup label="Recently passed" hint="still worth a note" items={groups.passed} celebrateFor={celebrateFor} onAct={runAction} onSendNote={sendNote} loadingSigning={loadingSigning} />
+                </div>
+              )}
+            </section>
 
             {/* ── Team cards ── */}
             {(signableCards.length > 0 || canCreate) && (
@@ -543,6 +686,7 @@ function CelebrationsPage() {
                       card={card}
                       variant="signable"
                       onSign={() => handleOpenSigning(card)}
+                      onOpenDetail={() => openCardDetail(card.id)}
                       loading={loadingSigning === card.id}
                     />
                   ))}
@@ -577,7 +721,12 @@ function CelebrationsPage() {
                 </div>
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
                   {myCards.map((card) => (
-                    <CardPreview key={card.id} card={card} variant="created" />
+                    <CardPreview
+                      key={card.id}
+                      card={card}
+                      variant="created"
+                      onOpenDetail={() => openCardDetail(card.id)}
+                    />
                   ))}
                 </div>
               </section>
@@ -620,10 +769,33 @@ function CelebrationsPage() {
             recipientNames={signingCard.recipientNames}
             existingMessages={signingCard.messages}
             currentUserMessage={signingCard.currentUserMessage}
-            onClose={() => setSigningCard(null)}
+            onClose={() => {
+              setSigningCard(null)
+              refreshCards()
+              if (detailCard) openCardDetail(detailCard.id)
+            }}
           />
         </Suspense>
       )}
+
+      {/* Card detail drawer */}
+      <CardDetailDrawer
+        card={detailCard}
+        loading={loadingDetail}
+        isManager={isManager}
+        onClose={() => setDetailCard(null)}
+        onSign={() => detailCard && handleOpenSigning({ id: detailCard.id } as CardItem)}
+        onAfterMutation={async () => {
+          const id = detailCard?.id
+          await refreshCards()
+          if (id) await openCardDetail(id)
+        }}
+        onDeleted={() => {
+          setDetailCard(null)
+          refreshCards()
+        }}
+        slug={slug}
+      />
     </div>
   )
 }
@@ -923,6 +1095,467 @@ function TimelineRow({
   )
 }
 
+// ── Day-filtered list (from a calendar day click) ────────────────────────
+
+function DayFilteredList({
+  dayFilter,
+  items,
+  onClear,
+  celebrateFor,
+  onAct,
+  onSendNote,
+  loadingSigning,
+}: {
+  dayFilter: string
+  items: Celebration[]
+  onClear: () => void
+  celebrateFor: (c: Celebration) => CelebrateAction
+  onAct: (a: CelebrateAction) => void
+  onSendNote: (userId: string) => void
+  loadingSigning: string | null
+}) {
+  const label = new Date(dayFilter + 'T00:00:00').toLocaleDateString('en-US', {
+    weekday: 'long',
+    month: 'long',
+    day: 'numeric',
+  })
+  return (
+    <div className="mt-3">
+      <div className="mb-2 flex items-center justify-between rounded-lg bg-accent px-3 py-2 text-sm">
+        <span className="font-medium text-brand">Celebrations on {label}</span>
+        <button
+          type="button"
+          onClick={onClear}
+          className="text-xs font-semibold text-muted-foreground hover:text-foreground"
+        >
+          Clear
+        </button>
+      </div>
+      {items.length === 0 ? (
+        <p className="rounded-xl border border-dashed border-border bg-white/60 px-4 py-3 text-sm text-muted-foreground">
+          Nothing on this day.
+        </p>
+      ) : (
+        <div className="divide-y divide-border/70">
+          {items.map((c, i) => (
+            <TimelineRow
+              key={c.event?.id ?? `day-${c.celebrantUserId}-${c.type}-${i}`}
+              c={c}
+              action={celebrateFor(c)}
+              onAct={onAct}
+              onSendNote={onSendNote}
+              loadingSigning={loadingSigning}
+            />
+          ))}
+        </div>
+      )}
+    </div>
+  )
+}
+
+// ── Calendar (Month grid + Year overview) ────────────────────────────────
+
+const CAL_TYPE = {
+  birthday: { dot: 'bg-pink-500', chip: 'bg-pink-50 text-pink-700' },
+  work_anniversary: { dot: 'bg-indigo-500', chip: 'bg-indigo-50 text-indigo-700' },
+} as const
+
+function calType(type: string) {
+  return CAL_TYPE[type as keyof typeof CAL_TYPE] ?? { dot: 'bg-brand', chip: 'bg-accent text-brand' }
+}
+
+const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
+const MONTH_NAMES = [
+  'January', 'February', 'March', 'April', 'May', 'June',
+  'July', 'August', 'September', 'October', 'November', 'December',
+]
+
+function dateKey(year: number, month: number, day: number): string {
+  return `${year}-${String(month + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`
+}
+
+type CalendarUserMeta = Record<string, { image: string | null; pickable: PickableMember }>
+
+function CelebrationCalendar({
+  month,
+  year,
+  mode,
+  onModeChange,
+  monthCelebrations,
+  yearMarkers,
+  loadingYear,
+  typeFilter,
+  monthLabel,
+  onShiftMonth,
+  onSelectMonth,
+  onSelectDay,
+  celebrateFor,
+  onAct,
+  onSendNote,
+  loadingSigning,
+  userMeta,
+}: {
+  month: number
+  year: number
+  mode: CalendarMode
+  onModeChange: (m: CalendarMode) => void
+  monthCelebrations: Celebration[]
+  yearMarkers: YearMarker[] | null
+  loadingYear: boolean
+  typeFilter: TypeFilter
+  monthLabel: string
+  onShiftMonth: (delta: number) => void
+  onSelectMonth: (monthIndex: number) => void
+  onSelectDay: (dateStr: string) => void
+  celebrateFor: (c: Celebration) => CelebrateAction
+  onAct: (a: CelebrateAction) => void
+  onSendNote: (userId: string) => void
+  loadingSigning: string | null
+  userMeta: CalendarUserMeta
+}) {
+  return (
+    <div className="mt-3 rounded-2xl border border-border bg-white p-3 shadow-sm sm:p-4">
+      {/* Sub-header: Month/Year switch + navigation */}
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+        <div className="flex gap-1 rounded-lg border border-border bg-white p-0.5 text-xs">
+          <button
+            type="button"
+            onClick={() => onModeChange('month')}
+            className={cn(
+              'flex items-center gap-1.5 rounded-md px-2.5 py-1 font-medium transition-colors',
+              mode === 'month' ? 'bg-muted text-foreground' : 'text-muted-foreground hover:text-foreground',
+            )}
+          >
+            <CalendarDays className="size-3.5" />
+            Month
+          </button>
+          <button
+            type="button"
+            onClick={() => onModeChange('year')}
+            className={cn(
+              'flex items-center gap-1.5 rounded-md px-2.5 py-1 font-medium transition-colors',
+              mode === 'year' ? 'bg-muted text-foreground' : 'text-muted-foreground hover:text-foreground',
+            )}
+          >
+            <CalendarRange className="size-3.5" />
+            Year
+          </button>
+        </div>
+        <div className="flex items-center gap-1 text-sm font-semibold text-foreground">
+          <button
+            type="button"
+            onClick={() => onShiftMonth(mode === 'year' ? -12 : -1)}
+            className="rounded-md p-1 text-muted-foreground transition-colors hover:text-brand"
+            aria-label={mode === 'year' ? 'Previous year' : 'Previous month'}
+          >
+            <ChevronLeft className="size-4" />
+          </button>
+          <span className="min-w-28 text-center tabular-nums">
+            {mode === 'year' ? year : monthLabel}
+          </span>
+          <button
+            type="button"
+            onClick={() => onShiftMonth(mode === 'year' ? 12 : 1)}
+            className="rounded-md p-1 text-muted-foreground transition-colors hover:text-brand"
+            aria-label={mode === 'year' ? 'Next year' : 'Next month'}
+          >
+            <ChevronRight className="size-4" />
+          </button>
+        </div>
+      </div>
+
+      {mode === 'month' ? (
+        <MonthGrid
+          month={month}
+          year={year}
+          monthCelebrations={monthCelebrations}
+          onSelectDay={onSelectDay}
+          celebrateFor={celebrateFor}
+          onAct={onAct}
+          onSendNote={onSendNote}
+          userMeta={userMeta}
+          loadingSigning={loadingSigning}
+        />
+      ) : (
+        <YearGrid
+          year={year}
+          yearMarkers={yearMarkers}
+          loadingYear={loadingYear}
+          typeFilter={typeFilter}
+          currentMonth={month}
+          onSelectMonth={onSelectMonth}
+        />
+      )}
+    </div>
+  )
+}
+
+function MonthGrid({
+  month,
+  year,
+  monthCelebrations,
+  onSelectDay,
+  celebrateFor,
+  onAct,
+  onSendNote,
+  userMeta,
+  loadingSigning,
+}: {
+  month: number
+  year: number
+  monthCelebrations: Celebration[]
+  onSelectDay: (dateStr: string) => void
+  celebrateFor: (c: Celebration) => CelebrateAction
+  onAct: (a: CelebrateAction) => void
+  onSendNote: (userId: string) => void
+  userMeta: CalendarUserMeta
+  loadingSigning: string | null
+}) {
+  const byDate: Record<string, Celebration[]> = {}
+  for (const c of monthCelebrations) {
+    ;(byDate[c.eventDate] ??= []).push(c)
+  }
+
+  const firstWeekday = new Date(year, month, 1).getDay()
+  const daysInMonth = new Date(year, month + 1, 0).getDate()
+  const todayStr = todayKey()
+
+  // 6 rows × 7 cols
+  const cells: { day: number | null; dateStr: string | null }[] = []
+  for (let i = 0; i < firstWeekday; i++) cells.push({ day: null, dateStr: null })
+  for (let d = 1; d <= daysInMonth; d++) cells.push({ day: d, dateStr: dateKey(year, month, d) })
+  while (cells.length % 7 !== 0) cells.push({ day: null, dateStr: null })
+
+  return (
+    <div>
+      <div className="grid grid-cols-7 border-b border-border pb-2 text-center text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+        {WEEKDAYS.map((w) => (
+          <div key={w}>{w}</div>
+        ))}
+      </div>
+      <div className="grid grid-cols-7">
+        {cells.map((cell, i) => {
+          if (cell.day === null) {
+            return <div key={`empty-${i}`} className="min-h-24 border-b border-r border-border/50 last:border-r-0" />
+          }
+          const events = byDate[cell.dateStr!] ?? []
+          const isToday = cell.dateStr === todayStr
+          const shown = events.slice(0, 2)
+          const extra = events.length - shown.length
+          return (
+            <div
+              key={cell.dateStr}
+              className="min-h-24 border-b border-r border-border/50 p-1 [&:nth-child(7n)]:border-r-0"
+            >
+              <button
+                type="button"
+                onClick={() => onSelectDay(cell.dateStr!)}
+                className={cn(
+                  'mb-1 flex size-6 items-center justify-center rounded-full text-xs font-semibold transition-colors',
+                  isToday ? 'bg-brand text-white' : 'text-muted-foreground hover:bg-muted',
+                )}
+                aria-label={`Filter list to ${cell.dateStr}`}
+              >
+                {cell.day}
+              </button>
+              <div className="space-y-1">
+                {shown.map((c, ci) => (
+                  <DayChip
+                    key={c.event?.id ?? `chip-${c.celebrantUserId}-${c.type}-${ci}`}
+                    c={c}
+                    action={celebrateFor(c)}
+                    onAct={onAct}
+                    onSendNote={onSendNote}
+                    image={userMeta[c.celebrantUserId]?.image ?? null}
+                    loadingSigning={loadingSigning}
+                  />
+                ))}
+                {extra > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => onSelectDay(cell.dateStr!)}
+                    className="w-full rounded px-1 text-left text-[10px] font-medium text-muted-foreground hover:text-brand"
+                  >
+                    +{extra} more
+                  </button>
+                )}
+              </div>
+            </div>
+          )
+        })}
+      </div>
+    </div>
+  )
+}
+
+function DayChip({
+  c,
+  action,
+  onAct,
+  onSendNote,
+  image,
+  loadingSigning,
+}: {
+  c: Celebration
+  action: CelebrateAction
+  onAct: (a: CelebrateAction) => void
+  onSendNote: (userId: string) => void
+  image: string | null
+  loadingSigning: string | null
+}) {
+  const name = c.memberDisplayName ?? c.memberName ?? 'Team member'
+  const firstName = name.split(' ')[0]
+  const t = calType(c.type)
+  const isSigning = action?.kind === 'sign' && loadingSigning === action.card.id
+  const actionLabel =
+    action?.kind === 'sign'
+      ? isSigning ? 'Loading…' : 'Sign card'
+      : action?.kind === 'create' ? 'Create a card' : null
+
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger
+        className={cn(
+          'flex w-full items-center gap-1 rounded px-1 py-0.5 text-[11px] font-medium transition-opacity hover:opacity-90',
+          t.chip,
+        )}
+      >
+        <Avatar src={image} name={name} size="xs" className="size-3.5 shrink-0 text-[7px]" />
+        <span className="truncate">{firstName}</span>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="start" className="min-w-44">
+        <DropdownMenuItem onClick={() => onSendNote(c.celebrantUserId)}>
+          <Heart className="size-4 text-muted-foreground" />
+          Send a note
+        </DropdownMenuItem>
+        {actionLabel && (
+          <DropdownMenuItem onClick={() => onAct(action)}>
+            <PenLine className="size-4 text-muted-foreground" />
+            {actionLabel}
+          </DropdownMenuItem>
+        )}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  )
+}
+
+function YearGrid({
+  year,
+  yearMarkers,
+  loadingYear,
+  typeFilter,
+  currentMonth,
+  onSelectMonth,
+}: {
+  year: number
+  yearMarkers: YearMarker[] | null
+  loadingYear: boolean
+  typeFilter: TypeFilter
+  currentMonth: number
+  onSelectMonth: (monthIndex: number) => void
+}) {
+  if (loadingYear && !yearMarkers) {
+    return (
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        {Array.from({ length: 12 }).map((_, i) => (
+          <div key={i} className="h-40 animate-pulse rounded-xl bg-muted" />
+        ))}
+      </div>
+    )
+  }
+
+  const filteredMarkers = (yearMarkers ?? []).filter(
+    (m) => typeFilter === 'all' || m.type === typeFilter,
+  )
+
+  // month index → { day → Set<type> } and total count
+  const byMonth: Record<number, { days: Record<number, Set<string>>; count: number }> = {}
+  for (let mi = 0; mi < 12; mi++) byMonth[mi] = { days: {}, count: 0 }
+  for (const m of filteredMarkers) {
+    const mi = Number(m.eventDate.slice(5, 7)) - 1
+    const day = Number(m.eventDate.slice(8, 10))
+    if (mi < 0 || mi > 11) continue
+    ;(byMonth[mi].days[day] ??= new Set()).add(m.type)
+    byMonth[mi].count++
+  }
+
+  return (
+    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+      {MONTH_NAMES.map((name, mi) => (
+        <MiniMonth
+          key={name}
+          name={name}
+          year={year}
+          monthIndex={mi}
+          data={byMonth[mi]}
+          isCurrent={mi === currentMonth}
+          onSelect={() => onSelectMonth(mi)}
+        />
+      ))}
+    </div>
+  )
+}
+
+function MiniMonth({
+  name,
+  year,
+  monthIndex,
+  data,
+  isCurrent,
+  onSelect,
+}: {
+  name: string
+  year: number
+  monthIndex: number
+  data: { days: Record<number, Set<string>>; count: number }
+  isCurrent: boolean
+  onSelect: () => void
+}) {
+  const firstWeekday = new Date(year, monthIndex, 1).getDay()
+  const daysInMonth = new Date(year, monthIndex + 1, 0).getDate()
+  const cells: (number | null)[] = []
+  for (let i = 0; i < firstWeekday; i++) cells.push(null)
+  for (let d = 1; d <= daysInMonth; d++) cells.push(d)
+
+  return (
+    <button
+      type="button"
+      onClick={onSelect}
+      className={cn(
+        'flex flex-col rounded-xl border bg-white p-3 text-left transition-all hover:-translate-y-0.5 hover:shadow-md',
+        isCurrent ? 'border-brand ring-1 ring-brand/30' : 'border-border',
+      )}
+    >
+      <div className="mb-2 flex items-center justify-between">
+        <span className="text-sm font-semibold text-foreground">{name}</span>
+        {data.count > 0 && (
+          <span className="rounded-full bg-accent px-1.5 py-0.5 text-[10px] font-bold text-brand">
+            {data.count}
+          </span>
+        )}
+      </div>
+      <div className="grid grid-cols-7 gap-y-0.5 text-center text-[10px] text-muted-foreground">
+        {cells.map((d, i) => {
+          if (d === null) return <div key={`b-${i}`} />
+          const types = data.days[d]
+          return (
+            <div key={d} className="flex flex-col items-center">
+              <span className={cn(types && 'font-semibold text-foreground')}>{d}</span>
+              {types && (
+                <span className="mt-0.5 flex gap-0.5">
+                  {[...types].slice(0, 2).map((t) => (
+                    <span key={t} className={cn('size-1 rounded-full', calType(t).dot)} />
+                  ))}
+                </span>
+              )}
+            </div>
+          )
+        })}
+      </div>
+    </button>
+  )
+}
+
 // ── Greeting-card preview ────────────────────────────────────────────────
 
 const STATUS_CONFIG: Record<string, { label: string; color: string; icon: typeof Clock }> = {
@@ -936,11 +1569,13 @@ function CardPreview({
   card,
   variant,
   onSign,
+  onOpenDetail,
   loading,
 }: {
   card: CardItem
   variant: 'signable' | 'created'
   onSign?: () => void
+  onOpenDetail?: () => void
   loading?: boolean
 }) {
   const header = OCCASION_HEADER[card.occasionType] ?? OCCASION_HEADER.custom
@@ -963,7 +1598,21 @@ function CardPreview({
   const urgent = daysToClose !== null && daysToClose <= 1
 
   return (
-    <div className="flex flex-col overflow-hidden rounded-2xl border border-border bg-white shadow-sm transition-all hover:-translate-y-0.5 hover:shadow-md">
+    <div
+      role={onOpenDetail ? 'button' : undefined}
+      tabIndex={onOpenDetail ? 0 : undefined}
+      onClick={onOpenDetail}
+      onKeyDown={(e) => {
+        if (onOpenDetail && (e.key === 'Enter' || e.key === ' ')) {
+          e.preventDefault()
+          onOpenDetail()
+        }
+      }}
+      className={cn(
+        'flex flex-col overflow-hidden rounded-2xl border border-border bg-white shadow-sm transition-all hover:-translate-y-0.5 hover:shadow-md',
+        onOpenDetail && 'cursor-pointer text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-brand',
+      )}
+    >
       <div className={cn('bg-gradient-to-br px-4 pb-4 pt-4', header.grad)}>
         <div className={cn('flex items-center gap-1.5 text-[10.5px] font-bold uppercase tracking-wide', header.text)}>
           <OccasionIcon className="size-3.5" />
@@ -993,7 +1642,10 @@ function CardPreview({
           {variant === 'signable' && (
             <button
               type="button"
-              onClick={onSign}
+              onClick={(e) => {
+                e.stopPropagation()
+                onSign?.()
+              }}
               disabled={loading}
               className="inline-flex items-center gap-1.5 rounded-lg bg-foreground px-3.5 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-foreground/90 disabled:opacity-60"
             >
@@ -1004,6 +1656,293 @@ function CardPreview({
         </div>
       </div>
     </div>
+  )
+}
+
+// ── Card detail drawer ───────────────────────────────────────────────────
+
+function CardDetailDrawer({
+  card,
+  loading,
+  isManager,
+  slug,
+  onClose,
+  onSign,
+  onAfterMutation,
+  onDeleted,
+}: {
+  card: FullCard | null
+  loading: boolean
+  isManager: boolean
+  slug: string
+  onClose: () => void
+  onSign: () => void
+  onAfterMutation: () => Promise<void> | void
+  onDeleted: () => void
+}) {
+  const [busy, setBusy] = useState<string | null>(null)
+  const [error, setError] = useState<string | null>(null)
+
+  const isOpen = loading || card !== null
+
+  async function run(kind: string, fn: () => Promise<unknown>, after: () => void) {
+    setBusy(kind)
+    setError(null)
+    try {
+      await fn()
+      after()
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Something went wrong')
+    } finally {
+      setBusy(null)
+    }
+  }
+
+  function handleClose() {
+    if (busy) return
+    setError(null)
+    onClose()
+  }
+
+  return (
+    <Sheet open={isOpen} onOpenChange={(o) => !o && handleClose()}>
+      <SheetContent side="right" onClose={handleClose} className="w-[92vw] max-w-[460px] sm:w-[460px]">
+        {loading || !card ? (
+          <div className="flex flex-1 items-center justify-center text-sm text-muted-foreground">
+            Loading…
+          </div>
+        ) : (
+          <CardDrawerBody
+            card={card}
+            isManager={isManager}
+            slug={slug}
+            busy={busy}
+            error={error}
+            onSign={onSign}
+            onRun={run}
+            onAfterMutation={onAfterMutation}
+            onDeleted={onDeleted}
+          />
+        )}
+      </SheetContent>
+    </Sheet>
+  )
+}
+
+function CardDrawerBody({
+  card,
+  isManager,
+  slug,
+  busy,
+  error,
+  onSign,
+  onRun,
+  onAfterMutation,
+  onDeleted,
+}: {
+  card: FullCard
+  isManager: boolean
+  slug: string
+  busy: string | null
+  error: string | null
+  onSign: () => void
+  onRun: (kind: string, fn: () => Promise<unknown>, after: () => void) => Promise<void>
+  onAfterMutation: () => Promise<void> | void
+  onDeleted: () => void
+}) {
+  const header = OCCASION_HEADER[card.occasionType] ?? OCCASION_HEADER.custom
+  const OccasionIcon = getOccasionIcon(card.occasionType)
+  const statusConfig = STATUS_CONFIG[card.status] ?? STATUS_CONFIG.draft
+  const StatusIcon = statusConfig.icon
+  const canManage = card.isCreator || isManager
+
+  const recipientLabel =
+    card.recipients.length === 0
+      ? 'the team'
+      : card.recipients
+          .map((r) => r.name ?? r.userName ?? 'Team Member')
+          .join(', ')
+
+  const closesLabel = card.closesAt
+    ? new Date(card.closesAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
+    : null
+
+  const after = () => onAfterMutation()
+
+  // Primary contextual action (at most one primary button).
+  let primary: { label: string; kind: string; run: () => void } | null = null
+  if (card.status === 'draft' && canManage) {
+    primary = {
+      label: 'Open for signing',
+      kind: 'open',
+      run: () => onRun('open', () => openCard({ data: { slug, cardEventId: card.id } }), after),
+    }
+  } else if (card.status === 'open' && canManage) {
+    primary = {
+      label: 'Close & deliver',
+      kind: 'deliver',
+      run: () =>
+        onRun(
+          'deliver',
+          async () => {
+            await closeCard({ data: { slug, cardEventId: card.id } })
+            await deliverCard({ data: { slug, cardEventId: card.id } })
+          },
+          after,
+        ),
+    }
+  } else if (card.status === 'open' && !card.isRecipient) {
+    primary = { label: 'Sign', kind: 'sign', run: onSign }
+  } else if (card.status === 'closed' && canManage) {
+    primary = {
+      label: 'Deliver',
+      kind: 'deliver',
+      run: () => onRun('deliver', () => deliverCard({ data: { slug, cardEventId: card.id } }), after),
+    }
+  }
+
+  const publicHref = card.cardAccessToken ? `/card/${card.cardAccessToken}` : null
+  const canDelete = card.isCreator && card.status === 'draft'
+  const busyPrimary = primary !== null && busy === primary.kind
+
+  // Progress — Option 1: signatures / eligible signers.
+  const signed = card.messages.length
+  const eligible = card.eligibleSignerCount
+  const pct = eligible > 0 ? Math.min(100, Math.round((signed / eligible) * 100)) : null
+
+  return (
+    <>
+      {/* Header */}
+      <div className={cn('bg-gradient-to-br px-5 pb-4 pt-5', header.grad)}>
+        <div className={cn('flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wide', header.text)}>
+          <OccasionIcon className="size-3.5" />
+          {OCCASION_LABEL[card.occasionType] ?? 'Card'}
+        </div>
+        <h2 className="mt-2 pr-6 font-heading text-xl leading-snug text-foreground">{card.title}</h2>
+        <p className="mt-1 text-xs text-muted-foreground">For {recipientLabel}</p>
+        <div className="mt-3 flex flex-wrap items-center gap-2 text-[11px]">
+          <span className={cn('inline-flex items-center gap-1 rounded-full px-2 py-0.5 font-semibold', statusConfig.color)}>
+            <StatusIcon className="size-3" />
+            {statusConfig.label}
+          </span>
+          {closesLabel && card.status === 'open' && (
+            <span className="inline-flex items-center gap-1 text-muted-foreground">
+              <Clock className="size-3" />
+              Closes {closesLabel}
+            </span>
+          )}
+          {card.pointsToAward ? (
+            <span className="text-muted-foreground">{card.pointsToAward} pts / signer</span>
+          ) : null}
+        </div>
+      </div>
+
+      {/* Actions */}
+      <div className="flex flex-wrap items-center gap-2 border-b border-border px-5 py-3">
+        {primary && (
+          <button
+            type="button"
+            onClick={primary.run}
+            disabled={busy !== null}
+            className="inline-flex items-center gap-1.5 rounded-lg bg-brand px-3.5 py-2 text-sm font-semibold text-white shadow-sm transition-all hover:brightness-110 disabled:opacity-60"
+          >
+            {primary.kind !== 'sign' && <PenLine className="size-4" />}
+            {busyPrimary ? 'Working…' : primary.label}
+          </button>
+        )}
+        {publicHref && (
+          <a
+            href={publicHref}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-white px-3.5 py-2 text-sm font-semibold text-foreground transition-colors hover:bg-muted"
+          >
+            <ExternalLink className="size-4 text-muted-foreground" />
+            View public
+          </a>
+        )}
+        {!primary && !publicHref && (
+          <span className="text-xs text-muted-foreground">No actions available.</span>
+        )}
+      </div>
+
+      {error && (
+        <p className="border-b border-border bg-red-50 px-5 py-2 text-xs font-medium text-red-600">
+          {error}
+        </p>
+      )}
+
+      {/* Signatures */}
+      <div className="flex-1 overflow-y-auto px-5 py-4">
+        <div className="mb-4">
+          <div className="mb-1.5 flex items-center justify-between text-xs">
+            <span className="flex items-center gap-1.5 font-bold uppercase tracking-wide text-muted-foreground">
+              <PenLine className="size-3.5" />
+              Signatures
+            </span>
+            <span className="font-semibold text-foreground">
+              {eligible > 0
+                ? `${signed} of ${eligible} signed${pct !== null ? ` · ${pct}%` : ''}`
+                : `${signed} ${signed === 1 ? 'signature' : 'signatures'}`}
+            </span>
+          </div>
+          {eligible > 0 && (
+            <div className="h-2 overflow-hidden rounded-full bg-muted">
+              <div
+                className="h-full rounded-full bg-brand transition-all"
+                style={{ width: `${pct}%` }}
+              />
+            </div>
+          )}
+        </div>
+        {card.messages.length === 0 ? (
+          <p className="rounded-xl border border-dashed border-border bg-white/60 px-4 py-6 text-center text-sm text-muted-foreground">
+            No signatures yet.
+          </p>
+        ) : (
+          <div className="space-y-3">
+            {card.messages.map((m) => {
+              const authorName = m.authorName ?? m.authorUserName ?? 'Team Member'
+              return (
+                <div key={m.id} className="rounded-xl border border-border bg-white p-3 shadow-sm">
+                  <div className="flex items-center gap-2">
+                    <Avatar src={m.authorImage} name={authorName} size="xs" />
+                    <span className="text-xs font-semibold text-foreground">{authorName}</span>
+                    {m.emojiStamp && <span className="ml-auto text-base">{m.emojiStamp}</span>}
+                  </div>
+                  <p className="mt-2 whitespace-pre-wrap text-sm text-foreground/90">{m.messageBody}</p>
+                  {m.gifUrl && (
+                    <img src={m.gifUrl} alt="" className="mt-2 max-h-28 rounded-lg" loading="lazy" />
+                  )}
+                  {m.audioUrl && (
+                    <span className="mt-2 inline-flex items-center gap-1 rounded-full bg-muted px-2 py-0.5 text-[11px] font-medium text-muted-foreground">
+                      🎤 Voice note
+                    </span>
+                  )}
+                </div>
+              )
+            })}
+          </div>
+        )}
+      </div>
+
+      {/* Footer — creator-only delete for draft cards */}
+      {canDelete && (
+        <div className="border-t border-border px-5 py-3">
+          <button
+            type="button"
+            onClick={() =>
+              onRun('delete', () => deleteCard({ data: { slug, cardEventId: card.id } }), onDeleted)
+            }
+            disabled={busy !== null}
+            className="inline-flex items-center gap-1.5 text-xs font-semibold text-red-600 transition-colors hover:text-red-700 disabled:opacity-60"
+          >
+            <Trash2 className="size-3.5" />
+            {busy === 'delete' ? 'Deleting…' : 'Delete this card'}
+          </button>
+        </div>
+      )}
+    </>
   )
 }
 
