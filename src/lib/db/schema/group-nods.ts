@@ -27,6 +27,9 @@ export const groupNods = pgTable(
       .references(() => users.id),
     workspaceId: uuid('workspace_id').references(() => workspaces.id),
     title: varchar({ length: 255 }),
+    // The ≤100-char card line shown on the card the recipient opens
+    // (distinct from each contributor's long message body).
+    description: varchar({ length: 100 }),
     // Occasion key (see src/lib/occasions.ts) — drives the "Gathering" palette
     // across the contribute/reveal acts. Nullable: pre-existing rows and
     // untagged nods fall back to the base coral palette.
@@ -73,10 +76,21 @@ export const groupNodContributors = pgTable(
     userId: uuid('user_id').references(() => users.id),
     contributorName: varchar('contributor_name', { length: 255 }).notNull(),
     contributorEmail: encryptedText('contributor_email'),
+    contributorPhone: encryptedText('contributor_phone'),
     nodId: uuid('nod_id').references(() => nods.id),
     photoUrl: varchar('photo_url', { length: 500 }),
     giftProductId: uuid('gift_product_id').references(() => products.id),
     chipInAmount: integer('chip_in_amount'),
+    // Contributor's pledge/name privacy choice; when true the reveal + any
+    // contributor-facing pledge list render "Anonymous" (real name is
+    // returned only to the creator's authenticated dashboard queries).
+    isAnonymous: boolean('is_anonymous').notNull().default(false),
+    // How this person was invited — drives the roster + reminders.
+    // One of: 'email' | 'whatsapp' | 'link'.
+    inviteChannel: varchar('invite_channel', { length: 16 }),
+    // Set the first time an invited person opens the invite/contribute page
+    // (drives the "opened vs written" roster split).
+    openedAt: timestamp('opened_at'),
     isLate: boolean('is_late').default(false),
     isApproved: boolean('is_approved').default(true),
     displayOrder: integer('display_order').default(0),

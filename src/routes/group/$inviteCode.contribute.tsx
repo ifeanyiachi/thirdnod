@@ -155,6 +155,7 @@ function ContributeForm({
   const [giftProducts, setGiftProducts] = useState<Awaited<ReturnType<typeof getShopProducts>> | null>(null)
   const [loadingGifts, setLoadingGifts] = useState(false)
   const [chipInAmount, setChipInAmount] = useState('')
+  const [showName, setShowName] = useState(true)
 
   useLoadFonts(fontList)
 
@@ -228,6 +229,7 @@ function ContributeForm({
           audioDurationSecs: audioDuration || undefined,
           giftProductId: selectedGift?.id,
           chipInAmount: chipInAmount ? Math.round(Number(chipInAmount)) : undefined,
+          isAnonymous: !showName,
           customization: {
             backgroundId: selectedBg?.id,
             swatchId: selectedSwatch?.id,
@@ -602,6 +604,34 @@ function ContributeForm({
                     className="w-full rounded-lg border border-border bg-transparent py-2 pl-12 pr-3 text-sm text-foreground placeholder:text-muted-foreground/50 focus:outline-none focus:ring-1 focus:ring-border"
                   />
                 </div>
+              </div>
+
+              {/* Pledge name privacy */}
+              <div className="mt-3 flex items-start justify-between gap-3 border-t border-border pt-3">
+                <div className="min-w-0">
+                  <p className="text-xs font-medium text-foreground">Show my name to the group</p>
+                  <p className="mt-0.5 text-[11px] text-muted-foreground">
+                    Off means your pledge shows as “Anonymous.” The organizer can always see it was you.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={showName}
+                  aria-label="Show my name to the group"
+                  onClick={() => setShowName((v) => !v)}
+                  className={cn(
+                    'relative h-5 w-9 shrink-0 rounded-full transition-colors',
+                    showName ? 'bg-brand' : 'bg-muted-foreground/30',
+                  )}
+                >
+                  <span
+                    className={cn(
+                      'absolute top-0.5 block size-4 rounded-full bg-white shadow transition-transform',
+                      showName ? 'translate-x-[18px]' : 'translate-x-0.5',
+                    )}
+                  />
+                </button>
               </div>
             </div>
           )}

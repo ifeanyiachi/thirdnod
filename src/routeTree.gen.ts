@@ -70,6 +70,7 @@ import { Route as ProtectedNodsNewRouteImport } from './routes/_protected/nods/n
 import { Route as ProtectedNodsNodIdRouteImport } from './routes/_protected/nods/$nodId'
 import { Route as ProtectedGroupsNewRouteImport } from './routes/_protected/groups/new'
 import { Route as ProtectedGroupsGroupIdRouteImport } from './routes/_protected/groups/$groupId'
+import { Route as ProtectedGroupsGroupIdIndexRouteImport } from './routes/_protected/groups/$groupId.index'
 import { Route as ProtectedWorkspaceSlugWallRouteImport } from './routes/_protected/workspace.$slug/wall'
 import { Route as ProtectedWorkspaceSlugTeamRouteImport } from './routes/_protected/workspace.$slug/team'
 import { Route as ProtectedWorkspaceSlugStoreRouteImport } from './routes/_protected/workspace.$slug/store'
@@ -86,6 +87,7 @@ import { Route as ProtectedWorkspaceSlugBonusRouteImport } from './routes/_prote
 import { Route as ProtectedWorkspaceSlugAwardsRouteImport } from './routes/_protected/workspace.$slug/awards'
 import { Route as ProtectedWorkspaceSlugAdminRouteImport } from './routes/_protected/workspace.$slug/admin'
 import { Route as ProtectedShopOrderOrderIdRouteImport } from './routes/_protected/shop/order.$orderId'
+import { Route as ProtectedGroupsGroupIdGiftRouteImport } from './routes/_protected/groups/$groupId.gift'
 import { Route as ProtectedGroupsGroupIdContributeRouteImport } from './routes/_protected/groups/$groupId.contribute'
 import { Route as ProtectedWorkspaceSlugAdminIndexRouteImport } from './routes/_protected/workspace.$slug/admin.index'
 import { Route as ProtectedWorkspaceSlugProjectsProjectIdRouteImport } from './routes/_protected/workspace.$slug/projects.$projectId'
@@ -416,6 +418,12 @@ const ProtectedGroupsGroupIdRoute = ProtectedGroupsGroupIdRouteImport.update({
   path: '/groups/$groupId',
   getParentRoute: () => ProtectedRoute,
 } as any)
+const ProtectedGroupsGroupIdIndexRoute =
+  ProtectedGroupsGroupIdIndexRouteImport.update({
+    id: '/',
+    path: '/',
+    getParentRoute: () => ProtectedGroupsGroupIdRoute,
+  } as any)
 const ProtectedWorkspaceSlugWallRoute =
   ProtectedWorkspaceSlugWallRouteImport.update({
     id: '/wall',
@@ -511,6 +519,12 @@ const ProtectedShopOrderOrderIdRoute =
     id: '/shop/order/$orderId',
     path: '/shop/order/$orderId',
     getParentRoute: () => ProtectedRoute,
+  } as any)
+const ProtectedGroupsGroupIdGiftRoute =
+  ProtectedGroupsGroupIdGiftRouteImport.update({
+    id: '/gift',
+    path: '/gift',
+    getParentRoute: () => ProtectedGroupsGroupIdRoute,
   } as any)
 const ProtectedGroupsGroupIdContributeRoute =
   ProtectedGroupsGroupIdContributeRouteImport.update({
@@ -706,6 +720,7 @@ export interface FileRoutesByFullPath {
   '/shop/': typeof ProtectedShopIndexRoute
   '/group/$inviteCode/': typeof GroupInviteCodeIndexRoute
   '/groups/$groupId/contribute': typeof ProtectedGroupsGroupIdContributeRoute
+  '/groups/$groupId/gift': typeof ProtectedGroupsGroupIdGiftRoute
   '/shop/order/$orderId': typeof ProtectedShopOrderOrderIdRoute
   '/workspace/$slug/admin': typeof ProtectedWorkspaceSlugAdminRouteWithChildren
   '/workspace/$slug/awards': typeof ProtectedWorkspaceSlugAwardsRouteWithChildren
@@ -722,6 +737,7 @@ export interface FileRoutesByFullPath {
   '/workspace/$slug/store': typeof ProtectedWorkspaceSlugStoreRoute
   '/workspace/$slug/team': typeof ProtectedWorkspaceSlugTeamRoute
   '/workspace/$slug/wall': typeof ProtectedWorkspaceSlugWallRoute
+  '/groups/$groupId/': typeof ProtectedGroupsGroupIdIndexRoute
   '/workspace/$slug/admin/access': typeof ProtectedWorkspaceSlugAdminAccessRoute
   '/workspace/$slug/admin/badges': typeof ProtectedWorkspaceSlugAdminBadgesRoute
   '/workspace/$slug/admin/bonuses': typeof ProtectedWorkspaceSlugAdminBonusesRoute
@@ -767,7 +783,6 @@ export interface FileRoutesByTo {
   '/u/$username': typeof UUsernameRoute
   '/workspace-invite/$token': typeof WorkspaceInviteTokenRoute
   '/workspace-join/$token': typeof WorkspaceJoinTokenRoute
-  '/groups/$groupId': typeof ProtectedGroupsGroupIdRouteWithChildren
   '/groups/new': typeof ProtectedGroupsNewRoute
   '/nods/$nodId': typeof ProtectedNodsNodIdRoute
   '/nods/new': typeof ProtectedNodsNewRoute
@@ -804,6 +819,7 @@ export interface FileRoutesByTo {
   '/shop': typeof ProtectedShopIndexRoute
   '/group/$inviteCode': typeof GroupInviteCodeIndexRoute
   '/groups/$groupId/contribute': typeof ProtectedGroupsGroupIdContributeRoute
+  '/groups/$groupId/gift': typeof ProtectedGroupsGroupIdGiftRoute
   '/shop/order/$orderId': typeof ProtectedShopOrderOrderIdRoute
   '/workspace/$slug/awards': typeof ProtectedWorkspaceSlugAwardsRouteWithChildren
   '/workspace/$slug/bonus': typeof ProtectedWorkspaceSlugBonusRoute
@@ -819,6 +835,7 @@ export interface FileRoutesByTo {
   '/workspace/$slug/store': typeof ProtectedWorkspaceSlugStoreRoute
   '/workspace/$slug/team': typeof ProtectedWorkspaceSlugTeamRoute
   '/workspace/$slug/wall': typeof ProtectedWorkspaceSlugWallRoute
+  '/groups/$groupId': typeof ProtectedGroupsGroupIdIndexRoute
   '/workspace/$slug/admin/access': typeof ProtectedWorkspaceSlugAdminAccessRoute
   '/workspace/$slug/admin/badges': typeof ProtectedWorkspaceSlugAdminBadgesRoute
   '/workspace/$slug/admin/bonuses': typeof ProtectedWorkspaceSlugAdminBonusesRoute
@@ -905,6 +922,7 @@ export interface FileRoutesById {
   '/_protected/shop/': typeof ProtectedShopIndexRoute
   '/group/$inviteCode/': typeof GroupInviteCodeIndexRoute
   '/_protected/groups/$groupId/contribute': typeof ProtectedGroupsGroupIdContributeRoute
+  '/_protected/groups/$groupId/gift': typeof ProtectedGroupsGroupIdGiftRoute
   '/_protected/shop/order/$orderId': typeof ProtectedShopOrderOrderIdRoute
   '/_protected/workspace/$slug/admin': typeof ProtectedWorkspaceSlugAdminRouteWithChildren
   '/_protected/workspace/$slug/awards': typeof ProtectedWorkspaceSlugAwardsRouteWithChildren
@@ -921,6 +939,7 @@ export interface FileRoutesById {
   '/_protected/workspace/$slug/store': typeof ProtectedWorkspaceSlugStoreRoute
   '/_protected/workspace/$slug/team': typeof ProtectedWorkspaceSlugTeamRoute
   '/_protected/workspace/$slug/wall': typeof ProtectedWorkspaceSlugWallRoute
+  '/_protected/groups/$groupId/': typeof ProtectedGroupsGroupIdIndexRoute
   '/_protected/workspace/$slug/admin/access': typeof ProtectedWorkspaceSlugAdminAccessRoute
   '/_protected/workspace/$slug/admin/badges': typeof ProtectedWorkspaceSlugAdminBadgesRoute
   '/_protected/workspace/$slug/admin/bonuses': typeof ProtectedWorkspaceSlugAdminBonusesRoute
@@ -1006,6 +1025,7 @@ export interface FileRouteTypes {
     | '/shop/'
     | '/group/$inviteCode/'
     | '/groups/$groupId/contribute'
+    | '/groups/$groupId/gift'
     | '/shop/order/$orderId'
     | '/workspace/$slug/admin'
     | '/workspace/$slug/awards'
@@ -1022,6 +1042,7 @@ export interface FileRouteTypes {
     | '/workspace/$slug/store'
     | '/workspace/$slug/team'
     | '/workspace/$slug/wall'
+    | '/groups/$groupId/'
     | '/workspace/$slug/admin/access'
     | '/workspace/$slug/admin/badges'
     | '/workspace/$slug/admin/bonuses'
@@ -1067,7 +1088,6 @@ export interface FileRouteTypes {
     | '/u/$username'
     | '/workspace-invite/$token'
     | '/workspace-join/$token'
-    | '/groups/$groupId'
     | '/groups/new'
     | '/nods/$nodId'
     | '/nods/new'
@@ -1104,6 +1124,7 @@ export interface FileRouteTypes {
     | '/shop'
     | '/group/$inviteCode'
     | '/groups/$groupId/contribute'
+    | '/groups/$groupId/gift'
     | '/shop/order/$orderId'
     | '/workspace/$slug/awards'
     | '/workspace/$slug/bonus'
@@ -1119,6 +1140,7 @@ export interface FileRouteTypes {
     | '/workspace/$slug/store'
     | '/workspace/$slug/team'
     | '/workspace/$slug/wall'
+    | '/groups/$groupId'
     | '/workspace/$slug/admin/access'
     | '/workspace/$slug/admin/badges'
     | '/workspace/$slug/admin/bonuses'
@@ -1204,6 +1226,7 @@ export interface FileRouteTypes {
     | '/_protected/shop/'
     | '/group/$inviteCode/'
     | '/_protected/groups/$groupId/contribute'
+    | '/_protected/groups/$groupId/gift'
     | '/_protected/shop/order/$orderId'
     | '/_protected/workspace/$slug/admin'
     | '/_protected/workspace/$slug/awards'
@@ -1220,6 +1243,7 @@ export interface FileRouteTypes {
     | '/_protected/workspace/$slug/store'
     | '/_protected/workspace/$slug/team'
     | '/_protected/workspace/$slug/wall'
+    | '/_protected/groups/$groupId/'
     | '/_protected/workspace/$slug/admin/access'
     | '/_protected/workspace/$slug/admin/badges'
     | '/_protected/workspace/$slug/admin/bonuses'
@@ -1712,6 +1736,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ProtectedGroupsGroupIdRouteImport
       parentRoute: typeof ProtectedRoute
     }
+    '/_protected/groups/$groupId/': {
+      id: '/_protected/groups/$groupId/'
+      path: '/'
+      fullPath: '/groups/$groupId/'
+      preLoaderRoute: typeof ProtectedGroupsGroupIdIndexRouteImport
+      parentRoute: typeof ProtectedGroupsGroupIdRoute
+    }
     '/_protected/workspace/$slug/wall': {
       id: '/_protected/workspace/$slug/wall'
       path: '/wall'
@@ -1823,6 +1854,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/shop/order/$orderId'
       preLoaderRoute: typeof ProtectedShopOrderOrderIdRouteImport
       parentRoute: typeof ProtectedRoute
+    }
+    '/_protected/groups/$groupId/gift': {
+      id: '/_protected/groups/$groupId/gift'
+      path: '/gift'
+      fullPath: '/groups/$groupId/gift'
+      preLoaderRoute: typeof ProtectedGroupsGroupIdGiftRouteImport
+      parentRoute: typeof ProtectedGroupsGroupIdRoute
     }
     '/_protected/groups/$groupId/contribute': {
       id: '/_protected/groups/$groupId/contribute'
@@ -2001,12 +2039,16 @@ const AuthRouteWithChildren = AuthRoute._addFileChildren(AuthRouteChildren)
 
 interface ProtectedGroupsGroupIdRouteChildren {
   ProtectedGroupsGroupIdContributeRoute: typeof ProtectedGroupsGroupIdContributeRoute
+  ProtectedGroupsGroupIdGiftRoute: typeof ProtectedGroupsGroupIdGiftRoute
+  ProtectedGroupsGroupIdIndexRoute: typeof ProtectedGroupsGroupIdIndexRoute
 }
 
 const ProtectedGroupsGroupIdRouteChildren: ProtectedGroupsGroupIdRouteChildren =
   {
     ProtectedGroupsGroupIdContributeRoute:
       ProtectedGroupsGroupIdContributeRoute,
+    ProtectedGroupsGroupIdGiftRoute: ProtectedGroupsGroupIdGiftRoute,
+    ProtectedGroupsGroupIdIndexRoute: ProtectedGroupsGroupIdIndexRoute,
   }
 
 const ProtectedGroupsGroupIdRouteWithChildren =

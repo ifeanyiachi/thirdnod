@@ -1,6 +1,6 @@
 import { z } from 'zod/v4'
 import { createServerFn } from '@tanstack/react-start'
-import { eq, and, count, asc, inArray } from 'drizzle-orm'
+import { eq, and, count, asc, inArray, isNotNull } from 'drizzle-orm'
 import { ensureSession } from './auth.functions'
 import { db } from './db'
 import {
@@ -31,17 +31,21 @@ export const publishGroupNod = createServerFn({ method: 'POST' })
     if (group.organizerId !== session.user.id) throw new Error('Not authorized')
     if (group.status !== 'draft') throw new Error('Group nod is not in draft status')
 
-    const [contributorCount] = await db
+    // Require at least one *written* card — a contributor who actually wrote
+    // (nodId set), including the organizer's own first card. Invited-but-empty
+    // rows (Phase 4 pre-created stubs) must not satisfy the gate.
+    const [writtenCount] = await db
       .select({ value: count() })
       .from(groupNodContributors)
       .where(
         and(
           eq(groupNodContributors.groupNodId, groupId),
           eq(groupNodContributors.isApproved, true),
+          isNotNull(groupNodContributors.nodId),
         ),
       )
-    if ((contributorCount?.value ?? 0) === 0) {
-      throw new Error('At least one approved contribution is required')
+    if ((writtenCount?.value ?? 0) === 0) {
+      throw new Error('Write at least one card before handing it over')
     }
 
     const now = new Date()
@@ -74,6 +78,7 @@ export const getPublishedGroupNod = createServerFn({ method: 'GET' })
     const [group] = await db
       .select({
         id: groupNods.id,
+        organizerId: groupNods.organizerId,
         title: groupNods.title,
         occasion: groupNods.occasion,
         publishedAt: groupNods.publishedAt,
@@ -93,9 +98,10 @@ export const getPublishedGroupNod = createServerFn({ method: 'GET' })
       .from(nodRecipients)
       .where(eq(nodRecipients.groupNodId, groupId))
 
-    const contributors = await db
+    const contributorRows = await db
       .select({
         id: groupNodContributors.id,
+        userId: groupNodContributors.userId,
         contributorName: groupNodContributors.contributorName,
         nodId: groupNodContributors.nodId,
         photoUrl: groupNodContributors.photoUrl,
@@ -110,6 +116,15 @@ export const getPublishedGroupNod = createServerFn({ method: 'GET' })
         ),
       )
       .orderBy(asc(groupNodContributors.displayOrder))
+
+    // The organizer's own card opens the reveal ("the first card"); everyone
+    // else follows in their arranged display order. Stable within each group.
+    const contributors = [...contributorRows].sort((a, b) => {
+      const ao = a.userId === group.organizerId ? 0 : 1
+      const bo = b.userId === group.organizerId ? 0 : 1
+      if (ao !== bo) return ao - bo
+      return (a.displayOrder ?? 0) - (b.displayOrder ?? 0)
+    })
 
     const nodIds = contributors.map((c) => c.nodId).filter(Boolean) as string[]
 
@@ -207,37 +222,6 @@ export const getPublishedGroupNod = createServerFn({ method: 'GET' })
       })
 
     const validCards = cards.filter(Boolean) as NonNullable<(typeof cards)[number]>[]
-
-    const [coverCardNod] = await db
-      .select({
-        id: nods.id,
-        messageBody: nods.messageBody,
-        customization: nods.customization,
-      })
-      .from(nods)
-      .where(
-        and(
-          eq(nods.groupNodId, groupId),
-          eq(nods.isCoverCard, true),
-        ),
-      )
-
-    if (coverCardNod) {
-      validCards.unshift({
-        nodId: coverCardNod.id,
-        contributorName: '',
-        photoUrl: null,
-        audioUrl: null,
-        audioDurationSecs: null,
-        messageBody: coverCardNod.messageBody,
-        summary: null,
-        isCoverCard: true,
-        background: null,
-        swatch: null,
-        font: null,
-        gift: null,
-      })
-    }
 
     let collectiveGift: { name: string; imageUrl: string | null; target: number | null } | null = null
     if (group.giftMode === 'collective' && group.collectiveGiftId) {
