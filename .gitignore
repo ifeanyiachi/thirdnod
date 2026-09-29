@@ -38,11 +38,16 @@ tests/e2e/.auth
 # playwright MCP artifacts
 .playwright-mcp/
 
-# root-level screenshots & temp docs
-/*.png
-/*.md
+# documentation & notes (kept local, not tracked)
+*.md
 !README.md
+/docs/
+/knowledge/
+
+# screenshots & temp files
+/*.png
 /*.txt
 
 # claude
 .claude/worktrees/
+.claude/projects/
