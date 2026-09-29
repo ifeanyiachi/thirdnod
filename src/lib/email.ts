@@ -1,4 +1,3 @@
-import { SESv2Client, SendEmailCommand } from '@aws-sdk/client-sesv2'
 import { eq } from 'drizzle-orm'
 import { db } from './db'
 import { platformSettings, emailTemplates } from './db/schema'
@@ -35,56 +34,10 @@ export async function getSmtpConfig(): Promise<SmtpConfig | null> {
   }
 }
 
-function getFromAddress(config: SmtpConfig | null): string {
-  if (config) {
-    return config.fromName
-      ? `${config.fromName} <${config.fromEmail}>`
-      : config.fromEmail
-  }
-  const email = process.env.SES_FROM_EMAIL
-  if (!email) throw new Error('SES_FROM_EMAIL not configured')
-  return `Thirdnod <${email}>`
-}
-
-let sesClient: SESv2Client | null = null
-function getSesClient(): SESv2Client {
-  if (sesClient) return sesClient
-  const region = process.env.AWS_SES_REGION
-  const accessKeyId = process.env.AWS_SES_ACCESS_KEY_ID
-  const secretAccessKey = process.env.AWS_SES_SECRET_ACCESS_KEY
-  if (!region || !accessKeyId || !secretAccessKey) {
-    throw new Error('AWS SES environment variables not configured')
-  }
-  sesClient = new SESv2Client({ region, credentials: { accessKeyId, secretAccessKey } })
-  return sesClient
-}
-
-async function sendViaSes(options: {
-  from: string
-  to: string
-  subject: string
-  html: string
-  text?: string
-}): Promise<void> {
-  const client = getSesClient()
-
-  await client.send(
-    new SendEmailCommand({
-      FromEmailAddress: options.from,
-      Destination: { ToAddresses: [options.to] },
-      Content: {
-        Simple: {
-          Subject: { Data: options.subject, Charset: 'UTF-8' },
-          Body: {
-            Html: { Data: options.html, Charset: 'UTF-8' },
-            ...(options.text
-              ? { Text: { Data: options.text, Charset: 'UTF-8' } }
-              : {}),
-          },
-        },
-      },
-    }),
-  )
+function getFromAddress(config: SmtpConfig): string {
+  return config.fromName
+    ? `${config.fromName} <${config.fromEmail}>`
+    : config.fromEmail
 }
 
 async function sendViaSmtp(
@@ -136,14 +89,13 @@ export async function sendEmail(options: {
 }): Promise<{ ok: boolean; error?: string }> {
   try {
     const config = await getSmtpConfig()
+    if (!config) {
+      return { ok: false, error: 'No email transport configured' }
+    }
     const from = getFromAddress(config)
     const payload = { from, to: options.to, subject: options.subject, html: options.html, text: options.text }
 
-    if (config) {
-      await sendViaSmtp(config, payload)
-    } else {
-      await sendViaSes(payload)
-    }
+    await sendViaSmtp(config, payload)
 
     return { ok: true }
   } catch (err) {

@@ -1,0 +1,5 @@
+# Local env files — real values are configured as Vercel Environment Variables.
+# Never upload these to the build (a stray NODE_ENV here breaks the prod build).
+.env
+.env.local
+.env.*.local
