@@ -109,8 +109,8 @@ export function BonusModal({
         setSuccessCount(result.count)
         setSuccess(true)
         router.invalidate()
-      } catch (e: any) {
-        setError(e.message ?? 'Something went wrong')
+      } catch (e) {
+        setError(e instanceof Error ? e.message : 'Something went wrong')
       } finally {
         setSubmitting(false)
       }
@@ -132,8 +132,8 @@ export function BonusModal({
         setSuccessCount(1)
         setSuccess(true)
         router.invalidate()
-      } catch (e: any) {
-        setError(e.message ?? 'Something went wrong')
+      } catch (e) {
+        setError(e instanceof Error ? e.message : 'Something went wrong')
       } finally {
         setSubmitting(false)
       }

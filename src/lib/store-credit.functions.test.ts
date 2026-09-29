@@ -10,7 +10,7 @@ const mockTxSelect = vi.fn()
 const mockTxInsert = vi.fn()
 const mockTxUpdate = vi.fn()
 
-const mockTransaction = vi.fn(async (fn: any) =>
+const mockTransaction = vi.fn(async (fn: (tx: unknown) => unknown) =>
   fn({
     select: mockTxSelect,
     insert: mockTxInsert,
@@ -22,7 +22,7 @@ const mockDbSelect = vi.fn()
 
 vi.mock('./db', () => ({
   db: {
-    transaction: (fn: any) => mockTransaction(fn),
+    transaction: (fn: (tx: unknown) => unknown) => mockTransaction(fn),
     select: () => mockDbSelect(),
   },
 }))
@@ -46,8 +46,8 @@ vi.mock('./db/schema', async () => {
   }
 })
 
-function selectChain(rows: any[]) {
-  const chain: Record<string, any> = {}
+function selectChain(rows: unknown[]) {
+  const chain: Record<string, unknown> = {}
   chain.from = vi.fn().mockReturnValue(chain)
   chain.where = vi.fn().mockReturnValue(chain)
   chain.for = vi.fn().mockResolvedValue(rows)
@@ -57,8 +57,8 @@ function selectChain(rows: any[]) {
   return chain
 }
 
-function insertChain(rows: any[]) {
-  const chain: Record<string, any> = {}
+function insertChain(rows: unknown[]) {
+  const chain: Record<string, unknown> = {}
   chain.values = vi.fn().mockReturnValue(chain)
   chain.onConflictDoNothing = vi.fn().mockReturnValue(chain)
   chain.returning = vi.fn().mockResolvedValue(rows)
@@ -66,7 +66,7 @@ function insertChain(rows: any[]) {
 }
 
 function updateChain() {
-  const chain: Record<string, any> = {}
+  const chain: Record<string, unknown> = {}
   chain.set = vi.fn().mockReturnValue(chain)
   chain.where = vi.fn().mockResolvedValue(undefined)
   return chain

@@ -34,7 +34,7 @@ const highlightBaseSchema = z.object({
   summary: z.string().max(150).optional(),
   recipientUserIds: z.array(z.uuid()).min(1).max(20),
   valueIds: z.array(z.uuid()).max(5).optional(),
-  heroImageUrl: z.string().url().max(500).optional(),
+  heroImageUrl: z.url().max(500).optional(),
   badgeId: z.uuid().optional(),
   pointsPerRecipient: z.number().int().min(0).max(100000).optional(),
   pointsDistributionMode: z.enum(['each', 'split']).optional(),

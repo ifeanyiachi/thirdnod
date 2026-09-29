@@ -102,7 +102,7 @@ export const getDesignDefaults = createServerFn({ method: 'GET' }).handler(
 const MAX_PROXY_RESPONSE_BYTES = 10 * 1024 * 1024
 
 export const proxyImageToDataUrl = createServerFn({ method: 'GET' })
-  .inputValidator((data: unknown) => z.array(z.string().url()).max(5).parse(data))
+  .inputValidator((data: unknown) => z.array(z.url()).max(5).parse(data))
   .handler(async ({ data: urls }) => {
     await ensureSession()
 
