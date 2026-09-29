@@ -109,7 +109,7 @@ const bulkImportSchema = z.object({
   slug: z.string(),
   rows: z.array(
     z.object({
-      email: z.string().email(),
+      email: z.email(),
       dateOfBirth: z.string().nullable().optional(),
       employmentStartDate: z.string().nullable().optional(),
     }),
@@ -121,7 +121,7 @@ const addMessageSchema = z.object({
   milestoneEventId: z.uuid(),
   messageBody: z.string().min(1).max(5000),
   gifUrl: z.string().max(500).nullable().optional(),
-  audioUrl: z.string().url().max(500).nullable().optional(),
+  audioUrl: z.url().max(500).nullable().optional(),
   audioDuration: z.number().int().min(1).max(60).nullable().optional(),
   emojiStamp: z.string().max(10).nullable().optional(),
   celebrationFormat: z.enum(['pile_on', 'card_signing']).optional(),

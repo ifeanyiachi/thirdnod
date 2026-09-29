@@ -26,6 +26,11 @@ import { createNotification } from './notification.functions'
 import { awardPoints } from './services/points'
 import { compareSuggestions } from './workspace-bonus.ranking'
 
+// The transaction handle from db.transaction() is structurally compatible with
+// awardPoints' tx param at runtime, but its Drizzle query-builder generics don't
+// match the db-derived Pick, so we assert to the expected shape.
+type AwardPointsTx = Pick<typeof db, 'execute' | 'insert' | 'select'>
+
 // ── Helpers ─────────────────────────────────────────────────────────────────
 
 async function getOrCreateSettings(workspaceId: string) {
@@ -255,7 +260,7 @@ export const giveBonus = createServerFn({ method: 'POST' })
           type: 'bonus_received',
           points: data.points,
           refType: 'bonus',
-          tx: tx as any,
+          tx: tx as unknown as AwardPointsTx,
         })
       }
 
@@ -711,7 +716,7 @@ export const handleBonusApproval = createServerFn({ method: 'POST' })
           points: bonus.points,
           refType: 'bonus',
           refId: bonus.id,
-          tx: tx as any,
+          tx: tx as unknown as AwardPointsTx,
         })
       })
 
@@ -1190,7 +1195,7 @@ export const giveBatchBonus = createServerFn({ method: 'POST' })
             type: 'bonus_received',
             points: data.points,
             refType: 'bonus',
-            tx: tx as any,
+            tx: tx as unknown as AwardPointsTx,
           })
         }
 

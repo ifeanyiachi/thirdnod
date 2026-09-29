@@ -45,8 +45,8 @@ export function BonusDelegateModal({
       await delegateBudget({ data: { slug, toMemberId: memberId, points } })
       router.invalidate()
       onClose()
-    } catch (e: any) {
-      setError(e.message ?? 'Failed to delegate')
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Failed to delegate')
     } finally {
       setSubmitting(false)
     }
