@@ -22,6 +22,7 @@ import {
 import { auth } from '@/lib/auth'
 import { decrypt } from '@/lib/crypto'
 import { db } from '@/lib/db'
+import { apiError, getRequestId, hasExceededBodyLimit } from '@/lib/api-v1'
 import {
   aiAgentSettings,
   aiAgentUsage,
@@ -44,6 +45,9 @@ const bodySchema = z.object({
     .optional(),
   placement: z.string().optional().default('nodCreation'),
 })
+
+const MAX_AI_REQUEST_BYTES = 64 * 1024
+const AI_TIMEOUT_MS = 60_000
 
 function buildSystemPrompt(
   adminInstructions: string | null,
@@ -128,16 +132,64 @@ function getPeriodStart(period: string): Date {
   }
 }
 
+async function reserveAiUsage(
+  userId: string,
+  settings: {
+    userMessageLimit: number | null
+    userLimitPeriod: string | null
+    userLimitExpiresAt: Date | null
+  },
+) {
+  if (!settings.userMessageLimit || !settings.userLimitPeriod) return true
+  if (settings.userLimitExpiresAt && new Date() > settings.userLimitExpiresAt) return true
+
+  const periodStart = getPeriodStart(settings.userLimitPeriod)
+  return db.transaction(async (tx) => {
+    await tx
+      .insert(aiAgentUsage)
+      .values({ userId, messageCount: 0, periodStart })
+      .onConflictDoNothing({ target: aiAgentUsage.userId })
+
+    const [usage] = await tx
+      .select()
+      .from(aiAgentUsage)
+      .where(eq(aiAgentUsage.userId, userId))
+      .for('update')
+      .limit(1)
+
+    if (!usage) return false
+    if (usage.periodStart < periodStart) {
+      await tx
+        .update(aiAgentUsage)
+        .set({ messageCount: 1, periodStart, updatedAt: new Date() })
+        .where(eq(aiAgentUsage.id, usage.id))
+      return true
+    }
+    if (usage.messageCount >= settings.userMessageLimit!) return false
+
+    await tx
+      .update(aiAgentUsage)
+      .set({ messageCount: usage.messageCount + 1, updatedAt: new Date() })
+      .where(eq(aiAgentUsage.id, usage.id))
+    return true
+  })
+}
+
 export const Route = createFileRoute('/api/ai/chat')({
   server: {
     handlers: {
       POST: async ({ request }: { request: Request }) => {
+        const requestId = getRequestId(request)
         try {
+          if (hasExceededBodyLimit(request, MAX_AI_REQUEST_BYTES)) {
+            return apiError(413, 'BAD_REQUEST', 'Request body is too large', requestId)
+          }
+
           const session = await auth.api.getSession({
             headers: request.headers,
           })
           if (!session?.user) {
-            return new Response('Unauthorized', { status: 401 })
+            return apiError(401, 'UNAUTHORIZED', 'Unauthorized', requestId)
           }
 
           const [settings] = await db
@@ -147,7 +199,7 @@ export const Route = createFileRoute('/api/ai/chat')({
             .limit(1)
 
           if (!settings?.openrouterApiKey) {
-            return new Response('AI agent not configured', { status: 503 })
+            return apiError(503, 'INTERNAL_ERROR', 'AI agent not configured', requestId)
           }
 
           // Ensure the API key is decrypted — the encryptedText custom type may
@@ -166,52 +218,23 @@ export const Route = createFileRoute('/api/ai/chat')({
               : settings.modelSlotA
 
           if (!activeModel) {
-            return new Response('No model configured', { status: 503 })
-          }
-
-          // Rate limit check
-          if (settings.userMessageLimit && settings.userLimitPeriod) {
-            const limitExpired =
-              settings.userLimitExpiresAt &&
-              new Date() > settings.userLimitExpiresAt
-
-            if (!limitExpired) {
-              const [usage] = await db
-                .select()
-                .from(aiAgentUsage)
-                .where(eq(aiAgentUsage.userId, session.user.id))
-                .limit(1)
-
-              if (usage) {
-                const periodStart = getPeriodStart(settings.userLimitPeriod)
-
-                if (usage.periodStart < periodStart) {
-                  await db
-                    .update(aiAgentUsage)
-                    .set({
-                      messageCount: 0,
-                      periodStart,
-                      updatedAt: new Date(),
-                    })
-                    .where(eq(aiAgentUsage.id, usage.id))
-                } else if (usage.messageCount >= settings.userMessageLimit) {
-                  return Response.json(
-                    { error: 'Rate limit exceeded. Please try again later.' },
-                    { status: 429 },
-                  )
-                }
-              }
-            }
+            return apiError(503, 'INTERNAL_ERROR', 'No model configured', requestId)
           }
 
           let body
           try {
-            body = bodySchema.parse(await request.json())
+            const rawBody = await request.text()
+            if (new TextEncoder().encode(rawBody).byteLength > MAX_AI_REQUEST_BYTES) {
+              return apiError(413, 'BAD_REQUEST', 'Request body is too large', requestId)
+            }
+            body = bodySchema.parse(JSON.parse(rawBody))
           } catch {
-            return Response.json(
-              { error: 'Invalid request format' },
-              { status: 400 },
-            )
+            return apiError(400, 'BAD_REQUEST', 'Invalid request format', requestId)
+          }
+
+          const allowed = await reserveAiUsage(session.user.id, settings)
+          if (!allowed) {
+            return apiError(429, 'RATE_LIMITED', 'Rate limit exceeded. Please try again later.', requestId)
           }
 
           const systemPrompt = buildSystemPrompt(
@@ -426,8 +449,6 @@ export const Route = createFileRoute('/api/ai/chat')({
             }
           }
 
-          const userId = session.user.id
-
           const chatMessages = (body.messages as unknown as UIMessage[]).filter(
             (m) => m.id !== 'greeting',
           )
@@ -442,36 +463,14 @@ export const Route = createFileRoute('/api/ai/chat')({
               tools,
               temperature: settings.temperature ?? 0.7,
               maxOutputTokens: settings.maxTokens ?? 1024,
-              async onFinish() {
-                try {
-                  const now = new Date()
-                  const [existingUsage] = await db
-                    .select()
-                    .from(aiAgentUsage)
-                    .where(eq(aiAgentUsage.userId, userId))
-                    .limit(1)
-
-                  if (existingUsage) {
-                    await db
-                      .update(aiAgentUsage)
-                      .set({ messageCount: existingUsage.messageCount + 1, updatedAt: now })
-                      .where(eq(aiAgentUsage.id, existingUsage.id))
-                  } else {
-                    await db
-                      .insert(aiAgentUsage)
-                      .values({ userId, messageCount: 1, periodStart: now })
-                  }
-                } catch {
-                  // Usage tracking failure should not break the response
-                }
-              },
+              abortSignal: AbortSignal.any([
+                request.signal,
+                AbortSignal.timeout(AI_TIMEOUT_MS),
+              ]),
             })
           } catch (e) {
             const message = e instanceof Error ? e.message : 'AI service error'
-            return Response.json(
-              { error: `Failed to connect to AI service: ${message}` },
-              { status: 502 },
-            )
+            return apiError(502, 'INTERNAL_ERROR', `Failed to connect to AI service: ${message}`, requestId)
           }
 
           return createUIMessageStreamResponse({
@@ -483,11 +482,11 @@ export const Route = createFileRoute('/api/ai/chat')({
                 return error instanceof Error ? error.message : 'An error occurred.'
               },
             }),
+            headers: { 'x-request-id': requestId },
           })
         } catch (e) {
           console.error('[ai/chat] Unhandled error:', e)
-          const message = e instanceof Error ? e.message : 'Internal server error'
-          return Response.json({ error: message }, { status: 500 })
+          return apiError(500, 'INTERNAL_ERROR', 'Internal server error', requestId)
         }
       },
     },

@@ -210,7 +210,7 @@ function CheckoutPage() {
         to: '/shop/order/$orderId',
         params: { orderId: result.orderId },
       })
-    } catch (err) {
+    } catch {
       setError('Something went wrong processing your order. Please try again.')
     } finally {
       setPlacing(false)

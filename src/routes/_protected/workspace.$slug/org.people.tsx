@@ -511,13 +511,15 @@ function WorkspaceMembersPage() {
               }))}
             />
           )}
-          <FilterDropdown
-            label="Access"
-            icon={ShieldCheck}
-            selected={accessFilter}
-            onToggle={(v) => toggleFrom(setAccessFilter, v)}
-            options={ROLES.map((r) => ({ value: r.value, label: r.label }))}
-          />
+          {isAdmin && (
+            <FilterDropdown
+              label="Access"
+              icon={ShieldCheck}
+              selected={accessFilter}
+              onToggle={(v) => toggleFrom(setAccessFilter, v)}
+              options={ROLES.map((r) => ({ value: r.value, label: r.label }))}
+            />
+          )}
         </div>
 
         {/* Active filter chips */}
@@ -581,9 +583,11 @@ function WorkspaceMembersPage() {
                   <th className="hidden px-4 py-3 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground lg:table-cell">
                     Teams
                   </th>
-                  <th className="px-4 py-3 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-                    Access
-                  </th>
+                  {isAdmin && (
+                    <th className="px-4 py-3 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                      Access
+                    </th>
+                  )}
                   {(isAdmin || canCreateCard) && (
                     <th className="w-16 px-4 py-3" />
                   )}
@@ -654,20 +658,22 @@ function WorkspaceMembersPage() {
                           <span className="text-muted-foreground">—</span>
                         )}
                       </td>
-                      <td className="px-4 py-3">
-                        <span
-                          className={cn(
-                            'rounded-full px-2 py-0.5 text-[11px] font-medium capitalize',
-                            m.role === 'workspace_admin'
-                              ? 'bg-blue-100 text-blue-700'
-                              : m.role === 'manager'
-                                ? 'bg-purple-100 text-purple-700'
-                                : 'bg-muted text-muted-foreground',
-                          )}
-                        >
-                          {(m.role ?? 'member').replace('_', ' ')}
-                        </span>
-                      </td>
+                      {isAdmin && (
+                        <td className="px-4 py-3">
+                          <span
+                            className={cn(
+                              'rounded-full px-2 py-0.5 text-[11px] font-medium capitalize',
+                              m.role === 'workspace_admin'
+                                ? 'bg-blue-100 text-blue-700'
+                                : m.role === 'manager'
+                                  ? 'bg-purple-100 text-purple-700'
+                                  : 'bg-muted text-muted-foreground',
+                            )}
+                          >
+                            {(m.role ?? 'member').replace('_', ' ')}
+                          </span>
+                        </td>
+                      )}
                       {(isAdmin || canCreateCard) && (
                         <td className="px-4 py-3 text-right">
                           {!isSelf && (

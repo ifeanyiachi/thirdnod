@@ -15,6 +15,7 @@ import {
   requireWorkspaceMember,
   requirePermission,
 } from './workspace-auth'
+import { writeAuditLog } from './audit'
 
 export const getWorkspaceMembers = createServerFn({ method: 'GET' })
   .inputValidator((data: unknown) => slugInput.parse(data))
@@ -110,6 +111,15 @@ export const updateMemberRole = createServerFn({ method: 'POST' })
       .set({ role: data.role, updatedAt: new Date() })
       .where(and(eq(workspaceMembers.id, data.memberId), eq(workspaceMembers.workspaceId, workspace.id)))
 
+    await writeAuditLog({
+      actorUserId: session.user.id,
+      workspaceId: workspace.id,
+      action: 'member.role_updated',
+      resourceType: 'workspace_member',
+      resourceId: data.memberId,
+      metadata: { role: data.role, targetUserId: target.userId },
+    })
+
     return { updated: true }
   })
 
@@ -169,6 +179,15 @@ export const removeMember = createServerFn({ method: 'POST' })
     await db
       .delete(workspaceMembers)
       .where(and(eq(workspaceMembers.id, data.memberId), eq(workspaceMembers.workspaceId, workspace.id)))
+
+    await writeAuditLog({
+      actorUserId: session.user.id,
+      workspaceId: workspace.id,
+      action: 'member.removed',
+      resourceType: 'workspace_member',
+      resourceId: data.memberId,
+      metadata: { targetUserId: target.userId },
+    })
 
     return { removed: true }
   })
@@ -247,6 +266,15 @@ export const updateMemberProfile = createServerFn({ method: 'POST' })
 
       if (!updated) throw new Error('Member not found')
     }
+
+    await writeAuditLog({
+      actorUserId: session.user.id,
+      workspaceId: workspace.id,
+      action: isSelfUpdate ? 'member.profile_updated' : 'member.profile_updated_by_admin',
+      resourceType: 'workspace_member',
+      resourceId: targetMemberId ?? actor.id,
+      metadata: { fields: Object.keys(updates).filter((field) => field !== 'updatedAt') },
+    })
 
     return { updated: true }
   })

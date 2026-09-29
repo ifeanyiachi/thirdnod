@@ -10,6 +10,7 @@ import {
   index,
   unique,
   check,
+  foreignKey,
 } from 'drizzle-orm/pg-core'
 import { sql } from 'drizzle-orm'
 import {
@@ -89,6 +90,11 @@ export const nods = pgTable(
     index('idx_nods_approval_status').on(t.approvalStatus),
     index('idx_nods_feed_cursor').on(t.workspaceId, t.publishedAt, t.id),
     index('idx_nods_hashtags').using('gin', t.hashtags),
+    foreignKey({
+      name: 'fk_nods_workspace_sender',
+      columns: [t.workspaceId, t.senderId],
+      foreignColumns: [workspaceMembers.workspaceId, workspaceMembers.userId],
+    }),
   ],
 )
 

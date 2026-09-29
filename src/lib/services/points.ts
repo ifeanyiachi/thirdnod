@@ -1,4 +1,4 @@
-import { eq, sql } from 'drizzle-orm'
+import { and, eq, sql } from 'drizzle-orm'
 import { db } from '../db'
 import { workspaceMembers, pointsTransactions } from '../db/schema'
 
@@ -22,24 +22,66 @@ export async function awardPoints(opts: {
       : 'points_redeemable_balance',
   )
 
+  const [lockedMember] = await d
+    .select({
+      id: workspaceMembers.id,
+      allowance: workspaceMembers.pointsAllowanceRemaining,
+      redeemable: workspaceMembers.pointsRedeemableBalance,
+    })
+    .from(workspaceMembers)
+    .where(
+      and(
+        eq(workspaceMembers.id, opts.memberId),
+        eq(workspaceMembers.workspaceId, opts.workspaceId),
+      ),
+    )
+    .for('update')
+    .limit(1)
+
+  if (!lockedMember) throw new Error('Member not found')
+
+  if (opts.refType && opts.refId) {
+    const [existing] = await d
+      .select({
+        id: pointsTransactions.id,
+        points: pointsTransactions.points,
+      })
+      .from(pointsTransactions)
+      .where(
+        and(
+          eq(pointsTransactions.workspaceId, opts.workspaceId),
+          eq(pointsTransactions.memberId, opts.memberId),
+          eq(pointsTransactions.balanceType, opts.balanceType),
+          eq(pointsTransactions.type, opts.type),
+          eq(pointsTransactions.refType, opts.refType),
+          eq(pointsTransactions.refId, opts.refId),
+        ),
+      )
+      .limit(1)
+
+    if (existing) {
+      return {
+        newBalance: Number(
+          opts.balanceType === 'allowance'
+            ? lockedMember.allowance
+            : lockedMember.redeemable,
+        ),
+      }
+    }
+  }
+
   const result = await d.execute(
     sql`UPDATE workspace_members
         SET ${bal} = ${bal} + ${opts.points},
             updated_at = now()
         WHERE id = ${opts.memberId}
+          AND workspace_id = ${opts.workspaceId}
           AND ${bal} + ${opts.points} >= 0
-        RETURNING id, ${bal} as new_balance`
+          RETURNING id, ${bal} as new_balance`
   )
 
   const updated = result.rows[0] as { id: string; new_balance: number } | undefined
   if (!updated) {
-    const [member] = await d
-      .select({ id: workspaceMembers.id })
-      .from(workspaceMembers)
-      .where(eq(workspaceMembers.id, opts.memberId))
-      .limit(1)
-
-    if (!member) throw new Error('Member not found')
     throw new Error(
       opts.balanceType === 'allowance'
         ? 'Insufficient allowance'

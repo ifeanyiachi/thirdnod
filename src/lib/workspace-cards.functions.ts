@@ -777,7 +777,7 @@ export const listCards = createServerFn({ method: 'GET' })
     }
 
     // Get recipient info
-    let recipientsByCard: Record<
+    const recipientsByCard: Record<
       string,
       Array<{ memberId: string; name: string | null; image: string | null }>
     > = {}

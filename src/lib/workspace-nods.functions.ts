@@ -2,7 +2,6 @@ import { z } from 'zod/v4'
 import { createServerFn } from '@tanstack/react-start'
 import { eq, and, desc, isNull, sql, or, ilike, count, inArray } from 'drizzle-orm'
 import { customizationSchema, slugInput } from '@/lib/schemas'
-import type { NodCustomization } from './nod.types'
 import { db } from './db'
 import { publishedNodConditions, timeFilterCondition, reactionCountSubquery } from './db/query-helpers'
 import { summarize, escapeLike } from './utils'
@@ -21,6 +20,8 @@ import { generateSlug } from './slug'
 import { requireWorkspaceMember } from './workspace-auth'
 import { awardPoints } from './services/points'
 import { checkAndAwardBadges, updateStreak, checkLevelProgression } from './workspace-badges.functions'
+import { getApplicationComposition } from '@/modules/composition-root'
+import { asRecognitionId, asWorkspaceId } from '@/modules/shared/ids'
 
 // ── Save workspace nod ────────────────────────────────────────────────────
 
@@ -391,47 +392,10 @@ export const getWorkspaceNod = createServerFn({ method: 'GET' })
   .handler(async ({ data }) => {
     const { workspace: { id: workspaceId } } = await requireWorkspaceMember(data.slug)
 
-    const [row] = await db
-      .select({
-        id: nods.id,
-        slug: nods.slug,
-        messageBody: nods.messageBody,
-        summary: nods.summary,
-        customization: nods.customization,
-        audioUrl: nods.audioUrl,
-        audioDurationSecs: nods.audioDurationSecs,
-        publishedAt: nods.publishedAt,
-        senderId: nods.senderId,
-        senderName: users.name,
-        senderDisplayName: users.displayName,
-        senderImage: users.image,
-        recipientName: nodRecipients.recipientName,
-        backgroundColorHex: designAssets.colorHex,
-        backgroundFileUrl: designAssets.fileUrl,
-      })
-      .from(nods)
-      .leftJoin(nodRecipients, eq(nodRecipients.nodId, nods.id))
-      .leftJoin(users, eq(users.id, nods.senderId))
-      .leftJoin(
-        designAssets,
-        eq(designAssets.id, sql`(${nods.customization}->>'backgroundId')::uuid`),
-      )
-      .where(
-        and(
-          eq(nods.id, data.nodId),
-          eq(nods.workspaceId, workspaceId),
-          eq(nods.status, 'published'),
-          isNull(nods.deletedAt),
-        ),
-      )
-      .limit(1)
-
-    if (!row) throw new Error('Nod not found')
-    return {
-      ...row,
-      senderName: row.senderDisplayName || row.senderName,
-      customization: row.customization as NodCustomization,
-    }
+    return getApplicationComposition().recognition.getPublished({
+      workspaceId: asWorkspaceId(workspaceId),
+      recognitionId: asRecognitionId(data.nodId),
+    })
   })
 
 // ── Dashboard stats ────────────────────────────────────────────────────────

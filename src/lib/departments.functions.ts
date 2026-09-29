@@ -38,6 +38,12 @@ const setHeadInput = z.object({
   memberId: z.uuid(),
 })
 
+const memberInput = z.object({
+  slug: z.string().min(1),
+  departmentId: z.uuid(),
+  memberId: z.uuid(),
+})
+
 // ── Internal helpers ───────────────────────────────────────────────────────────
 
 /**
@@ -326,5 +332,97 @@ export const removeDepartmentHead = createServerFn({ method: 'POST' })
         ),
       )
 
+    return { updated: true }
+  })
+
+export const addDepartmentMember = createServerFn({ method: 'POST' })
+  .inputValidator((data: unknown) => memberInput.parse(data))
+  .handler(async ({ data }) => {
+    const { workspace } = await requirePermission(data.slug, 'departments.manage')
+
+    const [dept] = await db
+      .select({ id: departments.id })
+      .from(departments)
+      .where(
+        and(
+          eq(departments.id, data.departmentId),
+          eq(departments.workspaceId, workspace.id),
+        ),
+      )
+      .limit(1)
+
+    if (!dept) throw new Error('Department not found')
+
+    const [member] = await db
+      .update(workspaceMembers)
+      .set({ departmentId: data.departmentId, updatedAt: new Date() })
+      .where(
+        and(
+          eq(workspaceMembers.id, data.memberId),
+          eq(workspaceMembers.workspaceId, workspace.id),
+        ),
+      )
+      .returning({ id: workspaceMembers.id })
+
+    if (!member) throw new Error('Member not found')
+    return { updated: true }
+  })
+
+export const removeDepartmentMember = createServerFn({ method: 'POST' })
+  .inputValidator((data: unknown) => memberInput.parse(data))
+  .handler(async ({ data }) => {
+    const { workspace } = await requirePermission(data.slug, 'departments.manage')
+
+    const [dept] = await db
+      .select({ headMemberId: departments.headMemberId })
+      .from(departments)
+      .where(
+        and(
+          eq(departments.id, data.departmentId),
+          eq(departments.workspaceId, workspace.id),
+        ),
+      )
+      .limit(1)
+
+    if (!dept) throw new Error('Department not found')
+
+    // If the member being removed is this department's head, clear the head and
+    // null out managerMemberId for members who reported to them.
+    if (dept.headMemberId === data.memberId) {
+      await db
+        .update(workspaceMembers)
+        .set({ managerMemberId: null, updatedAt: new Date() })
+        .where(
+          and(
+            eq(workspaceMembers.departmentId, data.departmentId),
+            eq(workspaceMembers.workspaceId, workspace.id),
+            eq(workspaceMembers.managerMemberId, data.memberId),
+          ),
+        )
+
+      await db
+        .update(departments)
+        .set({ headMemberId: null, updatedAt: new Date() })
+        .where(
+          and(
+            eq(departments.id, data.departmentId),
+            eq(departments.workspaceId, workspace.id),
+          ),
+        )
+    }
+
+    const [member] = await db
+      .update(workspaceMembers)
+      .set({ departmentId: null, updatedAt: new Date() })
+      .where(
+        and(
+          eq(workspaceMembers.id, data.memberId),
+          eq(workspaceMembers.workspaceId, workspace.id),
+          eq(workspaceMembers.departmentId, data.departmentId),
+        ),
+      )
+      .returning({ id: workspaceMembers.id })
+
+    if (!member) throw new Error('Member not found in this department')
     return { updated: true }
   })

@@ -66,8 +66,22 @@ async function requireTeamLeadOrAdmin(
   teamId: string,
 ) {
   const { workspace, member, session, effectiveRole } = await requireWorkspaceMember(slug)
+
+  const [team] = await db
+    .select({ id: orgTeams.id })
+    .from(orgTeams)
+    .where(
+      and(
+        eq(orgTeams.id, teamId),
+        eq(orgTeams.workspaceId, workspace.id),
+      ),
+    )
+    .limit(1)
+
+  if (!team) throw new Error('Team not found')
+
   if (hasMinRole(effectiveRole, 'workspace_admin')) {
-    return { workspace, member, session, effectiveRole }
+    return { workspace, member, session, effectiveRole, team }
   }
 
   const [lead] = await db
@@ -83,7 +97,24 @@ async function requireTeamLeadOrAdmin(
     .limit(1)
 
   if (!lead) throw new Error('Admin or team lead access required')
-  return { workspace, member, session, effectiveRole }
+  return { workspace, member, session, effectiveRole, team }
+}
+
+async function requireWorkspaceTeam(slug: string, teamId: string) {
+  const { workspace } = await requireWorkspaceMember(slug)
+  const [team] = await db
+    .select({ id: orgTeams.id })
+    .from(orgTeams)
+    .where(
+      and(
+        eq(orgTeams.id, teamId),
+        eq(orgTeams.workspaceId, workspace.id),
+      ),
+    )
+    .limit(1)
+
+  if (!team) throw new Error('Team not found')
+  return { workspace, team }
 }
 
 // ── Functions ────────────────────────────────────────────────────────────────
@@ -377,7 +408,20 @@ export const addTeamMember = createServerFn({ method: 'POST' })
 export const removeTeamMember = createServerFn({ method: 'POST' })
   .inputValidator((data: unknown) => removeTeamMemberInput.parse(data))
   .handler(async ({ data }) => {
-    await requireTeamLeadOrAdmin(data.slug, data.teamId)
+    const { workspace } = await requireTeamLeadOrAdmin(data.slug, data.teamId)
+
+    const [member] = await db
+      .select({ id: workspaceMembers.id })
+      .from(workspaceMembers)
+      .where(
+        and(
+          eq(workspaceMembers.id, data.memberId),
+          eq(workspaceMembers.workspaceId, workspace.id),
+        ),
+      )
+      .limit(1)
+
+    if (!member) throw new Error('Member not found in this workspace')
 
     const [deleted] = await db
       .delete(orgTeamMembers)
@@ -397,6 +441,20 @@ export const setTeamLead = createServerFn({ method: 'POST' })
   .inputValidator((data: unknown) => setTeamLeadInput.parse(data))
   .handler(async ({ data }) => {
     const { workspace } = await requirePermission(data.slug, 'teams.manage')
+    await requireWorkspaceTeam(data.slug, data.teamId)
+
+    const [member] = await db
+      .select({ id: workspaceMembers.id })
+      .from(workspaceMembers)
+      .where(
+        and(
+          eq(workspaceMembers.id, data.memberId),
+          eq(workspaceMembers.workspaceId, workspace.id),
+        ),
+      )
+      .limit(1)
+
+    if (!member) throw new Error('Member not found in this workspace')
 
     // Ensure the member is on this team, or add them
     const [existing] = await db
@@ -416,20 +474,6 @@ export const setTeamLead = createServerFn({ method: 'POST' })
         .set({ role: 'lead' })
         .where(eq(orgTeamMembers.id, existing.id))
     } else {
-      // Verify they belong to the workspace
-      const [member] = await db
-        .select({ id: workspaceMembers.id })
-        .from(workspaceMembers)
-        .where(
-          and(
-            eq(workspaceMembers.id, data.memberId),
-            eq(workspaceMembers.workspaceId, workspace.id),
-          ),
-        )
-        .limit(1)
-
-      if (!member) throw new Error('Member not found in this workspace')
-
       await db.insert(orgTeamMembers).values({
         teamId: data.teamId,
         memberId: data.memberId,
@@ -444,6 +488,20 @@ export const removeTeamLead = createServerFn({ method: 'POST' })
   .inputValidator((data: unknown) => setTeamLeadInput.parse(data))
   .handler(async ({ data }) => {
     await requirePermission(data.slug, 'teams.manage')
+    const { workspace } = await requireWorkspaceTeam(data.slug, data.teamId)
+
+    const [member] = await db
+      .select({ id: workspaceMembers.id })
+      .from(workspaceMembers)
+      .where(
+        and(
+          eq(workspaceMembers.id, data.memberId),
+          eq(workspaceMembers.workspaceId, workspace.id),
+        ),
+      )
+      .limit(1)
+
+    if (!member) throw new Error('Member not found in this workspace')
 
     const [updated] = await db
       .update(orgTeamMembers)

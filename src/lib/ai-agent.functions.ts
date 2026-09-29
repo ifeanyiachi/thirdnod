@@ -373,6 +373,6 @@ export const enhanceMessage = createServerFn({ method: 'POST' })
       return { enhanced: result.text }
     } catch (e) {
       const message = e instanceof Error ? e.message : 'Unknown error'
-      throw new Error(`Enhancement failed: ${message}`)
+      throw new Error(`Enhancement failed: ${message}`, { cause: e })
     }
   })

@@ -23,6 +23,8 @@ import {
   milestoneMessageReactions,
   memberDepartures,
   memberActivitySnapshots,
+  workspaceDailyMetrics,
+  memberDailyMetrics,
   awardPrograms,
   awardProgramCycles,
   awardNominations,
@@ -105,6 +107,100 @@ function senderIdFilter(userIds: string[] | null) {
   return sql`${nods.senderId} IN (${sql.join(userIds.map((id) => sql`${id}`), sql`, `)})`
 }
 
+async function getAnalyticsOverviewFromReadModels(
+  workspaceId: string,
+  cutoff: Date | null,
+) {
+  const metricCutoff = cutoff ? cutoff.toISOString().slice(0, 10) : null
+  const workspaceMetricConditions = [eq(workspaceDailyMetrics.workspaceId, workspaceId)]
+  const memberMetricConditions = [eq(memberDailyMetrics.workspaceId, workspaceId)]
+  if (metricCutoff) {
+    workspaceMetricConditions.push(gte(workspaceDailyMetrics.metricDate, metricCutoff))
+    memberMetricConditions.push(gte(memberDailyMetrics.metricDate, metricCutoff))
+  }
+
+  const [
+    [aggregate],
+    [memberCount],
+    [givers],
+    [engaged],
+    weeklyTrend,
+  ] = await Promise.all([
+    db
+      .select({
+        totalNods: sql<number>`coalesce(sum(${workspaceDailyMetrics.nodsPublished}), 0)::int`,
+      })
+      .from(workspaceDailyMetrics)
+      .where(and(...workspaceMetricConditions)),
+    db
+      .select({ value: count() })
+      .from(workspaceMembers)
+      .where(
+        and(
+          eq(workspaceMembers.workspaceId, workspaceId),
+          eq(workspaceMembers.status, 'active'),
+        ),
+      ),
+    db
+      .select({ value: sql<number>`count(distinct ${memberDailyMetrics.memberId})::int` })
+      .from(memberDailyMetrics)
+      .where(
+        and(
+          ...memberMetricConditions,
+          sql`${memberDailyMetrics.nodsSent} > 0`,
+        ),
+      ),
+    db
+      .select({ value: sql<number>`count(distinct ${memberDailyMetrics.memberId})::int` })
+      .from(memberDailyMetrics)
+      .where(
+        and(
+          ...memberMetricConditions,
+          sql`(
+            ${memberDailyMetrics.nodsSent} > 0 OR
+            ${memberDailyMetrics.nodsReceived} > 0 OR
+            ${memberDailyMetrics.reactionsGiven} > 0 OR
+            ${memberDailyMetrics.commentsGiven} > 0 OR
+            ${memberDailyMetrics.votesGiven} > 0
+          )`,
+        ),
+      ),
+    db
+      .select({
+        week: sql<string>`to_char(date_trunc('week', ${workspaceDailyMetrics.metricDate}), 'YYYY-MM-DD')`.as('week'),
+        count: sql<number>`sum(${workspaceDailyMetrics.nodsPublished})::int`.as('nod_count'),
+      })
+      .from(workspaceDailyMetrics)
+      .where(and(...workspaceMetricConditions))
+      .groupBy(sql`date_trunc('week', ${workspaceDailyMetrics.metricDate})`)
+      .orderBy(asc(sql`date_trunc('week', ${workspaceDailyMetrics.metricDate})`)),
+  ])
+
+  const totalNods = Number(aggregate?.totalNods ?? 0)
+  const totalMembers = Number(memberCount?.value ?? 0)
+  const activeGivers = Number(givers?.value ?? 0)
+  const engagedUsers = Number(engaged?.value ?? 0)
+
+  return {
+    participationRate: totalMembers > 0 ? Math.round((activeGivers / totalMembers) * 100) : 0,
+    engagementRate: totalMembers > 0 ? Math.round((engagedUsers / totalMembers) * 100) : 0,
+    totalNods,
+    avgPerMember: totalMembers > 0 ? Math.round((totalNods / totalMembers) * 10) / 10 : 0,
+    activeGivers,
+    weeklyTrend: weeklyTrend.map((row) => ({
+      week: row.week,
+      count: Number(row.count),
+    })),
+  }
+}
+
+export async function getAnalyticsOverviewForWorkspace(
+  workspaceId: string,
+  dateRange: 'month' | 'quarter' | 'year' | 'all' = 'month',
+) {
+  return getAnalyticsOverviewFromReadModels(workspaceId, getDateCutoff(dateRange))
+}
+
 // ── Overview ──────────────────────────────────────────────────────────────
 
 export const getAnalyticsOverview = createServerFn({ method: 'GET' })
@@ -112,6 +208,9 @@ export const getAnalyticsOverview = createServerFn({ method: 'GET' })
   .handler(async ({ data }) => {
     const { workspace } = await requirePermission(data.slug, 'analytics.view')
     const cutoff = getDateCutoff(data.dateRange)
+    if (!data.departmentId && !data.teamId) {
+      return getAnalyticsOverviewFromReadModels(workspace.id, cutoff)
+    }
     const filteredUserIds = await resolveFilteredUserIds(workspace.id, data.departmentId, data.teamId)
     const conditions = publishedNodConditions(workspace.id, cutoff)
     const senderFilter = senderIdFilter(filteredUserIds)

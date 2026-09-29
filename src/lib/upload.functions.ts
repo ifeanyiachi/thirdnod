@@ -57,7 +57,7 @@ export const uploadContributionPhoto = createServerFn({ method: 'POST' })
   .handler(async ({ data: formData }) => {
     await ensureContributionAccess(formData)
     const session = await getSession()
-    const { ok } = rateLimit({ name: 'upload', key: session?.user?.id ?? 'anon', limit: 20, windowMs: 300_000 })
+    const { ok } = await rateLimit({ name: 'upload', key: session?.user?.id ?? 'anon', limit: 20, windowMs: 300_000 })
     if (!ok) throw new Error('Upload rate limit exceeded. Please try again later.')
 
     const rawFile = formData.get('file') as File | null
@@ -83,7 +83,7 @@ export const uploadContributionAudio = createServerFn({ method: 'POST' })
   .handler(async ({ data: formData }) => {
     await ensureContributionAccess(formData)
     const session = await getSession()
-    const { ok } = rateLimit({ name: 'upload', key: session?.user?.id ?? 'anon', limit: 20, windowMs: 300_000 })
+    const { ok } = await rateLimit({ name: 'upload', key: session?.user?.id ?? 'anon', limit: 20, windowMs: 300_000 })
     if (!ok) throw new Error('Upload rate limit exceeded. Please try again later.')
 
     const rawFile = formData.get('file') as File | null
@@ -102,7 +102,7 @@ export const uploadNodAudio = createServerFn({ method: 'POST' })
   .inputValidator((formData: FormData) => formData)
   .handler(async ({ data: formData }) => {
     const session = await ensureSession()
-    const { ok } = rateLimit({ name: 'upload', key: session.user.id, limit: 20, windowMs: 300_000 })
+    const { ok } = await rateLimit({ name: 'upload', key: session.user.id, limit: 20, windowMs: 300_000 })
     if (!ok) throw new Error('Upload rate limit exceeded. Please try again later.')
 
     const rawFile = formData.get('file') as File | null
@@ -121,7 +121,7 @@ export const uploadMilestoneAudio = createServerFn({ method: 'POST' })
   .inputValidator((formData: FormData) => formData)
   .handler(async ({ data: formData }) => {
     const session = await ensureSession()
-    const { ok } = rateLimit({ name: 'upload', key: session.user.id, limit: 20, windowMs: 300_000 })
+    const { ok } = await rateLimit({ name: 'upload', key: session.user.id, limit: 20, windowMs: 300_000 })
     if (!ok) throw new Error('Upload rate limit exceeded. Please try again later.')
 
     const rawFile = formData.get('file') as File | null
@@ -140,7 +140,7 @@ export const uploadWishlistItemImage = createServerFn({ method: 'POST' })
   .inputValidator((formData: FormData) => formData)
   .handler(async ({ data: formData }) => {
     const session = await ensureSession()
-    const { ok } = rateLimit({ name: 'upload', key: session.user.id, limit: 20, windowMs: 300_000 })
+    const { ok } = await rateLimit({ name: 'upload', key: session.user.id, limit: 20, windowMs: 300_000 })
     if (!ok) throw new Error('Upload rate limit exceeded. Please try again later.')
 
     const rawFile = formData.get('file') as File | null
@@ -165,7 +165,7 @@ export const uploadCustomGiftImage = createServerFn({ method: 'POST' })
   .inputValidator((formData: FormData) => formData)
   .handler(async ({ data: formData }) => {
     const session = await ensureSession()
-    const { ok } = rateLimit({ name: 'upload', key: session.user.id, limit: 20, windowMs: 300_000 })
+    const { ok } = await rateLimit({ name: 'upload', key: session.user.id, limit: 20, windowMs: 300_000 })
     if (!ok) throw new Error('Upload rate limit exceeded. Please try again later.')
 
     const rawFile = formData.get('file') as File | null
@@ -191,7 +191,7 @@ export const uploadAwardImage = createServerFn({ method: 'POST' })
   .inputValidator((formData: FormData) => formData)
   .handler(async ({ data: formData }) => {
     const session = await ensureSession()
-    const { ok } = rateLimit({ name: 'upload', key: session.user.id, limit: 20, windowMs: 300_000 })
+    const { ok } = await rateLimit({ name: 'upload', key: session.user.id, limit: 20, windowMs: 300_000 })
     if (!ok) throw new Error('Upload rate limit exceeded. Please try again later.')
 
     const rawFile = formData.get('file') as File | null
@@ -221,7 +221,7 @@ export const uploadFeedMedia = createServerFn({ method: 'POST' })
   .inputValidator((formData: FormData) => formData)
   .handler(async ({ data: formData }) => {
     const session = await ensureSession()
-    const { ok } = rateLimit({ name: 'feed-media-upload', key: session.user.id, limit: 10, windowMs: 86_400_000 })
+    const { ok } = await rateLimit({ name: 'feed-media-upload', key: session.user.id, limit: 10, windowMs: 86_400_000 })
     if (!ok) throw new Error('Upload rate limit exceeded. Please try again later.')
 
     const slug = formData.get('slug') as string | null

@@ -1391,7 +1391,6 @@ export const getMilestoneStats = createServerFn({ method: 'GET' })
     const contributedSet = new Set(userContributions.map((c) => c.milestoneEventId))
     const totalContributions = contributedSet.size
 
-    let currentStreak = 0
     let longestStreak = 0
     let tempStreak = 0
 
@@ -1403,7 +1402,7 @@ export const getMilestoneStats = createServerFn({ method: 'GET' })
         tempStreak = 0
       }
     }
-    currentStreak = tempStreak
+    const currentStreak = tempStreak
 
     const thisMonth = new Date()
     const monthStart = new Date(thisMonth.getFullYear(), thisMonth.getMonth(), 1)

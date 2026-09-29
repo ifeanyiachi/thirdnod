@@ -23,7 +23,7 @@ const NODS_LIMIT = 20
 export const getPublicProfile = createServerFn({ method: 'GET' })
   .inputValidator((data: unknown) => z.string().parse(data))
   .handler(async ({ data: username }) => {
-    const { ok } = rateLimitByHeaders(getRequestHeaders(), { name: 'public-profile', limit: 60, windowMs: 60_000 })
+    const { ok } = await rateLimitByHeaders(getRequestHeaders(), { name: 'public-profile', limit: 60, windowMs: 60_000 })
     if (!ok) throw new Error('Too many requests')
 
     const [user] = await db

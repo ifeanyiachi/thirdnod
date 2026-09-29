@@ -27,7 +27,7 @@ export type NodResponse = {
 export const getNodInteractions = createServerFn({ method: 'GET' })
   .inputValidator((data: unknown) => z.uuid().parse(data))
   .handler(async ({ data: nodId }) => {
-    const { ok } = rateLimitByHeaders(getRequestHeaders(), { name: 'public-interactions', limit: 60, windowMs: 60_000 })
+    const { ok } = await rateLimitByHeaders(getRequestHeaders(), { name: 'public-interactions', limit: 60, windowMs: 60_000 })
     if (!ok) throw new Error('Too many requests')
 
     const session = await getSession()

@@ -8,7 +8,6 @@ import {
   hasPermission,
   type Permission,
   type StoredWorkspaceRole,
-  type WorkspaceRole,
 } from './permissions'
 
 type MemberResult = Awaited<ReturnType<typeof queryWorkspaceMember>>

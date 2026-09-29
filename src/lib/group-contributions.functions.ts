@@ -374,7 +374,7 @@ export const contributeToGroupNodViaInvite = createServerFn({ method: 'POST' })
       const ip = headers['x-forwarded-for']?.split(',')[0]?.trim()
         ?? headers['x-real-ip']
         ?? 'unknown'
-      const rl = rateLimit({ name: 'anon-contribute', key: ip, limit: 10, windowMs: 15 * 60_000 })
+      const rl = await rateLimit({ name: 'anon-contribute', key: ip, limit: 10, windowMs: 15 * 60_000 })
       if (!rl.ok) throw new Error('Too many contributions, please try again later')
 
       if (data.contributorEmail) {

@@ -218,7 +218,7 @@ export const validateDiscountCode = createServerFn({ method: 'POST' })
   .handler(async ({ data }) => {
     const session = await ensureSession()
 
-    const { ok } = rateLimit({
+    const { ok } = await rateLimit({
       name: 'discount-validate',
       key: session.user.id,
       limit: 10,
@@ -518,7 +518,7 @@ async function processOrder(
     await scheduleEvent('stale_order_check', new Date(Date.now() + 30 * 60 * 1000), {
       orderId: result.orderId,
       dedupeKey: result.orderId,
-    })
+    }, 3, result.orderId)
   }
 
   if (result.fullyCoveredByCredit && result.hasStoreCreditItems) {

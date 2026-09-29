@@ -450,6 +450,15 @@ export const scheduledEventStatusEnum = pgEnum('scheduled_event_status', [
   'processing',
   'completed',
   'failed',
+  'dead_letter',
+])
+
+export const outboxEventStatusEnum = pgEnum('outbox_event_status', [
+  'pending',
+  'processing',
+  'completed',
+  'failed',
+  'dead_letter',
 ])
 
 export const departureTypeEnum = pgEnum('departure_type', [

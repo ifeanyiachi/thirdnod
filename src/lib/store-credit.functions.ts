@@ -12,6 +12,7 @@ import {
   payments,
 } from './db/schema'
 import { ensureSession } from './auth.functions'
+import { writeAuditLog } from './audit'
 
 export const getWallet = createServerFn({ method: 'GET' }).handler(
   async () => {
@@ -75,75 +76,172 @@ export type CreditWalletParams = {
   description?: string
 }
 
-export async function creditWallet(params: CreditWalletParams) {
+type WalletDbClient = Pick<typeof db, 'select' | 'insert' | 'update'>
+
+async function findExistingTransaction(
+  client: WalletDbClient,
+  params: {
+    referenceType?: string
+    referenceId?: string
+    txType:
+      | 'purchase_self'
+      | 'gift_claimed'
+      | 'refund'
+      | 'admin_adjustment'
+      | 'checkout_spend'
+      | 'expired'
+  },
+) {
+  if (!params.referenceType || !params.referenceId) return null
+
+  const [existing] = await client
+    .select()
+    .from(storeCreditTransactions)
+    .where(
+      and(
+        eq(storeCreditTransactions.referenceType, params.referenceType),
+        eq(storeCreditTransactions.referenceId, params.referenceId),
+        eq(storeCreditTransactions.type, params.txType),
+      ),
+    )
+    .limit(1)
+
+  return existing ?? null
+}
+
+async function creditWalletWithClient(
+  client: WalletDbClient,
+  params: CreditWalletParams,
+) {
   const { userId, amount, txType, referenceType, referenceId, description } =
     params
   if (amount <= 0) throw new Error('Credit amount must be positive')
 
   const maxBalance = await getMaxBalance()
 
-  const result = await db.transaction(async (tx) => {
-    const [wallet] = await tx
+  const existing = await findExistingTransaction(client, params)
+  if (existing) {
+    const [wallet] = await client
       .select()
       .from(storeCreditWallets)
-      .where(eq(storeCreditWallets.userId, userId))
-      .for('update')
+      .where(eq(storeCreditWallets.id, existing.walletId))
+      .limit(1)
 
-    let walletId: string
-    let currentBalance: number
+    return {
+      wallet: { id: existing.walletId, balance: Number(wallet?.balance ?? existing.balanceAfter) },
+      transaction: existing,
+    }
+  }
 
-    if (!wallet) {
-      const [created] = await tx
-        .insert(storeCreditWallets)
-        .values({ userId })
-        .returning()
-      walletId = created!.id
+  const [wallet] = await client
+    .select()
+    .from(storeCreditWallets)
+    .where(eq(storeCreditWallets.userId, userId))
+    .for('update')
+
+  let walletId: string
+  let currentBalance: number
+
+  if (!wallet) {
+    const [created] = await client
+      .insert(storeCreditWallets)
+      .values({ userId })
+      .onConflictDoNothing()
+      .returning()
+    if (created) {
+      walletId = created.id
       currentBalance = 0
     } else {
-      walletId = wallet.id
-      currentBalance = Number(wallet.balance)
+      const [racedWallet] = await client
+        .select()
+        .from(storeCreditWallets)
+        .where(eq(storeCreditWallets.userId, userId))
+        .for('update')
+      if (!racedWallet) throw new Error('Failed to create wallet')
+      walletId = racedWallet.id
+      currentBalance = Number(racedWallet.balance)
     }
+  } else {
+    walletId = wallet.id
+    currentBalance = Number(wallet.balance)
+  }
 
-    const newBalance = currentBalance + amount
-    if (newBalance > maxBalance) {
-      throw new Error(
-        `Would exceed maximum wallet balance of ₦${maxBalance.toLocaleString()}. Current: ₦${currentBalance.toLocaleString()}, attempted credit: ₦${amount.toLocaleString()}`,
-      )
+  // A concurrent replay waits on the wallet lock. Re-check the idempotency
+  // reference after acquiring it before changing the balance.
+  const lockedExisting = await findExistingTransaction(client, params)
+  if (lockedExisting) {
+    return {
+      wallet: { id: lockedExisting.walletId, balance: Number(lockedExisting.balanceAfter) },
+      transaction: lockedExisting,
     }
+  }
 
-    await tx
-      .update(storeCreditWallets)
-      .set({
-        balance: String(newBalance),
-        updatedAt: new Date(),
-      })
-      .where(eq(storeCreditWallets.id, walletId))
+  const newBalance = currentBalance + amount
+  if (newBalance > maxBalance) {
+    throw new Error(
+      `Would exceed maximum wallet balance of ₦${maxBalance.toLocaleString()}. Current: ₦${currentBalance.toLocaleString()}, attempted credit: ₦${amount.toLocaleString()}`,
+    )
+  }
 
-    const expiresAt = new Date()
-    expiresAt.setFullYear(expiresAt.getFullYear() + 1)
+  await client
+    .update(storeCreditWallets)
+    .set({
+      balance: String(newBalance),
+      updatedAt: new Date(),
+    })
+    .where(eq(storeCreditWallets.id, walletId))
 
-    const [txRecord] = await tx
-      .insert(storeCreditTransactions)
-      .values({
-        walletId,
-        type: txType,
-        amount: String(amount),
-        balanceAfter: String(newBalance),
-        referenceType,
-        referenceId,
-        description,
-        expiresAt,
-      })
-      .returning()
+  const expiresAt = new Date()
+  expiresAt.setFullYear(expiresAt.getFullYear() + 1)
 
-    return { wallet: { id: walletId, balance: newBalance }, transaction: txRecord! }
-  })
+  const [txRecord] = await client
+    .insert(storeCreditTransactions)
+    .values({
+      walletId,
+      type: txType,
+      amount: String(amount),
+      balanceAfter: String(newBalance),
+      referenceType,
+      referenceId,
+      description,
+      expiresAt,
+    })
+    .returning()
+
+  return { wallet: { id: walletId, balance: newBalance }, transaction: txRecord! }
+}
+
+export async function creditWalletInTransaction(
+  tx: WalletDbClient,
+  params: CreditWalletParams,
+) {
+  return creditWalletWithClient(tx, params)
+}
+
+export async function creditWallet(params: CreditWalletParams) {
+  const result = await db.transaction(async (tx) =>
+    creditWalletWithClient(tx, params),
+  )
+
+  await writeAuditLog({
+    actorUserId: params.userId,
+    action: 'wallet.credited',
+    resourceType: 'store_credit_wallet',
+    resourceId: result.wallet.id,
+    metadata: {
+      amount: params.amount,
+      transactionId: result.transaction.id,
+      transactionType: params.txType,
+      referenceType: params.referenceType ?? null,
+      referenceId: params.referenceId ?? null,
+    },
+  }).catch((error) => console.error('[wallet.audit]', error))
 
   const { scheduleEvent } = await import('./event-queue')
   await scheduleEvent('credit_expiry', result.transaction.expiresAt!, {
     transactionId: result.transaction.id,
     dedupeKey: result.transaction.id,
-  }).catch(() => {})
+  }, 3, result.transaction.id).catch(() => {})
 
   return result
 }
@@ -157,52 +255,96 @@ export type DebitWalletParams = {
   description?: string
 }
 
-export async function debitWallet(params: DebitWalletParams) {
+type DebitClient = Pick<typeof db, 'select' | 'insert' | 'update'>
+
+async function debitWalletWithClient(client: DebitClient, params: DebitWalletParams) {
   const { userId, amount, txType, referenceType, referenceId, description } =
     params
   if (amount <= 0) throw new Error('Debit amount must be positive')
 
-  return await db.transaction(async (tx) => {
-    const [wallet] = await tx
-      .select()
-      .from(storeCreditWallets)
-      .where(eq(storeCreditWallets.userId, userId))
-      .for('update')
-
-    if (!wallet) throw new Error('Wallet not found')
-
-    const currentBalance = Number(wallet.balance)
-    if (currentBalance < amount) {
-      throw new Error(
-        `Insufficient balance. Available: ₦${currentBalance.toLocaleString()}, attempted debit: ₦${amount.toLocaleString()}`,
-      )
-    }
-
-    const newBalance = currentBalance - amount
-
-    await tx
-      .update(storeCreditWallets)
-      .set({
-        balance: String(newBalance),
-        updatedAt: new Date(),
-      })
-      .where(eq(storeCreditWallets.id, wallet.id))
-
-    const [txRecord] = await tx
-      .insert(storeCreditTransactions)
-      .values({
-        walletId: wallet.id,
-        type: txType,
-        amount: String(-amount),
-        balanceAfter: String(newBalance),
-        referenceType,
-        referenceId,
-        description,
-      })
-      .returning()
-
-    return { wallet: { id: wallet.id, balance: newBalance }, transaction: txRecord! }
+  const existing = await findExistingTransaction(client, {
+    referenceType,
+    referenceId,
+    txType,
   })
+  if (existing) {
+    return {
+      wallet: { id: existing.walletId, balance: Number(existing.balanceAfter) },
+      transaction: existing,
+    }
+  }
+
+  const [wallet] = await client
+    .select()
+    .from(storeCreditWallets)
+    .where(eq(storeCreditWallets.userId, userId))
+    .for('update')
+
+  if (!wallet) throw new Error('Wallet not found')
+
+  const lockedExisting = await findExistingTransaction(client, {
+    referenceType,
+    referenceId,
+    txType,
+  })
+  if (lockedExisting) {
+    return {
+      wallet: { id: lockedExisting.walletId, balance: Number(lockedExisting.balanceAfter) },
+      transaction: lockedExisting,
+    }
+  }
+
+  const currentBalance = Number(wallet.balance)
+  if (currentBalance < amount) {
+    throw new Error(
+      `Insufficient balance. Available: ₦${currentBalance.toLocaleString()}, attempted debit: ₦${amount.toLocaleString()}`,
+    )
+  }
+
+  const newBalance = currentBalance - amount
+
+  await client
+    .update(storeCreditWallets)
+    .set({
+      balance: String(newBalance),
+      updatedAt: new Date(),
+    })
+    .where(eq(storeCreditWallets.id, wallet.id))
+
+  const [txRecord] = await client
+    .insert(storeCreditTransactions)
+    .values({
+      walletId: wallet.id,
+      type: txType,
+      amount: String(-amount),
+      balanceAfter: String(newBalance),
+      referenceType,
+      referenceId,
+      description,
+    })
+    .returning()
+
+  return { wallet: { id: wallet.id, balance: newBalance }, transaction: txRecord! }
+}
+
+export async function debitWallet(params: DebitWalletParams) {
+  const result = await db.transaction(async (tx) => debitWalletWithClient(tx, params))
+
+  await writeAuditLog({
+    actorUserId: params.userId,
+    action: 'wallet.debited',
+    resourceType: 'store_credit_wallet',
+    resourceId: result.wallet.id,
+    metadata: {
+      amount: params.amount,
+      transactionId: result.transaction.id,
+      transactionType: params.txType,
+      referenceType: params.referenceType ?? null,
+      referenceId: params.referenceId ?? null,
+    },
+  }).catch((error) => console.error('[wallet.audit]', error))
+
+  return result
 }
 
 export const getWalletTransactions = createServerFn({ method: 'GET' })
@@ -398,7 +540,7 @@ export const createSelfDeposit = createServerFn({ method: 'POST' })
       await scheduleEvent('stale_order_check', new Date(Date.now() + 30 * 60 * 1000), {
         orderId: order.id,
         dedupeKey: order.id,
-      }).catch(() => {})
+      }, 3, order.id).catch(() => {})
 
       return {
         orderId: order.id,

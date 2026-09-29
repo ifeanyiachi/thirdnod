@@ -1,24 +1,19 @@
 import { createFileRoute } from '@tanstack/react-router'
-import { createHmac, timingSafeEqual } from 'crypto'
+import { createHash, createHmac, timingSafeEqual } from 'crypto'
 import { eq, and } from 'drizzle-orm'
 import { db } from '@/lib/db'
-import { orders, orderItems, payments, products, wishlistItems } from '@/lib/db/schema'
+import {
+  orders,
+  orderItems,
+  payments,
+  products,
+  webhookEvents,
+  wishlistItems,
+} from '@/lib/db/schema'
 import { createGiftLink, claimGiftLinkInternal } from '@/lib/gift-link.functions'
-
-const processedEvents = new Map<string, number>()
-const EVENT_TTL = 24 * 60 * 60 * 1000
-
-function isDuplicate(eventId: string): boolean {
-  const now = Date.now()
-  if (processedEvents.size > 1000) {
-    for (const [k, t] of processedEvents) {
-      if (now - t > EVENT_TTL) processedEvents.delete(k)
-    }
-  }
-  if (processedEvents.has(eventId)) return true
-  processedEvents.set(eventId, now)
-  return false
-}
+import { writeAuditLog } from '@/lib/audit'
+import { getRequestId } from '@/lib/api-v1'
+import { recordOperationalMetric } from '@/lib/operational-metrics'
 
 function verifySignature(body: string, signature: string, secret: string): boolean {
   const hash = createHmac('sha512', secret).update(body).digest('hex')
@@ -134,6 +129,8 @@ export const Route = createFileRoute('/api/webhooks/paystack')({
   server: {
     handlers: {
       POST: async ({ request }: { request: Request }) => {
+        const requestId = getRequestId(request)
+        const startedAt = Date.now()
         const secret = process.env.PAYSTACK_WEBHOOK_SECRET
         if (!secret) {
           return new Response('Webhook not configured', { status: 500 })
@@ -151,15 +148,60 @@ export const Route = createFileRoute('/api/webhooks/paystack')({
 
         const event = JSON.parse(body) as { event: string; data: Record<string, unknown> & { id?: string } }
 
-        if (event.data.id && isDuplicate(String(event.data.id))) {
-          return new Response('OK', { status: 200 })
+        const externalEventId = event.data.id
+          ? String(event.data.id)
+          : typeof event.data.reference === 'string'
+            ? `${event.event}:${event.data.reference}`
+            : createHash('sha256').update(body).digest('hex')
+
+        const [receipt] = await db
+          .insert(webhookEvents)
+          .values({
+            provider: 'paystack',
+            externalEventId,
+            eventType: event.event,
+            payload: event,
+          })
+          .onConflictDoNothing({
+            target: [webhookEvents.provider, webhookEvents.externalEventId],
+          })
+          .returning({ id: webhookEvents.id })
+
+        if (!receipt) {
+          await recordOperationalMetric({
+            module: 'commerce',
+            metric: 'payment_webhook_duration_ms',
+            value: Date.now() - startedAt,
+            metadata: { duplicate: true },
+          })
+          return new Response('OK', { status: 200, headers: { 'x-request-id': requestId } })
         }
 
         if (event.event === 'charge.success') {
           await handleChargeSuccess(event.data as Parameters<typeof handleChargeSuccess>[0])
         }
 
-        return new Response('OK', { status: 200 })
+        await db
+          .update(webhookEvents)
+          .set({ processedAt: new Date() })
+          .where(eq(webhookEvents.id, receipt.id))
+
+        await writeAuditLog({
+          action: 'payment.webhook.received',
+          resourceType: 'paystack_event',
+          resourceId: externalEventId,
+          requestId,
+          metadata: { eventType: event.event },
+        })
+
+        await recordOperationalMetric({
+          module: 'commerce',
+          metric: 'payment_webhook_duration_ms',
+          value: Date.now() - startedAt,
+          metadata: { duplicate: false, eventType: event.event },
+        })
+
+        return new Response('OK', { status: 200, headers: { 'x-request-id': requestId } })
       },
     },
   },

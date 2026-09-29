@@ -23,7 +23,7 @@ import type { NodCustomization } from './nod.types'
 export const getPublicNod = createServerFn({ method: 'GET' })
   .inputValidator((data: unknown) => z.string().min(1).parse(data))
   .handler(async ({ data: param }) => {
-    const { ok } = rateLimitByHeaders(getRequestHeaders(), { name: 'public-nod', limit: 60, windowMs: 60_000 })
+    const { ok } = await rateLimitByHeaders(getRequestHeaders(), { name: 'public-nod', limit: 60, windowMs: 60_000 })
     if (!ok) throw new Error('Too many requests')
 
     const uuidRe = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i

@@ -1,7 +1,7 @@
 import { z } from 'zod/v4'
 import { createServerFn } from '@tanstack/react-start'
 import { getRequestHeaders } from '@tanstack/react-start/server'
-import { and, asc, desc, eq, gte, inArray, isNull, sql, or, ilike } from 'drizzle-orm'
+import { and, asc, desc, eq, gte, inArray, isNull, sql, or, ilike, lt } from 'drizzle-orm'
 import { unionAll } from 'drizzle-orm/pg-core'
 import { db } from './db'
 import { rateLimitByHeaders } from './rate-limit'
@@ -25,9 +25,34 @@ const wallFiltersSchema = z.object({
   time: z.enum(['all', 'week', 'month']).optional(),
   sort: z.enum(['recent', 'popular', 'featured']).optional(),
   offset: z.number().int().min(0).optional(),
+  cursor: z.string().max(1000).optional(),
 })
 
 export type WallFilters = z.infer<typeof wallFiltersSchema>
+
+const wallCursorSchema = z.object({
+  sort: z.enum(['recent', 'popular', 'featured']),
+  id: z.string().min(1),
+  publishedAt: z.string().nullable(),
+  reactionCount: z.number().int().min(0),
+  featured: z.boolean(),
+})
+
+type WallCursor = z.infer<typeof wallCursorSchema>
+
+function encodeWallCursor(cursor: WallCursor): string {
+  return encodeURIComponent(JSON.stringify(cursor))
+}
+
+function decodeWallCursor(value: string | undefined, sort: WallCursor['sort']): WallCursor | null {
+  if (!value) return null
+  try {
+    const cursor = wallCursorSchema.parse(JSON.parse(decodeURIComponent(value)))
+    return cursor.sort === sort ? cursor : null
+  } catch {
+    throw new Error('Invalid wall cursor')
+  }
+}
 
 /**
  * Build a clean card preview from a message body: strip any HTML, collapse all
@@ -80,7 +105,7 @@ function clampLinesFromId(
 export const getWallNods = createServerFn({ method: 'GET' })
   .inputValidator((data: unknown) => wallFiltersSchema.parse(data))
   .handler(async ({ data: filters }) => {
-    const { ok } = rateLimitByHeaders(getRequestHeaders(), {
+    const { ok } = await rateLimitByHeaders(getRequestHeaders(), {
       name: 'public-wall',
       limit: 60,
       windowMs: 60_000,
@@ -88,7 +113,8 @@ export const getWallNods = createServerFn({ method: 'GET' })
     if (!ok) throw new Error('Too many requests')
 
     const sort = filters.sort ?? 'recent'
-    const offset = filters.offset ?? 0
+    const cursor = decodeWallCursor(filters.cursor, sort)
+    const offset = cursor ? 0 : (filters.offset ?? 0)
     const term = filters.search?.trim()
       ? `%${filters.search.trim().replace(/[%_\\]/g, '\\$&')}%`
       : null
@@ -161,24 +187,81 @@ export const getWallNods = createServerFn({ method: 'GET' })
     const combined = unionAll(individualIndex, groupIndex).as('wall_index')
 
     let indexQuery = db.select().from(combined).$dynamic()
+    if (cursor) {
+      const cursorDate = cursor.publishedAt ? new Date(cursor.publishedAt) : null
+      const samePublishedAt = cursorDate
+        ? eq(combined.publishedAt, cursorDate)
+        : isNull(combined.publishedAt)
+      const afterCursor =
+        sort === 'featured'
+          ? or(
+              lt(combined.featured, cursor.featured),
+              and(
+                eq(combined.featured, cursor.featured),
+                lt(combined.reactionCount, cursor.reactionCount),
+              ),
+              and(
+                eq(combined.featured, cursor.featured),
+                eq(combined.reactionCount, cursor.reactionCount),
+                cursorDate
+                  ? or(
+                      lt(combined.publishedAt, cursorDate),
+                      and(samePublishedAt, lt(combined.id, cursor.id)),
+                    )
+                  : lt(combined.id, cursor.id),
+              ),
+            )
+          : sort === 'popular'
+            ? or(
+                lt(combined.reactionCount, cursor.reactionCount),
+                and(
+                  eq(combined.reactionCount, cursor.reactionCount),
+                  cursorDate
+                    ? or(
+                        lt(combined.publishedAt, cursorDate),
+                        and(samePublishedAt, lt(combined.id, cursor.id)),
+                      )
+                    : lt(combined.id, cursor.id),
+                ),
+              )
+            : cursorDate
+              ? or(
+                  lt(combined.publishedAt, cursorDate),
+                  and(samePublishedAt, lt(combined.id, cursor.id)),
+                )
+              : lt(combined.id, cursor.id)
+      indexQuery = indexQuery.where(afterCursor)
+    }
     if (sort === 'featured') {
       indexQuery = indexQuery.orderBy(
         desc(combined.featured),
         desc(combined.reactionCount),
         desc(combined.publishedAt),
+        desc(combined.id),
       )
     } else if (sort === 'popular') {
       indexQuery = indexQuery.orderBy(
         desc(combined.reactionCount),
         desc(combined.publishedAt),
+        desc(combined.id),
       )
     } else {
-      indexQuery = indexQuery.orderBy(desc(combined.publishedAt))
+      indexQuery = indexQuery.orderBy(desc(combined.publishedAt), desc(combined.id))
     }
 
     const indexRows = await indexQuery.limit(PAGE_SIZE + 1).offset(offset)
     const hasMore = indexRows.length > PAGE_SIZE
     const page = indexRows.slice(0, PAGE_SIZE)
+    const last = page.at(-1)
+    const nextCursor = hasMore && last
+      ? encodeWallCursor({
+          sort,
+          id: last.id,
+          publishedAt: last.publishedAt?.toISOString() ?? null,
+          reactionCount: Number(last.reactionCount) || 0,
+          featured: Boolean(last.featured),
+        })
+      : null
 
     const individualIds = page.filter((r) => r.kind === 'individual').map((r) => r.id)
     const groupIds = page.filter((r) => r.kind === 'group').map((r) => r.id)
@@ -354,5 +437,10 @@ export const getWallNods = createServerFn({ method: 'GET' })
       )
       .filter((item): item is IndividualItem | GroupItem => item != null)
 
-    return { items, hasMore, nextOffset: hasMore ? offset + PAGE_SIZE : null }
+    return {
+      items,
+      hasMore,
+      nextOffset: hasMore ? offset + PAGE_SIZE : null,
+      nextCursor,
+    }
   })

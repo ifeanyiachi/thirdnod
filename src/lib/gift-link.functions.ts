@@ -1,5 +1,11 @@
 import { createServerFn } from '@tanstack/react-start'
-import { eq, and, desc, lt, sql } from 'drizzle-orm'
+import { eq, and, desc, lt, gt, sql } from 'drizzle-orm'
+import {
+  createHash,
+  randomBytes,
+  scrypt as nodeScrypt,
+  timingSafeEqual,
+} from 'node:crypto'
 import { db } from './db'
 import {
   giftLinks,
@@ -11,7 +17,10 @@ import {
   platformSettings,
 } from './db/schema'
 import { ensureSession } from './auth.functions'
-import { creditWallet } from './store-credit.functions'
+import {
+  creditWallet,
+  creditWalletInTransaction,
+} from './store-credit.functions'
 
 function generateToken(): string {
   const bytes = crypto.getRandomValues(new Uint8Array(32))
@@ -19,16 +28,58 @@ function generateToken(): string {
 }
 
 export async function hashClaimPassword(password: string): Promise<string> {
-  const { createHash } = await import('node:crypto')
-  return createHash('sha256').update(password).digest('hex')
+  const salt = randomBytes(16)
+  const derivedKey = await deriveClaimPassword(password, salt, 16384, 8, 1)
+  return [
+    'scrypt',
+    '16384',
+    '8',
+    '1',
+    salt.toString('base64url'),
+    derivedKey.toString('base64url'),
+  ].join('$')
 }
 
-async function verifyClaimPassword(password: string, hash: string): Promise<boolean> {
-  const { createHash, timingSafeEqual } = await import('node:crypto')
-  const candidateHash = createHash('sha256').update(password).digest('hex')
-  const a = Buffer.from(candidateHash)
-  const b = Buffer.from(hash)
-  return a.length === b.length && timingSafeEqual(a, b)
+async function deriveClaimPassword(
+  password: string,
+  salt: Buffer,
+  N: number,
+  r: number,
+  p: number,
+): Promise<Buffer> {
+  return new Promise((resolve, reject) => {
+    nodeScrypt(password, salt, 32, { N, r, p, maxmem: 32 * 1024 * 1024 }, (error, derivedKey) => {
+      if (error) reject(error)
+      else resolve(derivedKey)
+    })
+  })
+}
+
+export async function verifyClaimPassword(
+  password: string,
+  hash: string,
+): Promise<boolean> {
+  const parts = hash.split('$')
+  if (parts.length === 6 && parts[0] === 'scrypt') {
+    const [, n, r, p, encodedSalt, encodedHash] = parts
+    const salt = Buffer.from(encodedSalt!, 'base64url')
+    const expected = Buffer.from(encodedHash!, 'base64url')
+    const actual = await deriveClaimPassword(
+      password,
+      salt,
+      Number(n),
+      Number(r),
+      Number(p),
+    )
+    return actual.length === expected.length && timingSafeEqual(actual, expected)
+  }
+
+  // Existing links use the original SHA-256 format. Keep them claimable while
+  // all newly-created links use scrypt above.
+  const legacyHash = createHash('sha256').update(password).digest('hex')
+  const expected = Buffer.from(hash)
+  const actual = Buffer.from(legacyHash)
+  return actual.length === expected.length && timingSafeEqual(actual, expected)
 }
 
 async function getExpiryDays(): Promise<number> {
@@ -72,7 +123,7 @@ export async function createGiftLink(params: {
   await scheduleEvent('gift_link_expiry', expiresAt, {
     giftLinkId: link!.id,
     dedupeKey: link!.id,
-  })
+  }, 3, link!.id)
 
   return link!
 }
@@ -162,7 +213,7 @@ export const validateClaimPassword = createServerFn({ method: 'POST' })
     if (!link) throw new Error('Gift link not found')
     if (!link.claimPasswordHash) return { valid: true }
 
-    const valid = verifyClaimPassword(data.password, link.claimPasswordHash)
+    const valid = await verifyClaimPassword(data.password, link.claimPasswordHash)
     return { valid }
   })
 
@@ -179,10 +230,103 @@ export const claimGiftLink = createServerFn({ method: 'POST' })
     const session = await ensureSession()
     const userId = session.user.id
 
-    const [link] = await db
+    await db.transaction(async (tx) => {
+      const [link] = await tx
+        .select()
+        .from(giftLinks)
+        .where(eq(giftLinks.token, data.token))
+        .for('update')
+        .limit(1)
+
+      if (!link) throw new Error('Gift link not found')
+      if (link.status !== 'pending') throw new Error('Gift link already claimed or expired')
+      if (link.expiresAt < new Date()) throw new Error('Gift link has expired')
+
+      if (link.claimPasswordHash) {
+        if (!data.password) throw new Error('Password required')
+        if (!(await verifyClaimPassword(data.password, link.claimPasswordHash))) {
+          throw new Error('Invalid password')
+        }
+      }
+
+      const [claimed] = await tx
+        .update(giftLinks)
+        .set({
+          status: 'claimed',
+          claimedByUserId: userId,
+          claimedAt: new Date(),
+        })
+        .where(
+          and(
+            eq(giftLinks.id, link.id),
+            eq(giftLinks.status, 'pending'),
+            gt(giftLinks.expiresAt, new Date()),
+          ),
+        )
+        .returning({ id: giftLinks.id, orderId: giftLinks.orderId })
+
+      if (!claimed) throw new Error('Gift link already claimed or expired')
+
+      const items = await tx
+        .select({
+          id: orderItems.id,
+          itemType: orderItems.itemType,
+          productId: orderItems.productId,
+          storeCreditAmount: orderItems.storeCreditAmount,
+          unitPrice: orderItems.unitPrice,
+          quantity: orderItems.quantity,
+          productType: products.productType,
+        })
+        .from(orderItems)
+        .leftJoin(products, eq(orderItems.productId, products.id))
+        .where(eq(orderItems.orderId, claimed.orderId))
+
+      const storeCreditItems = items.filter(
+        (i) => i.itemType === 'store_credit' || i.productType === 'store_credit',
+      )
+      const physicalItems = items.filter(
+        (i) => i.itemType !== 'store_credit' && i.productType !== 'store_credit',
+      )
+
+      for (const item of storeCreditItems) {
+        const amount = item.storeCreditAmount
+          ? Number(item.storeCreditAmount)
+          : Number(item.unitPrice) * item.quantity
+        if (amount > 0) {
+          await creditWalletInTransaction(tx, {
+            userId,
+            amount,
+            txType: 'gift_claimed',
+            referenceType: 'gift_link_item',
+            referenceId: item.id,
+            description: `Claimed gift from gift link`,
+          })
+        }
+      }
+
+      if (physicalItems.length > 0 && data.shippingAddress) {
+        await tx
+          .update(orders)
+          .set({ shippingAddress: data.shippingAddress, updatedAt: new Date() })
+          .where(eq(orders.id, claimed.orderId))
+      }
+    })
+
+    return { success: true }
+  })
+
+export async function claimGiftLinkInternal(params: {
+  token: string
+  claimedByUserId: string
+  password?: string
+  shippingAddress?: { address: string; state: string; country: string }
+}) {
+  await db.transaction(async (tx) => {
+    const [link] = await tx
       .select()
       .from(giftLinks)
-      .where(eq(giftLinks.token, data.token))
+      .where(eq(giftLinks.token, params.token))
+      .for('update')
       .limit(1)
 
     if (!link) throw new Error('Gift link not found')
@@ -190,13 +334,31 @@ export const claimGiftLink = createServerFn({ method: 'POST' })
     if (link.expiresAt < new Date()) throw new Error('Gift link has expired')
 
     if (link.claimPasswordHash) {
-      if (!data.password) throw new Error('Password required')
-      if (!verifyClaimPassword(data.password, link.claimPasswordHash)) {
+      if (!params.password) throw new Error('Password required')
+      if (!(await verifyClaimPassword(params.password, link.claimPasswordHash))) {
         throw new Error('Invalid password')
       }
     }
 
-    const items = await db
+    const [claimed] = await tx
+      .update(giftLinks)
+      .set({
+        status: 'claimed',
+        claimedByUserId: params.claimedByUserId,
+        claimedAt: new Date(),
+      })
+      .where(
+        and(
+          eq(giftLinks.id, link.id),
+          eq(giftLinks.status, 'pending'),
+          gt(giftLinks.expiresAt, new Date()),
+        ),
+      )
+      .returning({ id: giftLinks.id, orderId: giftLinks.orderId })
+
+    if (!claimed) throw new Error('Gift link already claimed or expired')
+
+    const items = await tx
       .select({
         id: orderItems.id,
         itemType: orderItems.itemType,
@@ -208,13 +370,10 @@ export const claimGiftLink = createServerFn({ method: 'POST' })
       })
       .from(orderItems)
       .leftJoin(products, eq(orderItems.productId, products.id))
-      .where(eq(orderItems.orderId, link.orderId))
+      .where(eq(orderItems.orderId, claimed.orderId))
 
     const storeCreditItems = items.filter(
       (i) => i.itemType === 'store_credit' || i.productType === 'store_credit',
-    )
-    const physicalItems = items.filter(
-      (i) => i.itemType !== 'store_credit' && i.productType !== 'store_credit',
     )
 
     for (const item of storeCreditItems) {
@@ -222,109 +381,24 @@ export const claimGiftLink = createServerFn({ method: 'POST' })
         ? Number(item.storeCreditAmount)
         : Number(item.unitPrice) * item.quantity
       if (amount > 0) {
-        await creditWallet({
-          userId,
+        await creditWalletInTransaction(tx, {
+          userId: params.claimedByUserId,
           amount,
-          txType: 'gift_claimed',
-          referenceType: 'gift_link',
-          referenceId: link.id,
-          description: `Claimed gift from gift link`,
+          txType: 'purchase_self',
+          referenceType: 'gift_link_item',
+          referenceId: item.id,
+          description: 'Self-deposit to wallet',
         })
       }
     }
 
-    if (physicalItems.length > 0 && data.shippingAddress) {
-      await db
+    if (items.some((i) => i.itemType !== 'store_credit' && i.productType !== 'store_credit') && params.shippingAddress) {
+      await tx
         .update(orders)
-        .set({
-          shippingAddress: data.shippingAddress,
-          updatedAt: new Date(),
-        })
-        .where(eq(orders.id, link.orderId))
+        .set({ shippingAddress: params.shippingAddress, updatedAt: new Date() })
+        .where(eq(orders.id, claimed.orderId))
     }
-
-    await db
-      .update(giftLinks)
-      .set({
-        status: 'claimed',
-        claimedByUserId: userId,
-        claimedAt: new Date(),
-      })
-      .where(eq(giftLinks.id, link.id))
-
-    return { success: true }
   })
-
-export async function claimGiftLinkInternal(params: {
-  token: string
-  claimedByUserId: string
-  password?: string
-  shippingAddress?: { address: string; state: string; country: string }
-}) {
-  const [link] = await db
-    .select()
-    .from(giftLinks)
-    .where(eq(giftLinks.token, params.token))
-    .limit(1)
-
-  if (!link) throw new Error('Gift link not found')
-  if (link.status !== 'pending') throw new Error('Gift link already claimed or expired')
-
-  if (link.claimPasswordHash && params.password) {
-    if (!verifyClaimPassword(params.password, link.claimPasswordHash)) {
-      throw new Error('Invalid password')
-    }
-  }
-
-  const items = await db
-    .select({
-      id: orderItems.id,
-      itemType: orderItems.itemType,
-      productId: orderItems.productId,
-      storeCreditAmount: orderItems.storeCreditAmount,
-      unitPrice: orderItems.unitPrice,
-      quantity: orderItems.quantity,
-      productType: products.productType,
-    })
-    .from(orderItems)
-    .leftJoin(products, eq(orderItems.productId, products.id))
-    .where(eq(orderItems.orderId, link.orderId))
-
-  const storeCreditItems = items.filter(
-    (i) => i.itemType === 'store_credit' || i.productType === 'store_credit',
-  )
-
-  for (const item of storeCreditItems) {
-    const amount = item.storeCreditAmount
-      ? Number(item.storeCreditAmount)
-      : Number(item.unitPrice) * item.quantity
-    if (amount > 0) {
-      await creditWallet({
-        userId: params.claimedByUserId,
-        amount,
-        txType: 'purchase_self',
-        referenceType: 'gift_link',
-        referenceId: link.id,
-        description: 'Self-deposit to wallet',
-      })
-    }
-  }
-
-  if (items.some((i) => i.itemType !== 'store_credit' && i.productType !== 'store_credit') && params.shippingAddress) {
-    await db
-      .update(orders)
-      .set({ shippingAddress: params.shippingAddress, updatedAt: new Date() })
-      .where(eq(orders.id, link.orderId))
-  }
-
-  await db
-    .update(giftLinks)
-    .set({
-      status: 'claimed',
-      claimedByUserId: params.claimedByUserId,
-      claimedAt: new Date(),
-    })
-    .where(eq(giftLinks.id, link.id))
 
   return { success: true }
 }
@@ -392,6 +466,7 @@ export async function expireGiftLinks() {
 
     const items = await db
       .select({
+        id: orderItems.id,
         itemType: orderItems.itemType,
         storeCreditAmount: orderItems.storeCreditAmount,
         unitPrice: orderItems.unitPrice,
@@ -415,8 +490,8 @@ export async function expireGiftLinks() {
           userId: link.createdByUserId,
           amount,
           txType: 'refund',
-          referenceType: 'gift_link_expired',
-          referenceId: link.id,
+          referenceType: 'gift_link_expired_item',
+          referenceId: item.id,
           description: 'Refund from expired gift link',
         })
       }

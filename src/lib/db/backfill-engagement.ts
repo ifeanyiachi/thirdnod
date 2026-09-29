@@ -10,8 +10,9 @@ import {
   memberActivitySnapshots,
 } from './schema'
 import {
-  computeEngagementForMember,
-  detectDecline,
+  computeEngagementForMembers,
+  detectDeclinesForMembers,
+  type EngagementResult,
 } from '../services/engagement'
 
 function getMonday(date: Date): Date {
@@ -44,7 +45,7 @@ async function backfill() {
   console.log(`Backfilling ${weeks.length} weeks: ${formatDate(weeks[0]!)} → ${formatDate(weeks[weeks.length - 1]!)}`)
 
   const activeWorkspaces = await db
-    .select({ id: workspaces.id, name: workspaces.name })
+    .select({ id: workspaces.id, name: workspaces.name, engagementWeights: workspaces.engagementWeights })
     .from(workspaces)
     .where(eq(workspaces.subscriptionStatus, 'active'))
 
@@ -55,6 +56,7 @@ async function backfill() {
       .select({
         memberId: workspaceMembers.id,
         userId: workspaceMembers.userId,
+        lastActivityAt: workspaceMembers.lastActivityAt,
       })
       .from(workspaceMembers)
       .where(
@@ -66,20 +68,34 @@ async function backfill() {
 
     console.log(`\nWorkspace "${ws.name}" — ${members.length} active members`)
 
+    let latestResults = new Map<string, EngagementResult>()
+
     for (const week of weeks) {
       const weekStart = formatDate(week)
       const weekEnd = new Date(week)
       weekEnd.setUTCDate(weekEnd.getUTCDate() + 7)
 
-      for (const member of members) {
-        const result = await computeEngagementForMember(
-          member.memberId,
-          member.userId,
-          ws.id,
-          weekEnd,
-        )
+      const engagementByMember = await computeEngagementForMembers(
+        members.map((member) => ({
+          memberId: member.memberId,
+          userId: member.userId,
+          workspaceId: ws.id,
+          lastActivityAt: member.lastActivityAt,
+        })),
+        weekEnd,
+        ws.engagementWeights,
+      )
+      const declineByMember = await detectDeclinesForMembers(
+        members.map((member) => member.memberId),
+        new Map(Array.from(engagementByMember.entries()).map(([memberId, result]) => [memberId, result.engagementScore])),
+        weekEnd,
+      )
+      latestResults = engagementByMember
 
-        const declineFlag = await detectDecline(member.memberId, result.engagementScore)
+      for (const member of members) {
+        const result = engagementByMember.get(member.memberId)
+        if (!result) continue
+        const declineFlag = declineByMember.get(member.memberId) ?? null
 
         await db
           .insert(memberActivitySnapshots)
@@ -128,16 +144,8 @@ async function backfill() {
 
     // Update cached columns on workspace_members with latest week's data
     for (const member of members) {
-      const lastWeek = weeks[weeks.length - 1]!
-      const lastWeekEnd = new Date(lastWeek)
-      lastWeekEnd.setUTCDate(lastWeekEnd.getUTCDate() + 7)
-
-      const result = await computeEngagementForMember(
-        member.memberId,
-        member.userId,
-        ws.id,
-        lastWeekEnd,
-      )
+      const result = latestResults.get(member.memberId)
+      if (!result) continue
 
       await db
         .update(workspaceMembers)
