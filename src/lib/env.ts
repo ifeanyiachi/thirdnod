@@ -1,30 +1,24 @@
 import { z } from 'zod/v4'
 
 const isDev = process.env.NODE_ENV !== 'production'
-const optInDev = <T extends z.ZodType>(schema: T) =>
-  isDev ? schema.optional() : schema
 
 const envSchema = z.object({
   DATABASE_URL: z.url(),
   BETTER_AUTH_SECRET: z.string().min(32),
   BETTER_AUTH_URL: z.url(),
-  GOOGLE_CLIENT_ID: optInDev(z.string().min(1)),
-  GOOGLE_CLIENT_SECRET: optInDev(z.string().min(1)),
+  GOOGLE_CLIENT_ID: z.string().min(1).optional(),
+  GOOGLE_CLIENT_SECRET: z.string().min(1).optional(),
   R2_ACCOUNT_ID: z.string().min(1),
   R2_ACCESS_KEY_ID: z.string().min(1),
   R2_SECRET_ACCESS_KEY: z.string().min(1),
   R2_BUCKET: z.string().min(1),
   R2_PUBLIC_URL: z.url(),
-  AWS_SES_REGION: optInDev(z.string().min(1)),
-  AWS_SES_ACCESS_KEY_ID: optInDev(z.string().min(1)),
-  AWS_SES_SECRET_ACCESS_KEY: optInDev(z.string().min(1)),
-  SES_FROM_EMAIL: optInDev(z.email()),
-  PAYSTACK_SECRET_KEY: optInDev(z.string().startsWith('sk_')),
-  PAYSTACK_PUBLIC_KEY: optInDev(z.string().startsWith('pk_')),
-  PAYSTACK_WEBHOOK_SECRET: optInDev(z.string().min(1)),
+  PAYSTACK_SECRET_KEY: z.string().startsWith('sk_').optional(),
+  PAYSTACK_PUBLIC_KEY: z.string().startsWith('pk_').optional(),
+  PAYSTACK_WEBHOOK_SECRET: z.string().min(1).optional(),
   ENCRYPTION_KEY: z.string().length(64),
   APP_URL: z.url(),
-  NODE_ENV: z.enum(['development', 'production', 'test']),
+  NODE_ENV: z.enum(['development', 'production', 'test']).default('development'),
   CRON_SECRET: z.string().min(32),
 })
 
