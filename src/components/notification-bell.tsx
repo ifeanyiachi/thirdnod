@@ -12,8 +12,6 @@ import {
   BarChart3,
   UserCheck,
   Trophy,
-  ClipboardCheck,
-  ClipboardList,
   PenLine,
   Clock,
   Gift,
@@ -55,8 +53,6 @@ const ICON_MAP: Record<string, typeof Bell> = {
   recognition_gap_nudge: UserCheck,
   team_milestone: Trophy,
   manager_effectiveness_monthly: BarChart3,
-  project_task_overdue: ClipboardCheck,
-  project_task_assigned: ClipboardList,
   card_signing_invite: PenLine,
   card_signing_reminder: Clock,
   card_delivered: Gift,
@@ -153,16 +149,7 @@ export function NotificationBell() {
     }
 
     const data = notif.data as Record<string, unknown> | null
-    if (data?.projectId && data?.workspaceSlug) {
-      setOpen(false)
-      navigate({
-        to: '/workspace/$slug/projects/$projectId',
-        params: {
-          slug: data.workspaceSlug as string,
-          projectId: data.projectId as string,
-        },
-      })
-    } else if (data?.nodId && data?.workspaceSlug) {
+    if (data?.nodId && data?.workspaceSlug) {
       setOpen(false)
       navigate({
         to: '/workspace/$slug/nods/$nodId',

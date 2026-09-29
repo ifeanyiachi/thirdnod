@@ -42,10 +42,10 @@ import { Route as NGroupGroupIdRouteImport } from './routes/n/group/$groupId'
 import { Route as GroupInviteCodeContributeRouteImport } from './routes/group/$inviteCode.contribute'
 import { Route as GiftClaimTokenRouteImport } from './routes/gift/claim.$token'
 import { Route as ApiWebhooksPaystackRouteImport } from './routes/api/webhooks/paystack'
+import { Route as ApiV1HealthRouteImport } from './routes/api/v1/health'
 import { Route as ApiOgNodIdRouteImport } from './routes/api/og/$nodId'
 import { Route as ApiCronStreakReminderRouteImport } from './routes/api/cron/streak-reminder'
 import { Route as ApiCronStaleOrdersRouteImport } from './routes/api/cron/stale-orders'
-import { Route as ApiCronProjectRemindersRouteImport } from './routes/api/cron/project-reminders'
 import { Route as ApiCronProcessQueueRouteImport } from './routes/api/cron/process-queue'
 import { Route as ApiCronPointsRouteImport } from './routes/api/cron/points'
 import { Route as ApiCronMilestonesRouteImport } from './routes/api/cron/milestones'
@@ -60,6 +60,7 @@ import { Route as ApiCronEngagementSnapshotsRouteImport } from './routes/api/cro
 import { Route as ApiCronCreditExpiryRouteImport } from './routes/api/cron/credit-expiry'
 import { Route as ApiCronBonusBudgetResetRouteImport } from './routes/api/cron/bonus-budget-reset'
 import { Route as ApiCronAwardCyclesRouteImport } from './routes/api/cron/award-cycles'
+import { Route as ApiCronAnalyticsReadModelsRouteImport } from './routes/api/cron/analytics-read-models'
 import { Route as ApiAuthSplatRouteImport } from './routes/api/auth/$'
 import { Route as ApiAiChatRouteImport } from './routes/api/ai/chat'
 import { Route as ProtectedWorkspaceSlugRouteImport } from './routes/_protected/workspace.$slug'
@@ -70,10 +71,11 @@ import { Route as ProtectedNodsNewRouteImport } from './routes/_protected/nods/n
 import { Route as ProtectedNodsNodIdRouteImport } from './routes/_protected/nods/$nodId'
 import { Route as ProtectedGroupsNewRouteImport } from './routes/_protected/groups/new'
 import { Route as ProtectedGroupsGroupIdRouteImport } from './routes/_protected/groups/$groupId'
+import { Route as ProtectedGroupsGroupIdIndexRouteImport } from './routes/_protected/groups/$groupId.index'
 import { Route as ProtectedWorkspaceSlugWallRouteImport } from './routes/_protected/workspace.$slug/wall'
 import { Route as ProtectedWorkspaceSlugTeamRouteImport } from './routes/_protected/workspace.$slug/team'
 import { Route as ProtectedWorkspaceSlugStoreRouteImport } from './routes/_protected/workspace.$slug/store'
-import { Route as ProtectedWorkspaceSlugProjectsRouteImport } from './routes/_protected/workspace.$slug/projects'
+import { Route as ProtectedWorkspaceSlugOrgRouteImport } from './routes/_protected/workspace.$slug/org'
 import { Route as ProtectedWorkspaceSlugMyBonusesRouteImport } from './routes/_protected/workspace.$slug/my-bonuses'
 import { Route as ProtectedWorkspaceSlugMembersRouteImport } from './routes/_protected/workspace.$slug/members'
 import { Route as ProtectedWorkspaceSlugLeaderboardRouteImport } from './routes/_protected/workspace.$slug/leaderboard'
@@ -86,9 +88,18 @@ import { Route as ProtectedWorkspaceSlugBonusRouteImport } from './routes/_prote
 import { Route as ProtectedWorkspaceSlugAwardsRouteImport } from './routes/_protected/workspace.$slug/awards'
 import { Route as ProtectedWorkspaceSlugAdminRouteImport } from './routes/_protected/workspace.$slug/admin'
 import { Route as ProtectedShopOrderOrderIdRouteImport } from './routes/_protected/shop/order.$orderId'
+import { Route as ProtectedGroupsGroupIdGiftRouteImport } from './routes/_protected/groups/$groupId.gift'
 import { Route as ProtectedGroupsGroupIdContributeRouteImport } from './routes/_protected/groups/$groupId.contribute'
+import { Route as ProtectedWorkspaceSlugOrgIndexRouteImport } from './routes/_protected/workspace.$slug/org.index'
 import { Route as ProtectedWorkspaceSlugAdminIndexRouteImport } from './routes/_protected/workspace.$slug/admin.index'
-import { Route as ProtectedWorkspaceSlugProjectsProjectIdRouteImport } from './routes/_protected/workspace.$slug/projects.$projectId'
+import { Route as ApiV1WorkspacesWorkspaceIdRecognitionsRouteImport } from './routes/api/v1/workspaces.$workspaceId.recognitions'
+import { Route as ApiV1WorkspacesWorkspaceIdOperationsRouteImport } from './routes/api/v1/workspaces.$workspaceId.operations'
+import { Route as ApiV1WorkspacesWorkspaceIdMembersRouteImport } from './routes/api/v1/workspaces.$workspaceId.members'
+import { Route as ApiV1WorkspacesWorkspaceIdAuditLogsRouteImport } from './routes/api/v1/workspaces.$workspaceId.audit-logs'
+import { Route as ApiV1WorkspacesWorkspaceIdAnalyticsRouteImport } from './routes/api/v1/workspaces.$workspaceId.analytics'
+import { Route as ProtectedWorkspaceSlugOrgTeamsRouteImport } from './routes/_protected/workspace.$slug/org.teams'
+import { Route as ProtectedWorkspaceSlugOrgPeopleRouteImport } from './routes/_protected/workspace.$slug/org.people'
+import { Route as ProtectedWorkspaceSlugOrgDepartmentsRouteImport } from './routes/_protected/workspace.$slug/org.departments'
 import { Route as ProtectedWorkspaceSlugNodsNodIdRouteImport } from './routes/_protected/workspace.$slug/nods.$nodId'
 import { Route as ProtectedWorkspaceSlugHighlightsPendingRouteImport } from './routes/_protected/workspace.$slug/highlights.pending'
 import { Route as ProtectedWorkspaceSlugHighlightsNewRouteImport } from './routes/_protected/workspace.$slug/highlights.new'
@@ -108,6 +119,10 @@ import { Route as ProtectedWorkspaceSlugAdminDangerRouteImport } from './routes/
 import { Route as ProtectedWorkspaceSlugAdminBonusesRouteImport } from './routes/_protected/workspace.$slug/admin.bonuses'
 import { Route as ProtectedWorkspaceSlugAdminBadgesRouteImport } from './routes/_protected/workspace.$slug/admin.badges'
 import { Route as ProtectedWorkspaceSlugAdminAccessRouteImport } from './routes/_protected/workspace.$slug/admin.access'
+import { Route as ProtectedWorkspaceSlugOrgTeamsIndexRouteImport } from './routes/_protected/workspace.$slug/org.teams.index'
+import { Route as ProtectedWorkspaceSlugOrgDepartmentsIndexRouteImport } from './routes/_protected/workspace.$slug/org.departments.index'
+import { Route as ProtectedWorkspaceSlugOrgTeamsTeamIdRouteImport } from './routes/_protected/workspace.$slug/org.teams.$teamId'
+import { Route as ProtectedWorkspaceSlugOrgDepartmentsDeptIdRouteImport } from './routes/_protected/workspace.$slug/org.departments.$deptId'
 
 const WallRoute = WallRouteImport.update({
   id: '/wall',
@@ -273,6 +288,11 @@ const ApiWebhooksPaystackRoute = ApiWebhooksPaystackRouteImport.update({
   path: '/api/webhooks/paystack',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiV1HealthRoute = ApiV1HealthRouteImport.update({
+  id: '/api/v1/health',
+  path: '/api/v1/health',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiOgNodIdRoute = ApiOgNodIdRouteImport.update({
   id: '/api/og/$nodId',
   path: '/api/og/$nodId',
@@ -286,11 +306,6 @@ const ApiCronStreakReminderRoute = ApiCronStreakReminderRouteImport.update({
 const ApiCronStaleOrdersRoute = ApiCronStaleOrdersRouteImport.update({
   id: '/api/cron/stale-orders',
   path: '/api/cron/stale-orders',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ApiCronProjectRemindersRoute = ApiCronProjectRemindersRouteImport.update({
-  id: '/api/cron/project-reminders',
-  path: '/api/cron/project-reminders',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiCronProcessQueueRoute = ApiCronProcessQueueRouteImport.update({
@@ -366,6 +381,12 @@ const ApiCronAwardCyclesRoute = ApiCronAwardCyclesRouteImport.update({
   path: '/api/cron/award-cycles',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiCronAnalyticsReadModelsRoute =
+  ApiCronAnalyticsReadModelsRouteImport.update({
+    id: '/api/cron/analytics-read-models',
+    path: '/api/cron/analytics-read-models',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiAuthSplatRoute = ApiAuthSplatRouteImport.update({
   id: '/api/auth/$',
   path: '/api/auth/$',
@@ -416,6 +437,12 @@ const ProtectedGroupsGroupIdRoute = ProtectedGroupsGroupIdRouteImport.update({
   path: '/groups/$groupId',
   getParentRoute: () => ProtectedRoute,
 } as any)
+const ProtectedGroupsGroupIdIndexRoute =
+  ProtectedGroupsGroupIdIndexRouteImport.update({
+    id: '/',
+    path: '/',
+    getParentRoute: () => ProtectedGroupsGroupIdRoute,
+  } as any)
 const ProtectedWorkspaceSlugWallRoute =
   ProtectedWorkspaceSlugWallRouteImport.update({
     id: '/wall',
@@ -434,10 +461,10 @@ const ProtectedWorkspaceSlugStoreRoute =
     path: '/store',
     getParentRoute: () => ProtectedWorkspaceSlugRoute,
   } as any)
-const ProtectedWorkspaceSlugProjectsRoute =
-  ProtectedWorkspaceSlugProjectsRouteImport.update({
-    id: '/projects',
-    path: '/projects',
+const ProtectedWorkspaceSlugOrgRoute =
+  ProtectedWorkspaceSlugOrgRouteImport.update({
+    id: '/org',
+    path: '/org',
     getParentRoute: () => ProtectedWorkspaceSlugRoute,
   } as any)
 const ProtectedWorkspaceSlugMyBonusesRoute =
@@ -512,11 +539,23 @@ const ProtectedShopOrderOrderIdRoute =
     path: '/shop/order/$orderId',
     getParentRoute: () => ProtectedRoute,
   } as any)
+const ProtectedGroupsGroupIdGiftRoute =
+  ProtectedGroupsGroupIdGiftRouteImport.update({
+    id: '/gift',
+    path: '/gift',
+    getParentRoute: () => ProtectedGroupsGroupIdRoute,
+  } as any)
 const ProtectedGroupsGroupIdContributeRoute =
   ProtectedGroupsGroupIdContributeRouteImport.update({
     id: '/contribute',
     path: '/contribute',
     getParentRoute: () => ProtectedGroupsGroupIdRoute,
+  } as any)
+const ProtectedWorkspaceSlugOrgIndexRoute =
+  ProtectedWorkspaceSlugOrgIndexRouteImport.update({
+    id: '/',
+    path: '/',
+    getParentRoute: () => ProtectedWorkspaceSlugOrgRoute,
   } as any)
 const ProtectedWorkspaceSlugAdminIndexRoute =
   ProtectedWorkspaceSlugAdminIndexRouteImport.update({
@@ -524,11 +563,53 @@ const ProtectedWorkspaceSlugAdminIndexRoute =
     path: '/',
     getParentRoute: () => ProtectedWorkspaceSlugAdminRoute,
   } as any)
-const ProtectedWorkspaceSlugProjectsProjectIdRoute =
-  ProtectedWorkspaceSlugProjectsProjectIdRouteImport.update({
-    id: '/$projectId',
-    path: '/$projectId',
-    getParentRoute: () => ProtectedWorkspaceSlugProjectsRoute,
+const ApiV1WorkspacesWorkspaceIdRecognitionsRoute =
+  ApiV1WorkspacesWorkspaceIdRecognitionsRouteImport.update({
+    id: '/api/v1/workspaces/$workspaceId/recognitions',
+    path: '/api/v1/workspaces/$workspaceId/recognitions',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiV1WorkspacesWorkspaceIdOperationsRoute =
+  ApiV1WorkspacesWorkspaceIdOperationsRouteImport.update({
+    id: '/api/v1/workspaces/$workspaceId/operations',
+    path: '/api/v1/workspaces/$workspaceId/operations',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiV1WorkspacesWorkspaceIdMembersRoute =
+  ApiV1WorkspacesWorkspaceIdMembersRouteImport.update({
+    id: '/api/v1/workspaces/$workspaceId/members',
+    path: '/api/v1/workspaces/$workspaceId/members',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiV1WorkspacesWorkspaceIdAuditLogsRoute =
+  ApiV1WorkspacesWorkspaceIdAuditLogsRouteImport.update({
+    id: '/api/v1/workspaces/$workspaceId/audit-logs',
+    path: '/api/v1/workspaces/$workspaceId/audit-logs',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiV1WorkspacesWorkspaceIdAnalyticsRoute =
+  ApiV1WorkspacesWorkspaceIdAnalyticsRouteImport.update({
+    id: '/api/v1/workspaces/$workspaceId/analytics',
+    path: '/api/v1/workspaces/$workspaceId/analytics',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ProtectedWorkspaceSlugOrgTeamsRoute =
+  ProtectedWorkspaceSlugOrgTeamsRouteImport.update({
+    id: '/teams',
+    path: '/teams',
+    getParentRoute: () => ProtectedWorkspaceSlugOrgRoute,
+  } as any)
+const ProtectedWorkspaceSlugOrgPeopleRoute =
+  ProtectedWorkspaceSlugOrgPeopleRouteImport.update({
+    id: '/people',
+    path: '/people',
+    getParentRoute: () => ProtectedWorkspaceSlugOrgRoute,
+  } as any)
+const ProtectedWorkspaceSlugOrgDepartmentsRoute =
+  ProtectedWorkspaceSlugOrgDepartmentsRouteImport.update({
+    id: '/departments',
+    path: '/departments',
+    getParentRoute: () => ProtectedWorkspaceSlugOrgRoute,
   } as any)
 const ProtectedWorkspaceSlugNodsNodIdRoute =
   ProtectedWorkspaceSlugNodsNodIdRouteImport.update({
@@ -644,6 +725,30 @@ const ProtectedWorkspaceSlugAdminAccessRoute =
     path: '/access',
     getParentRoute: () => ProtectedWorkspaceSlugAdminRoute,
   } as any)
+const ProtectedWorkspaceSlugOrgTeamsIndexRoute =
+  ProtectedWorkspaceSlugOrgTeamsIndexRouteImport.update({
+    id: '/',
+    path: '/',
+    getParentRoute: () => ProtectedWorkspaceSlugOrgTeamsRoute,
+  } as any)
+const ProtectedWorkspaceSlugOrgDepartmentsIndexRoute =
+  ProtectedWorkspaceSlugOrgDepartmentsIndexRouteImport.update({
+    id: '/',
+    path: '/',
+    getParentRoute: () => ProtectedWorkspaceSlugOrgDepartmentsRoute,
+  } as any)
+const ProtectedWorkspaceSlugOrgTeamsTeamIdRoute =
+  ProtectedWorkspaceSlugOrgTeamsTeamIdRouteImport.update({
+    id: '/$teamId',
+    path: '/$teamId',
+    getParentRoute: () => ProtectedWorkspaceSlugOrgTeamsRoute,
+  } as any)
+const ProtectedWorkspaceSlugOrgDepartmentsDeptIdRoute =
+  ProtectedWorkspaceSlugOrgDepartmentsDeptIdRouteImport.update({
+    id: '/$deptId',
+    path: '/$deptId',
+    getParentRoute: () => ProtectedWorkspaceSlugOrgDepartmentsRoute,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -679,6 +784,7 @@ export interface FileRoutesByFullPath {
   '/workspace/$slug': typeof ProtectedWorkspaceSlugRouteWithChildren
   '/api/ai/chat': typeof ApiAiChatRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
+  '/api/cron/analytics-read-models': typeof ApiCronAnalyticsReadModelsRoute
   '/api/cron/award-cycles': typeof ApiCronAwardCyclesRoute
   '/api/cron/bonus-budget-reset': typeof ApiCronBonusBudgetResetRoute
   '/api/cron/credit-expiry': typeof ApiCronCreditExpiryRoute
@@ -693,10 +799,10 @@ export interface FileRoutesByFullPath {
   '/api/cron/milestones': typeof ApiCronMilestonesRoute
   '/api/cron/points': typeof ApiCronPointsRoute
   '/api/cron/process-queue': typeof ApiCronProcessQueueRoute
-  '/api/cron/project-reminders': typeof ApiCronProjectRemindersRoute
   '/api/cron/stale-orders': typeof ApiCronStaleOrdersRoute
   '/api/cron/streak-reminder': typeof ApiCronStreakReminderRoute
   '/api/og/$nodId': typeof ApiOgNodIdRoute
+  '/api/v1/health': typeof ApiV1HealthRoute
   '/api/webhooks/paystack': typeof ApiWebhooksPaystackRoute
   '/gift/claim/$token': typeof GiftClaimTokenRoute
   '/group/$inviteCode/contribute': typeof GroupInviteCodeContributeRoute
@@ -706,6 +812,7 @@ export interface FileRoutesByFullPath {
   '/shop/': typeof ProtectedShopIndexRoute
   '/group/$inviteCode/': typeof GroupInviteCodeIndexRoute
   '/groups/$groupId/contribute': typeof ProtectedGroupsGroupIdContributeRoute
+  '/groups/$groupId/gift': typeof ProtectedGroupsGroupIdGiftRoute
   '/shop/order/$orderId': typeof ProtectedShopOrderOrderIdRoute
   '/workspace/$slug/admin': typeof ProtectedWorkspaceSlugAdminRouteWithChildren
   '/workspace/$slug/awards': typeof ProtectedWorkspaceSlugAwardsRouteWithChildren
@@ -718,10 +825,11 @@ export interface FileRoutesByFullPath {
   '/workspace/$slug/leaderboard': typeof ProtectedWorkspaceSlugLeaderboardRoute
   '/workspace/$slug/members': typeof ProtectedWorkspaceSlugMembersRoute
   '/workspace/$slug/my-bonuses': typeof ProtectedWorkspaceSlugMyBonusesRoute
-  '/workspace/$slug/projects': typeof ProtectedWorkspaceSlugProjectsRouteWithChildren
+  '/workspace/$slug/org': typeof ProtectedWorkspaceSlugOrgRouteWithChildren
   '/workspace/$slug/store': typeof ProtectedWorkspaceSlugStoreRoute
   '/workspace/$slug/team': typeof ProtectedWorkspaceSlugTeamRoute
   '/workspace/$slug/wall': typeof ProtectedWorkspaceSlugWallRoute
+  '/groups/$groupId/': typeof ProtectedGroupsGroupIdIndexRoute
   '/workspace/$slug/admin/access': typeof ProtectedWorkspaceSlugAdminAccessRoute
   '/workspace/$slug/admin/badges': typeof ProtectedWorkspaceSlugAdminBadgesRoute
   '/workspace/$slug/admin/bonuses': typeof ProtectedWorkspaceSlugAdminBonusesRoute
@@ -741,8 +849,20 @@ export interface FileRoutesByFullPath {
   '/workspace/$slug/highlights/new': typeof ProtectedWorkspaceSlugHighlightsNewRoute
   '/workspace/$slug/highlights/pending': typeof ProtectedWorkspaceSlugHighlightsPendingRoute
   '/workspace/$slug/nods/$nodId': typeof ProtectedWorkspaceSlugNodsNodIdRoute
-  '/workspace/$slug/projects/$projectId': typeof ProtectedWorkspaceSlugProjectsProjectIdRoute
+  '/workspace/$slug/org/departments': typeof ProtectedWorkspaceSlugOrgDepartmentsRouteWithChildren
+  '/workspace/$slug/org/people': typeof ProtectedWorkspaceSlugOrgPeopleRoute
+  '/workspace/$slug/org/teams': typeof ProtectedWorkspaceSlugOrgTeamsRouteWithChildren
+  '/api/v1/workspaces/$workspaceId/analytics': typeof ApiV1WorkspacesWorkspaceIdAnalyticsRoute
+  '/api/v1/workspaces/$workspaceId/audit-logs': typeof ApiV1WorkspacesWorkspaceIdAuditLogsRoute
+  '/api/v1/workspaces/$workspaceId/members': typeof ApiV1WorkspacesWorkspaceIdMembersRoute
+  '/api/v1/workspaces/$workspaceId/operations': typeof ApiV1WorkspacesWorkspaceIdOperationsRoute
+  '/api/v1/workspaces/$workspaceId/recognitions': typeof ApiV1WorkspacesWorkspaceIdRecognitionsRoute
   '/workspace/$slug/admin/': typeof ProtectedWorkspaceSlugAdminIndexRoute
+  '/workspace/$slug/org/': typeof ProtectedWorkspaceSlugOrgIndexRoute
+  '/workspace/$slug/org/departments/$deptId': typeof ProtectedWorkspaceSlugOrgDepartmentsDeptIdRoute
+  '/workspace/$slug/org/teams/$teamId': typeof ProtectedWorkspaceSlugOrgTeamsTeamIdRoute
+  '/workspace/$slug/org/departments/': typeof ProtectedWorkspaceSlugOrgDepartmentsIndexRoute
+  '/workspace/$slug/org/teams/': typeof ProtectedWorkspaceSlugOrgTeamsIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -767,7 +887,6 @@ export interface FileRoutesByTo {
   '/u/$username': typeof UUsernameRoute
   '/workspace-invite/$token': typeof WorkspaceInviteTokenRoute
   '/workspace-join/$token': typeof WorkspaceJoinTokenRoute
-  '/groups/$groupId': typeof ProtectedGroupsGroupIdRouteWithChildren
   '/groups/new': typeof ProtectedGroupsNewRoute
   '/nods/$nodId': typeof ProtectedNodsNodIdRoute
   '/nods/new': typeof ProtectedNodsNewRoute
@@ -777,6 +896,7 @@ export interface FileRoutesByTo {
   '/workspace/$slug': typeof ProtectedWorkspaceSlugRouteWithChildren
   '/api/ai/chat': typeof ApiAiChatRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
+  '/api/cron/analytics-read-models': typeof ApiCronAnalyticsReadModelsRoute
   '/api/cron/award-cycles': typeof ApiCronAwardCyclesRoute
   '/api/cron/bonus-budget-reset': typeof ApiCronBonusBudgetResetRoute
   '/api/cron/credit-expiry': typeof ApiCronCreditExpiryRoute
@@ -791,10 +911,10 @@ export interface FileRoutesByTo {
   '/api/cron/milestones': typeof ApiCronMilestonesRoute
   '/api/cron/points': typeof ApiCronPointsRoute
   '/api/cron/process-queue': typeof ApiCronProcessQueueRoute
-  '/api/cron/project-reminders': typeof ApiCronProjectRemindersRoute
   '/api/cron/stale-orders': typeof ApiCronStaleOrdersRoute
   '/api/cron/streak-reminder': typeof ApiCronStreakReminderRoute
   '/api/og/$nodId': typeof ApiOgNodIdRoute
+  '/api/v1/health': typeof ApiV1HealthRoute
   '/api/webhooks/paystack': typeof ApiWebhooksPaystackRoute
   '/gift/claim/$token': typeof GiftClaimTokenRoute
   '/group/$inviteCode/contribute': typeof GroupInviteCodeContributeRoute
@@ -804,6 +924,7 @@ export interface FileRoutesByTo {
   '/shop': typeof ProtectedShopIndexRoute
   '/group/$inviteCode': typeof GroupInviteCodeIndexRoute
   '/groups/$groupId/contribute': typeof ProtectedGroupsGroupIdContributeRoute
+  '/groups/$groupId/gift': typeof ProtectedGroupsGroupIdGiftRoute
   '/shop/order/$orderId': typeof ProtectedShopOrderOrderIdRoute
   '/workspace/$slug/awards': typeof ProtectedWorkspaceSlugAwardsRouteWithChildren
   '/workspace/$slug/bonus': typeof ProtectedWorkspaceSlugBonusRoute
@@ -815,10 +936,10 @@ export interface FileRoutesByTo {
   '/workspace/$slug/leaderboard': typeof ProtectedWorkspaceSlugLeaderboardRoute
   '/workspace/$slug/members': typeof ProtectedWorkspaceSlugMembersRoute
   '/workspace/$slug/my-bonuses': typeof ProtectedWorkspaceSlugMyBonusesRoute
-  '/workspace/$slug/projects': typeof ProtectedWorkspaceSlugProjectsRouteWithChildren
   '/workspace/$slug/store': typeof ProtectedWorkspaceSlugStoreRoute
   '/workspace/$slug/team': typeof ProtectedWorkspaceSlugTeamRoute
   '/workspace/$slug/wall': typeof ProtectedWorkspaceSlugWallRoute
+  '/groups/$groupId': typeof ProtectedGroupsGroupIdIndexRoute
   '/workspace/$slug/admin/access': typeof ProtectedWorkspaceSlugAdminAccessRoute
   '/workspace/$slug/admin/badges': typeof ProtectedWorkspaceSlugAdminBadgesRoute
   '/workspace/$slug/admin/bonuses': typeof ProtectedWorkspaceSlugAdminBonusesRoute
@@ -838,8 +959,18 @@ export interface FileRoutesByTo {
   '/workspace/$slug/highlights/new': typeof ProtectedWorkspaceSlugHighlightsNewRoute
   '/workspace/$slug/highlights/pending': typeof ProtectedWorkspaceSlugHighlightsPendingRoute
   '/workspace/$slug/nods/$nodId': typeof ProtectedWorkspaceSlugNodsNodIdRoute
-  '/workspace/$slug/projects/$projectId': typeof ProtectedWorkspaceSlugProjectsProjectIdRoute
+  '/workspace/$slug/org/people': typeof ProtectedWorkspaceSlugOrgPeopleRoute
+  '/api/v1/workspaces/$workspaceId/analytics': typeof ApiV1WorkspacesWorkspaceIdAnalyticsRoute
+  '/api/v1/workspaces/$workspaceId/audit-logs': typeof ApiV1WorkspacesWorkspaceIdAuditLogsRoute
+  '/api/v1/workspaces/$workspaceId/members': typeof ApiV1WorkspacesWorkspaceIdMembersRoute
+  '/api/v1/workspaces/$workspaceId/operations': typeof ApiV1WorkspacesWorkspaceIdOperationsRoute
+  '/api/v1/workspaces/$workspaceId/recognitions': typeof ApiV1WorkspacesWorkspaceIdRecognitionsRoute
   '/workspace/$slug/admin': typeof ProtectedWorkspaceSlugAdminIndexRoute
+  '/workspace/$slug/org': typeof ProtectedWorkspaceSlugOrgIndexRoute
+  '/workspace/$slug/org/departments/$deptId': typeof ProtectedWorkspaceSlugOrgDepartmentsDeptIdRoute
+  '/workspace/$slug/org/teams/$teamId': typeof ProtectedWorkspaceSlugOrgTeamsTeamIdRoute
+  '/workspace/$slug/org/departments': typeof ProtectedWorkspaceSlugOrgDepartmentsIndexRoute
+  '/workspace/$slug/org/teams': typeof ProtectedWorkspaceSlugOrgTeamsIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -878,6 +1009,7 @@ export interface FileRoutesById {
   '/_protected/workspace/$slug': typeof ProtectedWorkspaceSlugRouteWithChildren
   '/api/ai/chat': typeof ApiAiChatRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
+  '/api/cron/analytics-read-models': typeof ApiCronAnalyticsReadModelsRoute
   '/api/cron/award-cycles': typeof ApiCronAwardCyclesRoute
   '/api/cron/bonus-budget-reset': typeof ApiCronBonusBudgetResetRoute
   '/api/cron/credit-expiry': typeof ApiCronCreditExpiryRoute
@@ -892,10 +1024,10 @@ export interface FileRoutesById {
   '/api/cron/milestones': typeof ApiCronMilestonesRoute
   '/api/cron/points': typeof ApiCronPointsRoute
   '/api/cron/process-queue': typeof ApiCronProcessQueueRoute
-  '/api/cron/project-reminders': typeof ApiCronProjectRemindersRoute
   '/api/cron/stale-orders': typeof ApiCronStaleOrdersRoute
   '/api/cron/streak-reminder': typeof ApiCronStreakReminderRoute
   '/api/og/$nodId': typeof ApiOgNodIdRoute
+  '/api/v1/health': typeof ApiV1HealthRoute
   '/api/webhooks/paystack': typeof ApiWebhooksPaystackRoute
   '/gift/claim/$token': typeof GiftClaimTokenRoute
   '/group/$inviteCode/contribute': typeof GroupInviteCodeContributeRoute
@@ -905,6 +1037,7 @@ export interface FileRoutesById {
   '/_protected/shop/': typeof ProtectedShopIndexRoute
   '/group/$inviteCode/': typeof GroupInviteCodeIndexRoute
   '/_protected/groups/$groupId/contribute': typeof ProtectedGroupsGroupIdContributeRoute
+  '/_protected/groups/$groupId/gift': typeof ProtectedGroupsGroupIdGiftRoute
   '/_protected/shop/order/$orderId': typeof ProtectedShopOrderOrderIdRoute
   '/_protected/workspace/$slug/admin': typeof ProtectedWorkspaceSlugAdminRouteWithChildren
   '/_protected/workspace/$slug/awards': typeof ProtectedWorkspaceSlugAwardsRouteWithChildren
@@ -917,10 +1050,11 @@ export interface FileRoutesById {
   '/_protected/workspace/$slug/leaderboard': typeof ProtectedWorkspaceSlugLeaderboardRoute
   '/_protected/workspace/$slug/members': typeof ProtectedWorkspaceSlugMembersRoute
   '/_protected/workspace/$slug/my-bonuses': typeof ProtectedWorkspaceSlugMyBonusesRoute
-  '/_protected/workspace/$slug/projects': typeof ProtectedWorkspaceSlugProjectsRouteWithChildren
+  '/_protected/workspace/$slug/org': typeof ProtectedWorkspaceSlugOrgRouteWithChildren
   '/_protected/workspace/$slug/store': typeof ProtectedWorkspaceSlugStoreRoute
   '/_protected/workspace/$slug/team': typeof ProtectedWorkspaceSlugTeamRoute
   '/_protected/workspace/$slug/wall': typeof ProtectedWorkspaceSlugWallRoute
+  '/_protected/groups/$groupId/': typeof ProtectedGroupsGroupIdIndexRoute
   '/_protected/workspace/$slug/admin/access': typeof ProtectedWorkspaceSlugAdminAccessRoute
   '/_protected/workspace/$slug/admin/badges': typeof ProtectedWorkspaceSlugAdminBadgesRoute
   '/_protected/workspace/$slug/admin/bonuses': typeof ProtectedWorkspaceSlugAdminBonusesRoute
@@ -940,8 +1074,20 @@ export interface FileRoutesById {
   '/_protected/workspace/$slug/highlights/new': typeof ProtectedWorkspaceSlugHighlightsNewRoute
   '/_protected/workspace/$slug/highlights/pending': typeof ProtectedWorkspaceSlugHighlightsPendingRoute
   '/_protected/workspace/$slug/nods/$nodId': typeof ProtectedWorkspaceSlugNodsNodIdRoute
-  '/_protected/workspace/$slug/projects/$projectId': typeof ProtectedWorkspaceSlugProjectsProjectIdRoute
+  '/_protected/workspace/$slug/org/departments': typeof ProtectedWorkspaceSlugOrgDepartmentsRouteWithChildren
+  '/_protected/workspace/$slug/org/people': typeof ProtectedWorkspaceSlugOrgPeopleRoute
+  '/_protected/workspace/$slug/org/teams': typeof ProtectedWorkspaceSlugOrgTeamsRouteWithChildren
+  '/api/v1/workspaces/$workspaceId/analytics': typeof ApiV1WorkspacesWorkspaceIdAnalyticsRoute
+  '/api/v1/workspaces/$workspaceId/audit-logs': typeof ApiV1WorkspacesWorkspaceIdAuditLogsRoute
+  '/api/v1/workspaces/$workspaceId/members': typeof ApiV1WorkspacesWorkspaceIdMembersRoute
+  '/api/v1/workspaces/$workspaceId/operations': typeof ApiV1WorkspacesWorkspaceIdOperationsRoute
+  '/api/v1/workspaces/$workspaceId/recognitions': typeof ApiV1WorkspacesWorkspaceIdRecognitionsRoute
   '/_protected/workspace/$slug/admin/': typeof ProtectedWorkspaceSlugAdminIndexRoute
+  '/_protected/workspace/$slug/org/': typeof ProtectedWorkspaceSlugOrgIndexRoute
+  '/_protected/workspace/$slug/org/departments/$deptId': typeof ProtectedWorkspaceSlugOrgDepartmentsDeptIdRoute
+  '/_protected/workspace/$slug/org/teams/$teamId': typeof ProtectedWorkspaceSlugOrgTeamsTeamIdRoute
+  '/_protected/workspace/$slug/org/departments/': typeof ProtectedWorkspaceSlugOrgDepartmentsIndexRoute
+  '/_protected/workspace/$slug/org/teams/': typeof ProtectedWorkspaceSlugOrgTeamsIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -979,6 +1125,7 @@ export interface FileRouteTypes {
     | '/workspace/$slug'
     | '/api/ai/chat'
     | '/api/auth/$'
+    | '/api/cron/analytics-read-models'
     | '/api/cron/award-cycles'
     | '/api/cron/bonus-budget-reset'
     | '/api/cron/credit-expiry'
@@ -993,10 +1140,10 @@ export interface FileRouteTypes {
     | '/api/cron/milestones'
     | '/api/cron/points'
     | '/api/cron/process-queue'
-    | '/api/cron/project-reminders'
     | '/api/cron/stale-orders'
     | '/api/cron/streak-reminder'
     | '/api/og/$nodId'
+    | '/api/v1/health'
     | '/api/webhooks/paystack'
     | '/gift/claim/$token'
     | '/group/$inviteCode/contribute'
@@ -1006,6 +1153,7 @@ export interface FileRouteTypes {
     | '/shop/'
     | '/group/$inviteCode/'
     | '/groups/$groupId/contribute'
+    | '/groups/$groupId/gift'
     | '/shop/order/$orderId'
     | '/workspace/$slug/admin'
     | '/workspace/$slug/awards'
@@ -1018,10 +1166,11 @@ export interface FileRouteTypes {
     | '/workspace/$slug/leaderboard'
     | '/workspace/$slug/members'
     | '/workspace/$slug/my-bonuses'
-    | '/workspace/$slug/projects'
+    | '/workspace/$slug/org'
     | '/workspace/$slug/store'
     | '/workspace/$slug/team'
     | '/workspace/$slug/wall'
+    | '/groups/$groupId/'
     | '/workspace/$slug/admin/access'
     | '/workspace/$slug/admin/badges'
     | '/workspace/$slug/admin/bonuses'
@@ -1041,8 +1190,20 @@ export interface FileRouteTypes {
     | '/workspace/$slug/highlights/new'
     | '/workspace/$slug/highlights/pending'
     | '/workspace/$slug/nods/$nodId'
-    | '/workspace/$slug/projects/$projectId'
+    | '/workspace/$slug/org/departments'
+    | '/workspace/$slug/org/people'
+    | '/workspace/$slug/org/teams'
+    | '/api/v1/workspaces/$workspaceId/analytics'
+    | '/api/v1/workspaces/$workspaceId/audit-logs'
+    | '/api/v1/workspaces/$workspaceId/members'
+    | '/api/v1/workspaces/$workspaceId/operations'
+    | '/api/v1/workspaces/$workspaceId/recognitions'
     | '/workspace/$slug/admin/'
+    | '/workspace/$slug/org/'
+    | '/workspace/$slug/org/departments/$deptId'
+    | '/workspace/$slug/org/teams/$teamId'
+    | '/workspace/$slug/org/departments/'
+    | '/workspace/$slug/org/teams/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -1067,7 +1228,6 @@ export interface FileRouteTypes {
     | '/u/$username'
     | '/workspace-invite/$token'
     | '/workspace-join/$token'
-    | '/groups/$groupId'
     | '/groups/new'
     | '/nods/$nodId'
     | '/nods/new'
@@ -1077,6 +1237,7 @@ export interface FileRouteTypes {
     | '/workspace/$slug'
     | '/api/ai/chat'
     | '/api/auth/$'
+    | '/api/cron/analytics-read-models'
     | '/api/cron/award-cycles'
     | '/api/cron/bonus-budget-reset'
     | '/api/cron/credit-expiry'
@@ -1091,10 +1252,10 @@ export interface FileRouteTypes {
     | '/api/cron/milestones'
     | '/api/cron/points'
     | '/api/cron/process-queue'
-    | '/api/cron/project-reminders'
     | '/api/cron/stale-orders'
     | '/api/cron/streak-reminder'
     | '/api/og/$nodId'
+    | '/api/v1/health'
     | '/api/webhooks/paystack'
     | '/gift/claim/$token'
     | '/group/$inviteCode/contribute'
@@ -1104,6 +1265,7 @@ export interface FileRouteTypes {
     | '/shop'
     | '/group/$inviteCode'
     | '/groups/$groupId/contribute'
+    | '/groups/$groupId/gift'
     | '/shop/order/$orderId'
     | '/workspace/$slug/awards'
     | '/workspace/$slug/bonus'
@@ -1115,10 +1277,10 @@ export interface FileRouteTypes {
     | '/workspace/$slug/leaderboard'
     | '/workspace/$slug/members'
     | '/workspace/$slug/my-bonuses'
-    | '/workspace/$slug/projects'
     | '/workspace/$slug/store'
     | '/workspace/$slug/team'
     | '/workspace/$slug/wall'
+    | '/groups/$groupId'
     | '/workspace/$slug/admin/access'
     | '/workspace/$slug/admin/badges'
     | '/workspace/$slug/admin/bonuses'
@@ -1138,8 +1300,18 @@ export interface FileRouteTypes {
     | '/workspace/$slug/highlights/new'
     | '/workspace/$slug/highlights/pending'
     | '/workspace/$slug/nods/$nodId'
-    | '/workspace/$slug/projects/$projectId'
+    | '/workspace/$slug/org/people'
+    | '/api/v1/workspaces/$workspaceId/analytics'
+    | '/api/v1/workspaces/$workspaceId/audit-logs'
+    | '/api/v1/workspaces/$workspaceId/members'
+    | '/api/v1/workspaces/$workspaceId/operations'
+    | '/api/v1/workspaces/$workspaceId/recognitions'
     | '/workspace/$slug/admin'
+    | '/workspace/$slug/org'
+    | '/workspace/$slug/org/departments/$deptId'
+    | '/workspace/$slug/org/teams/$teamId'
+    | '/workspace/$slug/org/departments'
+    | '/workspace/$slug/org/teams'
   id:
     | '__root__'
     | '/'
@@ -1177,6 +1349,7 @@ export interface FileRouteTypes {
     | '/_protected/workspace/$slug'
     | '/api/ai/chat'
     | '/api/auth/$'
+    | '/api/cron/analytics-read-models'
     | '/api/cron/award-cycles'
     | '/api/cron/bonus-budget-reset'
     | '/api/cron/credit-expiry'
@@ -1191,10 +1364,10 @@ export interface FileRouteTypes {
     | '/api/cron/milestones'
     | '/api/cron/points'
     | '/api/cron/process-queue'
-    | '/api/cron/project-reminders'
     | '/api/cron/stale-orders'
     | '/api/cron/streak-reminder'
     | '/api/og/$nodId'
+    | '/api/v1/health'
     | '/api/webhooks/paystack'
     | '/gift/claim/$token'
     | '/group/$inviteCode/contribute'
@@ -1204,6 +1377,7 @@ export interface FileRouteTypes {
     | '/_protected/shop/'
     | '/group/$inviteCode/'
     | '/_protected/groups/$groupId/contribute'
+    | '/_protected/groups/$groupId/gift'
     | '/_protected/shop/order/$orderId'
     | '/_protected/workspace/$slug/admin'
     | '/_protected/workspace/$slug/awards'
@@ -1216,10 +1390,11 @@ export interface FileRouteTypes {
     | '/_protected/workspace/$slug/leaderboard'
     | '/_protected/workspace/$slug/members'
     | '/_protected/workspace/$slug/my-bonuses'
-    | '/_protected/workspace/$slug/projects'
+    | '/_protected/workspace/$slug/org'
     | '/_protected/workspace/$slug/store'
     | '/_protected/workspace/$slug/team'
     | '/_protected/workspace/$slug/wall'
+    | '/_protected/groups/$groupId/'
     | '/_protected/workspace/$slug/admin/access'
     | '/_protected/workspace/$slug/admin/badges'
     | '/_protected/workspace/$slug/admin/bonuses'
@@ -1239,8 +1414,20 @@ export interface FileRouteTypes {
     | '/_protected/workspace/$slug/highlights/new'
     | '/_protected/workspace/$slug/highlights/pending'
     | '/_protected/workspace/$slug/nods/$nodId'
-    | '/_protected/workspace/$slug/projects/$projectId'
+    | '/_protected/workspace/$slug/org/departments'
+    | '/_protected/workspace/$slug/org/people'
+    | '/_protected/workspace/$slug/org/teams'
+    | '/api/v1/workspaces/$workspaceId/analytics'
+    | '/api/v1/workspaces/$workspaceId/audit-logs'
+    | '/api/v1/workspaces/$workspaceId/members'
+    | '/api/v1/workspaces/$workspaceId/operations'
+    | '/api/v1/workspaces/$workspaceId/recognitions'
     | '/_protected/workspace/$slug/admin/'
+    | '/_protected/workspace/$slug/org/'
+    | '/_protected/workspace/$slug/org/departments/$deptId'
+    | '/_protected/workspace/$slug/org/teams/$teamId'
+    | '/_protected/workspace/$slug/org/departments/'
+    | '/_protected/workspace/$slug/org/teams/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -1260,6 +1447,7 @@ export interface RootRouteChildren {
   WorkspaceJoinTokenRoute: typeof WorkspaceJoinTokenRoute
   ApiAiChatRoute: typeof ApiAiChatRoute
   ApiAuthSplatRoute: typeof ApiAuthSplatRoute
+  ApiCronAnalyticsReadModelsRoute: typeof ApiCronAnalyticsReadModelsRoute
   ApiCronAwardCyclesRoute: typeof ApiCronAwardCyclesRoute
   ApiCronBonusBudgetResetRoute: typeof ApiCronBonusBudgetResetRoute
   ApiCronCreditExpiryRoute: typeof ApiCronCreditExpiryRoute
@@ -1274,13 +1462,18 @@ export interface RootRouteChildren {
   ApiCronMilestonesRoute: typeof ApiCronMilestonesRoute
   ApiCronPointsRoute: typeof ApiCronPointsRoute
   ApiCronProcessQueueRoute: typeof ApiCronProcessQueueRoute
-  ApiCronProjectRemindersRoute: typeof ApiCronProjectRemindersRoute
   ApiCronStaleOrdersRoute: typeof ApiCronStaleOrdersRoute
   ApiCronStreakReminderRoute: typeof ApiCronStreakReminderRoute
   ApiOgNodIdRoute: typeof ApiOgNodIdRoute
+  ApiV1HealthRoute: typeof ApiV1HealthRoute
   ApiWebhooksPaystackRoute: typeof ApiWebhooksPaystackRoute
   GiftClaimTokenRoute: typeof GiftClaimTokenRoute
   NGroupGroupIdRoute: typeof NGroupGroupIdRoute
+  ApiV1WorkspacesWorkspaceIdAnalyticsRoute: typeof ApiV1WorkspacesWorkspaceIdAnalyticsRoute
+  ApiV1WorkspacesWorkspaceIdAuditLogsRoute: typeof ApiV1WorkspacesWorkspaceIdAuditLogsRoute
+  ApiV1WorkspacesWorkspaceIdMembersRoute: typeof ApiV1WorkspacesWorkspaceIdMembersRoute
+  ApiV1WorkspacesWorkspaceIdOperationsRoute: typeof ApiV1WorkspacesWorkspaceIdOperationsRoute
+  ApiV1WorkspacesWorkspaceIdRecognitionsRoute: typeof ApiV1WorkspacesWorkspaceIdRecognitionsRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -1516,6 +1709,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiWebhooksPaystackRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/v1/health': {
+      id: '/api/v1/health'
+      path: '/api/v1/health'
+      fullPath: '/api/v1/health'
+      preLoaderRoute: typeof ApiV1HealthRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/og/$nodId': {
       id: '/api/og/$nodId'
       path: '/api/og/$nodId'
@@ -1535,13 +1735,6 @@ declare module '@tanstack/react-router' {
       path: '/api/cron/stale-orders'
       fullPath: '/api/cron/stale-orders'
       preLoaderRoute: typeof ApiCronStaleOrdersRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/api/cron/project-reminders': {
-      id: '/api/cron/project-reminders'
-      path: '/api/cron/project-reminders'
-      fullPath: '/api/cron/project-reminders'
-      preLoaderRoute: typeof ApiCronProjectRemindersRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/cron/process-queue': {
@@ -1642,6 +1835,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiCronAwardCyclesRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/cron/analytics-read-models': {
+      id: '/api/cron/analytics-read-models'
+      path: '/api/cron/analytics-read-models'
+      fullPath: '/api/cron/analytics-read-models'
+      preLoaderRoute: typeof ApiCronAnalyticsReadModelsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/auth/$': {
       id: '/api/auth/$'
       path: '/api/auth/$'
@@ -1712,6 +1912,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ProtectedGroupsGroupIdRouteImport
       parentRoute: typeof ProtectedRoute
     }
+    '/_protected/groups/$groupId/': {
+      id: '/_protected/groups/$groupId/'
+      path: '/'
+      fullPath: '/groups/$groupId/'
+      preLoaderRoute: typeof ProtectedGroupsGroupIdIndexRouteImport
+      parentRoute: typeof ProtectedGroupsGroupIdRoute
+    }
     '/_protected/workspace/$slug/wall': {
       id: '/_protected/workspace/$slug/wall'
       path: '/wall'
@@ -1733,11 +1940,11 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ProtectedWorkspaceSlugStoreRouteImport
       parentRoute: typeof ProtectedWorkspaceSlugRoute
     }
-    '/_protected/workspace/$slug/projects': {
-      id: '/_protected/workspace/$slug/projects'
-      path: '/projects'
-      fullPath: '/workspace/$slug/projects'
-      preLoaderRoute: typeof ProtectedWorkspaceSlugProjectsRouteImport
+    '/_protected/workspace/$slug/org': {
+      id: '/_protected/workspace/$slug/org'
+      path: '/org'
+      fullPath: '/workspace/$slug/org'
+      preLoaderRoute: typeof ProtectedWorkspaceSlugOrgRouteImport
       parentRoute: typeof ProtectedWorkspaceSlugRoute
     }
     '/_protected/workspace/$slug/my-bonuses': {
@@ -1824,12 +2031,26 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ProtectedShopOrderOrderIdRouteImport
       parentRoute: typeof ProtectedRoute
     }
+    '/_protected/groups/$groupId/gift': {
+      id: '/_protected/groups/$groupId/gift'
+      path: '/gift'
+      fullPath: '/groups/$groupId/gift'
+      preLoaderRoute: typeof ProtectedGroupsGroupIdGiftRouteImport
+      parentRoute: typeof ProtectedGroupsGroupIdRoute
+    }
     '/_protected/groups/$groupId/contribute': {
       id: '/_protected/groups/$groupId/contribute'
       path: '/contribute'
       fullPath: '/groups/$groupId/contribute'
       preLoaderRoute: typeof ProtectedGroupsGroupIdContributeRouteImport
       parentRoute: typeof ProtectedGroupsGroupIdRoute
+    }
+    '/_protected/workspace/$slug/org/': {
+      id: '/_protected/workspace/$slug/org/'
+      path: '/'
+      fullPath: '/workspace/$slug/org/'
+      preLoaderRoute: typeof ProtectedWorkspaceSlugOrgIndexRouteImport
+      parentRoute: typeof ProtectedWorkspaceSlugOrgRoute
     }
     '/_protected/workspace/$slug/admin/': {
       id: '/_protected/workspace/$slug/admin/'
@@ -1838,12 +2059,61 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ProtectedWorkspaceSlugAdminIndexRouteImport
       parentRoute: typeof ProtectedWorkspaceSlugAdminRoute
     }
-    '/_protected/workspace/$slug/projects/$projectId': {
-      id: '/_protected/workspace/$slug/projects/$projectId'
-      path: '/$projectId'
-      fullPath: '/workspace/$slug/projects/$projectId'
-      preLoaderRoute: typeof ProtectedWorkspaceSlugProjectsProjectIdRouteImport
-      parentRoute: typeof ProtectedWorkspaceSlugProjectsRoute
+    '/api/v1/workspaces/$workspaceId/recognitions': {
+      id: '/api/v1/workspaces/$workspaceId/recognitions'
+      path: '/api/v1/workspaces/$workspaceId/recognitions'
+      fullPath: '/api/v1/workspaces/$workspaceId/recognitions'
+      preLoaderRoute: typeof ApiV1WorkspacesWorkspaceIdRecognitionsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/v1/workspaces/$workspaceId/operations': {
+      id: '/api/v1/workspaces/$workspaceId/operations'
+      path: '/api/v1/workspaces/$workspaceId/operations'
+      fullPath: '/api/v1/workspaces/$workspaceId/operations'
+      preLoaderRoute: typeof ApiV1WorkspacesWorkspaceIdOperationsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/v1/workspaces/$workspaceId/members': {
+      id: '/api/v1/workspaces/$workspaceId/members'
+      path: '/api/v1/workspaces/$workspaceId/members'
+      fullPath: '/api/v1/workspaces/$workspaceId/members'
+      preLoaderRoute: typeof ApiV1WorkspacesWorkspaceIdMembersRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/v1/workspaces/$workspaceId/audit-logs': {
+      id: '/api/v1/workspaces/$workspaceId/audit-logs'
+      path: '/api/v1/workspaces/$workspaceId/audit-logs'
+      fullPath: '/api/v1/workspaces/$workspaceId/audit-logs'
+      preLoaderRoute: typeof ApiV1WorkspacesWorkspaceIdAuditLogsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/v1/workspaces/$workspaceId/analytics': {
+      id: '/api/v1/workspaces/$workspaceId/analytics'
+      path: '/api/v1/workspaces/$workspaceId/analytics'
+      fullPath: '/api/v1/workspaces/$workspaceId/analytics'
+      preLoaderRoute: typeof ApiV1WorkspacesWorkspaceIdAnalyticsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/_protected/workspace/$slug/org/teams': {
+      id: '/_protected/workspace/$slug/org/teams'
+      path: '/teams'
+      fullPath: '/workspace/$slug/org/teams'
+      preLoaderRoute: typeof ProtectedWorkspaceSlugOrgTeamsRouteImport
+      parentRoute: typeof ProtectedWorkspaceSlugOrgRoute
+    }
+    '/_protected/workspace/$slug/org/people': {
+      id: '/_protected/workspace/$slug/org/people'
+      path: '/people'
+      fullPath: '/workspace/$slug/org/people'
+      preLoaderRoute: typeof ProtectedWorkspaceSlugOrgPeopleRouteImport
+      parentRoute: typeof ProtectedWorkspaceSlugOrgRoute
+    }
+    '/_protected/workspace/$slug/org/departments': {
+      id: '/_protected/workspace/$slug/org/departments'
+      path: '/departments'
+      fullPath: '/workspace/$slug/org/departments'
+      preLoaderRoute: typeof ProtectedWorkspaceSlugOrgDepartmentsRouteImport
+      parentRoute: typeof ProtectedWorkspaceSlugOrgRoute
     }
     '/_protected/workspace/$slug/nods/$nodId': {
       id: '/_protected/workspace/$slug/nods/$nodId'
@@ -1978,6 +2248,34 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ProtectedWorkspaceSlugAdminAccessRouteImport
       parentRoute: typeof ProtectedWorkspaceSlugAdminRoute
     }
+    '/_protected/workspace/$slug/org/teams/': {
+      id: '/_protected/workspace/$slug/org/teams/'
+      path: '/'
+      fullPath: '/workspace/$slug/org/teams/'
+      preLoaderRoute: typeof ProtectedWorkspaceSlugOrgTeamsIndexRouteImport
+      parentRoute: typeof ProtectedWorkspaceSlugOrgTeamsRoute
+    }
+    '/_protected/workspace/$slug/org/departments/': {
+      id: '/_protected/workspace/$slug/org/departments/'
+      path: '/'
+      fullPath: '/workspace/$slug/org/departments/'
+      preLoaderRoute: typeof ProtectedWorkspaceSlugOrgDepartmentsIndexRouteImport
+      parentRoute: typeof ProtectedWorkspaceSlugOrgDepartmentsRoute
+    }
+    '/_protected/workspace/$slug/org/teams/$teamId': {
+      id: '/_protected/workspace/$slug/org/teams/$teamId'
+      path: '/$teamId'
+      fullPath: '/workspace/$slug/org/teams/$teamId'
+      preLoaderRoute: typeof ProtectedWorkspaceSlugOrgTeamsTeamIdRouteImport
+      parentRoute: typeof ProtectedWorkspaceSlugOrgTeamsRoute
+    }
+    '/_protected/workspace/$slug/org/departments/$deptId': {
+      id: '/_protected/workspace/$slug/org/departments/$deptId'
+      path: '/$deptId'
+      fullPath: '/workspace/$slug/org/departments/$deptId'
+      preLoaderRoute: typeof ProtectedWorkspaceSlugOrgDepartmentsDeptIdRouteImport
+      parentRoute: typeof ProtectedWorkspaceSlugOrgDepartmentsRoute
+    }
   }
 }
 
@@ -2001,12 +2299,16 @@ const AuthRouteWithChildren = AuthRoute._addFileChildren(AuthRouteChildren)
 
 interface ProtectedGroupsGroupIdRouteChildren {
   ProtectedGroupsGroupIdContributeRoute: typeof ProtectedGroupsGroupIdContributeRoute
+  ProtectedGroupsGroupIdGiftRoute: typeof ProtectedGroupsGroupIdGiftRoute
+  ProtectedGroupsGroupIdIndexRoute: typeof ProtectedGroupsGroupIdIndexRoute
 }
 
 const ProtectedGroupsGroupIdRouteChildren: ProtectedGroupsGroupIdRouteChildren =
   {
     ProtectedGroupsGroupIdContributeRoute:
       ProtectedGroupsGroupIdContributeRoute,
+    ProtectedGroupsGroupIdGiftRoute: ProtectedGroupsGroupIdGiftRoute,
+    ProtectedGroupsGroupIdIndexRoute: ProtectedGroupsGroupIdIndexRoute,
   }
 
 const ProtectedGroupsGroupIdRouteWithChildren =
@@ -2095,19 +2397,62 @@ const ProtectedWorkspaceSlugFeedRouteWithChildren =
     ProtectedWorkspaceSlugFeedRouteChildren,
   )
 
-interface ProtectedWorkspaceSlugProjectsRouteChildren {
-  ProtectedWorkspaceSlugProjectsProjectIdRoute: typeof ProtectedWorkspaceSlugProjectsProjectIdRoute
+interface ProtectedWorkspaceSlugOrgDepartmentsRouteChildren {
+  ProtectedWorkspaceSlugOrgDepartmentsDeptIdRoute: typeof ProtectedWorkspaceSlugOrgDepartmentsDeptIdRoute
+  ProtectedWorkspaceSlugOrgDepartmentsIndexRoute: typeof ProtectedWorkspaceSlugOrgDepartmentsIndexRoute
 }
 
-const ProtectedWorkspaceSlugProjectsRouteChildren: ProtectedWorkspaceSlugProjectsRouteChildren =
+const ProtectedWorkspaceSlugOrgDepartmentsRouteChildren: ProtectedWorkspaceSlugOrgDepartmentsRouteChildren =
   {
-    ProtectedWorkspaceSlugProjectsProjectIdRoute:
-      ProtectedWorkspaceSlugProjectsProjectIdRoute,
+    ProtectedWorkspaceSlugOrgDepartmentsDeptIdRoute:
+      ProtectedWorkspaceSlugOrgDepartmentsDeptIdRoute,
+    ProtectedWorkspaceSlugOrgDepartmentsIndexRoute:
+      ProtectedWorkspaceSlugOrgDepartmentsIndexRoute,
   }
 
-const ProtectedWorkspaceSlugProjectsRouteWithChildren =
-  ProtectedWorkspaceSlugProjectsRoute._addFileChildren(
-    ProtectedWorkspaceSlugProjectsRouteChildren,
+const ProtectedWorkspaceSlugOrgDepartmentsRouteWithChildren =
+  ProtectedWorkspaceSlugOrgDepartmentsRoute._addFileChildren(
+    ProtectedWorkspaceSlugOrgDepartmentsRouteChildren,
+  )
+
+interface ProtectedWorkspaceSlugOrgTeamsRouteChildren {
+  ProtectedWorkspaceSlugOrgTeamsTeamIdRoute: typeof ProtectedWorkspaceSlugOrgTeamsTeamIdRoute
+  ProtectedWorkspaceSlugOrgTeamsIndexRoute: typeof ProtectedWorkspaceSlugOrgTeamsIndexRoute
+}
+
+const ProtectedWorkspaceSlugOrgTeamsRouteChildren: ProtectedWorkspaceSlugOrgTeamsRouteChildren =
+  {
+    ProtectedWorkspaceSlugOrgTeamsTeamIdRoute:
+      ProtectedWorkspaceSlugOrgTeamsTeamIdRoute,
+    ProtectedWorkspaceSlugOrgTeamsIndexRoute:
+      ProtectedWorkspaceSlugOrgTeamsIndexRoute,
+  }
+
+const ProtectedWorkspaceSlugOrgTeamsRouteWithChildren =
+  ProtectedWorkspaceSlugOrgTeamsRoute._addFileChildren(
+    ProtectedWorkspaceSlugOrgTeamsRouteChildren,
+  )
+
+interface ProtectedWorkspaceSlugOrgRouteChildren {
+  ProtectedWorkspaceSlugOrgDepartmentsRoute: typeof ProtectedWorkspaceSlugOrgDepartmentsRouteWithChildren
+  ProtectedWorkspaceSlugOrgPeopleRoute: typeof ProtectedWorkspaceSlugOrgPeopleRoute
+  ProtectedWorkspaceSlugOrgTeamsRoute: typeof ProtectedWorkspaceSlugOrgTeamsRouteWithChildren
+  ProtectedWorkspaceSlugOrgIndexRoute: typeof ProtectedWorkspaceSlugOrgIndexRoute
+}
+
+const ProtectedWorkspaceSlugOrgRouteChildren: ProtectedWorkspaceSlugOrgRouteChildren =
+  {
+    ProtectedWorkspaceSlugOrgDepartmentsRoute:
+      ProtectedWorkspaceSlugOrgDepartmentsRouteWithChildren,
+    ProtectedWorkspaceSlugOrgPeopleRoute: ProtectedWorkspaceSlugOrgPeopleRoute,
+    ProtectedWorkspaceSlugOrgTeamsRoute:
+      ProtectedWorkspaceSlugOrgTeamsRouteWithChildren,
+    ProtectedWorkspaceSlugOrgIndexRoute: ProtectedWorkspaceSlugOrgIndexRoute,
+  }
+
+const ProtectedWorkspaceSlugOrgRouteWithChildren =
+  ProtectedWorkspaceSlugOrgRoute._addFileChildren(
+    ProtectedWorkspaceSlugOrgRouteChildren,
   )
 
 interface ProtectedWorkspaceSlugRouteChildren {
@@ -2122,7 +2467,7 @@ interface ProtectedWorkspaceSlugRouteChildren {
   ProtectedWorkspaceSlugLeaderboardRoute: typeof ProtectedWorkspaceSlugLeaderboardRoute
   ProtectedWorkspaceSlugMembersRoute: typeof ProtectedWorkspaceSlugMembersRoute
   ProtectedWorkspaceSlugMyBonusesRoute: typeof ProtectedWorkspaceSlugMyBonusesRoute
-  ProtectedWorkspaceSlugProjectsRoute: typeof ProtectedWorkspaceSlugProjectsRouteWithChildren
+  ProtectedWorkspaceSlugOrgRoute: typeof ProtectedWorkspaceSlugOrgRouteWithChildren
   ProtectedWorkspaceSlugStoreRoute: typeof ProtectedWorkspaceSlugStoreRoute
   ProtectedWorkspaceSlugTeamRoute: typeof ProtectedWorkspaceSlugTeamRoute
   ProtectedWorkspaceSlugWallRoute: typeof ProtectedWorkspaceSlugWallRoute
@@ -2152,8 +2497,7 @@ const ProtectedWorkspaceSlugRouteChildren: ProtectedWorkspaceSlugRouteChildren =
       ProtectedWorkspaceSlugLeaderboardRoute,
     ProtectedWorkspaceSlugMembersRoute: ProtectedWorkspaceSlugMembersRoute,
     ProtectedWorkspaceSlugMyBonusesRoute: ProtectedWorkspaceSlugMyBonusesRoute,
-    ProtectedWorkspaceSlugProjectsRoute:
-      ProtectedWorkspaceSlugProjectsRouteWithChildren,
+    ProtectedWorkspaceSlugOrgRoute: ProtectedWorkspaceSlugOrgRouteWithChildren,
     ProtectedWorkspaceSlugStoreRoute: ProtectedWorkspaceSlugStoreRoute,
     ProtectedWorkspaceSlugTeamRoute: ProtectedWorkspaceSlugTeamRoute,
     ProtectedWorkspaceSlugWallRoute: ProtectedWorkspaceSlugWallRoute,
@@ -2258,6 +2602,7 @@ const rootRouteChildren: RootRouteChildren = {
   WorkspaceJoinTokenRoute: WorkspaceJoinTokenRoute,
   ApiAiChatRoute: ApiAiChatRoute,
   ApiAuthSplatRoute: ApiAuthSplatRoute,
+  ApiCronAnalyticsReadModelsRoute: ApiCronAnalyticsReadModelsRoute,
   ApiCronAwardCyclesRoute: ApiCronAwardCyclesRoute,
   ApiCronBonusBudgetResetRoute: ApiCronBonusBudgetResetRoute,
   ApiCronCreditExpiryRoute: ApiCronCreditExpiryRoute,
@@ -2272,13 +2617,23 @@ const rootRouteChildren: RootRouteChildren = {
   ApiCronMilestonesRoute: ApiCronMilestonesRoute,
   ApiCronPointsRoute: ApiCronPointsRoute,
   ApiCronProcessQueueRoute: ApiCronProcessQueueRoute,
-  ApiCronProjectRemindersRoute: ApiCronProjectRemindersRoute,
   ApiCronStaleOrdersRoute: ApiCronStaleOrdersRoute,
   ApiCronStreakReminderRoute: ApiCronStreakReminderRoute,
   ApiOgNodIdRoute: ApiOgNodIdRoute,
+  ApiV1HealthRoute: ApiV1HealthRoute,
   ApiWebhooksPaystackRoute: ApiWebhooksPaystackRoute,
   GiftClaimTokenRoute: GiftClaimTokenRoute,
   NGroupGroupIdRoute: NGroupGroupIdRoute,
+  ApiV1WorkspacesWorkspaceIdAnalyticsRoute:
+    ApiV1WorkspacesWorkspaceIdAnalyticsRoute,
+  ApiV1WorkspacesWorkspaceIdAuditLogsRoute:
+    ApiV1WorkspacesWorkspaceIdAuditLogsRoute,
+  ApiV1WorkspacesWorkspaceIdMembersRoute:
+    ApiV1WorkspacesWorkspaceIdMembersRoute,
+  ApiV1WorkspacesWorkspaceIdOperationsRoute:
+    ApiV1WorkspacesWorkspaceIdOperationsRoute,
+  ApiV1WorkspacesWorkspaceIdRecognitionsRoute:
+    ApiV1WorkspacesWorkspaceIdRecognitionsRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

@@ -296,21 +296,22 @@ export function BonusModal({
             <label className="mb-1.5 block text-sm font-medium text-foreground">
               Points
             </label>
-            <div className="space-y-2">
-              <input
-                type="range"
-                min={10}
-                max={budget?.remaining ? Math.min(200, budget.remaining) : 200}
-                step={5}
-                value={points}
-                onChange={(e) => setPoints(Number(e.target.value))}
-                className="w-full accent-brand"
-                disabled={!budget}
-              />
-              <div className="flex items-center justify-between">
-                <span className="text-xs text-muted-foreground">10</span>
-                <div className="flex items-center gap-1 rounded-lg border border-border px-3 py-1">
-                  <Coins className="size-3.5 text-amber-500" />
+            <div className="flex items-center gap-3">
+              <div className="flex items-stretch overflow-hidden rounded-lg border border-border">
+                <button
+                  type="button"
+                  tabIndex={-1}
+                  aria-label="Decrease points"
+                  onClick={() =>
+                    setPoints((p) => Math.max(10, p - 5))
+                  }
+                  disabled={!budget || points <= 10}
+                  className="flex w-9 items-center justify-center bg-muted/40 text-lg leading-none text-foreground transition-colors hover:bg-muted disabled:opacity-40"
+                >
+                  −
+                </button>
+                <div className="flex items-center gap-1.5 px-3">
+                  <Coins className="size-4 text-amber-500" />
                   <input
                     type="number"
                     min={10}
@@ -320,14 +321,44 @@ export function BonusModal({
                       const v = Number(e.target.value)
                       if (!isNaN(v)) setPoints(v)
                     }}
-                    className="w-14 border-0 bg-transparent text-center text-sm font-semibold text-foreground outline-none"
+                    onBlur={() =>
+                      setPoints((p) =>
+                        Math.min(
+                          budget?.remaining ? Math.min(200, budget.remaining) : 200,
+                          Math.max(10, p || 10),
+                        ),
+                      )
+                    }
+                    className="w-12 border-0 bg-transparent text-center text-base font-semibold text-foreground outline-none [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none"
                     disabled={!budget}
                   />
+                  <span className="text-xs text-muted-foreground">pts</span>
                 </div>
-                <span className="text-xs text-muted-foreground">
-                  {budget?.remaining ? Math.min(200, budget.remaining) : 200}
-                </span>
+                <button
+                  type="button"
+                  tabIndex={-1}
+                  aria-label="Increase points"
+                  onClick={() =>
+                    setPoints((p) =>
+                      Math.min(
+                        budget?.remaining ? Math.min(200, budget.remaining) : 200,
+                        p + 5,
+                      ),
+                    )
+                  }
+                  disabled={
+                    !budget ||
+                    points >= (budget?.remaining ? Math.min(200, budget.remaining) : 200)
+                  }
+                  className="flex w-9 items-center justify-center bg-muted/40 text-lg leading-none text-foreground transition-colors hover:bg-muted disabled:opacity-40"
+                >
+                  +
+                </button>
               </div>
+              <span className="text-xs text-muted-foreground">
+                Between 10 and{' '}
+                {budget?.remaining ? Math.min(200, budget.remaining) : 200} per bonus
+              </span>
             </div>
           </div>
 

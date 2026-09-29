@@ -14,7 +14,7 @@ import {
   productImages,
 } from './db/schema'
 import { env } from './env'
-import { sendEmail } from './email'
+import { sendEmail, escapeHtml } from './email'
 import { resolveOccasionKey } from './occasions'
 
 function generateInviteCode(): string {
@@ -32,6 +32,7 @@ const customGiftItemSchema = z.object({
 
 const createGroupNodSchema = z.object({
   title: z.string().max(255),
+  description: z.string().max(100).optional(),
   occasion: z.string().max(32).optional(),
   recipientName: z.string().min(1).max(255),
   recipientEmail: z.string().max(255).optional(),
@@ -65,6 +66,7 @@ export const createGroupNod = createServerFn({ method: 'POST' })
       .values({
         organizerId: userId,
         title: data.title || null,
+        description: data.description?.trim() || null,
         occasion: resolveOccasionKey(data.occasion),
         status: 'draft',
         isOpen: data.isOpen ?? true,
@@ -196,6 +198,8 @@ const updateGroupNodSchema = z.object({
   giftMode: z.enum(giftModeValues).optional(),
   collectiveGiftId: z.uuid().nullable().optional(),
   collectiveGiftTarget: z.number().int().min(0).nullable().optional(),
+  customGiftItems: z.array(customGiftItemSchema).max(10).nullable().optional(),
+  fundingAccountDetails: z.string().max(1000).nullable().optional(),
 })
 
 export const updateGroupNod = createServerFn({ method: 'POST' })
@@ -232,17 +236,36 @@ export const updateGroupNod = createServerFn({ method: 'POST' })
     if (data.lockedSwatchId !== undefined) {
       updates.lockedSwatchId = data.lockedSwatchId
     }
+    // Gift config: giftMode is authoritative. Callers that touch the gift
+    // (the gift step + its dashboard entry point) always send the full config
+    // in one call, so we apply the whole shared-pool block or clear it. Calls
+    // that omit giftMode (deadline/theme edits) leave the gift untouched.
+    let clearPledges = false
     if (data.giftMode !== undefined) {
       updates.giftMode = data.giftMode
-    }
-    if (data.collectiveGiftId !== undefined) {
-      updates.collectiveGiftId = data.collectiveGiftId
-    }
-    if (data.collectiveGiftTarget !== undefined) {
-      updates.collectiveGiftTarget = data.collectiveGiftTarget
+      if (data.giftMode === 'collective') {
+        updates.collectiveGiftId = data.collectiveGiftId ?? null
+        updates.collectiveGiftTarget = data.collectiveGiftTarget ?? null
+        updates.customGiftItems = data.customGiftItems ?? null
+        updates.fundingAccountDetails = data.fundingAccountDetails?.trim() || null
+      } else {
+        // Leaving the shared pool — its config and any pledges are meaningless.
+        updates.collectiveGiftId = null
+        updates.collectiveGiftTarget = null
+        updates.customGiftItems = null
+        updates.fundingAccountDetails = null
+        clearPledges = group.giftMode === 'collective'
+      }
     }
 
     await db.update(groupNods).set(updates).where(eq(groupNods.id, data.groupId))
+
+    if (clearPledges) {
+      await db
+        .update(groupNodContributors)
+        .set({ chipInAmount: null, updatedAt: new Date() })
+        .where(eq(groupNodContributors.groupNodId, data.groupId))
+    }
 
     return { success: true }
   })
@@ -288,7 +311,10 @@ export const getGroupNod = createServerFn({ method: 'GET' })
         isApproved: groupNodContributors.isApproved,
         displayOrder: groupNodContributors.displayOrder,
         createdAt: groupNodContributors.createdAt,
+        updatedAt: groupNodContributors.updatedAt,
         nudgeSentAt: groupNodContributors.nudgeSentAt,
+        openedAt: groupNodContributors.openedAt,
+        inviteChannel: groupNodContributors.inviteChannel,
       })
       .from(groupNodContributors)
       .where(eq(groupNodContributors.groupNodId, groupId))
@@ -316,19 +342,6 @@ export const getGroupNod = createServerFn({ method: 'GET' })
       })
       .from(nodRecipients)
       .where(eq(nodRecipients.groupNodId, groupId))
-
-    const [coverCard] = await db
-      .select({
-        id: nods.id,
-        messageBody: nods.messageBody,
-      })
-      .from(nods)
-      .where(
-        and(
-          eq(nods.groupNodId, groupId),
-          eq(nods.isCoverCard, true),
-        ),
-      )
 
     let collectiveGift: { name: string; imageUrl: string | null; price: string } | null = null
     if (group.giftMode === 'collective' && group.collectiveGiftId) {
@@ -359,7 +372,6 @@ export const getGroupNod = createServerFn({ method: 'GET' })
       recipient: recipient ?? null,
       isOrganizer,
       inviteUrl: isOrganizer ? `${appUrl}/group/${group.inviteCode}` : null,
-      coverCard: coverCard ?? null,
       collectiveGift,
       totalPledged,
     }
@@ -452,6 +464,185 @@ export const getGroupNodByInvite = createServerFn({ method: 'GET' })
       alreadyContributed,
       isAuthenticated: !!userId,
     }
+  })
+
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+
+/** Auto-detect how to reach an invitee from a single free-text contact field. */
+function detectChannel(contact: string): 'email' | 'whatsapp' {
+  return EMAIL_RE.test(contact.trim()) ? 'email' : 'whatsapp'
+}
+
+const inviteContributorsSchema = z.object({
+  groupId: z.uuid(),
+  people: z
+    .array(
+      z.object({
+        name: z.string().min(1).max(255),
+        contact: z.string().min(1).max(255),
+      }),
+    )
+    .min(1)
+    .max(50),
+})
+
+/**
+ * Bulk-invite people to a gathering. Each person becomes an invited
+ * `group_nod_contributors` row (no nodId yet). Email invites are sent via SES;
+ * WhatsApp invites can't be sent server-side, so we return a wa.me deep-link
+ * the organizer opens to forward the message. Every invite link carries the
+ * contributor row id (`?c=`) so opening it can flip the row to "opened".
+ */
+export const inviteContributors = createServerFn({ method: 'POST' })
+  .inputValidator((data: unknown) => inviteContributorsSchema.parse(data))
+  .handler(async ({ data }) => {
+    const session = await ensureSession()
+    const userId = session.user.id
+
+    const [group] = await db
+      .select({
+        organizerId: groupNods.organizerId,
+        inviteCode: groupNods.inviteCode,
+        title: groupNods.title,
+        status: groupNods.status,
+      })
+      .from(groupNods)
+      .where(eq(groupNods.id, data.groupId))
+
+    if (!group) throw new Error('Group nod not found')
+    if (group.organizerId !== userId) throw new Error('Not authorized')
+    if (group.status !== 'draft') throw new Error('This gathering is no longer collecting cards')
+
+    const [recipient] = await db
+      .select({ recipientName: nodRecipients.recipientName })
+      .from(nodRecipients)
+      .where(eq(nodRecipients.groupNodId, data.groupId))
+    const recipientName = recipient?.recipientName ?? 'someone special'
+
+    const [maxOrder] = await db
+      .select({ max: groupNodContributors.displayOrder })
+      .from(groupNodContributors)
+      .where(eq(groupNodContributors.groupNodId, data.groupId))
+    let order = (maxOrder?.max ?? 0) + 1
+
+    // De-dupe within the submitted list (case-insensitive contact).
+    const seen = new Set<string>()
+    const people = data.people.filter((p) => {
+      const key = p.contact.trim().toLowerCase()
+      if (seen.has(key)) return false
+      seen.add(key)
+      return true
+    })
+
+    const now = new Date()
+    const results: {
+      id: string
+      name: string
+      channel: 'email' | 'whatsapp'
+      contact: string
+      inviteUrl: string
+      whatsappUrl: string | null
+      emailSent: boolean
+    }[] = []
+
+    for (const person of people) {
+      const contact = person.contact.trim()
+      const channel = detectChannel(contact)
+
+      const [row] = await db
+        .insert(groupNodContributors)
+        .values({
+          groupNodId: data.groupId,
+          contributorName: person.name.trim(),
+          contributorEmail: channel === 'email' ? contact : null,
+          contributorPhone: channel === 'whatsapp' ? contact : null,
+          inviteChannel: channel,
+          displayOrder: order++,
+          createdAt: now,
+          updatedAt: now,
+        })
+        .returning({ id: groupNodContributors.id })
+
+      const rowId = row!.id
+      const inviteUrl = `${env.APP_URL}/group/${group.inviteCode}?c=${rowId}`
+
+      let emailSent = false
+      let whatsappUrl: string | null = null
+
+      if (channel === 'email') {
+        try {
+          await sendEmail({
+            to: contact,
+            subject: `You're invited to sign ${recipientName}'s card`,
+            html: `
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"></head>
+<body style="margin:0;padding:0;background-color:#f5f5f4;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;">
+  <table width="100%" cellpadding="0" cellspacing="0" style="padding:40px 20px;"><tr><td align="center">
+    <table width="480" cellpadding="0" cellspacing="0" style="background:#ffffff;border-radius:16px;overflow:hidden;"><tr><td style="padding:32px;">
+      <p style="margin:0;font-size:15px;line-height:1.6;color:#44403c;">
+        Hi ${escapeHtml(person.name.trim())},<br><br>
+        ${escapeHtml(session.user.name)} is gathering messages for <strong>${escapeHtml(recipientName)}</strong>${group.title ? ` &mdash; "${escapeHtml(group.title)}"` : ''}, and saved you a seat.
+      </p>
+      <table width="100%" cellpadding="0" cellspacing="0" style="margin-top:24px;"><tr><td align="center">
+        <a href="${inviteUrl}" style="display:inline-block;background:#e8614d;color:#ffffff;font-size:14px;font-weight:600;padding:10px 28px;border-radius:999px;text-decoration:none;">Add your message</a>
+      </td></tr></table>
+      <p style="margin:20px 0 0;font-size:12px;color:#a8a29e;">No account needed. Takes less than a minute.</p>
+    </td></tr></table>
+    <p style="margin:16px 0 0;font-size:11px;color:#a8a29e;text-align:center;">Thirdnod</p>
+  </td></tr></table>
+</body></html>`,
+            text: `Hi ${person.name.trim()}, ${session.user.name} is gathering messages for ${recipientName}. Add yours: ${inviteUrl}`,
+          })
+          emailSent = true
+        } catch (e) {
+          console.error('[inviteContributors] email failed:', e)
+        }
+      } else {
+        const digits = contact.replace(/[^\d]/g, '')
+        const message = `Hi ${person.name.trim()}! ${session.user.name} invited you to sign a card for ${recipientName}. Add your message here: ${inviteUrl}`
+        whatsappUrl = `https://wa.me/${digits}?text=${encodeURIComponent(message)}`
+      }
+
+      results.push({ id: rowId, name: person.name.trim(), channel, contact, inviteUrl, whatsappUrl, emailSent })
+    }
+
+    return { invited: results }
+  })
+
+const markInviteOpenedSchema = z.object({
+  inviteCode: z.string().min(1),
+  contributorId: z.uuid(),
+})
+
+/**
+ * Stamp the first time an invited person opens their invite link. Public (the
+ * invitee may not have an account). Idempotent — only sets `openedAt` once, and
+ * only for a row that belongs to the code's gathering.
+ */
+export const markInviteOpened = createServerFn({ method: 'POST' })
+  .inputValidator((data: unknown) => markInviteOpenedSchema.parse(data))
+  .handler(async ({ data }) => {
+    const [group] = await db
+      .select({ id: groupNods.id })
+      .from(groupNods)
+      .where(
+        and(eq(groupNods.inviteCode, data.inviteCode), ne(groupNods.status, 'deleted')),
+      )
+    if (!group) return { ok: false }
+
+    await db
+      .update(groupNodContributors)
+      .set({ openedAt: new Date() })
+      .where(
+        and(
+          eq(groupNodContributors.id, data.contributorId),
+          eq(groupNodContributors.groupNodId, group.id),
+          isNull(groupNodContributors.openedAt),
+        ),
+      )
+
+    return { ok: true }
   })
 
 export const deleteGroupNod = createServerFn({ method: 'POST' })

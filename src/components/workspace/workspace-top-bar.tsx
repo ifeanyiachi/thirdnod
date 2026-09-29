@@ -1,8 +1,15 @@
-import { Link, useMatches } from '@tanstack/react-router'
-import { Send } from 'lucide-react'
+import { Link, useMatches, useNavigate } from '@tanstack/react-router'
+import { ChevronDown, Send, Star } from 'lucide-react'
 
 import { Avatar } from '@/components/ui/avatar'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu'
 import { useSendNod } from '@/components/workspace/send-nod-modal'
+import { usePermissions } from '@/hooks/use-permissions'
 
 const ROUTE_PREFIX = '/_protected/workspace/$slug/'
 
@@ -22,7 +29,6 @@ const SECTION_TITLES: Record<string, string> = {
   team: 'My Team',
   leaderboard: 'Leaderboard',
   awards: 'Awards',
-  projects: 'Projects',
   celebrations: 'Celebrations',
   store: 'Company Store',
   fulfillment: 'Fulfillment Queue',
@@ -46,11 +52,17 @@ function usePageTitle(): string {
 }
 
 export function WorkspaceTopBar({
+  slug,
+  memberRole,
+  isOwner,
   userName,
   userImage,
   userEmail,
   points,
 }: {
+  slug: string
+  memberRole: string
+  isOwner: boolean
   userName?: string | null
   userImage?: string | null
   userEmail: string
@@ -61,8 +73,11 @@ export function WorkspaceTopBar({
   }
 }) {
   const openSendNod = useSendNod()
+  const navigate = useNavigate()
   const pageTitle = usePageTitle()
   const showAllowance = points.recognitionMode !== 'cash'
+  const { can } = usePermissions(memberRole, isOwner)
+  const canHighlight = can('highlights.create')
 
   return (
     <header className="flex h-14 shrink-0 items-center justify-between border-b border-border bg-card/60 px-6">
@@ -84,14 +99,41 @@ export function WorkspaceTopBar({
           </div>
         )}
 
-        <button
-          type="button"
-          onClick={() => openSendNod()}
-          className="inline-flex items-center gap-1.5 rounded-lg bg-brand px-3 py-1.5 text-xs font-semibold text-white shadow-sm transition-all hover:shadow-md hover:brightness-110"
-        >
-          <Send className="size-3" />
-          Send Nod
-        </button>
+        {canHighlight ? (
+          <DropdownMenu>
+            <DropdownMenuTrigger className="inline-flex items-center gap-1.5 rounded-lg bg-brand px-3 py-1.5 text-xs font-semibold text-white shadow-sm transition-all hover:shadow-md hover:brightness-110">
+              <Send className="size-3" />
+              Send Nod
+              <ChevronDown className="size-3" />
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="min-w-52">
+              <DropdownMenuItem onClick={() => openSendNod()}>
+                <Send className="size-4 text-muted-foreground" />
+                Send peer nod
+              </DropdownMenuItem>
+              <DropdownMenuItem
+                onClick={() =>
+                  navigate({
+                    to: '/workspace/$slug/highlights/new',
+                    params: { slug },
+                  })
+                }
+              >
+                <Star className="size-4 text-muted-foreground" />
+                Highlight an employee
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        ) : (
+          <button
+            type="button"
+            onClick={() => openSendNod()}
+            className="inline-flex items-center gap-1.5 rounded-lg bg-brand px-3 py-1.5 text-xs font-semibold text-white shadow-sm transition-all hover:shadow-md hover:brightness-110"
+          >
+            <Send className="size-3" />
+            Send Nod
+          </button>
+        )}
 
         <div className="h-5 w-px bg-border" />
 

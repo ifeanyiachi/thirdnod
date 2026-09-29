@@ -17,6 +17,7 @@ import {
 import { sendEmail } from './email'
 import { buildEmailHtml } from './email-templates'
 import { requirePermission } from './workspace-auth'
+import { resolveDepartmentIds } from './departments.functions'
 
 const scrypt = promisify(scryptCb) as (
   password: string,
@@ -52,6 +53,14 @@ export const provisionMember = createServerFn({ method: 'POST' })
   .handler(async ({ data }) => {
     const { session, workspace } = await requirePermission(data.slug, 'members.manage')
     const email = data.email.toLowerCase()
+
+    // Transition: resolve the free-text department to a departmentId (find-or-create)
+    // so both are written. The legacy string is kept until the admin repo migrates.
+    let departmentId: string | null = null
+    if (data.department) {
+      const deptIds = await resolveDepartmentIds(workspace.id, [data.department])
+      departmentId = deptIds.get(data.department.trim().toLowerCase()) ?? null
+    }
 
     if (workspace.maxSeats) {
       const [{ total }] = await db
@@ -90,6 +99,7 @@ export const provisionMember = createServerFn({ method: 'POST' })
         userId: existingUser.id,
         role: data.role,
         department: data.department ?? null,
+        departmentId,
         jobTitle: data.jobTitle ?? null,
         status: 'active',
       })
@@ -136,6 +146,7 @@ export const provisionMember = createServerFn({ method: 'POST' })
       userId: newUser.id,
       role: data.role,
       department: data.department ?? null,
+      departmentId,
       jobTitle: data.jobTitle ?? null,
       status: 'pending_claim',
     })

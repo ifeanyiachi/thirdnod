@@ -1,6 +1,7 @@
 import { createFileRoute, Link } from '@tanstack/react-router'
+import { useEffect } from 'react'
 import { Clock, Heart, Check } from 'lucide-react'
-import { getGroupNodByInvite } from '@/lib/group-nods.functions'
+import { getGroupNodByInvite, markInviteOpened } from '@/lib/group-nods.functions'
 import { GatheringSurface, type GatheringSeat } from '@/components/nods/gathering-surface'
 import { getOccasion } from '@/lib/occasions'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -46,6 +47,15 @@ function daysUntil(date: Date): number {
 function InvitePage() {
   const data = Route.useLoaderData()
   const { inviteCode } = Route.useParams()
+
+  // Stamp "opened" the first time this invitee lands here. The invite link
+  // carries their row id in `?c=`; read it from the URL (client-only) so the
+  // route keeps no search schema. Idempotent server-side.
+  useEffect(() => {
+    const contributorId = new URLSearchParams(window.location.search).get('c')
+    if (!contributorId) return
+    markInviteOpened({ data: { inviteCode, contributorId } }).catch(() => {})
+  }, [inviteCode])
 
   if (!data) {
     return (

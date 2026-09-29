@@ -13,6 +13,7 @@ import {
   awardNominations,
   workspaceMembers,
   memberActivitySnapshots,
+  memberDailyMetrics,
 } from '../db/schema'
 
 export type EngagementTier = 'thriving' | 'healthy' | 'cooling' | 'at_risk' | 'disengaged'
@@ -347,6 +348,114 @@ export async function computeEngagementForMember(
   }
 }
 
+export type BatchEngagementMember = {
+  memberId: string
+  userId: string
+  workspaceId: string
+  lastActivityAt?: Date | null
+}
+
+/**
+ * Batch equivalent of computeEngagementForMember. The weekly worker uses the
+ * daily read model so one workspace requires a small, fixed number of queries
+ * instead of one query set per member.
+ */
+export async function computeEngagementForMembers(
+  members: BatchEngagementMember[],
+  now: Date,
+  customWeights?: Partial<EngagementWeights> | null,
+): Promise<Map<string, EngagementResult>> {
+  const results = new Map<string, EngagementResult>()
+  if (members.length === 0) return results
+
+  const thirtyDaysAgo = new Date(now)
+  thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30)
+  const ninetyDaysAgo = new Date(now)
+  ninetyDaysAgo.setDate(ninetyDaysAgo.getDate() - 90)
+  const memberIds = sql.join(members.map((member) => sql`${member.memberId}`), sql`, `)
+
+  const [metricRows, streakRows] = await Promise.all([
+    db
+      .select({
+        memberId: memberDailyMetrics.memberId,
+        nodsSent: sql<number>`coalesce(sum(${memberDailyMetrics.nodsSent}) filter (where ${memberDailyMetrics.metricDate} >= ${thirtyDaysAgo.toISOString().slice(0, 10)}), 0)::int`,
+        nodsReceived: sql<number>`coalesce(sum(${memberDailyMetrics.nodsReceived}) filter (where ${memberDailyMetrics.metricDate} >= ${thirtyDaysAgo.toISOString().slice(0, 10)}), 0)::int`,
+        reactionsGiven: sql<number>`coalesce(sum(${memberDailyMetrics.reactionsGiven}) filter (where ${memberDailyMetrics.metricDate} >= ${thirtyDaysAgo.toISOString().slice(0, 10)}), 0)::int`,
+        commentsGiven: sql<number>`coalesce(sum(${memberDailyMetrics.commentsGiven}) filter (where ${memberDailyMetrics.metricDate} >= ${thirtyDaysAgo.toISOString().slice(0, 10)}), 0)::int`,
+        pointsGiven: sql<number>`coalesce(sum(${memberDailyMetrics.pointsGiven}) filter (where ${memberDailyMetrics.metricDate} >= ${thirtyDaysAgo.toISOString().slice(0, 10)}), 0)::int`,
+        pointsReceived: sql<number>`coalesce(sum(${memberDailyMetrics.pointsReceived}) filter (where ${memberDailyMetrics.metricDate} >= ${thirtyDaysAgo.toISOString().slice(0, 10)}), 0)::int`,
+        votesGiven: sql<number>`coalesce(sum(${memberDailyMetrics.votesGiven}) filter (where ${memberDailyMetrics.metricDate} >= ${thirtyDaysAgo.toISOString().slice(0, 10)}), 0)::int`,
+        milestoneContributions: sql<number>`coalesce(sum(${memberDailyMetrics.milestoneContributions}) filter (where ${memberDailyMetrics.metricDate} >= ${thirtyDaysAgo.toISOString().slice(0, 10)}), 0)::int`,
+        nominationsSubmitted: sql<number>`coalesce(sum(${memberDailyMetrics.nominationsSubmitted}) filter (where ${memberDailyMetrics.metricDate} >= ${thirtyDaysAgo.toISOString().slice(0, 10)}), 0)::int`,
+        badgesEarned: sql<number>`coalesce(sum(${memberDailyMetrics.badgesEarned}) filter (where ${memberDailyMetrics.metricDate} >= ${ninetyDaysAgo.toISOString().slice(0, 10)}), 0)::int`,
+      })
+      .from(memberDailyMetrics)
+      .where(sql`${memberDailyMetrics.memberId} IN (${memberIds})`)
+      .groupBy(memberDailyMetrics.memberId),
+    db
+      .select({
+        memberId: streakRecords.memberId,
+        currentStreak: streakRecords.currentStreak,
+        lastActivityDate: streakRecords.lastActivityDate,
+      })
+      .from(streakRecords)
+      .where(
+        and(
+          eq(streakRecords.streakType, 'weekly_recognition'),
+          sql`${streakRecords.memberId} IN (${memberIds})`,
+        ),
+      ),
+  ])
+
+  const metricByMember = new Map(metricRows.map((row) => [row.memberId, row]))
+  const streakByMember = new Map(streakRows.map((row) => [row.memberId, row]))
+  const weights = customWeights
+    ? normalizeWeights({ ...DEFAULT_WEIGHTS, ...customWeights })
+    : DEFAULT_WEIGHTS
+
+  for (const member of members) {
+    const metrics = metricByMember.get(member.memberId)
+    const streak = streakByMember.get(member.memberId)
+    const nodsSent = Number(metrics?.nodsSent ?? 0)
+    const nodsReceived = Number(metrics?.nodsReceived ?? 0)
+    const reactionsGiven = Number(metrics?.reactionsGiven ?? 0)
+    const commentsGiven = Number(metrics?.commentsGiven ?? 0)
+    const pointsGiven = Number(metrics?.pointsGiven ?? 0)
+    const pointsReceived = Number(metrics?.pointsReceived ?? 0)
+    const votesGiven = Number(metrics?.votesGiven ?? 0)
+    const milestoneContributions = Number(metrics?.milestoneContributions ?? 0)
+    const nominationsSubmitted = Number(metrics?.nominationsSubmitted ?? 0)
+    const badgesEarned = Number(metrics?.badgesEarned ?? 0)
+    const currentStreak = Number(streak?.currentStreak ?? 0)
+    const score =
+      weights.nodsSent * scoreNodsSent(nodsSent) +
+      weights.reactionsComments * scoreReactionsComments(reactionsGiven + commentsGiven) +
+      weights.pointsActivity * scorePointsActivity(pointsGiven > 0 || pointsReceived > 0) +
+      weights.streakHealth * scoreStreakHealth(currentStreak, streak?.lastActivityDate ?? null, now) +
+      weights.milestoneNomination * scoreMilestoneNomination(milestoneContributions > 0 || nominationsSubmitted > 0) +
+      weights.badgeProgression * scoreBadgeProgression(badgesEarned > 0) +
+      weights.recency * scoreRecency(member.lastActivityAt ?? null, now)
+    const roundedScore = Math.round(score * 100) / 100
+
+    results.set(member.memberId, {
+      engagementScore: roundedScore,
+      engagementTier: getTierFromScore(roundedScore),
+      nodsSent,
+      nodsReceived,
+      reactionsGiven,
+      commentsGiven,
+      pointsGiven,
+      pointsReceived,
+      votesGiven,
+      milestoneContributions,
+      badgesEarned,
+      currentStreak,
+    })
+  }
+
+  return results
+}
+
 export async function detectDecline(
   memberId: string,
   currentScore: number,
@@ -384,4 +493,54 @@ export async function detectDecline(
   }
 
   return null
+}
+
+export async function detectDeclinesForMembers(
+  memberIds: string[],
+  scores: Map<string, number>,
+  now = new Date(),
+): Promise<Map<string, DeclineFlag>> {
+  const result = new Map<string, DeclineFlag>()
+  if (memberIds.length === 0) return result
+
+  const fourWeeksAgo = new Date(now)
+  fourWeeksAgo.setDate(fourWeeksAgo.getDate() - 28)
+  const ids = sql.join(memberIds.map((memberId) => sql`${memberId}`), sql`, `)
+  const rows = await db
+    .select({
+      memberId: memberActivitySnapshots.memberId,
+      engagementScore: memberActivitySnapshots.engagementScore,
+      weekStart: memberActivitySnapshots.weekStart,
+    })
+    .from(memberActivitySnapshots)
+    .where(
+      and(
+        sql`${memberActivitySnapshots.memberId} IN (${ids})`,
+        gte(memberActivitySnapshots.weekStart, fourWeeksAgo.toISOString().split('T')[0]!),
+      ),
+    )
+    .orderBy(desc(memberActivitySnapshots.weekStart))
+
+  const snapshotsByMember = new Map<string, number[]>()
+  for (const row of rows) {
+    const values = snapshotsByMember.get(row.memberId) ?? []
+    if (values.length < 4) values.push(Number(row.engagementScore ?? 0))
+    snapshotsByMember.set(row.memberId, values)
+  }
+
+  for (const memberId of memberIds) {
+    const snapshots = snapshotsByMember.get(memberId) ?? []
+    const currentScore = scores.get(memberId) ?? 0
+    let flag: DeclineFlag = null
+    if (snapshots.length > 0) {
+      const average = snapshots.reduce((sum, score) => sum + score, 0) / snapshots.length
+      if (average - currentScore >= 20) flag = 'rapid_decline'
+      else if (snapshots.length >= 2 && currentScore <= 30 && snapshots.filter((score) => score <= 30).length >= 2) {
+        flag = 'sustained_disengagement'
+      }
+    }
+    result.set(memberId, flag)
+  }
+
+  return result
 }

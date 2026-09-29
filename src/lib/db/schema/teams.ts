@@ -11,6 +11,7 @@ import {
   jsonb,
   index,
   unique,
+  foreignKey,
 } from 'drizzle-orm/pg-core'
 import {
   milestoneTypeEnum,
@@ -313,6 +314,19 @@ export const pointsTransactions = pgTable(
     index('idx_points_tx_workspace').on(t.workspaceId),
     index('idx_points_tx_member').on(t.memberId),
     index('idx_points_tx_member_balance').on(t.memberId, t.balanceType),
+    unique('uq_points_tx_idempotency').on(
+      t.workspaceId,
+      t.memberId,
+      t.balanceType,
+      t.type,
+      t.refType,
+      t.refId,
+    ),
+    foreignKey({
+      name: 'fk_points_transactions_workspace_member',
+      columns: [t.workspaceId, t.memberId],
+      foreignColumns: [workspaceMembers.workspaceId, workspaceMembers.id],
+    }),
   ],
 )
 

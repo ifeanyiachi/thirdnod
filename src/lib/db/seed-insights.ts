@@ -509,7 +509,7 @@ async function main() {
 
   // ── Member Activity Snapshots (5 weeks × all members) ─────────────
   console.log('📊 Creating activity snapshots (5 weeks)...')
-  const tiers = ['thriving', 'healthy', 'cooling', 'at_risk', 'disengaged'] as const
+  const _tiers = ['thriving', 'healthy', 'cooling', 'at_risk', 'disengaged'] as const
   for (let w = 0; w < 5; w++) {
     const ws = weekStart(4 - w)
     for (let mi = 0; mi < members.length; mi++) {
@@ -522,7 +522,7 @@ async function main() {
 
       // Add slight trend (engagement grows over weeks for most)
       const score = Math.min(100, Math.max(0, baseScore + w * 2 + (Math.random() * 10 - 5)))
-      let tier: typeof tiers[number]
+      let tier: typeof _tiers[number]
       if (score >= 80) tier = 'thriving'
       else if (score >= 60) tier = 'healthy'
       else if (score >= 40) tier = 'cooling'

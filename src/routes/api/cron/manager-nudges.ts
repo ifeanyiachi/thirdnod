@@ -63,7 +63,7 @@ async function processManagerNudges() {
         and(
           eq(workspaceMembers.workspaceId, ws.id),
           eq(workspaceMembers.status, 'active'),
-          sql`${workspaceMembers.role} in ('workspace_admin', 'manager', 'team_lead')`,
+          sql`${workspaceMembers.role} in ('workspace_admin', 'manager')`,
         ),
       )
 

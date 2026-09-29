@@ -1,5 +1,5 @@
 import { Link } from '@tanstack/react-router'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import {
   BookUser,
   Check,
@@ -30,6 +30,11 @@ export function DashboardSidebar({
   wishlistEnabled?: boolean
 }) {
   const [copied, setCopied] = useState(false)
+  const [origin, setOrigin] = useState('')
+
+  useEffect(() => {
+    setOrigin(window.location.origin)
+  }, [])
 
   function handleCopy() {
     navigator.clipboard.writeText(`${window.location.origin}${profileUrl}`)
@@ -135,7 +140,7 @@ export function DashboardSidebar({
         <div className="rounded-xl border border-sidebar-border bg-[var(--sidebar-card-bg)] p-3">
           <div className="mb-2 flex items-center gap-2 overflow-hidden rounded-md border border-sidebar-border bg-[rgba(255,255,255,0.05)] px-2.5 py-1.5">
             <span className="flex-1 truncate text-[11px] text-sidebar-foreground">
-              {window.location.origin}{profileUrl}
+              {origin}{profileUrl}
             </span>
           </div>
           <Button

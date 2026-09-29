@@ -150,7 +150,7 @@ async function awardHighlightPoints(
 export const createHighlight = createServerFn({ method: 'POST' })
   .inputValidator((data: unknown) => createHighlightSchema.parse(data))
   .handler(async ({ data }) => {
-    const { session, workspace, member, effectiveRole } = await requireWorkspaceManager(
+    const { session, workspace, effectiveRole } = await requireWorkspaceManager(
       data.slug,
     )
 
@@ -346,7 +346,7 @@ export const createHighlight = createServerFn({ method: 'POST' })
       await scheduleEvent('highlight_publish', new Date(data.scheduledAt!), {
         highlightId: nodId,
         dedupeKey: nodId,
-      }).catch(() => {})
+      }, 3, nodId).catch(() => {})
     }
 
     if (status === 'published' && pinnedUntil) {
@@ -354,7 +354,7 @@ export const createHighlight = createServerFn({ method: 'POST' })
       await scheduleEvent('highlight_unpin', pinnedUntil, {
         highlightId: nodId,
         dedupeKey: `unpin_${nodId}`,
-      }).catch(() => {})
+      }, 3, `unpin_${nodId}`).catch(() => {})
     }
 
     if (status === 'published') {
@@ -690,7 +690,7 @@ export const publishHighlight = createServerFn({ method: 'POST' })
       await scheduleEvent('highlight_unpin', pinnedUntil, {
         highlightId: data.highlightId,
         dedupeKey: `unpin_${data.highlightId}`,
-      }).catch(() => {})
+      }, 3, `unpin_${data.highlightId}`).catch(() => {})
     }
 
     notifyHighlightPublished(
@@ -858,13 +858,13 @@ export const handleHighlightApproval = createServerFn({ method: 'POST' })
         await scheduleEvent('highlight_publish', highlight.scheduledAt!, {
           highlightId: data.highlightId,
           dedupeKey: data.highlightId,
-        }).catch(() => {})
+        }, 3, data.highlightId).catch(() => {})
       } else if (pinnedUntil) {
         const { scheduleEvent } = await import('./event-queue')
         await scheduleEvent('highlight_unpin', pinnedUntil, {
           highlightId: data.highlightId,
           dedupeKey: `unpin_${data.highlightId}`,
-        }).catch(() => {})
+        }, 3, `unpin_${data.highlightId}`).catch(() => {})
       }
 
       createNotification({
@@ -1072,7 +1072,7 @@ export const pinHighlight = createServerFn({ method: 'POST' })
     await scheduleEvent('highlight_unpin', pinnedUntil, {
       highlightId: data.highlightId,
       dedupeKey: `unpin_${data.highlightId}`,
-    }).catch(() => {})
+    }, 3, `unpin_${data.highlightId}`).catch(() => {})
 
     return {
       highlightId: data.highlightId,

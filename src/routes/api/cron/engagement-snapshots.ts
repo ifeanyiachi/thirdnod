@@ -10,8 +10,8 @@ import {
   users,
 } from '@/lib/db/schema'
 import {
-  computeEngagementForMember,
-  detectDecline,
+  computeEngagementForMembers,
+  detectDeclinesForMembers,
   type DeclineFlag,
 } from '@/lib/services/engagement'
 
@@ -67,6 +67,7 @@ async function processEngagementSnapshots() {
         memberId: workspaceMembers.id,
         userId: workspaceMembers.userId,
         managerMemberId: workspaceMembers.managerMemberId,
+        lastActivityAt: workspaceMembers.lastActivityAt,
       })
       .from(workspaceMembers)
       .where(
@@ -84,16 +85,26 @@ async function processEngagementSnapshots() {
       score: number
     }> = []
 
-    for (const member of members) {
-      const result = await computeEngagementForMember(
-        member.memberId,
-        member.userId,
-        ws.id,
-        now,
-        ws.engagementWeights,
-      )
+    const engagementByMember = await computeEngagementForMembers(
+      members.map((member) => ({
+        memberId: member.memberId,
+        userId: member.userId,
+        workspaceId: ws.id,
+        lastActivityAt: member.lastActivityAt,
+      })),
+      now,
+      ws.engagementWeights,
+    )
+    const declineByMember = await detectDeclinesForMembers(
+      members.map((member) => member.memberId),
+      new Map(Array.from(engagementByMember.entries()).map(([memberId, result]) => [memberId, result.engagementScore])),
+      now,
+    )
 
-      const declineFlag = await detectDecline(member.memberId, result.engagementScore)
+    for (const member of members) {
+      const result = engagementByMember.get(member.memberId)
+      if (!result) continue
+      const declineFlag = declineByMember.get(member.memberId) ?? null
 
       if (declineFlag === 'rapid_decline') stats.rapidDeclines++
       if (declineFlag === 'sustained_disengagement') stats.sustainedDisengagements++

@@ -15,6 +15,7 @@ import {
 import { requirePermission } from './workspace-auth'
 import { sendEmail } from './email'
 import { buildEmailHtml } from './email-templates'
+import { resolveDepartmentIds } from './departments.functions'
 
 const importRowSchema = z.object({
   email: z.email(),
@@ -72,6 +73,15 @@ export const bulkImportMembers = createServerFn({ method: 'POST' })
         .where(eq(workspaceMembers.workspaceId, workspaceId)),
     ])
 
+    // Transition: resolve all department names to ids (find-or-create) so writes
+    // populate departmentId alongside the legacy free-text `department` string.
+    const deptIdByName = await resolveDepartmentIds(
+      workspaceId,
+      rows.map((r) => r.department).filter((d): d is string => !!d),
+    )
+    const deptIdFor = (name?: string | null): string | null =>
+      name ? (deptIdByName.get(name.trim().toLowerCase()) ?? null) : null
+
     const userByEmail = new Map(existingUsers.map((u) => [u.email.toLowerCase(), u]))
     const memberByUserId = new Map(existingMembers.map((m) => [m.userId, m]))
     let currentSeatCount = seatCount?.value ?? 0
@@ -119,7 +129,10 @@ export const bulkImportMembers = createServerFn({ method: 'POST' })
       await Promise.all(
         toUpdate.map(({ memberId, row, currentRole }) => {
           const updates: Record<string, unknown> = { updatedAt: now }
-          if (row.department) updates.department = row.department
+          if (row.department) {
+            updates.department = row.department
+            updates.departmentId = deptIdFor(row.department)
+          }
           if (row.jobTitle) updates.jobTitle = row.jobTitle
           if (row.role && currentRole !== 'workspace_admin') updates.role = row.role
           if (row.dateOfBirth) updates.dateOfBirth = row.dateOfBirth
@@ -143,6 +156,7 @@ export const bulkImportMembers = createServerFn({ method: 'POST' })
             userId,
             role: row.role ?? ('member' as const),
             department: row.department ?? null,
+            departmentId: deptIdFor(row.department),
             jobTitle: row.jobTitle ?? null,
             dateOfBirth: row.dateOfBirth ?? null,
             employmentStartDate: row.employmentStartDate ?? null,
@@ -213,6 +227,7 @@ export const bulkImportMembers = createServerFn({ method: 'POST' })
               userId: u.id,
               role: toInvite[i]!.row.role ?? ('member' as const),
               department: toInvite[i]!.row.department ?? null,
+              departmentId: deptIdFor(toInvite[i]!.row.department),
               jobTitle: toInvite[i]!.row.jobTitle ?? null,
               dateOfBirth: toInvite[i]!.row.dateOfBirth ?? null,
               employmentStartDate: toInvite[i]!.row.employmentStartDate ?? null,

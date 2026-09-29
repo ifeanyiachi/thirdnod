@@ -151,9 +151,11 @@ describe('creditWallet', () => {
   })
 
   it('should credit existing wallet', async () => {
-    mockTxSelect.mockReturnValue(
-      selectChain([{ id: 'wallet-1', balance: '10000', userId: 'user-1' }]),
-    )
+    const wallet = { id: 'wallet-1', balance: '10000', userId: 'user-1' }
+    mockTxSelect
+      .mockReturnValueOnce(selectChain([]))
+      .mockReturnValueOnce(selectChain([wallet]))
+      .mockReturnValueOnce(selectChain([]))
     mockTxUpdate.mockReturnValue(updateChain())
     mockTxInsert.mockReturnValue(
       insertChain([
@@ -177,6 +179,34 @@ describe('creditWallet', () => {
     })
 
     expect(result.wallet.balance).toBe(15_000)
+  })
+
+  it('returns the existing transaction when a credit is replayed', async () => {
+    const wallet = { id: 'wallet-1', balance: '15000', userId: 'user-1' }
+    const existingTransaction = {
+      id: 'tx-1',
+      walletId: 'wallet-1',
+      type: 'gift_claimed',
+      amount: '5000',
+      balanceAfter: '15000',
+    }
+    mockTxSelect
+      .mockReturnValueOnce(selectChain([]))
+      .mockReturnValueOnce(selectChain([wallet]))
+      .mockReturnValueOnce(selectChain([existingTransaction]))
+
+    const result = await creditWallet({
+      userId: 'user-1',
+      amount: 5_000,
+      txType: 'gift_claimed',
+      referenceType: 'gift_link_item',
+      referenceId: 'item-1',
+    })
+
+    expect(result.wallet.balance).toBe(15_000)
+    expect(result.transaction.id).toBe('tx-1')
+    expect(mockTxUpdate).not.toHaveBeenCalled()
+    expect(mockTxInsert).not.toHaveBeenCalled()
   })
 })
 

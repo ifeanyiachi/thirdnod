@@ -31,6 +31,7 @@ const contributeSchema = z.object({
   customization: customizationSchema,
   giftProductId: z.uuid().optional(),
   chipInAmount: z.number().int().min(1).optional(),
+  isAnonymous: z.boolean().optional(),
 })
 
 export const getGroupNodForContribute = createServerFn({ method: 'GET' })
@@ -191,6 +192,7 @@ export const contributeToGroupNod = createServerFn({ method: 'POST' })
           photoUrl: data.photoUrl || null,
           giftProductId: data.giftProductId || null,
           chipInAmount: data.chipInAmount || null,
+          isAnonymous: data.isAnonymous ?? false,
           isLate,
           updatedAt: now,
         })
@@ -210,6 +212,7 @@ export const contributeToGroupNod = createServerFn({ method: 'POST' })
         photoUrl: data.photoUrl || null,
         giftProductId: data.giftProductId || null,
         chipInAmount: data.chipInAmount || null,
+        isAnonymous: data.isAnonymous ?? false,
         isLate,
         isApproved: group.isOpen,
         displayOrder: (maxOrder?.max ?? 0) + 1,
@@ -241,6 +244,7 @@ const guestContributeSchema = z.object({
   customization: customizationSchema,
   giftProductId: z.uuid().optional(),
   chipInAmount: z.number().int().min(1).optional(),
+  isAnonymous: z.boolean().optional(),
 })
 
 export const getGroupNodByInviteForContribute = createServerFn({ method: 'GET' })
@@ -370,7 +374,7 @@ export const contributeToGroupNodViaInvite = createServerFn({ method: 'POST' })
       const ip = headers['x-forwarded-for']?.split(',')[0]?.trim()
         ?? headers['x-real-ip']
         ?? 'unknown'
-      const rl = rateLimit({ name: 'anon-contribute', key: ip, limit: 10, windowMs: 15 * 60_000 })
+      const rl = await rateLimit({ name: 'anon-contribute', key: ip, limit: 10, windowMs: 15 * 60_000 })
       if (!rl.ok) throw new Error('Too many contributions, please try again later')
 
       if (data.contributorEmail) {
@@ -442,7 +446,7 @@ export const contributeToGroupNodViaInvite = createServerFn({ method: 'POST' })
       if (existingEntry) {
         await db
           .update(groupNodContributors)
-          .set({ nodId, photoUrl: data.photoUrl || null, giftProductId: data.giftProductId || null, chipInAmount: data.chipInAmount || null, isLate, updatedAt: now })
+          .set({ nodId, photoUrl: data.photoUrl || null, giftProductId: data.giftProductId || null, chipInAmount: data.chipInAmount || null, isAnonymous: data.isAnonymous ?? false, isLate, updatedAt: now })
           .where(eq(groupNodContributors.id, existingEntry.id))
       } else {
         const [maxOrder] = await db
@@ -459,6 +463,7 @@ export const contributeToGroupNodViaInvite = createServerFn({ method: 'POST' })
           photoUrl: data.photoUrl || null,
           giftProductId: data.giftProductId || null,
           chipInAmount: data.chipInAmount || null,
+          isAnonymous: data.isAnonymous ?? false,
           isLate,
           isApproved: group.isOpen,
           displayOrder: (maxOrder?.max ?? 0) + 1,
@@ -481,6 +486,7 @@ export const contributeToGroupNodViaInvite = createServerFn({ method: 'POST' })
         photoUrl: data.photoUrl || null,
         giftProductId: data.giftProductId || null,
         chipInAmount: data.chipInAmount || null,
+        isAnonymous: data.isAnonymous ?? false,
         isLate,
         isApproved: group.isOpen,
         displayOrder: (maxOrder?.max ?? 0) + 1,
@@ -539,10 +545,13 @@ export const removeContribution = createServerFn({ method: 'POST' })
 
     await ensureGroupOrganizer(contributor.groupNodId, session.user.id)
 
+    // Delete the contributor row first — it holds the FK to the nod
+    // (group_nod_contributors.nod_id → nods.id is NO ACTION), so removing the
+    // nod before its referencing row violates the constraint.
+    await db.delete(groupNodContributors).where(eq(groupNodContributors.id, contributorId))
     if (contributor.nodId) {
       await db.delete(nods).where(eq(nods.id, contributor.nodId))
     }
-    await db.delete(groupNodContributors).where(eq(groupNodContributors.id, contributorId))
     return { removed: true }
   })
 
@@ -573,77 +582,6 @@ export const reorderContributions = createServerFn({ method: 'POST' })
       })
     }
     return { reordered: true }
-  })
-
-const coverCardSchema = z.object({
-  groupId: z.uuid(),
-  messageBody: z.string().min(1).max(3000),
-})
-
-export const saveCoverCard = createServerFn({ method: 'POST' })
-  .inputValidator((data: unknown) => coverCardSchema.parse(data))
-  .handler(async ({ data }) => {
-    const session = await ensureSession()
-    const userId = session.user.id
-
-    const group = await ensureGroupOrganizer(data.groupId, userId)
-    if (group.status !== 'draft') throw new Error('Cannot edit a published group nod')
-
-    const now = new Date()
-
-    const [existing] = await db
-      .select({ id: nods.id })
-      .from(nods)
-      .where(
-        and(
-          eq(nods.groupNodId, data.groupId),
-          eq(nods.isCoverCard, true),
-        ),
-      )
-
-    if (existing) {
-      await db
-        .update(nods)
-        .set({ messageBody: data.messageBody, updatedAt: now })
-        .where(eq(nods.id, existing.id))
-      return { nodId: existing.id }
-    }
-
-    const [nod] = await db
-      .insert(nods)
-      .values({
-        senderId: userId,
-        groupNodId: data.groupId,
-        nodType: 'group',
-        messageBody: data.messageBody,
-        isCoverCard: true,
-        customization: {},
-        status: 'published',
-        createdAt: now,
-        updatedAt: now,
-      })
-      .returning({ id: nods.id })
-
-    return { nodId: nod!.id }
-  })
-
-export const deleteCoverCard = createServerFn({ method: 'POST' })
-  .inputValidator((data: unknown) => z.uuid().parse(data))
-  .handler(async ({ data: groupId }) => {
-    const session = await ensureSession()
-
-    await ensureGroupOrganizer(groupId, session.user.id)
-
-    await db
-      .delete(nods)
-      .where(
-        and(
-          eq(nods.groupNodId, groupId),
-          eq(nods.isCoverCard, true),
-        ),
-      )
-
-    return { deleted: true }
   })
 
 /* ─── Guards ───────────────────────────────────────────────────────────── */

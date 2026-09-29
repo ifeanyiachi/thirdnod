@@ -173,8 +173,6 @@ export const notificationTypeEnum = pgEnum('notification_type', [
   'recognition_gap_nudge',
   'team_milestone',
   'manager_effectiveness_monthly',
-  'project_task_overdue',
-  'project_task_assigned',
   'bonus_awarded',
   'bonus_budget_low',
   'bonus_budget_delegated',
@@ -317,7 +315,6 @@ export const workspaceRoleEnum = pgEnum('workspace_role', [
   'owner',
   'workspace_admin',
   'manager',
-  'team_lead',
   'member',
 ])
 
@@ -453,6 +450,15 @@ export const scheduledEventStatusEnum = pgEnum('scheduled_event_status', [
   'processing',
   'completed',
   'failed',
+  'dead_letter',
+])
+
+export const outboxEventStatusEnum = pgEnum('outbox_event_status', [
+  'pending',
+  'processing',
+  'completed',
+  'failed',
+  'dead_letter',
 ])
 
 export const departureTypeEnum = pgEnum('departure_type', [
@@ -469,34 +475,6 @@ export const engagementTierEnum = pgEnum('engagement_tier', [
   'cooling',
   'at_risk',
   'disengaged',
-])
-
-export const projectStatusEnum = pgEnum('project_status', [
-  'active',
-  'completed',
-  'archived',
-  'on_hold',
-])
-
-export const projectPriorityEnum = pgEnum('project_priority', [
-  'low',
-  'medium',
-  'high',
-  'urgent',
-])
-
-export const taskStatusEnum = pgEnum('task_status', [
-  'todo',
-  'in_progress',
-  'in_review',
-  'done',
-  'blocked',
-])
-
-export const projectMemberRoleEnum = pgEnum('project_member_role', [
-  'owner',
-  'editor',
-  'viewer',
 ])
 
 export const cardOccasionTypeEnum = pgEnum('card_occasion_type', [

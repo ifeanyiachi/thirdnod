@@ -5,6 +5,17 @@ import { cn } from '@/lib/utils'
 
 const MAX_DURATION = 60
 
+// Prefer WebM/Opus (Chrome/Firefox/Edge); fall back to MP4/AAC (Safari, which
+// does not support WebM capture). Empty string → let the browser pick its
+// default, so recording never hard-fails on an unexpected engine.
+function pickMimeType(): string {
+  if (typeof MediaRecorder === 'undefined' || typeof MediaRecorder.isTypeSupported !== 'function') {
+    return ''
+  }
+  const candidates = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4']
+  return candidates.find((t) => MediaRecorder.isTypeSupported(t)) ?? ''
+}
+
 type AudioRecorderProps = {
   audioUrl: string | null
   audioDuration: number | null
@@ -24,7 +35,7 @@ export function AudioRecorder({
   const [elapsed, setElapsed] = useState(0)
   const [playing, setPlaying] = useState(false)
   const [playbackTime, setPlaybackTime] = useState(0)
-  const [permissionDenied, setPermissionDenied] = useState(false)
+  const [recordError, setRecordError] = useState<string | null>(null)
 
   const mediaRecorder = useRef<MediaRecorder | null>(null)
   const chunks = useRef<Blob[]>([])
@@ -51,14 +62,14 @@ export function AudioRecorder({
   }, [clearTimer])
 
   const startRecording = async () => {
-    setPermissionDenied(false)
+    setRecordError(null)
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true })
-      const mimeType = MediaRecorder.isTypeSupported('audio/webm;codecs=opus')
-        ? 'audio/webm;codecs=opus'
-        : 'audio/webm'
+      const mimeType = pickMimeType()
 
-      const recorder = new MediaRecorder(stream, { mimeType })
+      const recorder = mimeType
+        ? new MediaRecorder(stream, { mimeType })
+        : new MediaRecorder(stream)
       mediaRecorder.current = recorder
       chunks.current = []
 
@@ -70,7 +81,10 @@ export function AudioRecorder({
         stream.getTracks().forEach((t) => t.stop())
         clearTimer()
 
-        const blob = new Blob(chunks.current, { type: mimeType })
+        // Use the recorder's actual type so the blob (and its stored extension)
+        // matches what was captured — mp4 on Safari, webm elsewhere.
+        const type = recorder.mimeType || mimeType || 'audio/webm'
+        const blob = new Blob(chunks.current, { type })
         const durationSecs = Math.round((Date.now() - startTimeRef.current) / 1000)
 
         if (localBlobUrl.current) URL.revokeObjectURL(localBlobUrl.current)
@@ -92,8 +106,15 @@ export function AudioRecorder({
           recorder.stop()
         }
       }, 250)
-    } catch {
-      setPermissionDenied(true)
+    } catch (err) {
+      const name = err instanceof DOMException ? err.name : ''
+      if (name === 'NotAllowedError' || name === 'SecurityError') {
+        setRecordError('Mic access denied — enable it in your browser settings.')
+      } else if (name === 'NotFoundError' || name === 'OverconstrainedError') {
+        setRecordError('No microphone found.')
+      } else {
+        setRecordError("Couldn't start recording on this browser.")
+      }
     }
   }
 
@@ -169,8 +190,8 @@ export function AudioRecorder({
               <p className="text-xs text-muted-foreground">Record a personal audio note (optional)</p>
             </div>
           </button>
-          {permissionDenied && (
-            <p className="mt-1.5 text-xs text-destructive">Mic access denied</p>
+          {recordError && (
+            <p className="mt-1.5 text-xs text-destructive" role="alert">{recordError}</p>
           )}
         </div>
       )}
@@ -180,17 +201,18 @@ export function AudioRecorder({
           <button
             type="button"
             onClick={stopRecording}
-            className="flex size-9 shrink-0 items-center justify-center rounded-full bg-red-500 text-white transition-transform hover:scale-105 active:scale-95"
+            aria-label="Stop recording"
+            className="flex size-9 shrink-0 items-center justify-center rounded-full bg-red-500 text-white transition-transform hover:scale-105 active:scale-95 motion-reduce:transition-none"
           >
             <Square className="size-3.5 fill-current" />
           </button>
-          <span className="size-2 animate-pulse rounded-full bg-red-500" />
-          <span className="text-sm font-medium tabular-nums text-foreground">
+          <span aria-hidden="true" className="size-2 animate-pulse rounded-full bg-red-500 motion-reduce:animate-none" />
+          <span role="timer" aria-label={`Recording, ${formatTime(elapsed)}`} className="text-sm font-medium tabular-nums text-foreground">
             {formatTime(elapsed)}
           </span>
           <div className="h-1 w-24 overflow-hidden rounded-full bg-muted">
             <div
-              className="h-full rounded-full bg-red-500 transition-all"
+              className="h-full rounded-full bg-red-500 transition-all motion-reduce:transition-none"
               style={{ width: `${(elapsed / MAX_DURATION) * 100}%` }}
             />
           </div>
@@ -202,8 +224,9 @@ export function AudioRecorder({
           <button
             type="button"
             onClick={togglePlayback}
+            aria-label={playing ? 'Pause voice message' : 'Play voice message'}
             className={cn(
-              'flex size-7 shrink-0 items-center justify-center rounded-full transition-colors',
+              'flex size-7 shrink-0 items-center justify-center rounded-full transition-colors motion-reduce:transition-none',
               playing ? 'bg-foreground text-background' : 'bg-brand text-white',
             )}
           >
@@ -211,7 +234,7 @@ export function AudioRecorder({
           </button>
           <div className="h-1 w-20 overflow-hidden rounded-full bg-muted">
             <div
-              className="h-full rounded-full bg-brand transition-all"
+              className="h-full rounded-full bg-brand transition-all motion-reduce:transition-none"
               style={{
                 width: duration > 0 ? `${(playbackTime / duration) * 100}%` : '0%',
               }}
@@ -223,8 +246,9 @@ export function AudioRecorder({
           <button
             type="button"
             onClick={handleClear}
-            className="flex size-6 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:text-destructive"
+            className="flex size-6 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:text-destructive motion-reduce:transition-none"
             title="Remove"
+            aria-label="Remove voice message"
           >
             <Trash2 className="size-3.5" />
           </button>

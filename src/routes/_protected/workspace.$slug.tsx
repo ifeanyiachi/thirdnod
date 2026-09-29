@@ -36,6 +36,9 @@ function WorkspaceLayout() {
         />
         <div className="flex flex-1 flex-col overflow-hidden">
           <WorkspaceTopBar
+            slug={workspace.slug}
+            memberRole={member.role ?? 'member'}
+            isOwner={isOwner}
             userName={user.name}
             userImage={user.image}
             userEmail={user.email}

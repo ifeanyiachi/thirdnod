@@ -13,6 +13,7 @@ import {
   users,
   nods,
   nodRecipients,
+  orgTeamMembers,
 } from './db/schema'
 import { requireWorkspaceMember } from './workspace-auth'
 import { hasMinRole, type WorkspaceRole } from './permissions'
@@ -109,7 +110,7 @@ async function canCreateCard(
   effectiveRole: WorkspaceRole,
   workspace: { id: string; allowMemberCardCreation: boolean | null },
 ): Promise<boolean> {
-  if (hasMinRole(effectiveRole, 'team_lead')) {
+  if (hasMinRole(effectiveRole, 'manager')) {
     return true
   }
   return workspace.allowMemberCardCreation === true
@@ -662,10 +663,56 @@ export const getCard = createServerFn({ method: 'GET' })
       .innerJoin(users, eq(users.id, workspaceMembers.userId))
       .where(eq(workspaceMembers.id, card.createdByMemberId))
 
+    // Eligible signers = active members within the card's scope, minus the
+    // recipients (a recipient can't sign their own card). Drives the progress
+    // denominator on the detail drawer.
+    const recipientMemberIdSet = new Set(recipientRows.map((r) => r.memberId))
+    let scopeMemberIds: string[]
+    if (card.scope === 'team' && card.scopeEntityId) {
+      const rows = await db
+        .select({ memberId: orgTeamMembers.memberId })
+        .from(orgTeamMembers)
+        .innerJoin(workspaceMembers, eq(workspaceMembers.id, orgTeamMembers.memberId))
+        .where(
+          and(
+            eq(orgTeamMembers.teamId, card.scopeEntityId),
+            eq(workspaceMembers.status, 'active'),
+          ),
+        )
+      scopeMemberIds = rows.map((r) => r.memberId)
+    } else if (card.scope === 'department' && card.scopeEntityId) {
+      const rows = await db
+        .select({ id: workspaceMembers.id })
+        .from(workspaceMembers)
+        .where(
+          and(
+            eq(workspaceMembers.workspaceId, workspace.id),
+            eq(workspaceMembers.departmentId, card.scopeEntityId),
+            eq(workspaceMembers.status, 'active'),
+          ),
+        )
+      scopeMemberIds = rows.map((r) => r.id)
+    } else {
+      const rows = await db
+        .select({ id: workspaceMembers.id })
+        .from(workspaceMembers)
+        .where(
+          and(
+            eq(workspaceMembers.workspaceId, workspace.id),
+            eq(workspaceMembers.status, 'active'),
+          ),
+        )
+      scopeMemberIds = rows.map((r) => r.id)
+    }
+    const eligibleSignerCount = scopeMemberIds.filter(
+      (id) => !recipientMemberIdSet.has(id),
+    ).length
+
     return {
       ...card,
       isRecipient,
       isCreator: card.createdByMemberId === member.id,
+      eligibleSignerCount,
       creator,
       recipients: recipientRows,
       messages: messages.map((m) => ({
@@ -730,7 +777,7 @@ export const listCards = createServerFn({ method: 'GET' })
     }
 
     // Get recipient info
-    let recipientsByCard: Record<
+    const recipientsByCard: Record<
       string,
       Array<{ memberId: string; name: string | null; image: string | null }>
     > = {}

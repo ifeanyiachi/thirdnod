@@ -8,7 +8,6 @@ import {
   hasPermission,
   type Permission,
   type StoredWorkspaceRole,
-  type WorkspaceRole,
 } from './permissions'
 
 type MemberResult = Awaited<ReturnType<typeof queryWorkspaceMember>>
@@ -108,7 +107,7 @@ export async function requireWorkspaceAdmin(slug: string) {
 
 export async function requireWorkspaceManager(slug: string) {
   const result = await requireWorkspaceMember(slug)
-  if (!hasMinRole(result.effectiveRole, 'team_lead')) {
+  if (!hasMinRole(result.effectiveRole, 'manager')) {
     throw new Error('Manager or admin access required')
   }
   return result

@@ -13,7 +13,6 @@ import { StatCard } from '@/components/workspace/stat-card'
 import { EmptyState } from '@/components/workspace/empty-state'
 import { UpcomingMilestonesWidget } from '@/components/workspace/upcoming-milestones-widget'
 import { MilestoneLeaderboardWidget } from '@/components/workspace/milestone-leaderboard-widget'
-import { MyTasksWidget } from '@/components/workspace/my-tasks-widget'
 import { useSendNod } from '@/components/workspace/send-nod-modal'
 
 export const Route = createFileRoute('/_protected/workspace/$slug/dashboard')({
@@ -171,10 +170,6 @@ function WorkspaceDashboardPage() {
             {showLeaderboard && <MilestoneLeaderboardWidget slug={slug} />}
           </div>
         )}
-
-        <div className="mt-6">
-          <MyTasksWidget slug={slug} />
-        </div>
 
         {showRecentNods && (
           <div className="mt-8">

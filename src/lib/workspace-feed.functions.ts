@@ -346,7 +346,7 @@ export const createFeedPost = createServerFn({ method: 'POST' })
     } = await requireWorkspaceMember(data.slug)
     const workspaceId = workspace.id
 
-    const rl = rateLimit({
+    const rl = await rateLimit({
       name: 'create-feed-post',
       key: session.user.id,
       limit: 20,
@@ -542,7 +542,7 @@ export const toggleFeedReaction = createServerFn({ method: 'POST' })
     const { session } = await requireWorkspaceMember(data.slug)
     const userId = session.user.id
 
-    const rl = rateLimit({
+    const rl = await rateLimit({
       name: 'feed-reaction',
       key: userId,
       limit: 20,
@@ -669,7 +669,7 @@ export const addFeedComment = createServerFn({ method: 'POST' })
     const { session } = await requireWorkspaceMember(data.slug)
     const userId = session.user.id
 
-    const rl = rateLimit({
+    const rl = await rateLimit({
       name: 'feed-comment',
       key: userId,
       limit: 30,

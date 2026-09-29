@@ -176,6 +176,97 @@
       "when": 1784486400000,
       "tag": "0024_add_owner_role",
       "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "7",
+      "when": 1784572800000,
+      "tag": "0025_group_nod_redesign",
+      "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "7",
+      "when": 1784659200000,
+      "tag": "0026_spotlight_to_highlight_rename",
+      "breakpoints": true
+    },
+    {
+      "idx": 27,
+      "version": "7",
+      "when": 1784745600000,
+      "tag": "0027_highlight_settings_constraint_names",
+      "breakpoints": true
+    },
+    {
+      "idx": 28,
+      "version": "7",
+      "when": 1784832000000,
+      "tag": "0028_drop_projects_module",
+      "breakpoints": true
+    },
+    {
+      "idx": 29,
+      "version": "7",
+      "when": 1787760000000,
+      "tag": "0029_phase1_protection",
+      "breakpoints": true
+    },
+    {
+      "idx": 30,
+      "version": "7",
+      "when": 1787846400000,
+      "tag": "0030_phase2_reliable_background_work",
+      "breakpoints": true
+    },
+    {
+      "idx": 31,
+      "version": "7",
+      "when": 1787932800000,
+      "tag": "0031_phase3_scale_reads_and_limits",
+      "breakpoints": true
+    },
+    {
+      "idx": 32,
+      "version": "7",
+      "when": 1788019200000,
+      "tag": "0032_phase4_analytics_read_models",
+      "breakpoints": true
+    },
+    {
+      "idx": 33,
+      "version": "7",
+      "when": 1788105600000,
+      "tag": "0033_phase4_nominations_metric",
+      "breakpoints": true
+    },
+    {
+      "idx": 34,
+      "version": "7",
+      "when": 1788192000000,
+      "tag": "0034_phase4_group_read_models",
+      "breakpoints": true
+    },
+    {
+      "idx": 35,
+      "version": "7",
+      "when": 1788278400000,
+      "tag": "0035_phase5_api_operations",
+      "breakpoints": true
+    },
+    {
+      "idx": 36,
+      "version": "7",
+      "when": 1788364800000,
+      "tag": "0036_phase5_tenant_constraints",
+      "breakpoints": true
+    },
+    {
+      "idx": 37,
+      "version": "7",
+      "when": 1788451200000,
+      "tag": "0037_phase7_module_telemetry",
+      "breakpoints": true
     }
   ]
 }

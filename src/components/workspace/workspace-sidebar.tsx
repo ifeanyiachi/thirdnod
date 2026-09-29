@@ -3,7 +3,6 @@ import { usePermissions } from '@/hooks/use-permissions'
 import {
   LayoutDashboard,
   Heart,
-  Star,
   Zap,
   Trophy,
   Award,
@@ -14,7 +13,6 @@ import {
   BarChart3,
   ShoppingBag,
   ClipboardList,
-  FolderKanban,
   Settings as SettingsIcon,
   CircleDot,
   ArrowLeft,
@@ -26,6 +24,7 @@ type NavItem = {
   icon: typeof LayoutDashboard
   adminOnly?: boolean
   managerOnly?: boolean
+  nonManagerOnly?: boolean
   key?: 'wall' | 'leaderboard' | 'store' | 'fulfillment'
 }
 
@@ -40,18 +39,16 @@ const NAV_GROUPS: NavGroup[] = [
     items: [
       { label: 'Dashboard', to: '/dashboard', icon: LayoutDashboard },
       { label: 'Feed', to: '/feed', icon: Heart, key: 'wall' },
-      { label: 'Highlight', to: '/highlights/new', icon: Star, managerOnly: true },
       { label: 'Bonus', to: '/bonus', icon: Zap, managerOnly: true },
     ],
   },
   {
     label: 'Team',
     items: [
-      { label: 'Members', to: '/members', icon: Users },
+      { label: 'People', to: '/org/people', icon: Users },
       { label: 'My Team', to: '/team', icon: UsersRound, managerOnly: true },
       { label: 'Leaderboard', to: '/leaderboard', icon: Trophy, key: 'leaderboard' },
       { label: 'Awards', to: '/awards', icon: Award },
-      { label: 'Projects', to: '/projects', icon: FolderKanban },
       { label: 'Celebrations', to: '/celebrations', icon: CalendarHeart },
     ],
   },
@@ -59,6 +56,7 @@ const NAV_GROUPS: NavGroup[] = [
     label: 'Rewards',
     items: [
       { label: 'Store', to: '/store', icon: ShoppingBag, key: 'store' },
+      { label: 'My Bonuses', to: '/my-bonuses', icon: Zap, nonManagerOnly: true },
       { label: 'Fulfillment', to: '/fulfillment', icon: ClipboardList, adminOnly: true, key: 'fulfillment' },
     ],
   },
@@ -66,9 +64,7 @@ const NAV_GROUPS: NavGroup[] = [
     label: 'Manage',
     items: [
       { label: 'Insights', to: '/insights', icon: BarChart3, adminOnly: true },
-      { label: 'My Bonuses', to: '/my-bonuses', icon: Zap, managerOnly: true },
       { label: 'Pending Highlights', to: '/highlights/pending', icon: CircleDot, adminOnly: true },
-      { label: 'Pending Bonuses', to: '/bonuses/pending', icon: Zap, adminOnly: true },
       { label: 'Admin', to: '/admin', icon: SettingsIcon, adminOnly: true },
     ],
   },
@@ -105,6 +101,7 @@ export function WorkspaceSidebar({
 
   function isItemVisible(item: NavItem) {
     if (item.managerOnly && !isManager) return false
+    if (item.nonManagerOnly && isManager) return false
     if (item.adminOnly && !isAdmin) return false
     if (item.key === 'wall' && workspace.allowPublicWall === false) return false
     if (item.key === 'leaderboard' && workspace.showLeaderboard === false) return false
@@ -173,7 +170,7 @@ export function WorkspaceSidebar({
               My Teams
             </p>
             {memberTeams.map((team) => {
-              const teamLink = `${basePath}/members` as '/'
+              const teamLink = `${basePath}/org/people` as '/'
               return (
                 <Link
                   key={team.teamId}

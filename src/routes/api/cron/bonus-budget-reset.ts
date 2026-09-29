@@ -63,7 +63,7 @@ async function resetExpiredBudgets() {
         and(
           eq(workspaceMembers.workspaceId, ws.workspaceId),
           eq(workspaceMembers.status, 'active'),
-          sql`${workspaceMembers.role} IN ('workspace_admin', 'manager', 'team_lead')`,
+          sql`${workspaceMembers.role} IN ('workspace_admin', 'manager')`,
         ),
       )
 

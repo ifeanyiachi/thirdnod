@@ -22,6 +22,8 @@ export interface GatheringSeat {
   name: string
   /** true = message submitted (a lit card on the table); false = seat saved, awaited. */
   filled: boolean
+  /** Opened the invite but hasn't written yet — a "here, quiet" seat (only meaningful when not filled). */
+  seen?: boolean
   photoUrl?: string | null
   /** Short message excerpt shown on the card face (md/lg sizes only). */
   excerpt?: string | null
@@ -102,7 +104,9 @@ function Seat({
 
   const label = seat.filled
     ? `${seat.name}${seat.pending ? ': added their message, awaiting approval' : ': added their message'}`
-    : `${seat.name}: seat saved, message not yet written${actionable ? '. Tap to send a reminder' : ''}`
+    : seat.seen
+      ? `${seat.name}: opened the invite, hasn't written yet${actionable ? '. Tap to send a reminder' : ''}`
+      : `${seat.name}: seat saved, message not yet written${actionable ? '. Tap to send a reminder' : ''}`
 
   const CardTag: React.ElementType = actionable ? 'button' : 'div'
 
@@ -138,7 +142,9 @@ function Seat({
           s.card,
           seat.filled
             ? 'bg-[var(--gather-card)] shadow-[0_6px_20px_rgba(30,26,23,0.10),0_1.5px_5px_rgba(30,26,23,0.05)] ring-1 ring-black/[0.04]'
-            : 'border-[1.5px] border-dashed border-[var(--gather-seat-dim)] bg-[var(--gather-card)]/40',
+            : seat.seen
+              ? 'border-[1.5px] border-dashed border-[var(--gather-accent)]/45 bg-[var(--gather-card)]/70'
+              : 'border-[1.5px] border-dashed border-[var(--gather-seat-dim)] bg-[var(--gather-card)]/40',
           actionable &&
             'cursor-pointer transition-all hover:border-[var(--gather-accent)] hover:bg-[var(--gather-card)]/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--gather-accent)]',
         )}
@@ -149,7 +155,9 @@ function Seat({
             s.avatar,
             seat.filled
               ? 'bg-[var(--gather-accent)] text-white'
-              : 'bg-[var(--gather-seat-dim)] text-[var(--gather-ink-soft)]',
+              : seat.seen
+                ? 'bg-[var(--gather-accent)]/15 text-[var(--gather-accent)]'
+                : 'bg-[var(--gather-seat-dim)] text-[var(--gather-ink-soft)]',
           )}
         >
           {seat.photoUrl ? (

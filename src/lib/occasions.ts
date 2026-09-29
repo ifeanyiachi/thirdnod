@@ -24,12 +24,14 @@ export interface Occasion {
   title: (name: string) => string
 }
 
+// Order is display order in the create picker: Congratulations leads and
+// Custom rounds out the set (the featured chips), with the rest between.
 export const OCCASIONS: readonly Occasion[] = [
-  { key: 'birthday', label: 'Birthday', emoji: '🎂', title: (name) => `Happy Birthday, ${name}!` },
+  { key: 'congratulations', label: 'Congratulations', emoji: '✨', title: (name) => `Congratulations, ${name}!` },
   { key: 'farewell', label: 'Farewell', emoji: '✈️', title: (name) => `Farewell, ${name}` },
   { key: 'thank_you', label: 'Thank You', emoji: '🙏', title: (name) => `Thank you, ${name}` },
+  { key: 'birthday', label: 'Birthday', emoji: '🎂', title: (name) => `Happy Birthday, ${name}!` },
   { key: 'work_anniversary', label: 'Work Anniversary', emoji: '🏆', title: (name) => `Congratulations, ${name}!` },
-  { key: 'congratulations', label: 'Congratulations', emoji: '✨', title: (name) => `Congratulations, ${name}!` },
   { key: 'just_because', label: 'Just Because', emoji: '💝', title: () => '' },
   { key: 'custom', label: 'Custom', emoji: '✍️', title: () => '' },
 ] as const

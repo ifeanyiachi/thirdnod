@@ -2,7 +2,6 @@ export type WorkspaceRole =
   | 'owner'
   | 'workspace_admin'
   | 'manager'
-  | 'team_lead'
   | 'member'
 
 export type StoredWorkspaceRole = WorkspaceRole
@@ -11,7 +10,6 @@ const ROLE_RANK: Record<WorkspaceRole, number> = {
   owner: 4,
   workspace_admin: 3,
   manager: 2,
-  team_lead: 1,
   member: 0,
 } as const
 
@@ -36,7 +34,7 @@ export type Permission =
   | 'badges.manage'
   | 'highlights.pending'
   | 'bonuses.pending'
-  // Manager (admin + manager + team_lead)
+  // Manager (admin + manager)
   | 'analytics.view'
   | 'highlights.create'
   | 'bonuses.create'
@@ -98,7 +96,6 @@ const ROLE_PERMISSIONS: Record<WorkspaceRole, readonly Permission[]> = {
   owner: OWNER_PERMISSIONS,
   workspace_admin: ADMIN_PERMISSIONS,
   manager: MANAGER_PERMISSIONS,
-  team_lead: MANAGER_PERMISSIONS,
   member: MEMBER_PERMISSIONS,
 }
 

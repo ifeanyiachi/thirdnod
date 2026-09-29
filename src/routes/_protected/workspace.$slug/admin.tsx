@@ -9,8 +9,6 @@ import {
   Star,
   Zap,
   LinkIcon,
-  Building2,
-  Users2,
   Trash2,
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
@@ -26,8 +24,6 @@ const ADMIN_NAV = [
   { label: 'Badges & Levels', to: './badges', icon: Medal },
   { label: 'Highlights', to: './highlights', icon: Star },
   { label: 'Bonuses', to: './bonuses', icon: Zap },
-  { label: 'Departments', to: './departments', icon: Building2 },
-  { label: 'Teams', to: './teams', icon: Users2 },
   { label: 'Join & Access', to: './access', icon: LinkIcon },
   { label: 'Danger Zone', to: './danger', icon: Trash2 },
 ] as const

@@ -1,6 +1,7 @@
 import { z } from 'zod/v4'
 import { createServerFn } from '@tanstack/react-start'
-import { eq, and, desc, gte, asc, inArray, sql } from 'drizzle-orm'
+import { eq, and, ne, desc, gte, asc, inArray, sql } from 'drizzle-orm'
+import { alias } from 'drizzle-orm/pg-core'
 import { db } from './db'
 import {
   nods,
@@ -12,6 +13,8 @@ import {
   bonuses,
   bonusTemplates,
   bonusBudgetDelegations,
+  departments,
+  memberActivitySnapshots,
 } from './db/schema'
 import {
   requireWorkspaceMember,
@@ -21,6 +24,7 @@ import {
 import { generateSlug } from './slug'
 import { createNotification } from './notification.functions'
 import { awardPoints } from './services/points'
+import { compareSuggestions } from './workspace-bonus.ranking'
 
 // ── Helpers ─────────────────────────────────────────────────────────────────
 
@@ -323,6 +327,8 @@ export const getManagerBudget = createServerFn({ method: 'GET' })
       periodStart: budget.periodStart,
       periodEnd: budget.periodEnd,
       period: settings.budgetPeriod,
+      rolloverEnabled: settings.rolloverEnabled,
+      rolloverPercentage: settings.rolloverPercentage,
     }
   })
 
@@ -335,6 +341,12 @@ export const getBonusById = createServerFn({ method: 'GET' })
   .handler(async ({ data }) => {
     const { workspace } = await requireWorkspaceMember(data.slug)
 
+    const senderMember = alias(workspaceMembers, 'sender_member')
+    const senderUser = alias(users, 'sender_user')
+    const recipientMember = alias(workspaceMembers, 'recipient_member')
+    const recipientUser = alias(users, 'recipient_user')
+    const recipientDept = alias(departments, 'recipient_dept')
+
     const [bonus] = await db
       .select({
         id: bonuses.id,
@@ -342,15 +354,24 @@ export const getBonusById = createServerFn({ method: 'GET' })
         reason: bonuses.reason,
         approvalStatus: bonuses.approvalStatus,
         createdAt: bonuses.createdAt,
-        senderName: users.name,
-        senderDisplayName: users.displayName,
+        nodId: bonuses.nodId,
+        senderName: senderUser.name,
+        senderDisplayName: senderUser.displayName,
+        recipientName: recipientUser.name,
+        recipientDisplayName: recipientUser.displayName,
+        recipientImage: recipientUser.image,
+        recipientJobTitle: recipientMember.jobTitle,
+        recipientDepartment: recipientDept.name,
       })
       .from(bonuses)
+      .innerJoin(senderMember, eq(senderMember.id, bonuses.senderMemberId))
+      .innerJoin(senderUser, eq(senderUser.id, senderMember.userId))
       .innerJoin(
-        workspaceMembers,
-        eq(workspaceMembers.id, bonuses.senderMemberId),
+        recipientMember,
+        eq(recipientMember.id, bonuses.recipientMemberId),
       )
-      .innerJoin(users, eq(users.id, workspaceMembers.userId))
+      .innerJoin(recipientUser, eq(recipientUser.id, recipientMember.userId))
+      .leftJoin(recipientDept, eq(recipientDept.id, recipientMember.departmentId))
       .where(
         and(
           eq(bonuses.id, data.bonusId),
@@ -359,7 +380,7 @@ export const getBonusById = createServerFn({ method: 'GET' })
       )
       .limit(1)
 
-    if (!bonus) throw new Error('Spot bonus not found')
+    if (!bonus) throw new Error('Bonus not found')
     return bonus
   })
 
@@ -398,6 +419,130 @@ export const getMyBonuses = createServerFn({ method: 'GET' })
       .limit(data.limit ?? 20)
 
     return rows
+  })
+
+// ── getReceivedBonuses ──────────────────────────────────────────────────
+
+export const getReceivedBonuses = createServerFn({ method: 'GET' })
+  .inputValidator((data: unknown) =>
+    z.object({ slug: z.string(), limit: z.number().int().min(1).max(50).optional() }).parse(data),
+  )
+  .handler(async ({ data }) => {
+    const { workspace, member } = await requireWorkspaceMember(data.slug)
+
+    const rows = await db
+      .select({
+        id: bonuses.id,
+        points: bonuses.points,
+        reason: bonuses.reason,
+        createdAt: bonuses.createdAt,
+        senderName: users.name,
+        senderDisplayName: users.displayName,
+        senderImage: users.image,
+      })
+      .from(bonuses)
+      .innerJoin(
+        workspaceMembers,
+        eq(workspaceMembers.id, bonuses.senderMemberId),
+      )
+      .innerJoin(users, eq(users.id, workspaceMembers.userId))
+      .where(
+        and(
+          eq(bonuses.recipientMemberId, member.id),
+          eq(bonuses.workspaceId, workspace.id),
+          eq(bonuses.approvalStatus, 'approved'),
+        ),
+      )
+      .orderBy(desc(bonuses.createdAt))
+      .limit(data.limit ?? 20)
+
+    return rows
+  })
+
+// ── getBonusSuggestions ─────────────────────────────────────────────────
+// "Recognize soon": active teammates ranked by engagement tier (worst first),
+// then by how long since I last bonused them.
+
+export const getBonusSuggestions = createServerFn({ method: 'GET' })
+  .inputValidator((data: unknown) =>
+    z.object({ slug: z.string(), limit: z.number().int().min(1).max(10).optional() }).parse(data),
+  )
+  .handler(async ({ data }) => {
+    const { workspace, member } = await requireWorkspaceManager(data.slug)
+
+    const [members, snaps, myBonuses] = await Promise.all([
+      db
+        .select({
+          memberId: workspaceMembers.id,
+          userId: workspaceMembers.userId,
+          name: users.name,
+          displayName: users.displayName,
+          image: users.image,
+          jobTitle: workspaceMembers.jobTitle,
+        })
+        .from(workspaceMembers)
+        .innerJoin(users, eq(users.id, workspaceMembers.userId))
+        .where(
+          and(
+            eq(workspaceMembers.workspaceId, workspace.id),
+            eq(workspaceMembers.status, 'active'),
+            ne(workspaceMembers.id, member.id),
+          ),
+        ),
+      db
+        .select({
+          memberId: memberActivitySnapshots.memberId,
+          tier: memberActivitySnapshots.engagementTier,
+          weekStart: memberActivitySnapshots.weekStart,
+        })
+        .from(memberActivitySnapshots)
+        .where(eq(memberActivitySnapshots.workspaceId, workspace.id))
+        .orderBy(desc(memberActivitySnapshots.weekStart)),
+      db
+        .select({
+          recipientMemberId: bonuses.recipientMemberId,
+          lastAt: sql<string>`max(${bonuses.createdAt})`,
+        })
+        .from(bonuses)
+        .where(
+          and(
+            eq(bonuses.senderMemberId, member.id),
+            eq(bonuses.workspaceId, workspace.id),
+          ),
+        )
+        .groupBy(bonuses.recipientMemberId),
+    ])
+
+    // latest tier per member
+    const tierByMember = new Map<string, string | null>()
+    for (const s of snaps) {
+      if (!tierByMember.has(s.memberId)) tierByMember.set(s.memberId, s.tier)
+    }
+    const lastByMember = new Map<string, number>()
+    for (const b of myBonuses) {
+      if (b.lastAt) lastByMember.set(b.recipientMemberId, new Date(b.lastAt).getTime())
+    }
+
+    const now = Date.now()
+    const scored = members.map((m) => {
+      const tier = tierByMember.get(m.memberId) ?? null
+      const lastAt = lastByMember.get(m.memberId) ?? null
+      const daysSince =
+        lastAt != null ? Math.floor((now - lastAt) / 86_400_000) : null
+      return {
+        memberId: m.memberId,
+        userId: m.userId,
+        name: m.displayName || m.name,
+        image: m.image,
+        jobTitle: m.jobTitle,
+        tier,
+        daysSince,
+      }
+    })
+
+    scored.sort(compareSuggestions)
+
+    return scored.slice(0, data.limit ?? 5)
   })
 
 // ── getPendingBonuses ───────────────────────────────────────────────────
@@ -442,7 +587,7 @@ export const getPendingBonuses = createServerFn({ method: 'GET' })
       .where(
         and(
           eq(workspaceMembers.workspaceId, workspace.id),
-          sql`${workspaceMembers.id} = ANY(${memberIds})`,
+          inArray(workspaceMembers.id, memberIds),
         ),
       )
 
@@ -816,7 +961,7 @@ export const getBonusAnalytics = createServerFn({ method: 'GET' })
         })
         .from(workspaceMembers)
         .innerJoin(users, eq(users.id, workspaceMembers.userId))
-        .where(sql`${workspaceMembers.id} = ANY(${allMemberIds})`)
+        .where(inArray(workspaceMembers.id, allMemberIds))
 
       nameMap = new Map(
         members.map((m) => [m.memberId, { name: m.displayName || m.name || 'Unknown', image: m.image }]),

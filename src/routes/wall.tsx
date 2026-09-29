@@ -32,7 +32,7 @@ export const Route = createFileRoute('/wall')({
           search: deps.search,
           time: deps.time,
           sort: deps.sort,
-          offset: 0,
+          cursor: undefined,
         },
       }),
       getDesignDefaults(),
@@ -73,7 +73,7 @@ function WallPage() {
 
   const [nods, setNods] = useState<WallNod[]>(initialData.items)
   const [hasMore, setHasMore] = useState(initialData.hasMore)
-  const [nextOffset, setNextOffset] = useState(initialData.nextOffset)
+  const [nextCursor, setNextCursor] = useState(initialData.nextCursor)
   const [loading, setLoading] = useState(false)
   const [searchInput, setSearchInput] = useState(searchParams.search ?? '')
   const defaults = initialData.defaults
@@ -98,7 +98,7 @@ function WallPage() {
   }
 
   const loadMore = async () => {
-    if (loading || !hasMore || nextOffset == null) return
+    if (loading || !hasMore || nextCursor == null) return
     setLoading(true)
     try {
       const result = await getWallNods({
@@ -106,12 +106,12 @@ function WallPage() {
           search: searchParams.search,
           time: searchParams.time,
           sort: searchParams.sort,
-          offset: nextOffset,
+          cursor: nextCursor,
         },
       })
       setNods((prev) => [...prev, ...result.items])
       setHasMore(result.hasMore)
-      setNextOffset(result.nextOffset)
+      setNextCursor(result.nextCursor)
     } finally {
       setLoading(false)
     }

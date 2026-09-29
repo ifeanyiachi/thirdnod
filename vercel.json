@@ -1,6 +1,54 @@
 {
   "crons": [
     {
+      "path": "/api/cron/process-queue",
+      "schedule": "*/5 * * * *"
+    },
+    {
+      "path": "/api/cron/stale-orders",
+      "schedule": "*/10 * * * *"
+    },
+    {
+      "path": "/api/cron/gift-link-expiry",
+      "schedule": "0 * * * *"
+    },
+    {
+      "path": "/api/cron/credit-expiry",
+      "schedule": "15 * * * *"
+    },
+    {
+      "path": "/api/cron/highlight-publish",
+      "schedule": "*/5 * * * *"
+    },
+    {
+      "path": "/api/cron/highlight-unpin",
+      "schedule": "*/5 * * * *"
+    },
+    {
+      "path": "/api/cron/highlight-budget-reset",
+      "schedule": "0 0 * * *"
+    },
+    {
+      "path": "/api/cron/bonus-budget-reset",
+      "schedule": "30 * * * *"
+    },
+    {
+      "path": "/api/cron/expiry-notifications",
+      "schedule": "0 9 * * *"
+    },
+    {
+      "path": "/api/cron/milestones",
+      "schedule": "0 8 * * *"
+    },
+    {
+      "path": "/api/cron/manager-nudges",
+      "schedule": "0 10 * * 1"
+    },
+    {
+      "path": "/api/cron/points",
+      "schedule": "0 0 * * *"
+    },
+    {
       "path": "/api/cron/group-nudges",
       "schedule": "0 */6 * * *"
     },
@@ -15,6 +63,10 @@
     {
       "path": "/api/cron/engagement-snapshots",
       "schedule": "0 0 * * 0"
+    },
+    {
+      "path": "/api/cron/analytics-read-models",
+      "schedule": "30 1 * * *"
     }
   ]
 }
