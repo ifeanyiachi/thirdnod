@@ -27,10 +27,11 @@
     "db:migrate": "drizzle-kit migrate",
     "db:push": "drizzle-kit push",
     "db:studio": "drizzle-kit studio",
-    "db:seed": "tsx --env-file=.env src/lib/db/seed.ts"
+    "db:seed": "tsx --env-file=.env src/lib/db/seed.ts",
+    "cron:setup": "tsx --env-file=.env scripts/setup-cronjob-org.ts"
   },
   "engines": {
-    "node": ">=22.12.0"
+    "node": "24.x"
   },
   "dependencies": {
     "@ai-sdk/openai": "^4.0.11",
