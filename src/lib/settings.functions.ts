@@ -12,6 +12,7 @@ import {
 } from './db/schema'
 import { ALLOWED_AVATAR_TYPES, MAX_AVATAR_SIZE_MB } from './constants'
 import { sanitizeFilename, replaceExtension, resizeSquare, storeInR2 } from './services/storage'
+import { enqueueCacheInvalidation } from './cache-events'
 
 const NOTIFICATION_EVENTS = [
   'nod_received',
@@ -149,7 +150,16 @@ export const updateProfile = createServerFn({ method: 'POST' })
       updates.whatsappNumber = data.whatsappNumber.trim() || null
     if (data.shippingAddress !== undefined) updates.shippingAddress = data.shippingAddress
 
-    await db.update(users).set(updates).where(eq(users.id, userId))
+    await db.transaction(async (tx) => {
+      await tx.update(users).set(updates).where(eq(users.id, userId))
+      await enqueueCacheInvalidation({
+        namespace: 'public_profile',
+        key: userId,
+        reason: 'profile.updated',
+        aggregateType: 'user',
+        aggregateId: userId,
+      }, tx)
+    })
 
     return { ok: true }
   })
@@ -198,10 +208,19 @@ export const uploadProfileImage = createServerFn({ method: 'POST' })
     const key = `avatars/${crypto.randomUUID()}-${baseName}`
     const publicUrl = await storeInR2(key, resized, 'image/webp')
 
-    await db
-      .update(users)
-      .set({ image: publicUrl, updatedAt: new Date() })
-      .where(eq(users.id, session.user.id))
+    await db.transaction(async (tx) => {
+      await tx
+        .update(users)
+        .set({ image: publicUrl, updatedAt: new Date() })
+        .where(eq(users.id, session.user.id))
+      await enqueueCacheInvalidation({
+        namespace: 'public_profile',
+        key: session.user.id,
+        reason: 'profile.image.updated',
+        aggregateType: 'user',
+        aggregateId: session.user.id,
+      }, tx)
+    })
 
     return { publicUrl }
   })
@@ -222,13 +241,22 @@ export const updatePrivacySetting = createServerFn({ method: 'POST' })
     const session = await ensureSession()
     const userId = session.user.id
 
-    await db
-      .insert(userProfileSettings)
-      .values({ userId, [data.field]: data.value })
-      .onConflictDoUpdate({
-        target: userProfileSettings.userId,
-        set: { [data.field]: data.value, updatedAt: new Date() },
-      })
+    await db.transaction(async (tx) => {
+      await tx
+        .insert(userProfileSettings)
+        .values({ userId, [data.field]: data.value })
+        .onConflictDoUpdate({
+          target: userProfileSettings.userId,
+          set: { [data.field]: data.value, updatedAt: new Date() },
+        })
+      await enqueueCacheInvalidation({
+        namespace: 'public_profile',
+        key: userId,
+        reason: `profile.${data.field}.updated`,
+        aggregateType: 'user',
+        aggregateId: userId,
+      }, tx)
+    })
 
     return { ok: true }
   })

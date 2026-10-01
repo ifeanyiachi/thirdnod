@@ -13,7 +13,22 @@ export type OperationalMetric =
   | 'queue_run_duration_ms'
   | 'analytics_refresh_duration_ms'
   | 'payment_webhook_duration_ms'
+  | 'commerce_reconciliation_mismatch_count'
   | 'notification_delivery_duration_ms'
+  | 'cache_hit'
+  | 'cache_miss'
+  | 'cache_invalidation_failure'
+
+export type OperationalMetricSummary = {
+  module: string
+  metric: string
+  samples: number
+  successes: number
+  average: number
+  p95: number
+  maximum: number
+  lastRecordedAt: string | null
+}
 
 export async function recordOperationalMetric(input: {
   module: OperationalModule
@@ -44,7 +59,7 @@ export async function recordOperationalMetric(input: {
 export async function getOperationalMetricSummary(input: {
   since?: Date
   modules?: OperationalModule[]
-} = {}) {
+  } = {}): Promise<OperationalMetricSummary[]> {
   const since = input.since ?? new Date(Date.now() - 14 * 24 * 60 * 60 * 1000)
   const conditions = [gte(operationalMetricSamples.recordedAt, since)]
   if (input.modules?.length) {

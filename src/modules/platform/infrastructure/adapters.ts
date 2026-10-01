@@ -14,16 +14,14 @@ import type {
 import { AppError } from '../../shared/errors'
 import { asEventId } from '../../shared/ids'
 import { systemClock } from '../../shared/clock'
+import { createOutboxEventPublisher } from './outbox-event-publisher'
 
 const systemIds: IdGenerator = {
   next: () => crypto.randomUUID(),
 }
 
-const noOpEvents: EventPublisher = {
-  async publish() {
-    // Event persistence will be introduced with the versioned outbox contract.
-  },
-}
+// Durable, replayable event publication through the transactional outbox.
+const outboxEvents: EventPublisher = createOutboxEventPublisher()
 
 const email: EmailPort = {
   send: sendEmail,
@@ -82,7 +80,7 @@ export function createPlatformAdapters(overrides: PlatformAdapterOverrides = {})
     storage,
     payments: overrides.payments ?? unavailablePayments,
     audit,
-    events: overrides.events ?? noOpEvents,
+    events: overrides.events ?? outboxEvents,
   }
 }
 

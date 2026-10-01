@@ -1,0 +1,51 @@
+/**
+ * Single source of truth for the cron jobs provisioned on cron-job.org.
+ *
+ * `setup-cronjob-org.ts` provisions these jobs; `check-phase0.ts` verifies that
+ * this enumeration, the route files under `src/routes/api/cron/`, and the Phase 0
+ * cron inventory doc do not drift. Cron scheduling moved off Vercel (see
+ * `vercel.crons.disabled.json`), so this list — not `vercel.json` — is canonical.
+ */
+
+const EVERY = -1 // cron-job.org wildcard
+const every5 = [0, 5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55]
+const every10 = [0, 10, 20, 30, 40, 50]
+
+export type Sched = {
+  minutes: number[]
+  hours: number[]
+  mdays: number[]
+  months: number[]
+  wdays: number[]
+}
+
+const s = (o: Partial<Sched>): Sched => ({
+  minutes: o.minutes ?? [EVERY],
+  hours: o.hours ?? [EVERY],
+  mdays: o.mdays ?? [EVERY],
+  months: o.months ?? [EVERY],
+  wdays: o.wdays ?? [EVERY],
+})
+
+export type CronJob = { title: string; path: string; crontab: string; schedule: Sched }
+
+// title -> { path, crontab (for reference/inventory), schedule (cron-job.org shape) }
+export const CRON_JOBS: CronJob[] = [
+  { title: 'process-queue', path: '/api/cron/process-queue', crontab: '*/5 * * * *', schedule: s({ minutes: every5 }) },
+  { title: 'stale-orders', path: '/api/cron/stale-orders', crontab: '*/10 * * * *', schedule: s({ minutes: every10 }) },
+  { title: 'gift-link-expiry', path: '/api/cron/gift-link-expiry', crontab: '0 * * * *', schedule: s({ minutes: [0] }) },
+  { title: 'credit-expiry', path: '/api/cron/credit-expiry', crontab: '15 * * * *', schedule: s({ minutes: [15] }) },
+  { title: 'highlight-publish', path: '/api/cron/highlight-publish', crontab: '*/5 * * * *', schedule: s({ minutes: every5 }) },
+  { title: 'highlight-unpin', path: '/api/cron/highlight-unpin', crontab: '*/5 * * * *', schedule: s({ minutes: every5 }) },
+  { title: 'highlight-budget-reset', path: '/api/cron/highlight-budget-reset', crontab: '0 0 * * *', schedule: s({ minutes: [0], hours: [0] }) },
+  { title: 'bonus-budget-reset', path: '/api/cron/bonus-budget-reset', crontab: '30 * * * *', schedule: s({ minutes: [30] }) },
+  { title: 'expiry-notifications', path: '/api/cron/expiry-notifications', crontab: '0 9 * * *', schedule: s({ minutes: [0], hours: [9] }) },
+  { title: 'milestones', path: '/api/cron/milestones', crontab: '0 8 * * *', schedule: s({ minutes: [0], hours: [8] }) },
+  { title: 'manager-nudges', path: '/api/cron/manager-nudges', crontab: '0 10 * * 1', schedule: s({ minutes: [0], hours: [10], wdays: [1] }) },
+  { title: 'points', path: '/api/cron/points', crontab: '0 0 * * *', schedule: s({ minutes: [0], hours: [0] }) },
+  { title: 'group-nudges', path: '/api/cron/group-nudges', crontab: '0 */6 * * *', schedule: s({ minutes: [0], hours: [0, 6, 12, 18] }) },
+  { title: 'streak-reminder', path: '/api/cron/streak-reminder', crontab: '0 14 * * *', schedule: s({ minutes: [0], hours: [14] }) },
+  { title: 'award-cycles', path: '/api/cron/award-cycles', crontab: '0 * * * *', schedule: s({ minutes: [0] }) },
+  { title: 'engagement-snapshots', path: '/api/cron/engagement-snapshots', crontab: '0 0 * * 0', schedule: s({ minutes: [0], hours: [0], wdays: [0] }) },
+  { title: 'analytics-read-models', path: '/api/cron/analytics-read-models', crontab: '30 1 * * *', schedule: s({ minutes: [30], hours: [1] }) },
+]

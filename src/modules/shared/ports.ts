@@ -16,11 +16,25 @@ export interface AuthContextPort {
   getCurrentContext(): Promise<AuthContext | null>
 }
 
+export type PermissionName = string
+
+export type WorkspaceAccessGrant = {
+  memberId: MemberId
+  userId: UserId
+  workspaceId: WorkspaceId
+  role: EffectiveRole
+}
+
 export interface WorkspaceAccessPort {
   requireMember(input: {
     userId: UserId
     workspaceId: WorkspaceId
-  }): Promise<{ memberId: MemberId; role: EffectiveRole }>
+  }): Promise<WorkspaceAccessGrant>
+  requirePermission(input: {
+    userId: UserId
+    workspaceId: WorkspaceId
+    permission: PermissionName
+  }): Promise<WorkspaceAccessGrant>
 }
 
 export interface IdGenerator {

@@ -1,9 +1,20 @@
 import { and, eq, lte, sql } from 'drizzle-orm'
 import { db } from './db'
-import { outboxEvents, type OutboxPayload } from './db/schema'
+import { outboxConsumers, outboxEvents, type OutboxPayload } from './db/schema'
 
 const MAX_BACKOFF_MS = 30 * 60 * 1000
 const OUTBOX_ALERT_AGE_MS = 15 * 60 * 1000
+
+// The single in-process worker that drains the outbox. Recorded in the consumer
+// ledger so replay is idempotent per consumer and future fan-out can add more.
+const OUTBOX_CONSUMER = 'inprocess-worker'
+
+async function recordConsumerOutcome(outboxEventId: string, status: 'completed' | 'failed', error?: string) {
+  await db
+    .insert(outboxConsumers)
+    .values({ outboxEventId, consumer: OUTBOX_CONSUMER, status, error: error ?? null })
+    .onConflictDoNothing({ target: [outboxConsumers.outboxEventId, outboxConsumers.consumer] })
+}
 
 export type OutboxEventInput = {
   eventType: string
@@ -14,7 +25,7 @@ export type OutboxEventInput = {
   maxAttempts?: number
 }
 
-type OutboxDatabase = Pick<typeof db, 'insert' | 'select'>
+export type OutboxDatabase = Pick<typeof db, 'insert' | 'select'>
 
 /**
  * Add the outbox row with the business transaction. Pass a Drizzle
@@ -133,13 +144,22 @@ async function claimOutboxEvents(batchSize: number): Promise<ClaimedOutboxEvent[
     RETURNING e.id, e.event_type, e.payload, e.attempts, e.max_attempts
   `)
 
-  return Array.from(result as unknown as Iterable<Record<string, unknown>>).map((row) => ({
+  return toRows(result).map((row) => ({
     id: String(row.id),
     eventType: String(row.event_type),
     payload: (row.payload ?? {}) as OutboxPayload,
     attempts: Number(row.attempts),
     maxAttempts: Number(row.max_attempts),
   }))
+}
+
+// The neon-http driver returns a pg-style result object ({ rows, rowCount, ... })
+// from db.execute(), not an iterable. Read .rows (falling back to an array
+// result for other drivers) so claimed rows are not silently dropped.
+function toRows(result: unknown): Record<string, unknown>[] {
+  if (Array.isArray(result)) return result as Record<string, unknown>[]
+  const rows = (result as { rows?: unknown }).rows
+  return Array.isArray(rows) ? (rows as Record<string, unknown>[]) : []
 }
 
 export async function processOutboxQueue(batchSize = 50) {
@@ -151,13 +171,26 @@ export async function processOutboxQueue(batchSize = 50) {
 
   for (const event of events) {
     const handler = handlers.get(event.eventType)
+    if (!handler) {
+      // Unknown event type is a permanent contract error; retrying cannot
+      // register the handler, so dead-letter immediately.
+      const message = `No outbox handler registered for ${event.eventType}`
+      await db
+        .update(outboxEvents)
+        .set({ status: 'dead_letter', lastError: message, leaseUntil: null })
+        .where(and(eq(outboxEvents.id, event.id), eq(outboxEvents.status, 'processing')))
+      await recordConsumerOutcome(event.id, 'failed', message)
+      failed++
+      deadLettered++
+      continue
+    }
     try {
-      if (!handler) throw new Error(`No outbox handler registered for ${event.eventType}`)
       await handler(event.payload)
       await db
         .update(outboxEvents)
         .set({ status: 'completed', processedAt: new Date(), leaseUntil: null })
         .where(and(eq(outboxEvents.id, event.id), eq(outboxEvents.status, 'processing')))
+      await recordConsumerOutcome(event.id, 'completed')
       processed++
     } catch (error) {
       const terminal = event.attempts >= event.maxAttempts
@@ -172,6 +205,7 @@ export async function processOutboxQueue(batchSize = 50) {
           leaseUntil: null,
         })
         .where(and(eq(outboxEvents.id, event.id), eq(outboxEvents.status, 'processing')))
+      if (terminal) await recordConsumerOutcome(event.id, 'failed', message)
       failed++
       if (terminal) deadLettered++
     }
@@ -201,7 +235,9 @@ export async function getOutboxMetrics() {
     })
     .from(outboxEvents)
 
-  const oldestPendingAt = row?.oldestPendingAt ?? null
+  // The Neon HTTP driver returns aggregate timestamps as strings, so normalize
+  // to a Date before computing the age (otherwise getTime() throws).
+  const oldestPendingAt = row?.oldestPendingAt ? new Date(row.oldestPendingAt) : null
   return {
     pending: Number(row?.pending ?? 0),
     processing: Number(row?.processing ?? 0),

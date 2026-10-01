@@ -97,6 +97,21 @@ export async function createGiftLink(params: {
   createdByUserId: string
   claimPasswordHash?: string
 }) {
+  // Fulfillment is an outbox consumer and may be replayed after a crash. A
+  // single order must therefore resolve to the same gift link on every run.
+  const [existing] = await db
+    .select({
+      id: giftLinks.id,
+      token: giftLinks.token,
+      status: giftLinks.status,
+      expiresAt: giftLinks.expiresAt,
+      createdAt: giftLinks.createdAt,
+    })
+    .from(giftLinks)
+    .where(eq(giftLinks.orderId, params.orderId))
+    .limit(1)
+  if (existing) return existing
+
   const token = generateToken()
   const expiryDays = await getExpiryDays()
   const expiresAt = new Date()

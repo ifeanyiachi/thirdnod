@@ -13,6 +13,7 @@ import {
   sql,
 } from 'drizzle-orm'
 import { db } from './db'
+import { getOrSetCached } from './cache'
 import {
   products,
   productVariants,
@@ -31,35 +32,44 @@ const getShopProductsSchema = z.object({
 export const getShopProducts = createServerFn({ method: 'GET' })
   .inputValidator((data: unknown) => getShopProductsSchema.parse(data))
   .handler(async ({ data }) => {
-    const conditions: ReturnType<typeof eq>[] = [
+    return getOrSetCached({
+      namespace: 'catalog',
+      key: `products:${JSON.stringify({
+        search: data.search ?? null,
+        categoryId: data.categoryId ?? null,
+        country: data.country ?? null,
+      })}`,
+      ttlMs: 30_000,
+      loader: async () => {
+        const conditions: ReturnType<typeof eq>[] = [
       isNull(products.deletedAt),
       eq(products.status, 'active'),
       sql`${products.stockQuantity} > 0`,
       or(eq(vendors.isActive, true), isNull(products.vendorId))!,
-    ]
+        ]
 
-    if (data.search) {
+        if (data.search) {
       const escaped = data.search.replace(/[%_\\]/g, '\\$&')
       conditions.push(ilike(products.name, `%${escaped}%`))
     }
 
-    if (data.country) {
+        if (data.country) {
       conditions.push(
         or(eq(vendors.countryCode, data.country), isNull(products.vendorId))!,
       )
     }
 
-    if (data.categoryId) {
+        if (data.categoryId) {
       const assignments = await db
         .select({ productId: productCategoryAssignments.productId })
         .from(productCategoryAssignments)
         .where(eq(productCategoryAssignments.categoryId, data.categoryId))
       const productIds = assignments.map((a) => a.productId)
-      if (productIds.length === 0) return []
+          if (productIds.length === 0) return []
       conditions.push(inArray(products.id, productIds))
     }
 
-    const rows = await db
+        const rows = await db
       .select({
         id: products.id,
         name: products.name,
@@ -84,8 +94,8 @@ export const getShopProducts = createServerFn({ method: 'GET' })
       )
       .limit(60)
 
-    const ids = rows.map((r) => r.id)
-    if (ids.length === 0) return []
+        const ids = rows.map((r) => r.id)
+        if (ids.length === 0) return []
 
     const [images, variantCounts] = await Promise.all([
       db
@@ -120,11 +130,13 @@ export const getShopProducts = createServerFn({ method: 'GET' })
       variantCounts.map((v) => [v.productId, v.count]),
     )
 
-    return rows.map((r) => ({
+        return rows.map((r) => ({
       ...r,
       primaryImageUrl: imageMap.get(r.id) ?? null,
       variantCount: variantMap.get(r.id) ?? 0,
-    }))
+        }))
+      },
+    })
   })
 
 const getShopProductSchema = z.object({
@@ -135,14 +147,19 @@ const getShopProductSchema = z.object({
 export const getShopProduct = createServerFn({ method: 'GET' })
   .inputValidator((data: unknown) => getShopProductSchema.parse(data))
   .handler(async ({ data }) => {
-    const conditions: ReturnType<typeof eq>[] = [
+    return getOrSetCached({
+      namespace: 'catalog',
+      key: `product:${data.slug}:${data.country ?? '*'}`,
+      ttlMs: 30_000,
+      loader: async () => {
+        const conditions: ReturnType<typeof eq>[] = [
       eq(products.slug, data.slug),
       eq(products.status, 'active'),
       isNull(products.deletedAt),
       or(eq(vendors.isActive, true), isNull(products.vendorId))!,
     ]
 
-    if (data.country) {
+        if (data.country) {
       conditions.push(
         or(eq(vendors.countryCode, data.country), isNull(products.vendorId))!,
       )
@@ -170,7 +187,7 @@ export const getShopProduct = createServerFn({ method: 'GET' })
       .where(and(...conditions))
       .limit(1)
 
-    if (!product) throw new Error('Product not found')
+        if (!product) throw new Error('Product not found')
 
     const [variants, imageList, categoryAssignments] = await Promise.all([
       db
@@ -215,12 +232,14 @@ export const getShopProduct = createServerFn({ method: 'GET' })
       categoryNames = cats.map((c) => c.name)
     }
 
-    return {
+        return {
       ...product,
       variants,
       images: imageList,
       categoryNames,
-    }
+        }
+      },
+    })
   })
 
 const getShopCategoriesSchema = z.object({
@@ -230,7 +249,12 @@ const getShopCategoriesSchema = z.object({
 export const getShopCategories = createServerFn({ method: 'GET' })
   .inputValidator((data: unknown) => getShopCategoriesSchema.parse(data))
   .handler(async ({ data }) => {
-    const categories = await db
+    return getOrSetCached({
+      namespace: 'catalog',
+      key: `categories:${data.country ?? '*'}`,
+      ttlMs: 60_000,
+      loader: async () => {
+        const categories = await db
       .select({
         id: productCategories.id,
         name: productCategories.name,
@@ -245,7 +269,7 @@ export const getShopCategories = createServerFn({ method: 'GET' })
       )
 
     const categoryIds = categories.map((c) => c.id)
-    if (categoryIds.length === 0) return []
+        if (categoryIds.length === 0) return []
 
     const countConditions = [
       inArray(productCategoryAssignments.categoryId, categoryIds),
@@ -274,8 +298,10 @@ export const getShopCategories = createServerFn({ method: 'GET' })
 
     const countMap = new Map(counts.map((c) => [c.categoryId, c.count]))
 
-    return categories.map((c) => ({
+        return categories.map((c) => ({
       ...c,
       productCount: countMap.get(c.id) ?? 0,
-    }))
+        }))
+      },
+    })
   })

@@ -267,6 +267,20 @@
       "when": 1788451200000,
       "tag": "0037_phase7_module_telemetry",
       "breakpoints": true
+    },
+    {
+      "idx": 38,
+      "version": "7",
+      "when": 1788537600000,
+      "tag": "0038_phase2_outbox_consumer_ledger",
+      "breakpoints": true
+    },
+    {
+      "idx": 39,
+      "version": "7",
+      "when": 1788624000000,
+      "tag": "0039_phase5_notification_delivery",
+      "breakpoints": true
     }
   ]
 }

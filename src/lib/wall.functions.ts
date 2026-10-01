@@ -5,6 +5,8 @@ import { and, asc, desc, eq, gte, inArray, isNull, sql, or, ilike, lt } from 'dr
 import { unionAll } from 'drizzle-orm/pg-core'
 import { db } from './db'
 import { rateLimitByHeaders } from './rate-limit'
+import { getOrSetCached } from './cache'
+import { decodeCursor, encodeCursor } from './cursor-pagination'
 import { timeFilterCondition, reactionCountSubquery } from './db/query-helpers'
 import {
   nods,
@@ -41,16 +43,23 @@ const wallCursorSchema = z.object({
 type WallCursor = z.infer<typeof wallCursorSchema>
 
 function encodeWallCursor(cursor: WallCursor): string {
-  return encodeURIComponent(JSON.stringify(cursor))
+  return encodeCursor(cursor)
 }
 
 function decodeWallCursor(value: string | undefined, sort: WallCursor['sort']): WallCursor | null {
   if (!value) return null
   try {
-    const cursor = wallCursorSchema.parse(JSON.parse(decodeURIComponent(value)))
+    const cursor = decodeCursor(value, wallCursorSchema)
+    if (!cursor) return null
     return cursor.sort === sort ? cursor : null
   } catch {
-    throw new Error('Invalid wall cursor')
+    // Accept cursors emitted before Phase 7 for a rolling deployment.
+    try {
+      const legacy = wallCursorSchema.parse(JSON.parse(decodeURIComponent(value)))
+      return legacy.sort === sort ? legacy : null
+    } catch {
+      throw new Error('Invalid wall cursor')
+    }
   }
 }
 
@@ -112,6 +121,17 @@ export const getWallNods = createServerFn({ method: 'GET' })
     })
     if (!ok) throw new Error('Too many requests')
 
+    return getOrSetCached({
+      namespace: 'public_wall',
+      key: JSON.stringify({
+        search: filters.search ?? null,
+        time: filters.time ?? 'all',
+        sort: filters.sort ?? 'recent',
+        offset: filters.cursor ? 0 : (filters.offset ?? 0),
+        cursor: filters.cursor ?? null,
+      }),
+      ttlMs: 20_000,
+      loader: async () => {
     const sort = filters.sort ?? 'recent'
     const cursor = decodeWallCursor(filters.cursor, sort)
     const offset = cursor ? 0 : (filters.offset ?? 0)
@@ -443,4 +463,6 @@ export const getWallNods = createServerFn({ method: 'GET' })
       nextOffset: hasMore ? offset + PAGE_SIZE : null,
       nextCursor,
     }
+      },
+    })
   })

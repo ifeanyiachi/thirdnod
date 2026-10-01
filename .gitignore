@@ -41,6 +41,8 @@ tests/e2e/.auth
 # documentation & notes (kept local, not tracked)
 *.md
 !README.md
+!CLAUDE.md
+!AGENTS.md
 /docs/
 /knowledge/
 

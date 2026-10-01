@@ -100,10 +100,12 @@ export async function processEventQueue(batchSize = 20): Promise<{
   for (const event of dueEvents) {
     const handler = handlers.get(event.type)
     if (!handler) {
+      // An unregistered handler is a permanent contract error: retrying cannot
+      // make the handler appear, so dead-letter immediately instead of burning
+      // the retry budget.
       skipped++
-      await markFailed(event, new Error(`No handler registered for ${event.type}`))
-      if (event.attempts >= event.maxAttempts) deadLettered++
-      else failed++
+      await markDeadLetter(event.id, `No handler registered for ${event.type}`)
+      deadLettered++
       continue
     }
 
@@ -206,7 +208,7 @@ async function claimScheduledEvents(batchSize: number): Promise<ClaimedScheduled
     RETURNING e.id, e.type, e.payload, e.attempts, e.max_attempts
   `)
 
-  return Array.from(result as unknown as Iterable<Record<string, unknown>>).map((row) => ({
+  return toRows(result).map((row) => ({
     id: String(row.id),
     type: String(row.type),
     payload: (row.payload ?? {}) as EventPayload,
@@ -215,10 +217,26 @@ async function claimScheduledEvents(batchSize: number): Promise<ClaimedScheduled
   }))
 }
 
+// The neon-http driver returns a pg-style result object ({ rows, rowCount, ... })
+// from db.execute(), not an iterable. Read .rows (falling back to an array
+// result for other drivers) so claimed rows are not silently dropped.
+function toRows(result: unknown): Record<string, unknown>[] {
+  if (Array.isArray(result)) return result as Record<string, unknown>[]
+  const rows = (result as { rows?: unknown }).rows
+  return Array.isArray(rows) ? (rows as Record<string, unknown>[]) : []
+}
+
 async function markCompleted(id: string) {
   await db
     .update(scheduledEvents)
     .set({ status: 'completed', completedAt: new Date(), leaseUntil: null })
+    .where(and(eq(scheduledEvents.id, id), eq(scheduledEvents.status, 'processing')))
+}
+
+async function markDeadLetter(id: string, message: string) {
+  await db
+    .update(scheduledEvents)
+    .set({ status: 'dead_letter', lastError: message, leaseUntil: null })
     .where(and(eq(scheduledEvents.id, id), eq(scheduledEvents.status, 'processing')))
 }
 
@@ -258,7 +276,9 @@ export async function getEventQueueMetrics(): Promise<QueueMetrics> {
     })
     .from(scheduledEvents)
 
-  const oldestPendingAt = row?.oldestPendingAt ?? null
+  // The Neon HTTP driver returns aggregate timestamps as strings, so normalize
+  // to a Date before computing the age (otherwise getTime() throws).
+  const oldestPendingAt = row?.oldestPendingAt ? new Date(row.oldestPendingAt) : null
   return {
     pending: Number(row?.pending ?? 0),
     processing: Number(row?.processing ?? 0),

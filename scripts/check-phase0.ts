@@ -1,5 +1,6 @@
-import { access, readFile } from 'node:fs/promises'
+import { access, readdir, readFile } from 'node:fs/promises'
 import { extname, join, relative, resolve } from 'node:path'
+import { CRON_JOBS } from './cronjob-jobs'
 
 const root = resolve(import.meta.dirname, '..')
 const requiredFiles = [
@@ -17,13 +18,12 @@ const requiredFiles = [
 
 for (const file of requiredFiles) await access(join(root, file))
 
-const vercel = JSON.parse(await readFile(join(root, 'vercel.json'), 'utf8')) as {
-  crons?: Array<{ path?: string; schedule?: string }>
-}
+// Cron scheduling moved off Vercel to cron-job.org, so the provisioned job list
+// in scripts/cronjob-jobs.ts is the source of truth (not vercel.json).
 const cronInventory = await readFile(join(root, 'docs/phase0-cron-inventory.md'), 'utf8')
-const configuredPaths = new Set((vercel.crons ?? []).map((cron) => cron.path).filter((path): path is string => Boolean(path)))
+const configuredPaths = new Set(CRON_JOBS.map((job) => job.path))
 const cronDirectory = join(root, 'src', 'routes', 'api', 'cron')
-const entries = await (await import('node:fs/promises')).readdir(cronDirectory, { withFileTypes: true })
+const entries = await readdir(cronDirectory, { withFileTypes: true })
 const routePaths = new Set(
   entries
     .filter((entry) => entry.isFile() && extname(entry.name) === '.ts')
@@ -31,14 +31,14 @@ const routePaths = new Set(
 )
 
 const missingRoutes = [...configuredPaths].filter((path) => !routePaths.has(path))
-const undocumentedRoutes = [...routePaths].filter((path) => !configuredPaths.has(path))
-if (missingRoutes.length || undocumentedRoutes.length) {
-  throw new Error(`Cron inventory mismatch. Missing route files: ${missingRoutes.join(', ') || 'none'}; unconfigured route files: ${undocumentedRoutes.join(', ') || 'none'}`)
+const unprovisionedRoutes = [...routePaths].filter((path) => !configuredPaths.has(path))
+if (missingRoutes.length || unprovisionedRoutes.length) {
+  throw new Error(`Cron inventory mismatch. Provisioned jobs missing route files: ${missingRoutes.join(', ') || 'none'}; route files with no provisioned job: ${unprovisionedRoutes.join(', ') || 'none'}`)
 }
 
-for (const cron of vercel.crons ?? []) {
-  if (!cron.path || !cron.schedule || !cronInventory.includes(`| \`${cron.path}\` | \`${cron.schedule}\` |`)) {
-    throw new Error(`Cron documentation is missing the configured route or schedule: ${cron.path ?? 'unknown'}`)
+for (const job of CRON_JOBS) {
+  if (!cronInventory.includes(`| \`${job.path}\` | \`${job.crontab}\` |`)) {
+    throw new Error(`Cron documentation is missing the provisioned route or schedule: ${job.path}`)
   }
 }
 

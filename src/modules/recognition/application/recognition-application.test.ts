@@ -19,15 +19,17 @@ const created: CreatedRecognition = {
   id: asRecognitionId('recognition-1'),
   slug: 'thank-you',
   recipientUserId: asUserId('recipient-1'),
+  recipientMemberId: asMemberId('member-2'),
   recipientEmail: 'recipient@example.com',
   recipientName: 'Recipient',
   senderName: 'Sender',
   status: 'published',
+  pointsTransferred: true,
 }
 
-function setup() {
+function setup(createdOverrides: Partial<CreatedRecognition> = {}) {
   const repository: RecognitionRepository = {
-    createPublished: vi.fn(async () => created),
+    createPublished: vi.fn(async () => ({ ...created, ...createdOverrides })),
     getPublishedById: vi.fn(async () => null),
   }
   const published: EventEnvelope<unknown>[] = []
@@ -70,6 +72,51 @@ describe('recognition application', () => {
       aggregateId: 'recognition-1',
       dedupeKey: 'recognition:recognition-1:published',
     })
+  })
+
+  it('publishes a durable points.transferred.v1 after commit when points move', async () => {
+    const { application, published } = setup({ pointsTransferred: true })
+
+    await application.createPublished({
+      actor,
+      workspaceId: asWorkspaceId('workspace-1'),
+      recognitionMode: 'points',
+      recipientUserId: asUserId('recipient-1'),
+      message: 'Thank you for helping the team.',
+      points: 25,
+    })
+
+    expect(published.map((event) => event.eventType)).toEqual([
+      'recognition.published.v1',
+      'points.transferred.v1',
+    ])
+    expect(published[1]).toMatchObject({
+      eventType: 'points.transferred.v1',
+      aggregateType: 'points',
+      aggregateId: 'recognition-1',
+      dedupeKey: 'points:recognition-1:transferred',
+      payload: {
+        transferId: 'recognition-1:points',
+        fromMemberId: 'member-1',
+        toMemberId: 'member-2',
+        points: 25,
+      },
+    })
+  })
+
+  it('does not publish a points event when no points were transferred', async () => {
+    const { application, published } = setup({ pointsTransferred: false })
+
+    await application.createPublished({
+      actor,
+      workspaceId: asWorkspaceId('workspace-1'),
+      recognitionMode: 'points',
+      recipientUserId: asUserId('recipient-1'),
+      message: 'Thanks, no points on this one.',
+      points: 0,
+    })
+
+    expect(published.map((event) => event.eventType)).toEqual(['recognition.published.v1'])
   })
 
   it('rejects self-recognition before calling infrastructure', async () => {

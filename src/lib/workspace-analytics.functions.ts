@@ -34,6 +34,7 @@ import {
 } from './db/schema'
 import { requirePermission } from './workspace-auth'
 import { DEFAULT_WEIGHTS, type EngagementWeights } from './services/engagement'
+import { getOrSetCached } from './cache'
 
 const dateRangeSchema = z.object({
   slug: z.string(),
@@ -198,7 +199,12 @@ export async function getAnalyticsOverviewForWorkspace(
   workspaceId: string,
   dateRange: 'month' | 'quarter' | 'year' | 'all' = 'month',
 ) {
-  return getAnalyticsOverviewFromReadModels(workspaceId, getDateCutoff(dateRange))
+  return getOrSetCached({
+    namespace: 'analytics',
+    key: `${workspaceId}:${dateRange}`,
+    ttlMs: 60_000,
+    loader: () => getAnalyticsOverviewFromReadModels(workspaceId, getDateCutoff(dateRange)),
+  })
 }
 
 // ── Overview ──────────────────────────────────────────────────────────────
@@ -209,7 +215,7 @@ export const getAnalyticsOverview = createServerFn({ method: 'GET' })
     const { workspace } = await requirePermission(data.slug, 'analytics.view')
     const cutoff = getDateCutoff(data.dateRange)
     if (!data.departmentId && !data.teamId) {
-      return getAnalyticsOverviewFromReadModels(workspace.id, cutoff)
+      return getAnalyticsOverviewForWorkspace(workspace.id, data.dateRange ?? 'month')
     }
     const filteredUserIds = await resolveFilteredUserIds(workspace.id, data.departmentId, data.teamId)
     const conditions = publishedNodConditions(workspace.id, cutoff)

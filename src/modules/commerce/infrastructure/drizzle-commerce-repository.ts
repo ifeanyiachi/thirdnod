@@ -1,0 +1,430 @@
+import { and, eq, isNull, lt, sql } from 'drizzle-orm'
+import { createHash } from 'node:crypto'
+import { db } from '@/lib/db'
+import { enqueueOutboxEvent } from '@/lib/outbox'
+import { assertVersionedEventEnvelope, createEventEnvelope } from '../../shared/events'
+import { asEventId } from '../../shared/ids'
+import {
+  orderItems,
+  orders,
+  payments,
+  products,
+  outboxEvents,
+  webhookEvents,
+  wishlistItems,
+} from '@/lib/db/schema'
+import { createGiftLink, claimGiftLinkInternal } from '@/lib/gift-link.functions'
+import { assertPaymentAmount, decidePaymentTransition } from '../domain/payment'
+import type {
+  CommercePaymentWebhook,
+  CommerceReconciliationReport,
+  CommerceRepository,
+  PaymentWebhookResult,
+} from '../application/contracts'
+
+type CommerceDatabase = typeof db
+
+function getStringMetadata(metadata: Record<string, unknown>, key: string) {
+  return typeof metadata[key] === 'string' && metadata[key].trim().length > 0
+    ? metadata[key] as string
+    : undefined
+}
+
+function getBooleanMetadata(metadata: Record<string, unknown>, key: string) {
+  return metadata[key] === true
+}
+
+export function createDrizzleCommerceRepository(database: CommerceDatabase): CommerceRepository {
+  return {
+    async applyPaymentWebhook(input: CommercePaymentWebhook): Promise<PaymentWebhookResult> {
+      return database.transaction(async (tx) => {
+        const [insertedReceipt] = await tx
+          .insert(webhookEvents)
+          .values({
+            provider: input.provider,
+            externalEventId: input.externalEventId,
+            eventType: input.eventType,
+            payload: input.payload,
+          })
+          .onConflictDoNothing({
+            target: [webhookEvents.provider, webhookEvents.externalEventId],
+          })
+          .returning({ id: webhookEvents.id })
+
+        let receiptId = insertedReceipt?.id
+        if (!receiptId) {
+          const [existingReceipt] = await tx
+            .select({ id: webhookEvents.id, processedAt: webhookEvents.processedAt })
+            .from(webhookEvents)
+            .where(
+              and(
+                eq(webhookEvents.provider, input.provider),
+                eq(webhookEvents.externalEventId, input.externalEventId),
+              ),
+            )
+            .limit(1)
+
+          if (!existingReceipt) {
+            throw new Error('Webhook receipt disappeared during duplicate detection')
+          }
+          if (existingReceipt.processedAt) {
+            return {
+              duplicate: true,
+              applied: false,
+              paymentId: null,
+              orderId: null,
+              transition: 'ignored',
+            }
+          }
+          receiptId = existingReceipt.id
+        }
+
+        const orderId = getStringMetadata(input.metadata, 'orderId')
+        if (!orderId) {
+          await tx
+            .update(webhookEvents)
+            .set({ processedAt: new Date() })
+            .where(eq(webhookEvents.id, receiptId))
+          return {
+            duplicate: false,
+            applied: false,
+            paymentId: null,
+            orderId: null,
+            transition: 'unmatched',
+          }
+        }
+
+        const [payment] = await tx
+          .select({
+            id: payments.id,
+            status: payments.status,
+            amount: payments.amount,
+            currencyCode: payments.currencyCode,
+          })
+          .from(payments)
+          .where(and(eq(payments.orderId, orderId), eq(payments.provider, input.provider)))
+          .for('update')
+          .limit(1)
+
+        if (!payment) {
+          await tx
+            .update(webhookEvents)
+            .set({ processedAt: new Date() })
+            .where(eq(webhookEvents.id, receiptId))
+          return {
+            duplicate: false,
+            applied: false,
+            paymentId: null,
+            orderId,
+            transition: 'unmatched',
+          }
+        }
+
+        const transition = decidePaymentTransition(
+          payment.status as 'pending' | 'completed' | 'failed',
+          input.status,
+        )
+
+        if (transition.kind === 'complete') {
+          assertPaymentAmount({
+            expectedAmount: payment.amount,
+            expectedCurrency: payment.currencyCode,
+            receivedAmountMinor: input.amountMinor,
+            receivedCurrency: input.currency,
+          })
+
+          await tx
+            .update(payments)
+            .set({
+              status: 'completed',
+              externalPaymentId: input.providerReference,
+              providerResponse: input.payload,
+              paidAt: input.paidAt ?? new Date(),
+              updatedAt: new Date(),
+            })
+            .where(eq(payments.id, payment.id))
+
+          await tx
+            .update(orders)
+            .set({
+              paymentStatus: 'completed',
+              status: 'confirmed',
+              updatedAt: new Date(),
+            })
+            .where(eq(orders.id, orderId))
+
+          const completionEvent = createEventEnvelope(
+            {
+              eventType: 'payment.completed.v1',
+              producer: 'commerce',
+              aggregateType: 'payment',
+              aggregateId: payment.id,
+              workspaceId: null,
+              dedupeKey: `payment:${payment.id}:completed`,
+              payload: {
+                paymentId: payment.id,
+                orderId,
+                providerReference: input.providerReference,
+                amountMinor: input.amountMinor,
+                currency: input.currency.toUpperCase(),
+              },
+            },
+            {
+              nextEventId: () => asEventId(crypto.randomUUID()),
+              now: () => new Date(),
+            },
+          )
+          assertVersionedEventEnvelope(completionEvent)
+          await enqueueOutboxEvent(
+            {
+              eventType: completionEvent.eventType,
+              aggregateType: completionEvent.aggregateType,
+              aggregateId: completionEvent.aggregateId,
+              dedupeKey: completionEvent.dedupeKey,
+              payload: {
+                ...completionEvent.payload,
+                eventId: completionEvent.eventId,
+                workspaceId: completionEvent.workspaceId,
+                occurredAt: completionEvent.occurredAt.toISOString(),
+              },
+            },
+            tx,
+          )
+        } else if (transition.kind === 'fail') {
+          await tx
+            .update(payments)
+            .set({
+              status: 'failed',
+              externalPaymentId: input.providerReference,
+              providerResponse: input.payload,
+              updatedAt: new Date(),
+            })
+            .where(eq(payments.id, payment.id))
+
+          await tx
+            .update(orders)
+            .set({ paymentStatus: 'failed', updatedAt: new Date() })
+            .where(eq(orders.id, orderId))
+        }
+
+        await tx
+          .update(webhookEvents)
+          .set({ processedAt: new Date() })
+          .where(eq(webhookEvents.id, receiptId))
+
+        return {
+          duplicate: false,
+          applied: transition.kind === 'complete' || transition.kind === 'fail',
+          paymentId: payment.id,
+          orderId,
+          transition: transition.kind === 'complete'
+            ? 'completed'
+            : transition.kind === 'fail'
+              ? 'failed'
+              : 'ignored',
+        }
+      })
+    },
+
+    async reconcilePayments(input = {}): Promise<CommerceReconciliationReport> {
+      const olderThan = input.olderThan ?? new Date(Date.now() - 30 * 60 * 1000)
+      const mismatches: CommerceReconciliationReport['mismatches'] = []
+
+      const unprocessed = await database
+        .select({ id: webhookEvents.id, externalEventId: webhookEvents.externalEventId })
+        .from(webhookEvents)
+        .where(isNull(webhookEvents.processedAt))
+        .limit(100)
+      for (const row of unprocessed) {
+        mismatches.push({
+          kind: 'unprocessed_webhook',
+          id: row.id,
+          detail: `Webhook ${row.externalEventId} has no processed timestamp`,
+        })
+      }
+
+      const pending = await database
+        .select({ id: orders.id, orderNumber: orders.orderNumber })
+        .from(orders)
+        .where(and(eq(orders.paymentStatus, 'pending'), lt(orders.createdAt, olderThan)))
+        .limit(100)
+      for (const row of pending) {
+        mismatches.push({
+          kind: 'pending_order',
+          id: row.id,
+          detail: `Order ${row.orderNumber} is still pending after the reconciliation window`,
+        })
+      }
+
+      const mismatchedOrders = await database
+        .select({
+          id: payments.id,
+          orderId: payments.orderId,
+          paymentStatus: payments.status,
+          orderPaymentStatus: orders.paymentStatus,
+        })
+        .from(payments)
+        .innerJoin(orders, eq(orders.id, payments.orderId))
+        .where(sql`${payments.status} = 'completed' and ${orders.paymentStatus} <> 'completed'`)
+        .limit(100)
+      for (const row of mismatchedOrders) {
+        mismatches.push({
+          kind: 'payment_order_mismatch',
+          id: row.id,
+          detail: `Payment ${row.id} is ${row.paymentStatus} while order ${row.orderId} is ${row.orderPaymentStatus}`,
+        })
+      }
+
+      return { checkedAt: new Date(), mismatches }
+    },
+
+    async recoverCompletedPayment(paymentId: string) {
+      return database.transaction(async (tx) => {
+        const [payment] = await tx
+          .select({
+            id: payments.id,
+            orderId: payments.orderId,
+            status: payments.status,
+            externalPaymentId: payments.externalPaymentId,
+            amount: payments.amount,
+            currencyCode: payments.currencyCode,
+          })
+          .from(payments)
+          .where(eq(payments.id, paymentId))
+          .limit(1)
+
+        if (!payment || payment.status !== 'completed' || !payment.externalPaymentId) {
+          return { queued: false }
+        }
+
+        const dedupeKey = `payment:${payment.id}:completed`
+        const [existing] = await tx
+          .select({ id: outboxEvents.id })
+          .from(outboxEvents)
+          .where(and(eq(outboxEvents.eventType, 'payment.completed.v1'), eq(outboxEvents.dedupeKey, dedupeKey)))
+          .for('update')
+          .limit(1)
+
+        if (existing) {
+          await tx
+            .update(outboxEvents)
+            .set({
+              status: 'pending',
+              attempts: 0,
+              availableAt: new Date(),
+              leaseUntil: null,
+              lastError: null,
+              processedAt: null,
+            })
+            .where(eq(outboxEvents.id, existing.id))
+          return { queued: true }
+        }
+
+        const recoveryEvent = createEventEnvelope(
+          {
+            eventType: 'payment.completed.v1',
+            producer: 'commerce.recovery',
+            aggregateType: 'payment',
+            aggregateId: payment.id,
+            workspaceId: null,
+            dedupeKey,
+            payload: {
+              paymentId: payment.id,
+              orderId: payment.orderId,
+              providerReference: payment.externalPaymentId,
+              amountMinor: Math.round(Number(payment.amount) * 100),
+              currency: payment.currencyCode.toUpperCase(),
+            },
+          },
+          {
+            nextEventId: () => asEventId(crypto.randomUUID()),
+            now: () => new Date(),
+          },
+        )
+        assertVersionedEventEnvelope(recoveryEvent)
+        await enqueueOutboxEvent(
+          {
+            eventType: recoveryEvent.eventType,
+            aggregateType: recoveryEvent.aggregateType,
+            aggregateId: recoveryEvent.aggregateId,
+            dedupeKey: recoveryEvent.dedupeKey,
+            payload: {
+              ...recoveryEvent.payload,
+              eventId: recoveryEvent.eventId,
+              workspaceId: recoveryEvent.workspaceId,
+              occurredAt: recoveryEvent.occurredAt.toISOString(),
+            },
+          },
+          tx,
+        )
+        return { queued: true }
+      })
+    },
+
+    async fulfillCompletedPayment(paymentId: string) {
+      const [payment] = await database
+        .select({
+          id: payments.id,
+          orderId: payments.orderId,
+          userId: payments.userId,
+          status: payments.status,
+          providerResponse: payments.providerResponse,
+        })
+        .from(payments)
+        .where(eq(payments.id, paymentId))
+        .limit(1)
+
+      if (!payment || payment.status !== 'completed') return
+
+      const items = await database
+        .select({ itemType: orderItems.itemType, productType: products.productType })
+        .from(orderItems)
+        .leftJoin(products, eq(orderItems.productId, products.id))
+        .where(eq(orderItems.orderId, payment.orderId))
+
+      const metadata = (payment.providerResponse as { data?: { metadata?: Record<string, unknown> }; metadata?: Record<string, unknown> } | null)
+        ?.data?.metadata
+        ?? (payment.providerResponse as { metadata?: Record<string, unknown> } | null)?.metadata
+        ?? {}
+
+      const hasStoreCredit = items.some(
+        (item) => item.itemType === 'store_credit' || item.productType === 'store_credit',
+      )
+      if (hasStoreCredit) {
+        const giftLink = await createGiftLink({
+          orderId: payment.orderId,
+          createdByUserId: payment.userId,
+          claimPasswordHash: getStringMetadata(metadata, 'claimPasswordHash'),
+        })
+
+        if (getBooleanMetadata(metadata, 'isSelfDeposit') && giftLink.status === 'pending') {
+          await claimGiftLinkInternal({
+            token: giftLink.token,
+            claimedByUserId: payment.userId,
+          })
+        }
+      }
+
+      const wishlistItemId = getStringMetadata(metadata, 'wishlistItemId')
+      if (wishlistItemId) {
+        await database
+          .update(wishlistItems)
+          .set({
+            isFulfilled: true,
+            fulfilledAt: new Date(),
+            fulfilledByUserId: getStringMetadata(metadata, 'fulfilledByUserId') ?? null,
+          })
+          .where(eq(wishlistItems.id, wishlistItemId))
+      }
+    },
+  }
+}
+
+/** Stable event ids for provider replay tests without exposing raw payloads. */
+export function deriveWebhookEventId(rawBody: string, event: { data?: { id?: unknown; reference?: unknown }; event?: unknown }) {
+  return event.data?.id
+    ? String(event.data.id)
+    : typeof event.data?.reference === 'string'
+      ? `${String(event.event)}:${event.data.reference}`
+      : createHash('sha256').update(rawBody).digest('hex')
+}
