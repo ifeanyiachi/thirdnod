@@ -1,12 +1,18 @@
+import type { ExternalPaymentProviderId } from '../../shared/payments'
 import type { PaymentWebhookStatus } from '../domain/payment'
 
 export type CommercePaymentWebhook = {
-  provider: 'paystack' | 'stripe'
+  provider: ExternalPaymentProviderId
   externalEventId: string
   eventType: string
   providerReference: string
+  providerPaymentId?: string
+  providerCheckoutId?: string | null
+  localPaymentId?: string | null
+  localOrderId?: string | null
   status: PaymentWebhookStatus
-  amountMinor: number
+  amountMinor?: number
+  amount?: string
   currency: string
   paidAt: Date | null
   metadata: Record<string, unknown>
@@ -23,7 +29,7 @@ export type PaymentWebhookResult = {
 }
 
 export type CommerceReconciliationMismatch = {
-  kind: 'unprocessed_webhook' | 'pending_order' | 'payment_order_mismatch'
+  kind: 'unprocessed_webhook' | 'pending_order' | 'payment_order_mismatch' | 'pending_refund' | 'failed_refund'
   id: string
   detail: string
 }

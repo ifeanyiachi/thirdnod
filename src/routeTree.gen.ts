@@ -19,6 +19,7 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as WorkspaceJoinTokenRouteImport } from './routes/workspace-join.$token'
 import { Route as WorkspaceInviteTokenRouteImport } from './routes/workspace-invite.$token'
 import { Route as UUsernameRouteImport } from './routes/u/$username'
+import { Route as NodsNewRouteImport } from './routes/nods.new'
 import { Route as NNodIdRouteImport } from './routes/n/$nodId'
 import { Route as MilestoneCardTokenRouteImport } from './routes/milestone-card.$token'
 import { Route as GroupInviteCodeRouteImport } from './routes/group/$inviteCode'
@@ -42,6 +43,7 @@ import { Route as NGroupGroupIdRouteImport } from './routes/n/group/$groupId'
 import { Route as GroupInviteCodeContributeRouteImport } from './routes/group/$inviteCode.contribute'
 import { Route as GiftClaimTokenRouteImport } from './routes/gift/claim.$token'
 import { Route as ApiWebhooksPaystackRouteImport } from './routes/api/webhooks/paystack'
+import { Route as ApiWebhooksBachsRouteImport } from './routes/api/webhooks/bachs'
 import { Route as ApiV1HealthRouteImport } from './routes/api/v1/health'
 import { Route as ApiOgNodIdRouteImport } from './routes/api/og/$nodId'
 import { Route as ApiCronStreakReminderRouteImport } from './routes/api/cron/streak-reminder'
@@ -67,11 +69,11 @@ import { Route as ProtectedWorkspaceSlugRouteImport } from './routes/_protected/
 import { Route as ProtectedShopCheckoutRouteImport } from './routes/_protected/shop/checkout'
 import { Route as ProtectedShopCartRouteImport } from './routes/_protected/shop/cart'
 import { Route as ProtectedShopSlugRouteImport } from './routes/_protected/shop/$slug'
-import { Route as ProtectedNodsNewRouteImport } from './routes/_protected/nods/new'
 import { Route as ProtectedNodsNodIdRouteImport } from './routes/_protected/nods/$nodId'
 import { Route as ProtectedGroupsNewRouteImport } from './routes/_protected/groups/new'
 import { Route as ProtectedGroupsGroupIdRouteImport } from './routes/_protected/groups/$groupId'
 import { Route as ProtectedGroupsGroupIdIndexRouteImport } from './routes/_protected/groups/$groupId.index'
+import { Route as ApiAdminPaymentsRefundRouteImport } from './routes/api/admin/payments/refund'
 import { Route as ProtectedWorkspaceSlugWallRouteImport } from './routes/_protected/workspace.$slug/wall'
 import { Route as ProtectedWorkspaceSlugTeamRouteImport } from './routes/_protected/workspace.$slug/team'
 import { Route as ProtectedWorkspaceSlugStoreRouteImport } from './routes/_protected/workspace.$slug/store'
@@ -170,6 +172,11 @@ const WorkspaceInviteTokenRoute = WorkspaceInviteTokenRouteImport.update({
 const UUsernameRoute = UUsernameRouteImport.update({
   id: '/u/$username',
   path: '/u/$username',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const NodsNewRoute = NodsNewRouteImport.update({
+  id: '/nods/new',
+  path: '/nods/new',
   getParentRoute: () => rootRouteImport,
 } as any)
 const NNodIdRoute = NNodIdRouteImport.update({
@@ -286,6 +293,11 @@ const GiftClaimTokenRoute = GiftClaimTokenRouteImport.update({
 const ApiWebhooksPaystackRoute = ApiWebhooksPaystackRouteImport.update({
   id: '/api/webhooks/paystack',
   path: '/api/webhooks/paystack',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiWebhooksBachsRoute = ApiWebhooksBachsRouteImport.update({
+  id: '/api/webhooks/bachs',
+  path: '/api/webhooks/bachs',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiV1HealthRoute = ApiV1HealthRouteImport.update({
@@ -417,11 +429,6 @@ const ProtectedShopSlugRoute = ProtectedShopSlugRouteImport.update({
   path: '/shop/$slug',
   getParentRoute: () => ProtectedRoute,
 } as any)
-const ProtectedNodsNewRoute = ProtectedNodsNewRouteImport.update({
-  id: '/nods/new',
-  path: '/nods/new',
-  getParentRoute: () => ProtectedRoute,
-} as any)
 const ProtectedNodsNodIdRoute = ProtectedNodsNodIdRouteImport.update({
   id: '/nods/$nodId',
   path: '/nods/$nodId',
@@ -443,6 +450,11 @@ const ProtectedGroupsGroupIdIndexRoute =
     path: '/',
     getParentRoute: () => ProtectedGroupsGroupIdRoute,
   } as any)
+const ApiAdminPaymentsRefundRoute = ApiAdminPaymentsRefundRouteImport.update({
+  id: '/api/admin/payments/refund',
+  path: '/api/admin/payments/refund',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ProtectedWorkspaceSlugWallRoute =
   ProtectedWorkspaceSlugWallRouteImport.update({
     id: '/wall',
@@ -771,13 +783,13 @@ export interface FileRoutesByFullPath {
   '/group/$inviteCode': typeof GroupInviteCodeRouteWithChildren
   '/milestone-card/$token': typeof MilestoneCardTokenRoute
   '/n/$nodId': typeof NNodIdRoute
+  '/nods/new': typeof NodsNewRoute
   '/u/$username': typeof UUsernameRoute
   '/workspace-invite/$token': typeof WorkspaceInviteTokenRoute
   '/workspace-join/$token': typeof WorkspaceJoinTokenRoute
   '/groups/$groupId': typeof ProtectedGroupsGroupIdRouteWithChildren
   '/groups/new': typeof ProtectedGroupsNewRoute
   '/nods/$nodId': typeof ProtectedNodsNodIdRoute
-  '/nods/new': typeof ProtectedNodsNewRoute
   '/shop/$slug': typeof ProtectedShopSlugRoute
   '/shop/cart': typeof ProtectedShopCartRoute
   '/shop/checkout': typeof ProtectedShopCheckoutRoute
@@ -803,6 +815,7 @@ export interface FileRoutesByFullPath {
   '/api/cron/streak-reminder': typeof ApiCronStreakReminderRoute
   '/api/og/$nodId': typeof ApiOgNodIdRoute
   '/api/v1/health': typeof ApiV1HealthRoute
+  '/api/webhooks/bachs': typeof ApiWebhooksBachsRoute
   '/api/webhooks/paystack': typeof ApiWebhooksPaystackRoute
   '/gift/claim/$token': typeof GiftClaimTokenRoute
   '/group/$inviteCode/contribute': typeof GroupInviteCodeContributeRoute
@@ -829,6 +842,7 @@ export interface FileRoutesByFullPath {
   '/workspace/$slug/store': typeof ProtectedWorkspaceSlugStoreRoute
   '/workspace/$slug/team': typeof ProtectedWorkspaceSlugTeamRoute
   '/workspace/$slug/wall': typeof ProtectedWorkspaceSlugWallRoute
+  '/api/admin/payments/refund': typeof ApiAdminPaymentsRefundRoute
   '/groups/$groupId/': typeof ProtectedGroupsGroupIdIndexRoute
   '/workspace/$slug/admin/access': typeof ProtectedWorkspaceSlugAdminAccessRoute
   '/workspace/$slug/admin/badges': typeof ProtectedWorkspaceSlugAdminBadgesRoute
@@ -884,12 +898,12 @@ export interface FileRoutesByTo {
   '/card/$token': typeof CardTokenRoute
   '/milestone-card/$token': typeof MilestoneCardTokenRoute
   '/n/$nodId': typeof NNodIdRoute
+  '/nods/new': typeof NodsNewRoute
   '/u/$username': typeof UUsernameRoute
   '/workspace-invite/$token': typeof WorkspaceInviteTokenRoute
   '/workspace-join/$token': typeof WorkspaceJoinTokenRoute
   '/groups/new': typeof ProtectedGroupsNewRoute
   '/nods/$nodId': typeof ProtectedNodsNodIdRoute
-  '/nods/new': typeof ProtectedNodsNewRoute
   '/shop/$slug': typeof ProtectedShopSlugRoute
   '/shop/cart': typeof ProtectedShopCartRoute
   '/shop/checkout': typeof ProtectedShopCheckoutRoute
@@ -915,6 +929,7 @@ export interface FileRoutesByTo {
   '/api/cron/streak-reminder': typeof ApiCronStreakReminderRoute
   '/api/og/$nodId': typeof ApiOgNodIdRoute
   '/api/v1/health': typeof ApiV1HealthRoute
+  '/api/webhooks/bachs': typeof ApiWebhooksBachsRoute
   '/api/webhooks/paystack': typeof ApiWebhooksPaystackRoute
   '/gift/claim/$token': typeof GiftClaimTokenRoute
   '/group/$inviteCode/contribute': typeof GroupInviteCodeContributeRoute
@@ -939,6 +954,7 @@ export interface FileRoutesByTo {
   '/workspace/$slug/store': typeof ProtectedWorkspaceSlugStoreRoute
   '/workspace/$slug/team': typeof ProtectedWorkspaceSlugTeamRoute
   '/workspace/$slug/wall': typeof ProtectedWorkspaceSlugWallRoute
+  '/api/admin/payments/refund': typeof ApiAdminPaymentsRefundRoute
   '/groups/$groupId': typeof ProtectedGroupsGroupIdIndexRoute
   '/workspace/$slug/admin/access': typeof ProtectedWorkspaceSlugAdminAccessRoute
   '/workspace/$slug/admin/badges': typeof ProtectedWorkspaceSlugAdminBadgesRoute
@@ -996,13 +1012,13 @@ export interface FileRoutesById {
   '/group/$inviteCode': typeof GroupInviteCodeRouteWithChildren
   '/milestone-card/$token': typeof MilestoneCardTokenRoute
   '/n/$nodId': typeof NNodIdRoute
+  '/nods/new': typeof NodsNewRoute
   '/u/$username': typeof UUsernameRoute
   '/workspace-invite/$token': typeof WorkspaceInviteTokenRoute
   '/workspace-join/$token': typeof WorkspaceJoinTokenRoute
   '/_protected/groups/$groupId': typeof ProtectedGroupsGroupIdRouteWithChildren
   '/_protected/groups/new': typeof ProtectedGroupsNewRoute
   '/_protected/nods/$nodId': typeof ProtectedNodsNodIdRoute
-  '/_protected/nods/new': typeof ProtectedNodsNewRoute
   '/_protected/shop/$slug': typeof ProtectedShopSlugRoute
   '/_protected/shop/cart': typeof ProtectedShopCartRoute
   '/_protected/shop/checkout': typeof ProtectedShopCheckoutRoute
@@ -1028,6 +1044,7 @@ export interface FileRoutesById {
   '/api/cron/streak-reminder': typeof ApiCronStreakReminderRoute
   '/api/og/$nodId': typeof ApiOgNodIdRoute
   '/api/v1/health': typeof ApiV1HealthRoute
+  '/api/webhooks/bachs': typeof ApiWebhooksBachsRoute
   '/api/webhooks/paystack': typeof ApiWebhooksPaystackRoute
   '/gift/claim/$token': typeof GiftClaimTokenRoute
   '/group/$inviteCode/contribute': typeof GroupInviteCodeContributeRoute
@@ -1054,6 +1071,7 @@ export interface FileRoutesById {
   '/_protected/workspace/$slug/store': typeof ProtectedWorkspaceSlugStoreRoute
   '/_protected/workspace/$slug/team': typeof ProtectedWorkspaceSlugTeamRoute
   '/_protected/workspace/$slug/wall': typeof ProtectedWorkspaceSlugWallRoute
+  '/api/admin/payments/refund': typeof ApiAdminPaymentsRefundRoute
   '/_protected/groups/$groupId/': typeof ProtectedGroupsGroupIdIndexRoute
   '/_protected/workspace/$slug/admin/access': typeof ProtectedWorkspaceSlugAdminAccessRoute
   '/_protected/workspace/$slug/admin/badges': typeof ProtectedWorkspaceSlugAdminBadgesRoute
@@ -1112,13 +1130,13 @@ export interface FileRouteTypes {
     | '/group/$inviteCode'
     | '/milestone-card/$token'
     | '/n/$nodId'
+    | '/nods/new'
     | '/u/$username'
     | '/workspace-invite/$token'
     | '/workspace-join/$token'
     | '/groups/$groupId'
     | '/groups/new'
     | '/nods/$nodId'
-    | '/nods/new'
     | '/shop/$slug'
     | '/shop/cart'
     | '/shop/checkout'
@@ -1144,6 +1162,7 @@ export interface FileRouteTypes {
     | '/api/cron/streak-reminder'
     | '/api/og/$nodId'
     | '/api/v1/health'
+    | '/api/webhooks/bachs'
     | '/api/webhooks/paystack'
     | '/gift/claim/$token'
     | '/group/$inviteCode/contribute'
@@ -1170,6 +1189,7 @@ export interface FileRouteTypes {
     | '/workspace/$slug/store'
     | '/workspace/$slug/team'
     | '/workspace/$slug/wall'
+    | '/api/admin/payments/refund'
     | '/groups/$groupId/'
     | '/workspace/$slug/admin/access'
     | '/workspace/$slug/admin/badges'
@@ -1225,12 +1245,12 @@ export interface FileRouteTypes {
     | '/card/$token'
     | '/milestone-card/$token'
     | '/n/$nodId'
+    | '/nods/new'
     | '/u/$username'
     | '/workspace-invite/$token'
     | '/workspace-join/$token'
     | '/groups/new'
     | '/nods/$nodId'
-    | '/nods/new'
     | '/shop/$slug'
     | '/shop/cart'
     | '/shop/checkout'
@@ -1256,6 +1276,7 @@ export interface FileRouteTypes {
     | '/api/cron/streak-reminder'
     | '/api/og/$nodId'
     | '/api/v1/health'
+    | '/api/webhooks/bachs'
     | '/api/webhooks/paystack'
     | '/gift/claim/$token'
     | '/group/$inviteCode/contribute'
@@ -1280,6 +1301,7 @@ export interface FileRouteTypes {
     | '/workspace/$slug/store'
     | '/workspace/$slug/team'
     | '/workspace/$slug/wall'
+    | '/api/admin/payments/refund'
     | '/groups/$groupId'
     | '/workspace/$slug/admin/access'
     | '/workspace/$slug/admin/badges'
@@ -1336,13 +1358,13 @@ export interface FileRouteTypes {
     | '/group/$inviteCode'
     | '/milestone-card/$token'
     | '/n/$nodId'
+    | '/nods/new'
     | '/u/$username'
     | '/workspace-invite/$token'
     | '/workspace-join/$token'
     | '/_protected/groups/$groupId'
     | '/_protected/groups/new'
     | '/_protected/nods/$nodId'
-    | '/_protected/nods/new'
     | '/_protected/shop/$slug'
     | '/_protected/shop/cart'
     | '/_protected/shop/checkout'
@@ -1368,6 +1390,7 @@ export interface FileRouteTypes {
     | '/api/cron/streak-reminder'
     | '/api/og/$nodId'
     | '/api/v1/health'
+    | '/api/webhooks/bachs'
     | '/api/webhooks/paystack'
     | '/gift/claim/$token'
     | '/group/$inviteCode/contribute'
@@ -1394,6 +1417,7 @@ export interface FileRouteTypes {
     | '/_protected/workspace/$slug/store'
     | '/_protected/workspace/$slug/team'
     | '/_protected/workspace/$slug/wall'
+    | '/api/admin/payments/refund'
     | '/_protected/groups/$groupId/'
     | '/_protected/workspace/$slug/admin/access'
     | '/_protected/workspace/$slug/admin/badges'
@@ -1442,6 +1466,7 @@ export interface RootRouteChildren {
   GroupInviteCodeRoute: typeof GroupInviteCodeRouteWithChildren
   MilestoneCardTokenRoute: typeof MilestoneCardTokenRoute
   NNodIdRoute: typeof NNodIdRoute
+  NodsNewRoute: typeof NodsNewRoute
   UUsernameRoute: typeof UUsernameRoute
   WorkspaceInviteTokenRoute: typeof WorkspaceInviteTokenRoute
   WorkspaceJoinTokenRoute: typeof WorkspaceJoinTokenRoute
@@ -1466,9 +1491,11 @@ export interface RootRouteChildren {
   ApiCronStreakReminderRoute: typeof ApiCronStreakReminderRoute
   ApiOgNodIdRoute: typeof ApiOgNodIdRoute
   ApiV1HealthRoute: typeof ApiV1HealthRoute
+  ApiWebhooksBachsRoute: typeof ApiWebhooksBachsRoute
   ApiWebhooksPaystackRoute: typeof ApiWebhooksPaystackRoute
   GiftClaimTokenRoute: typeof GiftClaimTokenRoute
   NGroupGroupIdRoute: typeof NGroupGroupIdRoute
+  ApiAdminPaymentsRefundRoute: typeof ApiAdminPaymentsRefundRoute
   ApiV1WorkspacesWorkspaceIdAnalyticsRoute: typeof ApiV1WorkspacesWorkspaceIdAnalyticsRoute
   ApiV1WorkspacesWorkspaceIdAuditLogsRoute: typeof ApiV1WorkspacesWorkspaceIdAuditLogsRoute
   ApiV1WorkspacesWorkspaceIdMembersRoute: typeof ApiV1WorkspacesWorkspaceIdMembersRoute
@@ -1546,6 +1573,13 @@ declare module '@tanstack/react-router' {
       path: '/u/$username'
       fullPath: '/u/$username'
       preLoaderRoute: typeof UUsernameRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/nods/new': {
+      id: '/nods/new'
+      path: '/nods/new'
+      fullPath: '/nods/new'
+      preLoaderRoute: typeof NodsNewRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/n/$nodId': {
@@ -1707,6 +1741,13 @@ declare module '@tanstack/react-router' {
       path: '/api/webhooks/paystack'
       fullPath: '/api/webhooks/paystack'
       preLoaderRoute: typeof ApiWebhooksPaystackRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/webhooks/bachs': {
+      id: '/api/webhooks/bachs'
+      path: '/api/webhooks/bachs'
+      fullPath: '/api/webhooks/bachs'
+      preLoaderRoute: typeof ApiWebhooksBachsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/v1/health': {
@@ -1884,13 +1925,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ProtectedShopSlugRouteImport
       parentRoute: typeof ProtectedRoute
     }
-    '/_protected/nods/new': {
-      id: '/_protected/nods/new'
-      path: '/nods/new'
-      fullPath: '/nods/new'
-      preLoaderRoute: typeof ProtectedNodsNewRouteImport
-      parentRoute: typeof ProtectedRoute
-    }
     '/_protected/nods/$nodId': {
       id: '/_protected/nods/$nodId'
       path: '/nods/$nodId'
@@ -1918,6 +1952,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/groups/$groupId/'
       preLoaderRoute: typeof ProtectedGroupsGroupIdIndexRouteImport
       parentRoute: typeof ProtectedGroupsGroupIdRoute
+    }
+    '/api/admin/payments/refund': {
+      id: '/api/admin/payments/refund'
+      path: '/api/admin/payments/refund'
+      fullPath: '/api/admin/payments/refund'
+      preLoaderRoute: typeof ApiAdminPaymentsRefundRouteImport
+      parentRoute: typeof rootRouteImport
     }
     '/_protected/workspace/$slug/wall': {
       id: '/_protected/workspace/$slug/wall'
@@ -2526,7 +2567,6 @@ interface ProtectedRouteChildren {
   ProtectedGroupsGroupIdRoute: typeof ProtectedGroupsGroupIdRouteWithChildren
   ProtectedGroupsNewRoute: typeof ProtectedGroupsNewRoute
   ProtectedNodsNodIdRoute: typeof ProtectedNodsNodIdRoute
-  ProtectedNodsNewRoute: typeof ProtectedNodsNewRoute
   ProtectedShopSlugRoute: typeof ProtectedShopSlugRoute
   ProtectedShopCartRoute: typeof ProtectedShopCartRoute
   ProtectedShopCheckoutRoute: typeof ProtectedShopCheckoutRoute
@@ -2546,7 +2586,6 @@ const ProtectedRouteChildren: ProtectedRouteChildren = {
   ProtectedGroupsGroupIdRoute: ProtectedGroupsGroupIdRouteWithChildren,
   ProtectedGroupsNewRoute: ProtectedGroupsNewRoute,
   ProtectedNodsNodIdRoute: ProtectedNodsNodIdRoute,
-  ProtectedNodsNewRoute: ProtectedNodsNewRoute,
   ProtectedShopSlugRoute: ProtectedShopSlugRoute,
   ProtectedShopCartRoute: ProtectedShopCartRoute,
   ProtectedShopCheckoutRoute: ProtectedShopCheckoutRoute,
@@ -2597,6 +2636,7 @@ const rootRouteChildren: RootRouteChildren = {
   GroupInviteCodeRoute: GroupInviteCodeRouteWithChildren,
   MilestoneCardTokenRoute: MilestoneCardTokenRoute,
   NNodIdRoute: NNodIdRoute,
+  NodsNewRoute: NodsNewRoute,
   UUsernameRoute: UUsernameRoute,
   WorkspaceInviteTokenRoute: WorkspaceInviteTokenRoute,
   WorkspaceJoinTokenRoute: WorkspaceJoinTokenRoute,
@@ -2621,9 +2661,11 @@ const rootRouteChildren: RootRouteChildren = {
   ApiCronStreakReminderRoute: ApiCronStreakReminderRoute,
   ApiOgNodIdRoute: ApiOgNodIdRoute,
   ApiV1HealthRoute: ApiV1HealthRoute,
+  ApiWebhooksBachsRoute: ApiWebhooksBachsRoute,
   ApiWebhooksPaystackRoute: ApiWebhooksPaystackRoute,
   GiftClaimTokenRoute: GiftClaimTokenRoute,
   NGroupGroupIdRoute: NGroupGroupIdRoute,
+  ApiAdminPaymentsRefundRoute: ApiAdminPaymentsRefundRoute,
   ApiV1WorkspacesWorkspaceIdAnalyticsRoute:
     ApiV1WorkspacesWorkspaceIdAnalyticsRoute,
   ApiV1WorkspacesWorkspaceIdAuditLogsRoute:

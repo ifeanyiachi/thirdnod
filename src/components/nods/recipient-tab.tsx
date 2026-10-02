@@ -37,7 +37,10 @@ export function RecipientTab({
   recipient,
   onChange,
   onAddressChange,
+  allowLookup = true,
 }: {
+  /** Contact/username lookup needs a session; off for guests. */
+  allowLookup?: boolean
   recipient: RecipientDetails
   onChange: (update: Partial<RecipientDetails>) => void
   onAddressChange: (update: Partial<DeliveryAddress>) => void
@@ -73,6 +76,7 @@ export function RecipientTab({
     onChange({ recipientName: value })
 
     if (searchTimeout.current !== null) clearTimeout(searchTimeout.current)
+    if (!allowLookup) return
 
     const isUsernameSearch = value.startsWith('@')
     const query = isUsernameSearch ? value.slice(1).trim() : value.trim()

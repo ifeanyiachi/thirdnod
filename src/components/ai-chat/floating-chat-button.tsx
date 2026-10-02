@@ -28,6 +28,8 @@ type FloatingChatButtonProps = {
   open?: boolean
   onOpenChange?: (open: boolean) => void
   nodContext?: { message: string; recipientName: string; giftItems: GiftItem[] }
+  /** False for signed-out visitors; the bot then shows only if the admin allows guests. */
+  signedIn?: boolean
   onApplyMessage?: (text: string) => void
   onAddGiftItem?: (item: GiftItem) => void
 }
@@ -38,11 +40,12 @@ export function FloatingChatButton({
   open: controlledOpen,
   onOpenChange,
   nodContext,
+  signedIn = true,
   onApplyMessage,
   onAddGiftItem,
 }: FloatingChatButtonProps) {
   const [internalOpen, setInternalOpen] = useState(false)
-  const { visible, greeting, sessionMessageLimit, chatIconUrl } = useAiAgentVisibility(placement)
+  const { visible, allowsGuests, greeting, sessionMessageLimit, chatIconUrl } = useAiAgentVisibility(placement)
 
   const isControlled = controlledOpen !== undefined
   const isOpen = isControlled ? controlledOpen : internalOpen
@@ -55,7 +58,7 @@ export function FloatingChatButton({
   const hasOpened = useRef(false)
   if (isOpen) hasOpened.current = true
 
-  if (!visible) return null
+  if (!visible || (!signedIn && !allowsGuests)) return null
 
   return (
     <>

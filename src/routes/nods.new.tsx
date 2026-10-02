@@ -1,5 +1,5 @@
 import { useLoadFonts } from '@/lib/hooks/use-load-fonts'
-import { createFileRoute, Link, useNavigate } from '@tanstack/react-router'
+import { createFileRoute, Link, redirect, useNavigate } from '@tanstack/react-router'
 import { useEffect, useRef, useState } from 'react'
 import {
   ArrowLeft,
@@ -7,6 +7,7 @@ import {
   Sparkles,
 } from 'lucide-react'
 import { FloatingChatButton } from '@/components/ai-chat/floating-chat-button'
+import { useAiAgentVisibility } from '@/lib/hooks/use-ai-agent'
 import { getActiveAssets } from '@/lib/assets.functions'
 import { saveNod, getNod, getSuccessHeadings } from '@/lib/nods.functions'
 import { uploadNodAudio } from '@/lib/upload.functions'
@@ -33,23 +34,38 @@ import {
   type DeliveryAddress,
 } from '@/lib/recipient.types'
 import { enhanceMessage } from '@/lib/ai-agent.functions'
+import { getSession } from '@/lib/auth.functions'
+import { AuthPromptDialog } from '@/components/nods/auth-prompt-dialog'
+import { saveGuestNodDraft, takeGuestNodDraft, blobToDataUrl } from '@/lib/guest-nod-draft'
 
-export const Route = createFileRoute('/_protected/nods/new')({
+// Public on purpose: guests can compose a nod and are asked to sign up or sign
+// in only when they send, pay, or save (see AuthPromptDialog). Resuming a
+// saved draft or a cart still needs an account up front.
+export const Route = createFileRoute('/nods/new')({
   validateSearch: (search: Record<string, unknown>) => ({
     draftId: typeof search.draftId === 'string' ? search.draftId : undefined,
     fromCart: search.fromCart === true || search.fromCart === 'true' ? true : undefined,
     recipientName: typeof search.recipientName === 'string' ? search.recipientName : undefined,
     recipientEmail: typeof search.recipientEmail === 'string' ? search.recipientEmail : undefined,
+    // Optional key so existing links to /nods/new needn't pass it.
+    ...(search.resume === 1 || search.resume === '1' || search.resume === true ? { resume: true as const } : {}),
   }),
+  beforeLoad: async ({ location, search }) => {
+    const session = await getSession()
+    if (!session && (search.draftId || search.fromCart)) {
+      throw redirect({ to: '/login', search: { redirect: location.href }, replace: true })
+    }
+    return { signedIn: !!session }
+  },
   loaderDeps: ({ search }) => ({ draftId: search.draftId, fromCart: search.fromCart }),
-  loader: async ({ deps }) => {
+  loader: async ({ deps, context }) => {
     const [assets, draft, cartData, successHeadings] = await Promise.all([
       getActiveAssets(),
       deps.draftId ? getNod({ data: deps.draftId }) : null,
       deps.fromCart ? getActiveCart() : null,
       getSuccessHeadings(),
     ])
-    return { ...assets, draft, cartData, successHeadings }
+    return { ...assets, draft, cartData, successHeadings, signedIn: context.signedIn }
   },
   component: NewNotePage,
 })
@@ -63,8 +79,8 @@ const NOTE_TABS: { label: string; value: NoteTab }[] = [
 ]
 
 function NewNotePage() {
-  const { backgrounds, swatches, fonts: fontList, draft, cartData, successHeadings, defaults } = Route.useLoaderData()
-  const { recipientName: prefillName, recipientEmail: prefillEmail } = Route.useSearch()
+  const { backgrounds, swatches, fonts: fontList, draft, cartData, successHeadings, defaults, signedIn: loaderSignedIn } = Route.useLoaderData()
+  const { recipientName: prefillName, recipientEmail: prefillEmail, resume } = Route.useSearch()
 
   const initBg = draft?.nod.customization.backgroundId
     ? backgrounds.find((b) => b.id === draft.nod.customization.backgroundId) ?? null
@@ -145,6 +161,42 @@ function NewNotePage() {
   const skipPostPublishNav = useRef(false)
 
   const [chatOpen, setChatOpen] = useState(false)
+
+  // Guests compose freely; the server-backed actions below ask for an account.
+  const [signedIn, setSignedIn] = useState(loaderSignedIn)
+  const [authPromptFor, setAuthPromptFor] = useState<'send' | 'draft' | null>(null)
+  const [restoredAudio, setRestoredAudio] = useState<{ previewUrl: string } | null>(null)
+  const [restoredNotice, setRestoredNotice] = useState(false)
+  // Guests get AI only if the admin turned off "Require authentication" here.
+  const { allowsGuests: aiAllowsGuests } = useAiAgentVisibility('nodCreation')
+
+  // Back from the sign-up verification link: restore the parked guest draft.
+  useEffect(() => {
+    if (!resume || !signedIn) return
+    void navigate({
+      to: '/nods/new',
+      search: { draftId: undefined, fromCart: undefined, recipientName: undefined, recipientEmail: undefined },
+      replace: true,
+    })
+    const parked = takeGuestNodDraft()
+    if (!parked) return
+    setMessage(parked.message)
+    setSelectedBg(backgrounds.find((b) => b.id === parked.backgroundId) ?? initBg)
+    setSelectedSwatch(swatches.find((s) => s.id === parked.swatchId) ?? initSwatch)
+    setSelectedFont(fontList.find((f) => f.id === parked.fontId) ?? initFont)
+    setRecipient(parked.recipient)
+    setGiftItems(parked.giftItems)
+    setRestoredNotice(true)
+    if (parked.audioDataUrl) {
+      void fetch(parked.audioDataUrl)
+        .then((r) => r.blob())
+        .then((blob) => {
+          setAudioBlob(blob)
+          setAudioDuration(parked.audioDuration)
+          setRestoredAudio({ previewUrl: URL.createObjectURL(blob) })
+        })
+    }
+  }, [])
 
   const handleRecipientChange = (update: Partial<RecipientDetails>) => {
     setRecipient((prev) => ({ ...prev, ...update }))
@@ -317,6 +369,46 @@ function NewNotePage() {
 
   const canSend = message.trim().length > 0 && recipientValid
 
+  const handleSend = () => {
+    if (giftItems.length > 0) {
+      handleContinueToPayment()
+    } else {
+      setConfirmSendOpen(true)
+    }
+  }
+
+  const runAction = (action: 'send' | 'draft') => {
+    if (action === 'send') handleSend()
+    else handleSave(false)
+  }
+
+  const requireAccount = (action: 'send' | 'draft') => {
+    if (signedIn) runAction(action)
+    else setAuthPromptFor(action)
+  }
+
+  const parkGuestDraft = async () => {
+    let audioDataUrl: string | null = null
+    if (audioBlob) {
+      try {
+        audioDataUrl = await blobToDataUrl(audioBlob)
+      } catch {
+        // Fall through without the voice note; saveGuestNodDraft reports it.
+      }
+    }
+    const savedFully = saveGuestNodDraft({
+      message,
+      backgroundId: selectedBg?.id ?? null,
+      swatchId: selectedSwatch?.id ?? null,
+      fontId: selectedFont?.id ?? null,
+      recipient,
+      giftItems,
+      audioDataUrl,
+      audioDuration: audioDataUrl ? audioDuration : null,
+    })
+    return savedFully && (!audioBlob || !!audioDataUrl)
+  }
+
   const [mobileView, setMobileView] = useState<'form' | 'preview'>('form')
 
   return (
@@ -324,7 +416,7 @@ function NewNotePage() {
       {/* Sub-header */}
       <div className="flex shrink-0 flex-col border-b border-border px-4 py-2 md:h-14 md:flex-row md:items-center md:justify-between md:px-6 md:py-0">
         <div className="flex items-center gap-3 md:gap-4">
-          <Link to="/nods">
+          <Link to={signedIn ? '/nods' : '/'}>
             <Button
               variant="outline"
               size="sm"
@@ -350,7 +442,7 @@ function NewNotePage() {
           <Button
             variant="outline"
             size="sm"
-            onClick={() => handleSave(false)}
+            onClick={() => requireAccount('draft')}
             disabled={saving || publishing}
             className="h-8 rounded-full px-3 text-xs font-medium md:h-9 md:px-5 md:text-sm"
           >
@@ -366,13 +458,7 @@ function NewNotePage() {
             <Button
               variant={canSend ? 'brand' : 'outline'}
               size="sm"
-              onClick={() => {
-                if (giftItems.length > 0) {
-                  handleContinueToPayment()
-                } else {
-                  setConfirmSendOpen(true)
-                }
-              }}
+              onClick={() => requireAccount('send')}
               disabled={!canSend || saving || publishing}
               className={cn(
                 'h-8 rounded-full px-3 text-xs font-medium md:h-9 md:px-5 md:text-sm',
@@ -390,6 +476,19 @@ function NewNotePage() {
           )}
         </div>
       </div>
+
+      {restoredNotice && (
+        <div className="flex shrink-0 items-center justify-between gap-3 border-b border-border bg-brand/5 px-4 py-2 text-sm text-foreground md:px-6">
+          <span>You're all set. Your nod is just as you left it, ready to send.</span>
+          <button
+            type="button"
+            onClick={() => setRestoredNotice(false)}
+            className="text-xs font-medium text-muted-foreground hover:text-foreground"
+          >
+            Dismiss
+          </button>
+        </div>
+      )}
 
       {/* Mobile form/preview toggle */}
       <div className="flex shrink-0 items-center gap-1 border-b border-border bg-muted/30 px-4 py-1.5 md:hidden">
@@ -432,11 +531,11 @@ function NewNotePage() {
               giftItems={giftItems}
               recipient={recipient}
               onBack={() => setShowCheckout(false)}
-              onOrderPlaced={async (paystackUrl) => {
-                if (paystackUrl) {
+              onOrderPlaced={async (checkoutUrl) => {
+                if (checkoutUrl) {
                   skipPostPublishNav.current = true
                   await handleSave(true)
-                  window.location.href = paystackUrl
+                  window.location.href = checkoutUrl
                 } else {
                   handleSave(true)
                 }
@@ -463,7 +562,7 @@ function NewNotePage() {
                   </div>
 
                   <div className="shrink-0 space-y-3 pt-3">
-                    <div className="flex items-center gap-3">
+                    {(signedIn || aiAllowsGuests) && <div className="flex items-center gap-3">
                       <EnhanceMessage
                         message={message}
                         onEnhanced={setMessage}
@@ -476,19 +575,22 @@ function NewNotePage() {
                         <Sparkles className="size-3.5" />
                         AI assist
                       </button>
-                    </div>
+                    </div>}
                     <AudioRecorder
-                      audioUrl={audioUrl}
+                      key={restoredAudio?.previewUrl}
+                      audioUrl={audioUrl ?? restoredAudio?.previewUrl ?? null}
                       audioDuration={audioDuration}
                       onRecorded={(blob, dur) => {
                         setAudioBlob(blob)
                         setAudioUrl(null)
                         setAudioDuration(dur)
+                        setRestoredAudio(null)
                       }}
                       onClear={() => {
                         setAudioBlob(null)
                         setAudioUrl(null)
                         setAudioDuration(null)
+                        setRestoredAudio(null)
                       }}
                     />
                   </div>
@@ -496,6 +598,7 @@ function NewNotePage() {
 
                 <TabsContent value="recipient" className="min-h-0 flex-1 overflow-y-auto">
                   <RecipientTab
+                    allowLookup={signedIn}
                     recipient={recipient}
                     onChange={handleRecipientChange}
                     onAddressChange={handleAddressChange}
@@ -598,8 +701,23 @@ function NewNotePage() {
         </div>
       </div>
 
+      <AuthPromptDialog
+        open={authPromptFor !== null}
+        onOpenChange={(open) => { if (!open) setAuthPromptFor(null) }}
+        verb={authPromptFor === 'draft' ? 'save' : 'send'}
+        resumeUrl="/nods/new?resume=1"
+        onBeforeSignUp={parkGuestDraft}
+        onSignedIn={() => {
+          const action = authPromptFor
+          setSignedIn(true)
+          setAuthPromptFor(null)
+          if (action) runAction(action)
+        }}
+      />
+
       <FloatingChatButton
         placement="nodCreation"
+        signedIn={signedIn}
         open={chatOpen}
         onOpenChange={setChatOpen}
         nodContext={{
@@ -755,5 +873,4 @@ function EnhanceMessage({ message, onEnhanced }: { message: string; onEnhanced: 
     </div>
   )
 }
-
 

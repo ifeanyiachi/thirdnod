@@ -20,6 +20,8 @@ import {
   sql,
 } from 'drizzle-orm'
 import { auth } from '@/lib/auth'
+import { guestAiAllowed, guestAiRateLimit } from '@/lib/ai-agent.types'
+import { rateLimitByIp } from '@/lib/rate-limit'
 import { decrypt } from '@/lib/crypto'
 import { db } from '@/lib/db'
 import { apiError, getRequestId, hasExceededBodyLimit } from '@/lib/api-v1'
@@ -188,9 +190,6 @@ export const Route = createFileRoute('/api/ai/chat')({
           const session = await auth.api.getSession({
             headers: request.headers,
           })
-          if (!session?.user) {
-            return apiError(401, 'UNAUTHORIZED', 'Unauthorized', requestId)
-          }
 
           const [settings] = await db
             .select()
@@ -232,7 +231,17 @@ export const Route = createFileRoute('/api/ai/chat')({
             return apiError(400, 'BAD_REQUEST', 'Invalid request format', requestId)
           }
 
-          const allowed = await reserveAiUsage(session.user.id, settings)
+          // Guests follow the admin's "Require authentication" toggle for the
+          // placement, and the admin's per-IP guest limit instead of the
+          // per-user quota.
+          if (!session?.user && !guestAiAllowed(settings.visibility, body.placement)) {
+            return apiError(401, 'UNAUTHORIZED', 'Unauthorized', requestId)
+          }
+
+          const guestLimit = guestAiRateLimit(settings)
+          const allowed = session?.user
+            ? await reserveAiUsage(session.user.id, settings)
+            : !guestLimit || (await rateLimitByIp(request, guestLimit)).ok
           if (!allowed) {
             return apiError(429, 'RATE_LIMITED', 'Rate limit exceeded. Please try again later.', requestId)
           }

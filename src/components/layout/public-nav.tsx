@@ -59,12 +59,21 @@ export function PublicNav({ activePage }: PublicNavProps) {
               Go to Dashboard
             </Link>
           ) : (
-            <Link
-              to="/signup"
-              className="inline-flex items-center rounded-full bg-foreground px-5 py-2.5 text-sm font-medium text-background transition-opacity hover:opacity-90"
-            >
-              Get Started
-            </Link>
+            <div className="flex items-center gap-5">
+              <Link
+                to="/login"
+                className="text-sm font-medium text-muted-foreground transition-colors hover:text-foreground"
+              >
+                Log in
+              </Link>
+              <Link
+                to="/nods/new"
+                search={{ draftId: undefined, fromCart: undefined, recipientName: undefined, recipientEmail: undefined }}
+                className="inline-flex items-center rounded-full bg-foreground px-5 py-2.5 text-sm font-medium text-background transition-opacity hover:opacity-90"
+              >
+                Send a nod
+              </Link>
+            </div>
           )}
         </div>
 
@@ -110,13 +119,23 @@ export function PublicNav({ activePage }: PublicNavProps) {
                 Go to Dashboard
               </Link>
             ) : (
-              <Link
-                to="/signup"
-                onClick={() => setMobileOpen(false)}
-                className="inline-flex w-full items-center justify-center rounded-full bg-foreground px-5 py-2.5 text-sm font-medium text-background transition-opacity hover:opacity-90"
-              >
-                Get Started
-              </Link>
+              <div className="flex flex-col gap-2">
+                <Link
+                  to="/nods/new"
+                  search={{ draftId: undefined, fromCart: undefined, recipientName: undefined, recipientEmail: undefined }}
+                  onClick={() => setMobileOpen(false)}
+                  className="inline-flex w-full items-center justify-center rounded-full bg-foreground px-5 py-2.5 text-sm font-medium text-background transition-opacity hover:opacity-90"
+                >
+                  Send a nod
+                </Link>
+                <Link
+                  to="/login"
+                  onClick={() => setMobileOpen(false)}
+                  className="inline-flex w-full items-center justify-center rounded-full border border-border px-5 py-2.5 text-sm font-medium text-foreground transition-colors hover:bg-muted"
+                >
+                  Log in
+                </Link>
+              </div>
             )}
           </div>
         </div>

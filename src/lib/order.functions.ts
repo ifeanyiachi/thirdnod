@@ -25,6 +25,10 @@ import {
   storeCreditWallets,
 } from './db/schema'
 import { storeCreditTransactions } from './db/schema'
+import {
+  configuredPaymentProviderId,
+  initializePaymentCheckout,
+} from './payment-provider'
 
 function generateOrderNumber() {
   const now = new Date()
@@ -406,8 +410,8 @@ async function processOrder(
       }
     }
 
-    const paystackAmount = total - storeCreditApplied
-    const fullyCoveredByCredit = storeCreditApplied > 0 && paystackAmount <= 0
+    const paymentAmount = total - storeCreditApplied
+    const fullyCoveredByCredit = paymentAmount <= 0
 
     const [order] = await tx
       .insert(orders)
@@ -458,15 +462,17 @@ async function processOrder(
       })
     }
 
-    if (paystackAmount > 0) {
-      await tx.insert(payments).values({
+    let externalPaymentId: string | null = null
+    if (paymentAmount > 0) {
+      const [externalPayment] = await tx.insert(payments).values({
         orderId: order.id,
         userId,
-        provider: 'paystack',
-        amount: paystackAmount.toFixed(2),
+        provider: configuredPaymentProviderId(),
+        amount: paymentAmount.toFixed(2),
         currencyCode,
         status: 'pending',
-      })
+      }).returning({ id: payments.id })
+      externalPaymentId = externalPayment?.id ?? null
     }
 
     if (storeCreditApplied > 0 && lockedWallet) {
@@ -508,7 +514,8 @@ async function processOrder(
       orderNumber: order.orderNumber,
       hasStoreCreditItems,
       fullyCoveredByCredit,
-      paystackAmount: paystackAmount.toFixed(2),
+      paymentAmount: paymentAmount.toFixed(2),
+      paymentId: externalPaymentId,
       currencyCode,
     }
   })
@@ -532,44 +539,32 @@ async function processOrder(
     })
   }
 
-  let paystackUrl: string | null = null
+  let checkoutUrl: string | null = null
 
   if (!result.fullyCoveredByCredit) {
+    if (!result.paymentId) throw new Error('Payment record was not created')
     const { env } = await import('./env')
-    const secretKey = env.PAYSTACK_SECRET_KEY
-    if (!secretKey) throw new Error('Payment not configured')
-
-    const paystackAmount = Math.round(Number(result.paystackAmount) * 100)
-    const response = await fetch('https://api.paystack.co/transaction/initialize', {
-      method: 'POST',
-      headers: {
-        Authorization: `Bearer ${secretKey}`,
-        'Content-Type': 'application/json',
+    const claimPasswordHash = data.claimPassword && data.claimPassword.length > 0
+      ? await hashClaimPassword(data.claimPassword)
+      : undefined
+    const checkout = await initializePaymentCheckout({
+      paymentId: result.paymentId,
+      orderId: result.orderId,
+      amount: result.paymentAmount,
+      currency: result.currencyCode,
+      customerEmail: userEmail,
+      returnUrl: `${env.APP_URL}/shop/order/${result.orderId}`,
+      cancelUrl: `${env.APP_URL}/shop/cart`,
+      metadata: {
+        purpose: data.nodId ? 'nod_order' : 'shop_order',
+        orderNumber: result.orderNumber,
+        ...(claimPasswordHash ? { claimPasswordHash } : {}),
       },
-      body: JSON.stringify({
-        email: userEmail,
-        amount: paystackAmount,
-        currency: result.currencyCode,
-        callback_url: `${env.APP_URL}/shop/order/${result.orderId}`,
-        metadata: {
-          orderId: result.orderId,
-          orderNumber: result.orderNumber,
-          claimPasswordHash: data.claimPassword && data.claimPassword.length > 0
-            ? await hashClaimPassword(data.claimPassword)
-            : undefined,
-        },
-      }),
     })
-
-    const paystackResult = await response.json() as { status: boolean; data?: { authorization_url: string; reference: string } }
-    if (!paystackResult.status || !paystackResult.data) {
-      throw new Error('Failed to initialize payment')
-    }
-
-    paystackUrl = paystackResult.data.authorization_url
+    checkoutUrl = checkout.checkoutUrl
   }
 
-  return { ...result, paystackUrl }
+  return { ...result, checkoutUrl }
 }
 
 export const createOrder = createServerFn({ method: 'POST' })

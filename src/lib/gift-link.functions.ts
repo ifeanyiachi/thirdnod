@@ -1,11 +1,5 @@
 import { createServerFn } from '@tanstack/react-start'
 import { eq, and, desc, lt, gt, sql } from 'drizzle-orm'
-import {
-  createHash,
-  randomBytes,
-  scrypt as nodeScrypt,
-  timingSafeEqual,
-} from 'node:crypto'
 import { db } from './db'
 import {
   giftLinks,
@@ -27,7 +21,12 @@ function generateToken(): string {
   return Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('')
 }
 
+async function getNodeCrypto() {
+  return import('node:crypto')
+}
+
 export async function hashClaimPassword(password: string): Promise<string> {
+  const { randomBytes } = await getNodeCrypto()
   const salt = randomBytes(16)
   const derivedKey = await deriveClaimPassword(password, salt, 16384, 8, 1)
   return [
@@ -47,6 +46,7 @@ async function deriveClaimPassword(
   r: number,
   p: number,
 ): Promise<Buffer> {
+  const { scrypt: nodeScrypt } = await getNodeCrypto()
   return new Promise((resolve, reject) => {
     nodeScrypt(password, salt, 32, { N, r, p, maxmem: 32 * 1024 * 1024 }, (error, derivedKey) => {
       if (error) reject(error)
@@ -59,6 +59,7 @@ export async function verifyClaimPassword(
   password: string,
   hash: string,
 ): Promise<boolean> {
+  const { createHash, timingSafeEqual } = await getNodeCrypto()
   const parts = hash.split('$')
   if (parts.length === 6 && parts[0] === 'scrypt') {
     const [, n, r, p, encodedSalt, encodedHash] = parts

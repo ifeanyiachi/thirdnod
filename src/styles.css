@@ -256,3 +256,23 @@
   }
   .gather-animate-glow { opacity: 0.85; }
 }
+
+/* ── Landing page motion ──────────────────────────────────────────────────
+   Voice waveform; disabled under prefers-reduced-motion. Scroll reveals and the
+   hero use motion/react (see src/components/landing/*). */
+
+@keyframes wave-pulse {
+  0%, 100% { transform: scaleY(0.45); }
+  50% { transform: scaleY(1); }
+}
+
+.wave-bar {
+  transform-origin: center;
+  animation: wave-pulse 900ms ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wave-bar {
+    animation: none;
+  }
+}

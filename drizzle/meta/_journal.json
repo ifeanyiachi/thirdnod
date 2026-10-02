@@ -281,6 +281,20 @@
       "when": 1788624000000,
       "tag": "0039_phase5_notification_delivery",
       "breakpoints": true
+    },
+    {
+      "idx": 40,
+      "version": "7",
+      "when": 1788710400000,
+      "tag": "0040_ai_guest_rate_limit",
+      "breakpoints": true
+    },
+    {
+      "idx": 41,
+      "version": "7",
+      "when": 1788796800000,
+      "tag": "0041_phase3_bachs_provider",
+      "breakpoints": true
     }
   ]
 }

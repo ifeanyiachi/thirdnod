@@ -1,4 +1,22 @@
-export type { PaymentProviderPort, StoragePort } from '../shared/ports'
+export type { PaymentProvider, PaymentProviderPort, StoragePort } from '../shared/ports'
+export type {
+  ExternalPaymentProviderId,
+  NormalizedPaymentStatus,
+  NormalizedPaymentWebhook,
+  PaymentProviderId,
+} from '../shared/payments'
+export {
+  createPaymentProviderConfiguration,
+  createPaymentProviderRegistry,
+  type PaymentProviderConfiguration,
+  type PaymentProviderEnvironmentInput,
+  type PaymentProviderFactory,
+  type PaymentProviderRegistry,
+} from './infrastructure/payment-provider-registry'
+export {
+  createBachsPaymentProvider,
+  verifyBachsSignature,
+} from './infrastructure/bachs-provider'
 export type { UserId, WorkspaceId } from '../shared/ids'
 export type {
   CommerceApplication,

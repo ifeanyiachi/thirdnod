@@ -54,13 +54,17 @@ const unavailableAuth: AuthContextPort = {
 }
 
 const unavailablePayments: PaymentProviderPort = {
-  async initialize() {
+  id: 'paystack',
+  async createCheckout() {
     throw new AppError('DEPENDENCY_FAILURE', 'No payment provider adapter has been configured')
   },
-  verifySignature() {
+  verifyWebhook() {
     return false
   },
   parseWebhook() {
+    throw new AppError('DEPENDENCY_FAILURE', 'No payment provider adapter has been configured')
+  },
+  async refund() {
     throw new AppError('DEPENDENCY_FAILURE', 'No payment provider adapter has been configured')
   },
 }

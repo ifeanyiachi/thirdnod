@@ -8,7 +8,8 @@ import { auth } from './auth'
 import { db } from './db'
 import { aiAgentSettings, aiAgentUsage } from './db/schema'
 import { decrypt } from './crypto'
-import type { VisibilityConfig } from './ai-agent.types'
+import { guestAiAllowed, guestAiRateLimit, type VisibilityConfig } from './ai-agent.types'
+import { rateLimitByHeaders } from './rate-limit'
 
 function maskApiKey(key: string | null): string | null {
   if (!key) return null
@@ -316,13 +317,22 @@ export const enhanceMessage = createServerFn({ method: 'POST' })
   .handler(async ({ data }) => {
     const headers = getRequestHeaders()
     const session = await auth.api.getSession({ headers })
-    if (!session?.user) throw new Error('Unauthorized')
 
     const [settings] = await db
       .select()
       .from(aiAgentSettings)
       .where(eq(aiAgentSettings.id, 'default'))
       .limit(1)
+
+    // Enhance lives on the nod composer; guests follow the admin's
+    // "Require authentication" toggle for that placement and guest limit.
+    if (!session?.user) {
+      if (!settings || !guestAiAllowed(settings.visibility, 'nodCreation')) throw new Error('Unauthorized')
+      const guestLimit = guestAiRateLimit(settings)
+      if (guestLimit && !(await rateLimitByHeaders(headers, guestLimit)).ok) {
+        throw new Error('AI limit reached. Create an account to keep using AI.')
+      }
+    }
 
     if (!settings?.openrouterApiKey) {
       throw new Error('AI is not configured for this workspace')
@@ -347,9 +357,12 @@ export const enhanceMessage = createServerFn({ method: 'POST' })
       throw new Error('No AI model configured')
     }
 
-    const rateCheck = await checkAiRateLimit()
-    if (!rateCheck.allowed) {
-      throw new Error('Rate limit exceeded. Please try again later.')
+    // Per-user quota; guests were already capped per IP above.
+    if (session?.user) {
+      const rateCheck = await checkAiRateLimit()
+      if (!rateCheck.allowed) {
+        throw new Error('Rate limit exceeded. Please try again later.')
+      }
     }
 
     const toneDescription = TONE_LABELS[data.tone] ?? data.tone
@@ -368,7 +381,7 @@ export const enhanceMessage = createServerFn({ method: 'POST' })
         temperature: 0.8,
       })
 
-      await incrementAiUsage()
+      if (session?.user) await incrementAiUsage()
 
       return { enhanced: result.text }
     } catch (e) {

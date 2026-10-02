@@ -1,4 +1,4 @@
-import { and, eq, isNull, lt, sql } from 'drizzle-orm'
+import { and, eq, isNull, lt, sql, type SQL } from 'drizzle-orm'
 import { createHash } from 'node:crypto'
 import { db } from '@/lib/db'
 import { enqueueOutboxEvent } from '@/lib/outbox'
@@ -14,7 +14,12 @@ import {
   wishlistItems,
 } from '@/lib/db/schema'
 import { createGiftLink, claimGiftLinkInternal } from '@/lib/gift-link.functions'
-import { assertPaymentAmount, decidePaymentTransition } from '../domain/payment'
+import {
+  assertPaymentAmount,
+  assertPaymentAmountMajor,
+  decidePaymentTransition,
+  parseMajorAmountToMinor,
+} from '../domain/payment'
 import type {
   CommercePaymentWebhook,
   CommerceReconciliationReport,
@@ -31,7 +36,34 @@ function getStringMetadata(metadata: Record<string, unknown>, key: string) {
 }
 
 function getBooleanMetadata(metadata: Record<string, unknown>, key: string) {
-  return metadata[key] === true
+  return metadata[key] === true || metadata[key] === 'true'
+}
+
+function mergeProviderResponse(
+  existing: unknown,
+  payload: Record<string, unknown>,
+  metadata: Record<string, unknown>,
+) {
+  const existingRecord = existing && typeof existing === 'object' && !Array.isArray(existing)
+    ? existing as Record<string, unknown>
+    : {}
+  const existingMetadata = existingRecord.metadata && typeof existingRecord.metadata === 'object'
+    && !Array.isArray(existingRecord.metadata)
+    ? existingRecord.metadata as Record<string, unknown>
+    : {}
+  return {
+    ...existingRecord,
+    ...payload,
+    metadata: { ...existingMetadata, ...metadata },
+  }
+}
+
+function getRefundStatus(value: unknown) {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return null
+  const refund = (value as Record<string, unknown>).refund
+  if (!refund || typeof refund !== 'object' || Array.isArray(refund)) return null
+  const status = (refund as Record<string, unknown>).status
+  return status === 'pending' || status === 'failed' ? status : null
 }
 
 export function createDrizzleCommerceRepository(database: CommerceDatabase): CommerceRepository {
@@ -79,8 +111,29 @@ export function createDrizzleCommerceRepository(database: CommerceDatabase): Com
           receiptId = existingReceipt.id
         }
 
-        const orderId = getStringMetadata(input.metadata, 'orderId')
-        if (!orderId) {
+        const localPaymentId = input.localPaymentId ?? getStringMetadata(input.metadata, 'paymentId')
+        const localOrderId = input.localOrderId ?? getStringMetadata(input.metadata, 'orderId')
+        const providerPaymentId = input.providerPaymentId ?? input.providerReference
+        const paymentProvider = input.provider
+        const matchers: SQL[] = []
+        if (localPaymentId) matchers.push(eq(payments.id, localPaymentId))
+        if (localOrderId) matchers.push(eq(payments.orderId, localOrderId))
+        if (input.providerReference) {
+          matchers.push(eq(payments.externalPaymentId, input.providerReference))
+        }
+        if (input.providerCheckoutId) {
+          matchers.push(sql`(
+            ${payments.providerResponse}->>'providerCheckoutId' = ${input.providerCheckoutId}
+            OR
+            ${payments.providerResponse}->>'checkout_id' = ${input.providerCheckoutId}
+            OR ${payments.providerResponse}->'data'->>'checkout_id' = ${input.providerCheckoutId}
+          )`)
+        }
+        if (providerPaymentId && providerPaymentId !== input.providerReference) {
+          matchers.push(eq(payments.externalPaymentId, providerPaymentId))
+        }
+
+        if (matchers.length === 0) {
           await tx
             .update(webhookEvents)
             .set({ processedAt: new Date() })
@@ -94,17 +147,33 @@ export function createDrizzleCommerceRepository(database: CommerceDatabase): Com
           }
         }
 
-        const [payment] = await tx
-          .select({
-            id: payments.id,
-            status: payments.status,
-            amount: payments.amount,
-            currencyCode: payments.currencyCode,
-          })
-          .from(payments)
-          .where(and(eq(payments.orderId, orderId), eq(payments.provider, input.provider)))
-          .for('update')
-          .limit(1)
+        let payment: {
+          id: string
+          status: string | null
+          amount: string
+          currencyCode: string
+          orderId: string
+          providerResponse: unknown
+        } | undefined
+        for (const matcher of matchers) {
+          const [candidate] = await tx
+            .select({
+              id: payments.id,
+              status: payments.status,
+              amount: payments.amount,
+              currencyCode: payments.currencyCode,
+              orderId: payments.orderId,
+              providerResponse: payments.providerResponse,
+            })
+            .from(payments)
+            .where(and(eq(payments.provider, paymentProvider), matcher))
+            .for('update')
+            .limit(1)
+          if (candidate) {
+            payment = candidate
+            break
+          }
+        }
 
         if (!payment) {
           await tx
@@ -115,10 +184,16 @@ export function createDrizzleCommerceRepository(database: CommerceDatabase): Com
             duplicate: false,
             applied: false,
             paymentId: null,
-            orderId,
+            orderId: localOrderId ?? null,
             transition: 'unmatched',
           }
         }
+
+        const orderId = payment.orderId
+        const externalPaymentId = input.providerPaymentId ?? input.providerReference
+        const amountMinor = input.amountMinor ?? (
+          input.amount ? parseMajorAmountToMinor(input.amount, input.currency || payment.currencyCode) : undefined
+        )
 
         const transition = decidePaymentTransition(
           payment.status as 'pending' | 'completed' | 'failed',
@@ -126,19 +201,29 @@ export function createDrizzleCommerceRepository(database: CommerceDatabase): Com
         )
 
         if (transition.kind === 'complete') {
-          assertPaymentAmount({
-            expectedAmount: payment.amount,
-            expectedCurrency: payment.currencyCode,
-            receivedAmountMinor: input.amountMinor,
-            receivedCurrency: input.currency,
-          })
+          if (amountMinor === undefined) throw new Error('Payment webhook is missing an amount')
+          if (input.amount) {
+            assertPaymentAmountMajor({
+              expectedAmount: payment.amount,
+              expectedCurrency: payment.currencyCode,
+              receivedAmount: input.amount,
+              receivedCurrency: input.currency || payment.currencyCode,
+            })
+          } else {
+            assertPaymentAmount({
+              expectedAmount: payment.amount,
+              expectedCurrency: payment.currencyCode,
+              receivedAmountMinor: amountMinor,
+              receivedCurrency: input.currency,
+            })
+          }
 
           await tx
             .update(payments)
             .set({
               status: 'completed',
-              externalPaymentId: input.providerReference,
-              providerResponse: input.payload,
+              externalPaymentId,
+              providerResponse: mergeProviderResponse(payment.providerResponse, input.payload, input.metadata),
               paidAt: input.paidAt ?? new Date(),
               updatedAt: new Date(),
             })
@@ -165,7 +250,7 @@ export function createDrizzleCommerceRepository(database: CommerceDatabase): Com
                 paymentId: payment.id,
                 orderId,
                 providerReference: input.providerReference,
-                amountMinor: input.amountMinor,
+                amountMinor,
                 currency: input.currency.toUpperCase(),
               },
             },
@@ -195,8 +280,8 @@ export function createDrizzleCommerceRepository(database: CommerceDatabase): Com
             .update(payments)
             .set({
               status: 'failed',
-              externalPaymentId: input.providerReference,
-              providerResponse: input.payload,
+              externalPaymentId,
+              providerResponse: mergeProviderResponse(payment.providerResponse, input.payload, input.metadata),
               updatedAt: new Date(),
             })
             .where(eq(payments.id, payment.id))
@@ -254,6 +339,25 @@ export function createDrizzleCommerceRepository(database: CommerceDatabase): Com
           id: row.id,
           detail: `Order ${row.orderNumber} is still pending after the reconciliation window`,
         })
+      }
+
+      const refundIssues = await database
+        .select({ id: payments.id, providerResponse: payments.providerResponse })
+        .from(payments)
+        .where(and(
+          lt(payments.updatedAt, olderThan),
+          sql`${payments.providerResponse}->'refund'->>'status' in ('pending', 'failed')`,
+        ))
+        .limit(100)
+      for (const row of refundIssues) {
+        const status = getRefundStatus(row.providerResponse)
+        if (status) {
+          mismatches.push({
+            kind: status === 'pending' ? 'pending_refund' : 'failed_refund',
+            id: row.id,
+            detail: `Payment ${row.id} has a ${status} provider refund request`,
+          })
+        }
       }
 
       const mismatchedOrders = await database

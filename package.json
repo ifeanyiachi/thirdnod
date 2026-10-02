@@ -67,6 +67,7 @@
     "drizzle-orm": "^0.45.2",
     "html-to-image": "^1.11.13",
     "lucide-react": "^1.16.0",
+    "motion": "^13.4.6",
     "nodemailer": "^8.0.8",
     "react": "^19.2.6",
     "react-day-picker": "^10.0.1",

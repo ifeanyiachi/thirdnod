@@ -1,6 +1,9 @@
 import type { Clock } from './clock'
 import type { EventEnvelope } from './events'
 import type { MemberId, UserId, WorkspaceId } from './ids'
+import type { PaymentProvider } from './payments'
+
+export type { PaymentProvider } from './payments'
 
 export type EffectiveRole = 'owner' | 'workspace_admin' | 'manager' | 'member'
 
@@ -58,23 +61,7 @@ export interface StoragePort {
   }): Promise<{ url: string }>
 }
 
-export type PaymentStatus = 'pending' | 'succeeded' | 'failed'
-
-export interface PaymentProviderPort {
-  initialize(input: {
-    reference: string
-    amountMinor: number
-    currency: string
-    email: string
-    metadata?: Record<string, string>
-  }): Promise<{ providerReference: string; authorizationUrl: string }>
-  verifySignature(input: { rawBody: string; signature: string | null }): boolean
-  parseWebhook(input: { rawBody: string }): {
-    providerReference: string
-    status: PaymentStatus
-    metadata: Record<string, string>
-  }
-}
+export type PaymentProviderPort = PaymentProvider
 
 export interface AuditPort {
   record(input: {

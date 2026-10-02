@@ -12,7 +12,14 @@ import {
   products,
   productImages,
   featureFlags,
+  orders,
+  orderItems,
+  payments,
 } from './db/schema'
+import {
+  configuredPaymentProviderId,
+  initializePaymentCheckout,
+} from './payment-provider'
 
 async function ensureWishlistFeatureEnabled() {
   const [flag] = await db
@@ -518,8 +525,18 @@ export const getRecipientBankDetails = createServerFn({ method: 'POST' })
 
 const initializePurchaseSchema = z.object({
   itemId: z.uuid(),
-  callbackUrl: z.string(),
+  callbackUrl: z.url(),
 })
+
+function generateOrderNumber() {
+  const now = new Date()
+  const y = now.getFullYear().toString().slice(-2)
+  const m = (now.getMonth() + 1).toString().padStart(2, '0')
+  const d = now.getDate().toString().padStart(2, '0')
+  const bytes = crypto.getRandomValues(new Uint8Array(4))
+  const rand = Array.from(bytes).map((b) => b.toString(36)).join('').slice(0, 8).toUpperCase()
+  return `TN-${y}${m}${d}-${rand}`
+}
 
 export const initializeWishlistPurchase = createServerFn({ method: 'POST' })
   .inputValidator((data: unknown) => initializePurchaseSchema.parse(data))
@@ -527,70 +544,126 @@ export const initializeWishlistPurchase = createServerFn({ method: 'POST' })
     await ensureWishlistFeatureEnabled()
     const session = await ensureSession()
 
-    const [item] = await db
-      .select({
-        id: wishlistItems.id,
-        itemType: wishlistItems.itemType,
-        name: wishlistItems.name,
-        price: wishlistItems.price,
-        currencyCode: wishlistItems.currencyCode,
-        isFulfilled: wishlistItems.isFulfilled,
-        wishlistId: wishlistItems.wishlistId,
-        productId: wishlistItems.productId,
+    const orderNumber = generateOrderNumber()
+    const result = await db.transaction(async (tx) => {
+      const [item] = await tx
+        .select({
+          id: wishlistItems.id,
+          itemType: wishlistItems.itemType,
+          name: wishlistItems.name,
+          price: wishlistItems.price,
+          currencyCode: wishlistItems.currencyCode,
+          isFulfilled: wishlistItems.isFulfilled,
+          wishlistId: wishlistItems.wishlistId,
+          productId: wishlistItems.productId,
+        })
+        .from(wishlistItems)
+        .where(eq(wishlistItems.id, data.itemId))
+        .for('update')
+        .limit(1)
+
+      if (!item) throw new Error('Item not found')
+      if (item.itemType !== 'store') throw new Error('Only store items can be purchased')
+      if (item.isFulfilled) throw new Error('This item has already been fulfilled')
+      if (!item.price || Number(item.price) <= 0) throw new Error('Item has no valid price')
+
+      const [wishlist] = await tx
+        .select({ userId: wishlists.userId })
+        .from(wishlists)
+        .where(eq(wishlists.id, item.wishlistId))
+        .limit(1)
+
+      if (!wishlist) throw new Error('Wishlist not found')
+      if (wishlist.userId === session.user.id) throw new Error('You cannot purchase your own wishlist item')
+
+      const [recipient] = await tx
+        .select({ shippingAddress: users.shippingAddress })
+        .from(users)
+        .where(eq(users.id, wishlist.userId))
+        .limit(1)
+
+      const amount = Number(item.price).toFixed(2)
+      const currencyCode = (item.currencyCode ?? 'NGN').toUpperCase()
+      const [order] = await tx
+        .insert(orders)
+        .values({
+          userId: session.user.id,
+          orderNumber,
+          subtotal: amount,
+          shippingCost: '0.00',
+          discountAmount: '0.00',
+          total: amount,
+          currencyCode,
+          shippingAddress: recipient?.shippingAddress ?? null,
+          status: 'pending',
+          paymentStatus: 'pending',
+        })
+        .returning({ id: orders.id, orderNumber: orders.orderNumber })
+
+      if (!order) throw new Error('Failed to create wishlist order')
+
+      await tx.insert(orderItems).values({
+        orderId: order.id,
+        itemType: 'shop_product',
+        productId: item.productId,
+        quantity: 1,
+        unitPrice: amount,
+        totalPrice: amount,
+        fulfillmentStatus: 'pending',
       })
-      .from(wishlistItems)
-      .where(eq(wishlistItems.id, data.itemId))
-      .limit(1)
 
-    if (!item) throw new Error('Item not found')
-    if (item.itemType !== 'store') throw new Error('Only store items can be purchased')
-    if (item.isFulfilled) throw new Error('This item has already been fulfilled')
-    if (!item.price) throw new Error('Item has no price')
+      const [payment] = await tx
+        .insert(payments)
+        .values({
+          orderId: order.id,
+          userId: session.user.id,
+          provider: configuredPaymentProviderId(),
+          amount,
+          currencyCode,
+          status: 'pending',
+        })
+        .returning({ id: payments.id })
 
-    const [wishlist] = await db
-      .select({ userId: wishlists.userId })
-      .from(wishlists)
-      .where(eq(wishlists.id, item.wishlistId))
-      .limit(1)
-
-    if (!wishlist) throw new Error('Wishlist not found')
-    if (wishlist.userId === session.user.id) throw new Error('You cannot purchase your own wishlist item')
-
-    const amountInKobo = Math.round(Number(item.price) * 100)
-    const { env } = await import('./env')
-    const secretKey = env.PAYSTACK_SECRET_KEY
-
-    if (!secretKey) throw new Error('Payment not configured')
-
-    const response = await fetch('https://api.paystack.co/transaction/initialize', {
-      method: 'POST',
-      headers: {
-        Authorization: `Bearer ${secretKey}`,
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({
-        email: session.user.email,
-        amount: amountInKobo,
-        currency: item.currencyCode ?? 'NGN',
-        callback_url: data.callbackUrl,
-        metadata: {
-          wishlistItemId: item.id,
-          fulfilledByUserId: session.user.id,
-          productId: item.productId,
-          itemName: item.name,
-        },
-      }),
+      return {
+        orderId: order.id,
+        orderNumber: order.orderNumber,
+        paymentId: payment?.id ?? null,
+        amount,
+        currencyCode,
+        wishlistItemId: item.id,
+        itemName: item.name,
+        productId: item.productId,
+      }
     })
 
-    const result = await response.json() as { status: boolean; data?: { authorization_url: string; reference: string } }
+    if (!result.paymentId) throw new Error('Payment record was not created')
+    const { scheduleEvent } = await import('./event-queue')
+    await scheduleEvent('stale_order_check', new Date(Date.now() + 30 * 60 * 1000), {
+      orderId: result.orderId,
+      dedupeKey: result.orderId,
+    }, 3, result.orderId).catch(() => {})
 
-    if (!result.status || !result.data) {
-      throw new Error('Failed to initialize payment')
-    }
+    const checkout = await initializePaymentCheckout({
+      paymentId: result.paymentId,
+      orderId: result.orderId,
+      amount: result.amount,
+      currency: result.currencyCode,
+      customerEmail: session.user.email,
+      returnUrl: data.callbackUrl,
+      cancelUrl: data.callbackUrl,
+      metadata: {
+        purpose: 'wishlist_purchase',
+        wishlistItemId: result.wishlistItemId,
+        fulfilledByUserId: session.user.id,
+        ...(result.productId ? { productId: result.productId } : {}),
+        ...(result.itemName ? { itemName: result.itemName } : {}),
+      },
+    })
 
     return {
-      authorizationUrl: result.data.authorization_url,
-      reference: result.data.reference,
+      orderId: result.orderId,
+      orderNumber: result.orderNumber,
+      checkoutUrl: checkout.checkoutUrl,
     }
   })
 
