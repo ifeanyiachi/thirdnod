@@ -136,7 +136,7 @@ async function readJson(response: Response) {
 
 function errorMessage(payload: unknown, fallback: string) {
   const record = asRecord(payload)
-  return asString(record.message) ?? asString(record.error) ?? fallback
+  return asString(record.message) ?? asString(record.detail) ?? asString(record.error) ?? fallback
 }
 
 export function createBachsPaymentProvider(options: BachsProviderOptions): PaymentProvider {

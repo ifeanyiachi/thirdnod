@@ -14,7 +14,7 @@ export const envSchema = z.object({
   PAYSTACK_SECRET_KEY: z.string().startsWith('sk_').optional(),
   PAYSTACK_PUBLIC_KEY: z.string().startsWith('pk_').optional(),
   PAYSTACK_WEBHOOK_SECRET: z.string().min(1).optional(),
-  PAYMENT_PROVIDER: z.enum(['paystack', 'bachs']).default('paystack'),
+  PAYMENT_PROVIDER: z.enum(['paystack', 'bachs']).default('bachs'),
   BACHS_API_KEY: z.string().startsWith('sk_').optional(),
   BACHS_WEBHOOK_SECRET: z.string().min(1).optional(),
   BACHS_API_BASE_URL: z.url().default('https://sandbox-api.bachs.io'),

@@ -32,6 +32,10 @@ type FloatingChatButtonProps = {
   signedIn?: boolean
   onApplyMessage?: (text: string) => void
   onAddGiftItem?: (item: GiftItem) => void
+  /** No floating launcher: the page opens the chat itself via `open`. */
+  hideLauncher?: boolean
+  /** A question to send as soon as the chat opens; a new `key` sends again. */
+  prompt?: { key: number; text: string }
 }
 
 
@@ -43,6 +47,8 @@ export function FloatingChatButton({
   signedIn = true,
   onApplyMessage,
   onAddGiftItem,
+  hideLauncher = false,
+  prompt,
 }: FloatingChatButtonProps) {
   const [internalOpen, setInternalOpen] = useState(false)
   const { visible, allowsGuests, greeting, sessionMessageLimit, chatIconUrl } = useAiAgentVisibility(placement)
@@ -68,6 +74,7 @@ export function FloatingChatButton({
             nodContext={nodContext}
             onApplyMessage={onApplyMessage}
             onAddGiftItem={onAddGiftItem}
+            prompt={prompt}
             placement={placement}
             greeting={greeting}
             sessionMessageLimit={sessionMessageLimit}
@@ -75,7 +82,7 @@ export function FloatingChatButton({
           />
         </div>
       )}
-      {!isOpen && (
+      {!isOpen && !hideLauncher && (
         <button
           type="button"
           onClick={() => setOpen(true)}

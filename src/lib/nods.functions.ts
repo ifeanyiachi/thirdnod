@@ -6,6 +6,7 @@ import { ensureSession } from './auth.functions'
 import { db } from './db'
 import { nods, nodRecipients, platformSettings, contacts } from './db/schema'
 import { generateSlug } from './slug'
+import { contactFillUpdate, findMatchingContact, newContactValues, type RecipientForContact } from './contact-match'
 import { deliverNodEmail } from './services/email-dispatch'
 
 const deliveryAddressSchema = z.object({
@@ -41,6 +42,36 @@ const saveNodSchema = z.object({
 })
 
 export type SaveNodInput = z.infer<typeof saveNodSchema>
+
+/** Matches an existing contact and fills its gaps, or adds a new one. True once saved. */
+async function saveRecipientAsContact(userId: string, recipient: RecipientForContact) {
+  const existing = await db
+    .select({
+      id: contacts.id,
+      name: contacts.name,
+      email: contacts.email,
+      phoneNumber: contacts.phoneNumber,
+      streetAddress: contacts.streetAddress,
+      state: contacts.state,
+      country: contacts.country,
+    })
+    .from(contacts)
+    .where(eq(contacts.userId, userId))
+
+  const match = findMatchingContact(existing, recipient)
+  if (match) {
+    const update = contactFillUpdate(match, recipient)
+    if (Object.keys(update).length > 0) {
+      await db.update(contacts).set({ ...update, updatedAt: new Date() }).where(eq(contacts.id, match.id))
+    }
+    return true
+  }
+
+  const values = newContactValues(recipient)
+  if (!values) return false
+  await db.insert(contacts).values({ userId, ...values })
+  return true
+}
 
 export const saveNod = createServerFn({ method: 'POST' })
   .inputValidator((data: unknown) => saveNodSchema.parse(data))
@@ -138,22 +169,23 @@ export const saveNod = createServerFn({ method: 'POST' })
       deliverNodEmail(nodId, slug ?? null, recipientData.email, recipientData.recipientName, userId).catch(console.error)
     }
 
-    if (data.publish && data.recipient.saveAsContact && data.recipient.recipientName.trim()) {
-      void db
-        .insert(contacts)
-        .values({
-          userId,
-          name: data.recipient.recipientName.trim(),
-          email: data.recipient.email || null,
-          phoneNumber: data.recipient.phoneNumber || null,
-          instagramHandle: data.recipient.instagramHandle || null,
-          twitterHandle: data.recipient.twitterHandle || null,
+    // Every sent nod saves its recipient as a contact (no checkbox): a failure
+    // here is logged and never blocks the send.
+    let contactSaved = false
+    if (data.publish) {
+      try {
+        contactSaved = await saveRecipientAsContact(userId, {
+          name: recipientData.recipientName,
+          email: recipientData.email,
+          phoneNumber: recipientData.phoneNumber,
+          address: recipientData.deliveryAddress,
         })
-        .then(() => {})
-        .catch((err) => console.error('[saveAsContact] Failed:', err))
+      } catch (err) {
+        console.error('[saveNod] Saving the contact failed:', err)
+      }
     }
 
-    return { nodId, slug: slug ?? null, status }
+    return { nodId, slug: slug ?? null, status, contactSaved }
   })
 
 import type { NodCustomization } from './nod.types'

@@ -1,0 +1,114 @@
+import { useEffect, useRef } from 'react'
+import { Mic } from 'lucide-react'
+import { cn } from '@/lib/utils'
+import { cardBackgroundStyle, cardPaperStyle } from '@/components/nods/card-styles'
+import { RecipientNameInput } from './recipient-name-input'
+import type { Background, Swatch, AppFont } from '@/components/nods/nod-editor.types'
+import type { RecipientDetails, DeliveryAddress } from '@/lib/recipient.types'
+
+export const MESSAGE_MAX_LENGTH = 3000
+
+/**
+ * The composer's card: a "To" line above the themed card, with the message
+ * typed straight onto it.
+ */
+export function CardEditor({
+  recipient,
+  onRecipientChange,
+  onAddressChange,
+  allowLookup,
+  message,
+  onMessageChange,
+  selectedBg,
+  selectedSwatch,
+  selectedFont,
+  hasAudio,
+  audioDuration,
+}: {
+  recipient: RecipientDetails
+  onRecipientChange: (update: Partial<RecipientDetails>) => void
+  onAddressChange: (update: Partial<DeliveryAddress>) => void
+  allowLookup: boolean
+  message: string
+  onMessageChange: (value: string) => void
+  selectedBg: Background | null
+  selectedSwatch: Swatch | null
+  selectedFont: AppFont | null
+  hasAudio: boolean
+  audioDuration: number | null
+}) {
+  const textareaRef = useRef<HTMLTextAreaElement>(null)
+
+  useEffect(() => {
+    const el = textareaRef.current
+    if (!el) return
+    el.style.height = 'auto'
+    el.style.height = el.scrollHeight + 'px'
+  }, [message, selectedFont])
+
+  return (
+    <div className="flex w-full max-w-[440px] flex-col gap-3">
+      <div className="flex items-center gap-2.5 border-b border-border py-1">
+        <span className="text-sm text-muted-foreground">To</span>
+        <RecipientNameInput
+          recipient={recipient}
+          onChange={onRecipientChange}
+          onAddressChange={onAddressChange}
+          allowLookup={allowLookup}
+          aria-label="Who is this nod for?"
+          className="w-full bg-transparent py-1 pr-6 font-heading text-xl text-foreground placeholder:font-sans placeholder:text-base placeholder:text-muted-foreground/60 focus:outline-none"
+        />
+      </div>
+
+      <div
+        className="rounded-[18px] p-3 shadow-[0_24px_48px_-30px_rgba(80,40,20,0.45)] transition-colors duration-300 md:p-4"
+        style={cardBackgroundStyle(selectedBg)}
+      >
+        <div
+          className={cn(
+            'flex min-h-[300px] flex-col rounded-[10px] p-6 shadow-[0_4px_24px_rgba(0,0,0,0.08),0_1.5px_6px_rgba(0,0,0,0.04)] md:min-h-[380px] md:p-8',
+            !selectedSwatch && 'bg-[#f7f5f2]',
+          )}
+          style={cardPaperStyle(selectedSwatch, selectedFont)}
+        >
+          <textarea
+            ref={textareaRef}
+            value={message}
+            onChange={(e) => onMessageChange(e.target.value)}
+            maxLength={MESSAGE_MAX_LENGTH}
+            rows={6}
+            aria-label="Your message"
+            placeholder={'What do you want to say?\nWhat made you think of them?\nWhat do you wish you said sooner?'}
+            className="w-full flex-1 resize-none overflow-hidden bg-transparent text-[15px] leading-relaxed text-foreground placeholder:text-foreground/35 focus:outline-none"
+            style={selectedFont ? { fontFamily: selectedFont.familyName } : undefined}
+          />
+
+          <div className="mt-4 flex items-end justify-between gap-3">
+            {hasAudio ? (
+              <span className="flex items-center gap-2 rounded-full bg-white/80 px-3 py-1.5 font-sans shadow-sm backdrop-blur-sm">
+                <Mic className="size-3.5 text-brand" />
+                <span className="text-xs text-foreground/70">
+                  Voice message
+                  {audioDuration
+                    ? ` (${Math.floor(audioDuration / 60)}:${(audioDuration % 60).toString().padStart(2, '0')})`
+                    : ''}
+                </span>
+              </span>
+            ) : (
+              <span />
+            )}
+            <span
+              className={cn(
+                'font-sans text-[11px] tabular-nums transition-colors',
+                message.length > MESSAGE_MAX_LENGTH * 0.9 ? 'text-amber-700' : 'text-foreground/65',
+                message.length === 0 && 'invisible',
+              )}
+            >
+              {message.length.toLocaleString()} / {MESSAGE_MAX_LENGTH.toLocaleString()}
+            </span>
+          </div>
+        </div>
+      </div>
+    </div>
+  )
+}

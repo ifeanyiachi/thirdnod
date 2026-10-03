@@ -1,7 +1,7 @@
 import { Mic } from 'lucide-react'
-import { FALLBACK_BG_COLOR } from '@/lib/constants'
 import { MeditationIllustration } from './illustrations'
 import { CustomizationToolbar } from './customization-toolbar'
+import { cardBackgroundStyle, cardPaperStyle } from './card-styles'
 import { cn } from '@/lib/utils'
 import type { Background, Swatch, AppFont } from './nod-editor.types'
 
@@ -40,11 +40,7 @@ export function CardPreview({
   hasAudioBlob,
   emptyIllustration = false,
 }: CardPreviewProps) {
-  const bgStyle: React.CSSProperties = selectedBg
-    ? selectedBg.colorHex
-      ? { backgroundColor: selectedBg.colorHex }
-      : { backgroundImage: `url(${selectedBg.fileUrl})`, backgroundSize: 'cover', backgroundPosition: 'center' }
-    : { backgroundColor: FALLBACK_BG_COLOR }
+  const bgStyle = cardBackgroundStyle(selectedBg)
 
   const hasAudio = hasAudioBlob || audioUrl
 
@@ -72,12 +68,7 @@ export function CardPreview({
             'grid w-full max-w-[280px] overflow-hidden rounded-2xl shadow-[0_4px_24px_rgba(0,0,0,0.08),0_1.5px_6px_rgba(0,0,0,0.04)] md:max-w-[320px] xl:max-w-[360px]',
             !selectedSwatch && 'bg-[#f7f5f2]',
           )}
-          style={{
-            ...(selectedFont ? { fontFamily: selectedFont.familyName } : {}),
-            ...(selectedSwatch?.previewUrl
-              ? { backgroundImage: `url(${selectedSwatch.previewUrl})`, backgroundSize: 'cover', backgroundPosition: 'center' }
-              : {}),
-          }}
+          style={cardPaperStyle(selectedSwatch, selectedFont)}
         >
           <div className="col-start-1 row-start-1 aspect-[3/4]" aria-hidden="true" />
           <div className={cn(

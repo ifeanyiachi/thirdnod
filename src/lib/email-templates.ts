@@ -2,8 +2,9 @@ type EmailTemplateOptions = {
   headerTitle: string
   headerSubtitle?: string
   bodyHtml: string
-  ctaUrl: string
-  ctaLabel: string
+  /** Omit both for an email without a button (e.g. a sign-in code). */
+  ctaUrl?: string
+  ctaLabel?: string
   footer?: string
 }
 
@@ -22,7 +23,7 @@ export function buildEmailHtml(opts: EmailTemplateOptions): string {
         </td></tr>
         <tr><td style="padding:32px;">
           ${opts.bodyHtml}
-          <table width="100%" cellpadding="0" cellspacing="0">
+          ${opts.ctaUrl && opts.ctaLabel ? `<table width="100%" cellpadding="0" cellspacing="0">
             <tr><td align="center">
               <a href="${opts.ctaUrl}" style="display:inline-block;background:#e8614d;color:#ffffff;font-size:15px;font-weight:600;padding:12px 32px;border-radius:999px;text-decoration:none;">
                 ${opts.ctaLabel}
@@ -31,7 +32,7 @@ export function buildEmailHtml(opts: EmailTemplateOptions): string {
           </table>
           <p style="margin:24px 0 0;font-size:12px;color:#a8a29e;text-align:center;">
             Or copy this link: ${opts.ctaUrl}
-          </p>
+          </p>` : ''}
         </td></tr>
       </table>
       <p style="margin:24px 0 0;font-size:11px;color:#a8a29e;text-align:center;">

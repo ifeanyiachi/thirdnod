@@ -55,6 +55,27 @@ describe('Bachs payment provider', () => {
     })
   })
 
+  it('surfaces the reason Bachs gives for a rejected checkout', async () => {
+    const provider = createBachsPaymentProvider({
+      ...configuration,
+      fetch: async () => new Response(JSON.stringify({
+        detail: 'success_url must be a publicly accessible URL (localhost is not allowed)',
+        error_code: 'VALIDATION_ERROR',
+      }), { status: 400 }),
+    })
+
+    await expect(provider.createCheckout({
+      localPaymentId: 'payment-1',
+      localOrderId: 'order-1',
+      amount: '1250.00',
+      currency: 'NGN',
+      customerEmail: 'buyer@example.com',
+      returnUrl: 'http://localhost:3100/order/order-1',
+      cancelUrl: 'http://localhost:3100/cart',
+      metadata: {},
+    })).rejects.toThrow('success_url must be a publicly accessible URL')
+  })
+
   it('verifies V2 signatures, including a rotated secondary signature', () => {
     const body = JSON.stringify({ id: 'evt_1' })
     const timestamp = 1_760_000_000

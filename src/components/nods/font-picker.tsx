@@ -47,45 +47,62 @@ export function FontPicker({
         <p className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
           Pick a font
         </p>
-        <div className="flex max-h-[300px] flex-col gap-0.5 overflow-y-auto">
-          <button
-            type="button"
-            onClick={() => onSelect(null)}
-            className={cn(
-              'flex items-center gap-3 rounded-xl px-3 py-2.5 text-left transition-all',
-              selectedFont === null ? 'bg-brand/8 text-brand' : 'text-muted-foreground hover:bg-muted',
-            )}
-          >
-            <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-foreground/5 text-xs font-semibold">
-              Aa
-            </span>
-            <span className="text-sm">Default</span>
-            {selectedFont === null && <Check className="ml-auto size-4" />}
-          </button>
-          {fonts.map((f) => (
-            <button
-              key={f.id}
-              type="button"
-              onClick={() => onSelect(f)}
-              className={cn(
-                'flex items-center gap-3 rounded-xl px-3 py-2.5 text-left transition-all',
-                selectedFont?.id === f.id ? 'bg-brand/8 text-brand' : 'text-foreground hover:bg-muted',
-              )}
-            >
-              <span
-                className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-foreground/5 text-sm"
-                style={{ fontFamily: f.familyName }}
-              >
-                Aa
-              </span>
-              <span className="text-sm" style={{ fontFamily: f.familyName }}>
-                {f.name}
-              </span>
-              {selectedFont?.id === f.id && <Check className="ml-auto size-4" />}
-            </button>
-          ))}
-        </div>
+        <FontList fonts={fonts} selectedFont={selectedFont} onSelect={onSelect} />
       </PopoverContent>
     </Popover>
+  )
+}
+
+/** The font options on their own, for use inside a popover or a panel. */
+export function FontList({
+  fonts,
+  selectedFont,
+  onSelect,
+  className,
+}: {
+  fonts: AppFont[]
+  selectedFont: AppFont | null
+  onSelect: (f: AppFont | null) => void
+  className?: string
+}) {
+  return (
+    <div className={cn('flex max-h-[300px] flex-col gap-0.5 overflow-y-auto', className)}>
+      <button
+        type="button"
+        onClick={() => onSelect(null)}
+        className={cn(
+          'flex items-center gap-3 rounded-xl px-3 py-2.5 text-left transition-all',
+          selectedFont === null ? 'bg-brand/8 text-brand' : 'text-muted-foreground hover:bg-muted',
+        )}
+      >
+        <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-foreground/5 text-xs font-semibold">
+          Aa
+        </span>
+        <span className="text-sm">Default</span>
+        {selectedFont === null && <Check className="ml-auto size-4" />}
+      </button>
+      {fonts.map((f) => (
+        <button
+          key={f.id}
+          type="button"
+          onClick={() => onSelect(f)}
+          className={cn(
+            'flex items-center gap-3 rounded-xl px-3 py-2.5 text-left transition-all',
+            selectedFont?.id === f.id ? 'bg-brand/8 text-brand' : 'text-foreground hover:bg-muted',
+          )}
+        >
+          <span
+            className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-foreground/5 text-sm"
+            style={{ fontFamily: f.familyName }}
+          >
+            Aa
+          </span>
+          <span className="text-sm" style={{ fontFamily: f.familyName }}>
+            {f.name}
+          </span>
+          {selectedFont?.id === f.id && <Check className="ml-auto size-4" />}
+        </button>
+      ))}
+    </div>
   )
 }

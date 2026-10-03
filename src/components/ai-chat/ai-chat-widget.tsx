@@ -22,6 +22,7 @@ export function AiChatWidget({
   nodContext,
   onApplyMessage,
   onAddGiftItem,
+  prompt,
   placement,
   greeting,
   sessionMessageLimit,
@@ -30,6 +31,8 @@ export function AiChatWidget({
   nodContext?: { message: string; recipientName: string; giftItems: GiftItem[] }
   onApplyMessage?: (text: string) => void
   onAddGiftItem?: (item: GiftItem) => void
+  /** Sent once per `key`, as if the user had typed it. */
+  prompt?: { key: number; text: string }
   placement: string
   greeting: string
   sessionMessageLimit: number | null
@@ -82,6 +85,15 @@ export function AiChatWidget({
   const isStreaming = status === 'streaming' || status === 'submitted'
   const sessionLimitReached =
     sessionMessageLimit !== null && sessionCount >= sessionMessageLimit
+
+  const sentPromptKey = useRef<number | null>(null)
+  useEffect(() => {
+    if (!prompt || sentPromptKey.current === prompt.key) return
+    if (isStreaming || sessionLimitReached) return
+    sentPromptKey.current = prompt.key
+    sendMessage({ text: prompt.text })
+    setSessionCount((c) => c + 1)
+  }, [prompt, isStreaming, sessionLimitReached, sendMessage])
 
   const handleSubmit = (e: { preventDefault: () => void }) => {
     e.preventDefault()

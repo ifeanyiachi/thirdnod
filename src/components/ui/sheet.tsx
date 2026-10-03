@@ -109,7 +109,7 @@ function SheetContent({
   'aria-label': ariaLabel,
   ...props
 }: React.ComponentProps<'div'> & {
-  side?: 'left' | 'right'
+  side?: 'left' | 'right' | 'bottom'
   onClose?: () => void
 }) {
   const { titleId, hasTitle } = React.useContext(SheetContext)
@@ -122,9 +122,11 @@ function SheetContent({
       aria-label={ariaLabel}
       data-slot="sheet-content"
       className={cn(
-        'fixed top-0 bottom-0 flex h-full w-[280px] flex-col bg-background shadow-xl transition-transform duration-200 ease-out',
+        'fixed flex flex-col bg-background shadow-xl transition-transform duration-200 ease-out',
+        side !== 'bottom' && 'top-0 bottom-0 h-full w-[280px]',
         side === 'right' && 'right-0 animate-[slide-in-right_200ms_ease-out]',
         side === 'left' && 'left-0 animate-[slide-in-left_200ms_ease-out]',
+        side === 'bottom' && 'inset-x-0 bottom-0 max-h-[85dvh] rounded-t-2xl animate-[slide-in-bottom_200ms_ease-out]',
         className,
       )}
       {...props}

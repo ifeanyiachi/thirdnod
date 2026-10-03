@@ -2,9 +2,10 @@ import type { GiftItem } from './gift-cart.types'
 import type { RecipientDetails } from './recipient.types'
 
 /**
- * A guest's in-progress nod, parked in localStorage while they verify the
- * email they just signed up with. The verification link brings them back to
- * /nods/new?resume=1, which restores it. Device-local by design: nothing is
+ * A guest's in-progress nod, kept in localStorage. The composer autosaves it
+ * as they write (and offers it back when they return to /nods/new), and parks
+ * it before a sign-in that leaves the page, which returns to
+ * /nods/new?resume=1 to restore it. Device-local by design: nothing is
  * written server-side until they have an account.
  */
 export type GuestNodDraft = {
@@ -45,6 +46,24 @@ export function takeGuestNodDraft(): GuestNodDraft | null {
     return JSON.parse(raw) as GuestNodDraft
   } catch {
     return null
+  }
+}
+
+/** Reads the saved draft without removing it. */
+export function peekGuestNodDraft(): GuestNodDraft | null {
+  try {
+    const raw = localStorage.getItem(KEY)
+    return raw ? (JSON.parse(raw) as GuestNodDraft) : null
+  } catch {
+    return null
+  }
+}
+
+export function clearGuestNodDraft() {
+  try {
+    localStorage.removeItem(KEY)
+  } catch {
+    // Storage blocked; nothing was saved.
   }
 }
 

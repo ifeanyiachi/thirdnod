@@ -129,6 +129,11 @@
   to { transform: translateX(0); }
 }
 
+@keyframes slide-in-bottom {
+  from { transform: translateY(100%); }
+  to { transform: translateY(0); }
+}
+
 /* ── Group nod "Gathering" palette system ─────────────────────────────────
    Per-occasion warm palettes layered over the Soft Luxe base. Scoped by the
    [data-occasion] attribute so theming is per-instance, not global. Tokens

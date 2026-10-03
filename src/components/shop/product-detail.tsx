@@ -18,12 +18,15 @@ export function ProductDetail({
   onAddItem,
   country,
   addLabel,
+  stacked,
 }: {
   slug: string
   onBack: () => void
   onAddItem: (item: GiftItem) => void
   country?: string
   addLabel?: string
+  /** One column (photo above details), for narrow containers like the gift drawer. */
+  stacked?: boolean
 }) {
   const [product, setProduct] = useState<ProductData | null>(null)
   const [loading, setLoading] = useState(true)
@@ -97,6 +100,7 @@ export function ProductDetail({
         <button
           type="button"
           onClick={onBack}
+          aria-label="Back to gifts"
           className="rounded-lg p-1.5 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
         >
           <ArrowLeft className="size-5" />
@@ -104,7 +108,7 @@ export function ProductDetail({
         <h2 className="truncate text-sm font-medium">{product.name}</h2>
       </div>
 
-      <div className="grid gap-8 p-6 md:grid-cols-2">
+      <div className={cn('grid gap-8 p-6', !stacked && 'md:grid-cols-2')}>
         <ProductImageGallery images={product.images.map(i => ({ ...i, isPrimary: i.isPrimary ?? false }))} />
 
         <div className="flex flex-col gap-5">
@@ -212,7 +216,7 @@ export function ProductDetail({
               ) : (
                 <>
                   <Check className="size-4 text-emerald-500" />
-                  <span className="text-emerald-600">In stock</span>
+                  <span className="text-emerald-700">In stock</span>
                 </>
               )}
             </div>

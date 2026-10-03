@@ -134,5 +134,5 @@ export async function initializePaymentCheckout(
 }
 
 export function configuredPaymentProviderId(): ExternalPaymentProviderId {
-  return process.env.PAYMENT_PROVIDER === 'bachs' ? 'bachs' : 'paystack'
+  return process.env.PAYMENT_PROVIDER === 'paystack' ? 'paystack' : 'bachs'
 }
