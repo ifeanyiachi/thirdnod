@@ -8,6 +8,7 @@ import {
 import { writeAuditLog } from '@/lib/audit'
 import { getRequestId } from '@/lib/api-v1'
 import { recordOperationalMetric } from '@/lib/operational-metrics'
+import { publishNodForPaidOrder } from '@/lib/nod-publish'
 
 export const Route = createFileRoute('/api/webhooks/paystack')({
   server: {
@@ -32,6 +33,14 @@ export const Route = createFileRoute('/api/webhooks/paystack')({
         const result = await getApplicationComposition().commerce.handlePaymentWebhook(
           parsePaystackWebhook({ rawBody: body, externalEventId, requestId }),
         )
+
+        // A nod with a gift goes out once its payment succeeds (the outbox
+        // consumer retries this if it fails here).
+        if (result.transition === 'completed' && result.orderId) {
+          await publishNodForPaidOrder(result.orderId).catch((err) =>
+            console.error('[paystack webhook] Publishing the paid nod failed:', err),
+          )
+        }
 
         await writeAuditLog({
           action: 'payment.webhook.received',

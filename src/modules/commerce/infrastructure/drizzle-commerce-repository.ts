@@ -14,6 +14,7 @@ import {
   wishlistItems,
 } from '@/lib/db/schema'
 import { createGiftLink, claimGiftLinkInternal } from '@/lib/gift-link.functions'
+import { publishNodForPaidOrder } from '@/lib/nod-publish'
 import {
   assertPaymentAmount,
   assertPaymentAmountMajor,
@@ -479,6 +480,9 @@ export function createDrizzleCommerceRepository(database: CommerceDatabase): Com
         .limit(1)
 
       if (!payment || payment.status !== 'completed') return
+
+      // Normally already done by the payment webhook; a no-op once published.
+      await publishNodForPaidOrder(payment.orderId)
 
       const items = await database
         .select({ itemType: orderItems.itemType, productType: products.productType })

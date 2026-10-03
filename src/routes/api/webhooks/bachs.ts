@@ -7,6 +7,7 @@ import { getApplicationComposition } from '@/modules/composition-root'
 import { parseMajorAmountToMinor } from '@/modules/commerce/domain/payment'
 import { createBachsPaymentProvider } from '@/modules/commerce/infrastructure/bachs-provider'
 import { applyPaymentRefundWebhook } from '@/lib/payment-refund-webhook'
+import { publishNodForPaidOrder } from '@/lib/nod-publish'
 import {
   createPaymentProviderConfiguration,
   createPaymentProviderRegistry,
@@ -77,6 +78,14 @@ export const Route = createFileRoute('/api/webhooks/bachs')({
             payload: event.payload,
             requestId,
           })
+
+          // A nod with a gift goes out once its payment succeeds (the outbox
+          // consumer retries this if it fails here).
+          if (result.transition === 'completed' && result.orderId) {
+            await publishNodForPaidOrder(result.orderId).catch((err) =>
+              console.error('[bachs webhook] Publishing the paid nod failed:', err),
+            )
+          }
 
           await writeAuditLog({
             action: 'payment.webhook.received',

@@ -4,9 +4,9 @@ import { eq, and, isNull } from 'drizzle-orm'
 import { physicalDeliveryTypeSchema, customizationSchema } from '@/lib/schemas'
 import { ensureSession } from './auth.functions'
 import { db } from './db'
-import { nods, nodRecipients, platformSettings, contacts } from './db/schema'
+import { nods, nodRecipients, platformSettings } from './db/schema'
 import { generateSlug } from './slug'
-import { contactFillUpdate, findMatchingContact, newContactValues, type RecipientForContact } from './contact-match'
+import { saveRecipientAsContact } from './nod-publish'
 import { deliverNodEmail } from './services/email-dispatch'
 
 const deliveryAddressSchema = z.object({
@@ -42,36 +42,6 @@ const saveNodSchema = z.object({
 })
 
 export type SaveNodInput = z.infer<typeof saveNodSchema>
-
-/** Matches an existing contact and fills its gaps, or adds a new one. True once saved. */
-async function saveRecipientAsContact(userId: string, recipient: RecipientForContact) {
-  const existing = await db
-    .select({
-      id: contacts.id,
-      name: contacts.name,
-      email: contacts.email,
-      phoneNumber: contacts.phoneNumber,
-      streetAddress: contacts.streetAddress,
-      state: contacts.state,
-      country: contacts.country,
-    })
-    .from(contacts)
-    .where(eq(contacts.userId, userId))
-
-  const match = findMatchingContact(existing, recipient)
-  if (match) {
-    const update = contactFillUpdate(match, recipient)
-    if (Object.keys(update).length > 0) {
-      await db.update(contacts).set({ ...update, updatedAt: new Date() }).where(eq(contacts.id, match.id))
-    }
-    return true
-  }
-
-  const values = newContactValues(recipient)
-  if (!values) return false
-  await db.insert(contacts).values({ userId, ...values })
-  return true
-}
 
 export const saveNod = createServerFn({ method: 'POST' })
   .inputValidator((data: unknown) => saveNodSchema.parse(data))

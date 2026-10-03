@@ -194,7 +194,6 @@ function NewNotePage() {
   } | null>(null)
   const [linkCopied, setLinkCopied] = useState(false)
   const navigate = useNavigate()
-  const skipPostPublishNav = useRef(false)
 
   const [chatOpen, setChatOpen] = useState(false)
   const [chatPrompt, setChatPrompt] = useState<{ key: number; text: string } | undefined>(undefined)
@@ -412,7 +411,6 @@ ${message.trim()}`
 
       if (publish) {
         if (hasCart) clearCart()
-        if (skipPostPublishNav.current) return
         if (giftItems.length > 0) {
           navigate({ to: '/n/$nodId', params: { nodId: result.slug ?? result.nodId } })
         } else {
@@ -818,10 +816,18 @@ ${message.trim()}`
               onBack={() => setShowCheckout(false)}
               onOrderPlaced={async (checkoutUrl) => {
                 if (checkoutUrl) {
-                  skipPostPublishNav.current = true
-                  await handleSave(true)
+                  // The nod stays a draft through payment; the payment webhook
+                  // publishes it once the payment succeeds.
+                  try {
+                    await persist({ publish: false, includeAudio: true })
+                  } catch (err) {
+                    setError(err instanceof Error ? err.message : 'Failed to save nod')
+                    return
+                  }
+                  if (hasCart) clearCart()
                   window.location.href = checkoutUrl
                 } else {
+                  // Fully paid with store credit: nothing to wait for.
                   handleSave(true)
                 }
               }}
