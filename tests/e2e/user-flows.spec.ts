@@ -109,4 +109,28 @@ test.describe('User flows', () => {
     await expect(page.getByRole('button', { name: 'Change' })).toBeVisible()
     await expectContinueToPayment(page, 'Sarah')
   })
+
+  test('4. Add and remove a gift from the gifts pane', async ({ page, baseURL, isMobile }) => {
+    test.skip(isMobile, 'The gifts pane shows on wide screens only')
+    await page.setViewportSize({ width: 1440, height: 900 })
+    await login(page, baseURL!)
+    await openComposer(page, 'Happy birthday! Wishing you a wonderful year ahead.')
+    await page.getByRole('textbox', { name: 'Who is this nod for?' }).fill('Tunde Bello')
+
+    const pane = page.getByRole('complementary', { name: 'Gifts' })
+    await expect(pane.getByRole('heading', { name: 'A gift for Tunde?' })).toBeVisible()
+    const add = pane.getByRole('button', { name: /^Add .+, / }).first()
+    await expect(add).toBeVisible({ timeout: 15_000 })
+    const giftName = (await add.getAttribute('aria-label'))!.replace(/^Add (.+), .*$/, '$1')
+    await add.click()
+
+    // The pick stays in the pane, marked as added, and the card's gift space shows it.
+    await expect(pane.getByRole('button', { name: `Remove ${giftName}` })).toHaveText('Added')
+    await expect(page.getByRole('button', { name: 'Continue to payment' })).toBeVisible()
+
+    await pane.getByRole('button', { name: `Remove ${giftName}` }).click()
+    const escaped = giftName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+    await expect(pane.getByRole('button', { name: new RegExp(`^Add ${escaped}, `) })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Continue to payment' })).toBeHidden()
+  })
 })

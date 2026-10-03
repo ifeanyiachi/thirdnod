@@ -18,6 +18,7 @@ import { Button } from '@/components/ui/button'
 import { GiftStoreModal } from '@/components/shop/gift-store-modal'
 import { GiftSpace } from '@/components/nods/composer/gift-space'
 import { SendRow, type SendRowGift } from '@/components/nods/composer/send-row'
+import { GiftPicksPane } from '@/components/nods/composer/gift-picks-pane'
 import { getSendRowGifts } from '@/lib/shop.functions'
 import { DeliveryFields, deliveryEmailValid } from '@/components/nods/composer/delivery-fields'
 import { VoiceNotePanel } from '@/components/nods/composer/voice-note-panel'
@@ -894,8 +895,8 @@ ${message.trim()}`
             </div>
           </main>
 
-          {/* Desktop panel */}
-          <aside className="hidden w-[300px] shrink-0 flex-col border-l border-border bg-background md:flex">
+          {/* Desktop panel: right of the card, or left of it when the gifts pane shows */}
+          <aside className="hidden w-[300px] shrink-0 flex-col border-l border-border bg-background md:flex xl:order-first xl:border-l-0 xl:border-r">
             <div className="flex-1 space-y-6 overflow-y-auto px-5 py-5">
               <section>
                 <h2 className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
@@ -936,11 +937,25 @@ ${message.trim()}`
               </section>
             </div>
             <div className="shrink-0 space-y-2 border-t border-border px-5 py-4">
-              {readyForDelivery && sendRowBlock}
+              {readyForDelivery && sendRowBlock && <div className="xl:hidden">{sendRowBlock}</div>}
               {error && <p role="alert" className="text-xs text-destructive">{error}</p>}
               {sendHint && <p className="text-xs text-muted-foreground">{sendHint}</p>}
               {sendButton}
             </div>
+          </aside>
+
+          {/* Wide screens: the gifts pane */}
+          <aside aria-label="Gifts" className="hidden w-[340px] shrink-0 flex-col border-l border-border bg-background xl:flex">
+            <GiftPicksPane
+              gifts={shownSendRow?.gifts ?? []}
+              hasMessage={message.trim().length > 0}
+              recipientFirstName={recipientFirstName}
+              addedProductIds={new Set(giftItems.map((i) => i.productId))}
+              onAdd={handleAddFromSendRow}
+              onRemove={(gift) => setGiftItems((prev) => prev.filter((i) => i.productId !== gift.id))}
+              onChoose={(gift) => openGiftStore(gift.slug)}
+              onBrowse={() => openGiftStore()}
+            />
           </aside>
         </div>
       )}
