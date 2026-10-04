@@ -56,9 +56,8 @@ test.describe('User flows', () => {
 
     await openGiftDrawer(page, 'Jane')
     await page.getByRole('textbox', { name: 'Search gifts' }).fill('Mug')
-    const card = page.locator('div', { has: page.getByRole('button', { name: 'View Custom Name Mug' }) }).last()
-    await card.getByRole('button', { name: 'Add to cart' }).click()
-    await expect(card.getByRole('button', { name: 'Item added' })).toBeVisible()
+    await page.getByRole('button', { name: /^Add Custom Name Mug, / }).click()
+    await expect(page.getByRole('button', { name: 'Custom Name Mug added' })).toBeVisible()
     await page.getByRole('button', { name: 'Back to the card' }).click()
 
     // The gift space now shows the gift, with Change and Remove.
@@ -94,7 +93,7 @@ test.describe('User flows', () => {
 
     await openGiftDrawer(page, 'Sarah')
     await page.getByRole('textbox', { name: 'Search gifts' }).fill('credit')
-    const selectAmount = page.getByRole('button', { name: 'Select amount' }).first()
+    const selectAmount = page.getByRole('button', { name: /^Select amount for / }).first()
     await expect(selectAmount.or(page.getByText(/no gifts/i)).first()).toBeVisible({ timeout: 15_000 })
     test.skip(!(await selectAmount.isVisible()), 'No store credit product in this database')
 

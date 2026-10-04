@@ -4,6 +4,7 @@ import { getShopProducts, getShopCategories } from '@/lib/shop.functions'
 import { getUserCountry, saveUserCountry } from '@/lib/country.functions'
 import { getCurrencyForCountry } from '@/lib/country'
 import { ProductCard, type ProductCardItem } from './product-card'
+import { ProductRow } from './product-row'
 import { ProductDetail } from './product-detail'
 import { CountryPicker } from './country-picker'
 import { Dialog, DialogContent } from '@/components/ui/dialog'
@@ -416,7 +417,21 @@ export function GiftStoreModal({
             {/* Product grid */}
             <div className={cn('flex-1 overflow-y-auto py-6', drawer ? 'px-5' : 'px-6')}>
               {loading ? (
-                <div className={cn('grid grid-cols-2 gap-5', !drawer && 'sm:grid-cols-3 lg:grid-cols-4')}>
+                drawer ? (
+                  <div>
+                    {Array.from({ length: 6 }).map((_, i) => (
+                      <div key={i} className="flex items-center gap-4 border-b border-border/60 py-3.5">
+                        <div className="flex-1 space-y-2">
+                          <Skeleton className="h-4 w-1/2" />
+                          <Skeleton className="h-3 w-full" />
+                          <Skeleton className="h-4 w-1/4" />
+                        </div>
+                        <Skeleton className="size-[92px] rounded-[14px]" />
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                <div className="grid grid-cols-2 gap-5 sm:grid-cols-3 lg:grid-cols-4">
                   {Array.from({ length: 8 }).map((_, i) => (
                     <div key={i} className="flex flex-col gap-3">
                       <Skeleton className="aspect-square rounded-xl" />
@@ -429,6 +444,7 @@ export function GiftStoreModal({
                     </div>
                   ))}
                 </div>
+                )
               ) : filteredProducts.length === 0 ? (
                 <div className="flex flex-col items-center justify-center gap-3 py-20">
                   <Package className="size-12 text-muted-foreground/30" />
@@ -439,7 +455,30 @@ export function GiftStoreModal({
                   </p>
                 </div>
               ) : (
-                <div className={cn('grid grid-cols-2 gap-x-5 gap-y-0', !drawer && 'sm:grid-cols-3 lg:grid-cols-4')}>
+                drawer ? (
+                  <div>
+                    {filteredProducts.map((product) => (
+                      <ProductRow
+                        key={product.id}
+                        id={product.id}
+                        slug={product.slug}
+                        name={product.name}
+                        description={product.description}
+                        primaryImageUrl={product.primaryImageUrl}
+                        basePrice={product.basePrice}
+                        salePrice={product.salePrice}
+                        currencyCode={product.currencyCode}
+                        variantCount={product.variantCount}
+                        productType={product.productType}
+                        isCustomAmount={product.isCustomAmount}
+                        inCart={giftItems.some((i) => i.productId === product.id)}
+                        onSelect={handleSelectProduct}
+                        onAddToCart={handleDirectAdd}
+                      />
+                    ))}
+                  </div>
+                ) : (
+                <div className="grid grid-cols-2 gap-x-5 gap-y-0 sm:grid-cols-3 lg:grid-cols-4">
                   {filteredProducts.map((product) => (
                     <div key={product.id} className="border-b border-border/40 py-5">
                       <ProductCard
@@ -461,6 +500,7 @@ export function GiftStoreModal({
                     </div>
                   ))}
                 </div>
+                )
               )}
             </div>
           </>
