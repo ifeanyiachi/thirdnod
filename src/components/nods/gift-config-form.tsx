@@ -1,27 +1,38 @@
-import { useState } from 'react'
-import { Gift, Plus, X, ImagePlus, HandCoins } from 'lucide-react'
+import { useEffect, useId, useState } from 'react'
+import { Gift, Plus, X, ImagePlus, HandCoins, Check } from 'lucide-react'
 import { Spinner } from '@/components/ui/spinner'
 import { Textarea } from '@/components/ui/textarea'
 import { Button } from '@/components/ui/button'
 import { cn, formatPrice } from '@/lib/utils'
 import { getShopProducts } from '@/lib/shop.functions'
 import { uploadCustomGiftImage } from '@/lib/upload.functions'
-import { updateGroupNod } from '@/lib/group-nods.functions'
+import {
+  buildGiftPayload,
+  isGiftDraftReady,
+  suggestedGoal,
+  type GiftDraft,
+  type GiftMode,
+  type GiftPayload,
+  type GiftSource,
+} from '@/lib/group-gift-payload'
 
 /**
- * The single editor for a gathering's gift. Reached from the create flow's
- * optional gift step and from the organizer dashboard — one record, one form,
- * no drift. Pledges only: amounts are tracked, never charged.
+ * The single editor for a group card's gift, used by the create flow's gift
+ * step and the dashboard's gift edit. The caller owns the mode (picked with
+ * `GiftModeToggle`) and what happens on submit. Pledges only: amounts are
+ * tracked, never charged.
  *
  * Gift models map onto the existing `gift_mode` enum:
- *   - none        → card-only
- *   - collective  → one shared gift (shop pick or custom items) + optional goal
- *   - individual  → everyone brings their own (attached per-card, Phase 6)
+ *   - none        → card only
+ *   - collective  → one shared gift (shop pick or your own idea) + pledge goal
+ *   - individual  → everyone brings their own (attached when they sign)
  */
 
-export type GiftMode = 'none' | 'individual' | 'collective'
+export type { GiftMode }
 
 type SelectedGift = { id: string; name: string; imageUrl: string | null; price: string }
+
+type Product = Awaited<ReturnType<typeof getShopProducts>>[number]
 
 export type GiftConfigInitial = {
   giftMode: GiftMode
@@ -40,75 +51,162 @@ type CustomItem = {
   uploading: boolean
 }
 
-export function GiftConfigForm({
-  groupId,
-  initial,
-  existingPledgeTotal,
-  onSaved,
-  saveLabel = 'Save gift',
+const SHOP_PREVIEW_COUNT = 6
+
+const inputClass =
+  'w-full rounded-xl border border-[var(--gather-seat-dim)] bg-[var(--gather-card)] px-3.5 py-2.5 text-sm text-[var(--gather-ink)] placeholder:text-[var(--gather-ink-soft)]/60 focus:outline-none focus:ring-2 focus:ring-[var(--gather-accent)]/40'
+
+export const GIFT_MODE_LABELS: Record<GiftMode, string> = {
+  none: 'No gift',
+  collective: 'Chip in together',
+  individual: 'Everyone brings their own',
+}
+
+/** "Add a gift?" — the three gift models as one segmented control. */
+export function GiftModeToggle({
+  value,
+  onChange,
+  labelledBy,
 }: {
-  groupId: string
-  initial: GiftConfigInitial
-  existingPledgeTotal: number
-  onSaved: () => void
-  saveLabel?: string
+  value: GiftMode
+  onChange: (mode: GiftMode) => void
+  labelledBy?: string
 }) {
-  const [giftMode, setGiftMode] = useState<GiftMode>(initial.giftMode)
-  const [collectiveType, setCollectiveType] = useState<'shop' | 'custom' | null>(
-    initial.customGiftItems && initial.customGiftItems.length > 0
-      ? 'custom'
-      : initial.collectiveGift
-        ? 'shop'
-        : null,
+  const modes: GiftMode[] = ['none', 'collective', 'individual']
+  return (
+    <div
+      role="radiogroup"
+      aria-labelledby={labelledBy}
+      className="grid grid-cols-3 gap-1 rounded-2xl border border-[var(--gather-seat-dim)] bg-[var(--gather-card)]/50 p-1"
+    >
+      {modes.map((mode) => {
+        const active = value === mode
+        return (
+          <button
+            key={mode}
+            type="button"
+            role="radio"
+            aria-checked={active}
+            onClick={() => onChange(mode)}
+            className={cn(
+              'rounded-xl px-2 py-2.5 text-xs font-medium leading-tight transition-all sm:text-sm',
+              active
+                ? 'bg-[var(--gather-card)] text-[var(--gather-ink)] shadow-[0_2px_10px_rgba(30,26,23,0.08)] ring-1 ring-[var(--gather-accent)]/40'
+                : 'text-[var(--gather-ink-soft)] hover:text-[var(--gather-ink)]',
+            )}
+          >
+            {GIFT_MODE_LABELS[mode]}
+          </button>
+        )
+      })}
+    </div>
   )
-  const [collectiveGift, setCollectiveGift] = useState<SelectedGift | null>(initial.collectiveGift)
-  const [pickerOpen, setPickerOpen] = useState(false)
-  const [products, setProducts] = useState<Awaited<ReturnType<typeof getShopProducts>> | null>(null)
+}
+
+export function GiftConfigForm({
+  mode,
+  initial,
+  occasion,
+  existingPledgeTotal = 0,
+  onSubmit,
+  submitLabel,
+}: {
+  mode: GiftMode
+  initial: GiftConfigInitial
+  /** Narrows the shop tab to gifts for this occasion. */
+  occasion?: string | null
+  existingPledgeTotal?: number
+  /** Persist the gift. Throw to show an error and stay on the form. */
+  onSubmit: (payload: GiftPayload) => Promise<void>
+  submitLabel: string
+}) {
+  const ids = useId()
+  const [source, setSource] = useState<GiftSource>(
+    initial.customGiftItems && initial.customGiftItems.length > 0 ? 'custom' : 'shop',
+  )
+  const [shopGift, setShopGift] = useState<SelectedGift | null>(initial.collectiveGift)
+  // The occasion's picks, tagged with the occasion they were loaded for.
+  const [shopList, setShopList] = useState<{ occasion: string | null; list: Product[] } | null>(null)
+  const [allProducts, setAllProducts] = useState<Product[] | null>(null)
+  const [showAll, setShowAll] = useState(false)
   const [loadingProducts, setLoadingProducts] = useState(false)
-  const [customItems, setCustomItems] = useState<CustomItem[]>(
-    (initial.customGiftItems ?? []).map((item) => ({
+  const [customItems, setCustomItems] = useState<CustomItem[]>(() => {
+    const items = (initial.customGiftItems ?? []).map((item) => ({
       id: crypto.randomUUID(),
       name: item.name,
       description: item.description ?? '',
       price: String(item.price),
       imageUrl: item.imageUrl ?? null,
       uploading: false,
-    })),
-  )
-  const [target, setTarget] = useState(
+    }))
+    return items.length > 0
+      ? items
+      : [{ id: crypto.randomUUID(), name: '', description: '', price: '', imageUrl: null, uploading: false }]
+  })
+  // The goal follows the gift's price until the organizer types their own.
+  const [goal, setGoal] = useState(
     initial.collectiveGiftTarget != null ? String(initial.collectiveGiftTarget) : '',
   )
+  const [goalTouched, setGoalTouched] = useState(initial.collectiveGiftTarget != null)
   const [fundingAccountDetails, setFundingAccountDetails] = useState(initial.fundingAccountDetails ?? '')
 
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [confirmClear, setConfirmClear] = useState(false)
 
-  const openPicker = async () => {
-    setPickerOpen(true)
-    if (!products) {
-      setLoadingProducts(true)
+  const forOccasion = occasion ?? null
+  const products = shopList?.occasion === forOccasion ? shopList.list : null
+  const needsProducts = mode === 'collective' && source === 'shop' && products === null
+  useEffect(() => {
+    if (!needsProducts) return
+    let cancelled = false
+    setLoadingProducts(true)
+    setShowAll(false)
+    ;(async () => {
       try {
-        setProducts(await getShopProducts({ data: {} }))
+        let list = await getShopProducts({ data: forOccasion ? { occasion: forOccasion } : {} })
+        // Every occasion pick out of stock: fall back to the whole shop.
+        if (list.length === 0 && forOccasion) list = await getShopProducts({ data: {} })
+        if (!cancelled) setShopList({ occasion: forOccasion, list })
       } catch {
-        // picker shows empty state
+        if (!cancelled) setShopList({ occasion: forOccasion, list: [] })
       } finally {
-        setLoadingProducts(false)
+        if (!cancelled) setLoadingProducts(false)
       }
+    })()
+    return () => {
+      cancelled = true
+    }
+  }, [needsProducts, forOccasion])
+
+  const seeAll = async () => {
+    setShowAll(true)
+    if (allProducts) return
+    if (!forOccasion) {
+      setAllProducts(products)
+      return
+    }
+    setLoadingProducts(true)
+    try {
+      setAllProducts(await getShopProducts({ data: {} }))
+    } catch {
+      setAllProducts(products)
+    } finally {
+      setLoadingProducts(false)
     }
   }
 
-  const addCustomItem = () => {
-    setCustomItems((prev) => [
-      ...prev,
-      { id: crypto.randomUUID(), name: '', description: '', price: '', imageUrl: null, uploading: false },
-    ])
-  }
   const updateCustomItem = (id: string, updates: Partial<CustomItem>) => {
     setCustomItems((prev) => prev.map((item) => (item.id === id ? { ...item, ...updates } : item)))
   }
   const removeCustomItem = (id: string) => {
     setCustomItems((prev) => prev.filter((item) => item.id !== id))
+  }
+  const addCustomItem = () => {
+    setCustomItems((prev) => [
+      ...prev,
+      { id: crypto.randomUUID(), name: '', description: '', price: '', imageUrl: null, uploading: false },
+    ])
   }
 
   const handleImageUpload = async (itemId: string, e: React.ChangeEvent<HTMLInputElement>) => {
@@ -126,12 +224,26 @@ export function GiftConfigForm({
     }
   }
 
+  const baseDraft: GiftDraft = {
+    giftMode: mode,
+    source,
+    shopGiftId: shopGift?.id ?? null,
+    customItems,
+    goal: '',
+    fundingAccountDetails,
+  }
+  const suggestion = suggestedGoal(baseDraft, shopGift?.price ?? null)
+  const effectiveGoal = goalTouched ? goal : suggestion != null ? String(suggestion) : ''
+  const draft: GiftDraft = { ...baseDraft, goal: effectiveGoal }
+  const ready = isGiftDraftReady(draft)
+  const uploading = customItems.some((item) => item.uploading)
+
   // Warn before dropping a shared pool that already has pledges against it.
   const wouldClearPledges =
-    giftMode !== 'collective' && initial.giftMode === 'collective' && existingPledgeTotal > 0
+    mode !== 'collective' && initial.giftMode === 'collective' && existingPledgeTotal > 0
 
-  const handleSave = async () => {
-    if (saving) return
+  const handleSubmit = async () => {
+    if (saving || !ready || uploading) return
     if (wouldClearPledges && !confirmClear) {
       setConfirmClear(true)
       return
@@ -139,260 +251,207 @@ export function GiftConfigForm({
     setError(null)
     setSaving(true)
     try {
-      const validCustomItems = customItems
-        .filter((item) => item.name.trim() && item.price)
-        .map((item) => ({
-          name: item.name.trim(),
-          description: item.description.trim() || undefined,
-          price: Number(item.price),
-          imageUrl: item.imageUrl || undefined,
-        }))
-
-      await updateGroupNod({
-        data: {
-          groupId,
-          giftMode,
-          collectiveGiftId:
-            giftMode === 'collective' && collectiveType === 'shop' ? (collectiveGift?.id ?? null) : null,
-          collectiveGiftTarget:
-            giftMode === 'collective' && target ? Number(target) : null,
-          customGiftItems:
-            giftMode === 'collective' && collectiveType === 'custom' && validCustomItems.length > 0
-              ? validCustomItems
-              : null,
-          fundingAccountDetails:
-            giftMode === 'collective' && fundingAccountDetails.trim()
-              ? fundingAccountDetails.trim()
-              : null,
-        },
-      })
-      onSaved()
+      await onSubmit(buildGiftPayload(draft))
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to save gift')
       setSaving(false)
     }
   }
 
-  const modes: { key: GiftMode; label: string; hint: string; icon: typeof Gift }[] = [
-    { key: 'none', label: 'No gift', hint: 'A card-only gathering.', icon: X },
-    { key: 'collective', label: 'One shared gift', hint: 'Everyone chips in on one gift.', icon: Gift },
-    { key: 'individual', label: 'Everyone brings their own', hint: 'Each person attaches their own.', icon: HandCoins },
-  ]
+  const visibleProducts = showAll
+    ? (allProducts ?? products ?? [])
+    : (products ?? []).slice(0, SHOP_PREVIEW_COUNT)
+  // Keep the current pick visible even when it isn't in the loaded list.
+  const pickedMissing = shopGift && !visibleProducts.some((p) => p.id === shopGift.id)
+  const canSeeAll = !showAll && products !== null && (products.length > SHOP_PREVIEW_COUNT || !!forOccasion)
 
   return (
     <div className="space-y-5">
       {error && (
-        <p className="rounded-lg border border-destructive/20 bg-destructive/5 px-3 py-2 text-xs text-destructive">
+        <p className="rounded-xl border border-destructive/20 bg-destructive/5 px-3 py-2 text-xs text-destructive">
           {error}
         </p>
       )}
 
-      {/* Model selector */}
-      <div className="grid gap-2.5 sm:grid-cols-3">
-        {modes.map((mode) => {
-          const Icon = mode.icon
-          const active = giftMode === mode.key
-          return (
-            <button
-              key={mode.key}
-              type="button"
-              onClick={() => {
-                setGiftMode(mode.key)
-                setConfirmClear(false)
-                if (mode.key !== 'collective') setCollectiveType(null)
-              }}
-              className={cn(
-                'flex flex-col items-start gap-1.5 rounded-2xl border p-4 text-left transition-all',
-                active
-                  ? 'border-brand bg-brand/5 ring-1 ring-brand/30'
-                  : 'border-border hover:border-foreground/30',
-              )}
-            >
-              <Icon className={cn('size-5', active ? 'text-brand' : 'text-muted-foreground')} />
-              <span className="text-sm font-medium text-foreground">{mode.label}</span>
-              <span className="text-xs text-muted-foreground">{mode.hint}</span>
-            </button>
-          )
-        })}
-      </div>
-
-      {giftMode === 'individual' && (
-        <p className="rounded-lg border border-border bg-muted/30 p-3 text-xs text-muted-foreground">
-          Each contributor can attach their own gift when they write their card.
-        </p>
+      {mode === 'individual' && (
+        <div className="rounded-2xl border border-[var(--gather-seat-dim)] bg-[var(--gather-card)]/60 p-5">
+          <HandCoins className="size-5 text-[var(--gather-accent)]" />
+          <p className="mt-2 text-sm font-medium text-[var(--gather-ink)]">Each person brings their own</p>
+          <p className="mt-1 text-sm text-[var(--gather-ink-soft)]">
+            When people sign the card, they can attach a gift of their own. There&rsquo;s nothing to set up
+            and no budget to agree on.
+          </p>
+        </div>
       )}
 
-      {giftMode === 'collective' && (
-        <div className="space-y-4 rounded-2xl border border-border bg-card p-5">
-          <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
-            <HandCoins className="size-3.5" />
-            Pledges, not payments — amounts are tracked here, never charged.
-          </p>
-
-          {/* Shop vs custom */}
-          <div className="grid grid-cols-2 gap-2">
-            <button
-              type="button"
-              onClick={() => {
-                setCollectiveType('shop')
-                openPicker()
-              }}
-              className={cn(
-                'flex flex-col items-center gap-2 rounded-xl border-2 px-4 py-4 text-xs font-medium transition-all',
-                collectiveType === 'shop'
-                  ? 'border-brand bg-brand/5 text-brand'
-                  : 'border-border text-foreground hover:border-foreground/30',
-              )}
-            >
-              <Gift className="size-5" />
-              Select from shop
-            </button>
-            <button
-              type="button"
-              onClick={() => setCollectiveType('custom')}
-              className={cn(
-                'flex flex-col items-center gap-2 rounded-xl border-2 px-4 py-4 text-xs font-medium transition-all',
-                collectiveType === 'custom'
-                  ? 'border-brand bg-brand/5 text-brand'
-                  : 'border-border text-foreground hover:border-foreground/30',
-              )}
-            >
-              <Plus className="size-5" />
-              Add custom items
-            </button>
+      {mode === 'collective' && (
+        <div className="space-y-5">
+          <div role="tablist" aria-label="Gift source" className="flex gap-1 border-b border-[var(--gather-seat-dim)]">
+            {(
+              [
+                ['shop', 'From the shop'],
+                ['custom', 'Your own idea'],
+              ] as const
+            ).map(([key, label]) => (
+              <button
+                key={key}
+                type="button"
+                role="tab"
+                id={`${ids}-tab-${key}`}
+                aria-selected={source === key}
+                aria-controls={`${ids}-panel-${key}`}
+                onClick={() => setSource(key)}
+                className={cn(
+                  '-mb-px border-b-2 px-3 pb-2.5 pt-1 text-sm font-medium transition-colors',
+                  source === key
+                    ? 'border-[var(--gather-accent)] text-[var(--gather-ink)]'
+                    : 'border-transparent text-[var(--gather-ink-soft)] hover:text-[var(--gather-ink)]',
+                )}
+              >
+                {label}
+              </button>
+            ))}
           </div>
 
-          {/* Shop picker */}
-          {collectiveType === 'shop' && (
-            <div className="space-y-3">
-              {collectiveGift ? (
-                <div className="flex items-center gap-3 rounded-lg border border-border bg-muted/30 p-3">
-                  {collectiveGift.imageUrl && (
-                    <img src={collectiveGift.imageUrl} alt={collectiveGift.name} className="size-10 rounded-md object-cover" />
-                  )}
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate text-sm font-medium text-foreground">{collectiveGift.name}</p>
-                    <p className="text-xs text-muted-foreground">{formatPrice(collectiveGift.price, 'NGN')}</p>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => setCollectiveGift(null)}
-                    aria-label="Remove gift"
-                    className="rounded-full p-1 text-muted-foreground hover:bg-muted hover:text-foreground"
-                  >
-                    <X className="size-4" />
-                  </button>
+          {source === 'shop' && (
+            <div role="tabpanel" id={`${ids}-panel-shop`} aria-labelledby={`${ids}-tab-shop`} className="space-y-3">
+              {products === null || (loadingProducts && showAll && !allProducts) ? (
+                <div className="flex items-center justify-center py-10">
+                  <Spinner className="size-5" />
                 </div>
-              ) : pickerOpen ? (
-                <div className="max-h-48 overflow-y-auto rounded-lg border border-border bg-background p-2">
-                  {loadingProducts ? (
-                    <div className="flex items-center justify-center py-4">
-                      <Spinner className="size-5" />
-                    </div>
-                  ) : products && products.length > 0 ? (
-                    <div className="grid grid-cols-2 gap-2">
-                      {products.map((product) => (
-                        <button
-                          key={product.id}
-                          type="button"
-                          onClick={() =>
-                            setCollectiveGift({
-                              id: product.id,
-                              name: product.name,
-                              imageUrl: product.primaryImageUrl,
-                              price: product.salePrice ?? product.basePrice,
-                            })
-                          }
-                          className="flex flex-col items-center gap-1 rounded-lg border border-border p-2 transition-colors hover:border-brand hover:bg-muted/40"
-                        >
-                          {product.primaryImageUrl ? (
-                            <img src={product.primaryImageUrl} alt={product.name} className="aspect-square w-full rounded-md object-cover" />
-                          ) : (
-                            <div className="flex aspect-square w-full items-center justify-center rounded-md bg-muted">
-                              <Gift className="size-5 text-muted-foreground" />
-                            </div>
-                          )}
-                          <p className="w-full truncate text-[11px] font-medium text-foreground">{product.name}</p>
-                          <p className="text-[11px] text-muted-foreground">
-                            {formatPrice(product.salePrice ?? product.basePrice, product.currencyCode)}
-                          </p>
-                        </button>
-                      ))}
-                    </div>
-                  ) : (
-                    <p className="py-3 text-center text-xs text-muted-foreground">No products available</p>
-                  )}
-                </div>
+              ) : visibleProducts.length === 0 && !pickedMissing ? (
+                <p className="rounded-xl border border-dashed border-[var(--gather-seat-dim)] py-6 text-center text-sm text-[var(--gather-ink-soft)]">
+                  No gifts in the shop right now. Try your own idea instead.
+                </p>
               ) : (
+                <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
+                  {pickedMissing && shopGift && (
+                    <ProductTile
+                      name={shopGift.name}
+                      imageUrl={shopGift.imageUrl}
+                      price={formatPrice(shopGift.price, 'NGN')}
+                      selected
+                      onSelect={() => setShopGift(null)}
+                    />
+                  )}
+                  {visibleProducts.map((product) => {
+                    const price = product.salePrice ?? product.basePrice
+                    const selected = shopGift?.id === product.id
+                    return (
+                      <ProductTile
+                        key={product.id}
+                        name={product.name}
+                        imageUrl={product.primaryImageUrl}
+                        price={formatPrice(price, product.currencyCode)}
+                        selected={selected}
+                        onSelect={() =>
+                          setShopGift(
+                            selected
+                              ? null
+                              : { id: product.id, name: product.name, imageUrl: product.primaryImageUrl, price },
+                          )
+                        }
+                      />
+                    )
+                  })}
+                </div>
+              )}
+              {canSeeAll && (
                 <button
                   type="button"
-                  onClick={openPicker}
-                  className="w-full rounded-lg border border-dashed border-border px-4 py-2.5 text-sm text-muted-foreground transition-colors hover:border-brand hover:text-brand"
+                  onClick={seeAll}
+                  className="w-full rounded-full border border-[var(--gather-seat-dim)] py-2 text-sm font-medium text-[var(--gather-ink)] transition-colors hover:border-[var(--gather-accent)]/60"
                 >
-                  Select a gift from the shop
+                  See all gifts
                 </button>
               )}
             </div>
           )}
 
-          {/* Custom items */}
-          {collectiveType === 'custom' && (
-            <div className="space-y-3">
-              {customItems.map((item) => (
-                <div key={item.id} className="space-y-2 rounded-lg border border-border bg-muted/20 p-3">
-                  <div className="flex items-start justify-between gap-2">
-                    <input
-                      type="text"
-                      value={item.name}
-                      onChange={(e) => updateCustomItem(item.id, { name: e.target.value })}
-                      placeholder="Item name"
-                      className="flex-1 rounded-lg border border-border bg-transparent px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground/50 focus:outline-none focus:ring-1 focus:ring-border"
-                    />
-                    <button
-                      type="button"
-                      onClick={() => removeCustomItem(item.id)}
-                      aria-label="Remove item"
-                      className="mt-1 rounded-full p-1 text-muted-foreground hover:bg-muted hover:text-destructive"
-                    >
-                      <X className="size-4" />
-                    </button>
-                  </div>
-                  <Textarea
-                    value={item.description}
-                    onChange={(e) => updateCustomItem(item.id, { description: e.target.value })}
-                    placeholder="Description (optional)"
-                    rows={2}
-                    className="resize-none"
-                  />
-                  <div className="flex items-center gap-2">
-                    <div className="relative flex-1">
-                      <span className="pointer-events-none absolute inset-y-0 left-3 flex items-center text-xs text-muted-foreground">
-                        NGN
-                      </span>
+          {source === 'custom' && (
+            <div role="tabpanel" id={`${ids}-panel-custom`} aria-labelledby={`${ids}-tab-custom`} className="space-y-3">
+              {customItems.map((item, index) => (
+                <div
+                  key={item.id}
+                  className="space-y-3 rounded-2xl border border-[var(--gather-seat-dim)] bg-[var(--gather-card)]/60 p-4"
+                >
+                  <div className="flex items-start gap-2">
+                    <div className="flex-1">
+                      <label htmlFor={`${ids}-name-${index}`} className="text-sm font-medium text-[var(--gather-ink)]">
+                        What is it?
+                      </label>
                       <input
-                        type="number"
-                        value={item.price}
-                        onChange={(e) => updateCustomItem(item.id, { price: e.target.value })}
-                        placeholder="0"
-                        min="0"
-                        className="w-full rounded-lg border border-border bg-transparent py-2 pl-12 pr-3 text-sm text-foreground placeholder:text-muted-foreground/50 focus:outline-none focus:ring-1 focus:ring-border"
+                        id={`${ids}-name-${index}`}
+                        type="text"
+                        value={item.name}
+                        onChange={(e) => updateCustomItem(item.id, { name: e.target.value })}
+                        placeholder="e.g. A spa day"
+                        maxLength={255}
+                        className={cn(inputClass, 'mt-2')}
                       />
+                    </div>
+                    {customItems.length > 1 && (
+                      <button
+                        type="button"
+                        onClick={() => removeCustomItem(item.id)}
+                        aria-label={`Remove ${item.name || 'item'}`}
+                        className="mt-7 rounded-full p-1.5 text-[var(--gather-ink-soft)] hover:bg-[var(--gather-ink)]/8 hover:text-destructive"
+                      >
+                        <X className="size-4" />
+                      </button>
+                    )}
+                  </div>
+                  <div>
+                    <label htmlFor={`${ids}-note-${index}`} className="text-sm font-medium text-[var(--gather-ink)]">
+                      A note <span className="font-normal text-[var(--gather-ink-soft)]">(optional)</span>
+                    </label>
+                    <Textarea
+                      id={`${ids}-note-${index}`}
+                      value={item.description}
+                      onChange={(e) => updateCustomItem(item.id, { description: e.target.value })}
+                      placeholder="Why this, or where it's from"
+                      maxLength={1000}
+                      rows={2}
+                      className="mt-2 resize-none rounded-xl border-[var(--gather-seat-dim)] bg-[var(--gather-card)] text-sm text-[var(--gather-ink)]"
+                    />
+                  </div>
+                  <div className="flex items-end gap-2">
+                    <div className="flex-1">
+                      <label htmlFor={`${ids}-price-${index}`} className="text-sm font-medium text-[var(--gather-ink)]">
+                        Roughly how much?
+                      </label>
+                      <div className="relative mt-2">
+                        <span className="pointer-events-none absolute inset-y-0 left-3.5 flex items-center text-xs text-[var(--gather-ink-soft)]">
+                          NGN
+                        </span>
+                        <input
+                          id={`${ids}-price-${index}`}
+                          type="number"
+                          inputMode="numeric"
+                          value={item.price}
+                          onChange={(e) => updateCustomItem(item.id, { price: e.target.value })}
+                          placeholder="0"
+                          min="0"
+                          className={cn(inputClass, 'pl-12')}
+                        />
+                      </div>
                     </div>
                     {item.imageUrl ? (
                       <div className="group relative">
-                        <img src={item.imageUrl} alt="" className="size-10 rounded-md object-cover" />
+                        <img src={item.imageUrl} alt="" className="size-11 rounded-xl object-cover" />
                         <button
                           type="button"
                           onClick={() => updateCustomItem(item.id, { imageUrl: null })}
-                          aria-label="Remove image"
-                          className="absolute -right-1 -top-1 flex size-4 items-center justify-center rounded-full bg-foreground text-background opacity-0 transition-opacity group-hover:opacity-100"
+                          aria-label="Remove photo"
+                          className="absolute -right-1.5 -top-1.5 flex size-5 items-center justify-center rounded-full bg-[var(--gather-ink)] text-[var(--gather-surface)]"
                         >
-                          <X className="size-2.5" />
+                          <X className="size-3" />
                         </button>
                       </div>
                     ) : (
-                      <label className="flex size-10 cursor-pointer items-center justify-center rounded-lg border border-dashed border-border text-muted-foreground transition-colors hover:border-brand hover:text-brand">
+                      <label className="flex size-11 cursor-pointer items-center justify-center rounded-xl border border-dashed border-[var(--gather-seat-dim)] text-[var(--gather-ink-soft)] transition-colors hover:border-[var(--gather-accent)] hover:text-[var(--gather-accent)]">
                         {item.uploading ? <Spinner size="sm" /> : <ImagePlus className="size-4" />}
+                        <span className="sr-only">Add a photo</span>
                         <input
                           type="file"
                           accept="image/*"
@@ -405,77 +464,144 @@ export function GiftConfigForm({
                   </div>
                 </div>
               ))}
-              <button
-                type="button"
-                onClick={addCustomItem}
-                className="flex w-full items-center justify-center gap-1.5 rounded-lg border border-dashed border-border px-4 py-2.5 text-sm text-muted-foreground transition-colors hover:border-brand hover:text-brand"
-              >
-                <Plus className="size-4" />
-                Add item
-              </button>
+              {/* Older groups may hold several items; let them keep growing that list. */}
+              {customItems.length > 1 && customItems.length < 10 && (
+                <button
+                  type="button"
+                  onClick={addCustomItem}
+                  className="flex w-full items-center justify-center gap-1.5 rounded-full border border-dashed border-[var(--gather-seat-dim)] py-2 text-sm text-[var(--gather-ink-soft)] transition-colors hover:border-[var(--gather-accent)] hover:text-[var(--gather-accent)]"
+                >
+                  <Plus className="size-4" />
+                  Add item
+                </button>
+              )}
             </div>
           )}
 
-          {/* Goal + account details */}
-          {(collectiveType === 'shop' || collectiveType === 'custom') && (
-            <div className="space-y-3 border-t border-border pt-4">
-              <div>
-                <label className="text-sm font-medium text-foreground">Pledge goal (optional)</label>
-                <div className="relative mt-2">
-                  <span className="pointer-events-none absolute inset-y-0 left-3 flex items-center text-xs text-muted-foreground">
-                    NGN
-                  </span>
-                  <input
-                    type="number"
-                    value={target}
-                    onChange={(e) => setTarget(e.target.value)}
-                    placeholder="0"
-                    min="0"
-                    step="1"
-                    className="w-full rounded-lg border border-border bg-transparent py-2.5 pl-12 pr-3 text-sm text-foreground placeholder:text-muted-foreground/50 focus:outline-none focus:ring-1 focus:ring-border"
-                  />
-                </div>
-                <p className="mt-1 text-[11px] text-muted-foreground">A pledge target — not a payment. Nothing is charged.</p>
-              </div>
-
-              <div>
-                <label className="text-sm font-medium text-foreground">Account details (optional)</label>
-                <Textarea
-                  value={fundingAccountDetails}
-                  onChange={(e) => setFundingAccountDetails(e.target.value)}
-                  placeholder="Bank name, account number, account name, or a payment link contributors can use to send their pledge."
-                  rows={3}
-                  className="mt-2 resize-none py-2.5"
+          <div className="space-y-4 border-t border-[var(--gather-seat-dim)] pt-5">
+            <div>
+              <label htmlFor={`${ids}-goal`} className="text-sm font-medium text-[var(--gather-ink)]">
+                Pledge goal
+              </label>
+              <div className="relative mt-2">
+                <span className="pointer-events-none absolute inset-y-0 left-3.5 flex items-center text-xs text-[var(--gather-ink-soft)]">
+                  NGN
+                </span>
+                <input
+                  id={`${ids}-goal`}
+                  type="number"
+                  inputMode="numeric"
+                  value={effectiveGoal}
+                  onChange={(e) => {
+                    setGoalTouched(true)
+                    setGoal(e.target.value)
+                  }}
+                  placeholder="0"
+                  min="0"
+                  step="1"
+                  className={cn(inputClass, 'pl-12')}
                 />
               </div>
+              <p className="mt-1.5 flex items-center gap-1.5 text-xs text-[var(--gather-ink-soft)]">
+                <HandCoins className="size-3.5 shrink-0" />
+                {!goalTouched && suggestion != null
+                  ? 'Filled in from the price. Pledges, not payments.'
+                  : 'Pledges, not payments. Nothing is charged.'}
+              </p>
             </div>
-          )}
+
+            <div>
+              <label htmlFor={`${ids}-account`} className="text-sm font-medium text-[var(--gather-ink)]">
+                Where people send their pledge{' '}
+                <span className="font-normal text-[var(--gather-ink-soft)]">(optional)</span>
+              </label>
+              <Textarea
+                id={`${ids}-account`}
+                value={fundingAccountDetails}
+                onChange={(e) => setFundingAccountDetails(e.target.value)}
+                placeholder="Bank name, account number and account name, or a payment link."
+                maxLength={1000}
+                rows={3}
+                className="mt-2 resize-none rounded-xl border-[var(--gather-seat-dim)] bg-[var(--gather-card)] py-2.5 text-sm text-[var(--gather-ink)]"
+              />
+            </div>
+          </div>
         </div>
       )}
 
       {wouldClearPledges && confirmClear && (
-        <p className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-800">
+        <p className="rounded-xl border border-[var(--status-warning)]/30 bg-[var(--status-warning-bg)] px-3 py-2 text-xs text-[var(--gather-ink)]">
           Changing the gift will clear the {formatPrice(String(existingPledgeTotal), 'NGN')} already pledged.
           Save again to confirm.
         </p>
       )}
 
-      <Button
-        onClick={handleSave}
-        disabled={saving}
-        className="h-11 w-full rounded-full bg-brand text-sm font-medium text-white hover:bg-brand/90"
-      >
-        {saving ? (
-          <>
-            <Spinner size="sm" className="mr-1.5" />
-            Saving&hellip;
-          </>
-        ) : wouldClearPledges && confirmClear ? (
-          'Yes, change the gift'
-        ) : (
-          saveLabel
+      <div className="space-y-2">
+        <Button
+          onClick={handleSubmit}
+          disabled={saving || !ready || uploading}
+          className="h-12 w-full rounded-full bg-[var(--gather-accent)] text-sm font-medium text-white hover:bg-[var(--gather-accent)]/90"
+        >
+          {saving ? (
+            <>
+              <Spinner size="sm" className="mr-1.5" />
+              Saving&hellip;
+            </>
+          ) : wouldClearPledges && confirmClear ? (
+            'Yes, change the gift'
+          ) : (
+            submitLabel
+          )}
+        </Button>
+        {!ready && (
+          <p className="text-center text-xs text-[var(--gather-ink-soft)]">
+            {source === 'shop' ? 'Pick a gift to chip in on.' : 'Say what it is and roughly how much.'}
+          </p>
         )}
-      </Button>
+      </div>
     </div>
+  )
+}
+
+function ProductTile({
+  name,
+  imageUrl,
+  price,
+  selected,
+  onSelect,
+}: {
+  name: string
+  imageUrl: string | null
+  price: string
+  selected: boolean
+  onSelect: () => void
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onSelect}
+      aria-pressed={selected}
+      className={cn(
+        'relative flex flex-col gap-1.5 rounded-2xl border p-2 text-left transition-all',
+        selected
+          ? 'border-[var(--gather-accent)] bg-[var(--gather-card)] ring-1 ring-[var(--gather-accent)]/40'
+          : 'border-[var(--gather-seat-dim)] bg-[var(--gather-card)]/60 hover:border-[var(--gather-accent)]/50',
+      )}
+    >
+      {imageUrl ? (
+        <img src={imageUrl} alt="" className="aspect-square w-full rounded-xl object-cover" />
+      ) : (
+        <div className="flex aspect-square w-full items-center justify-center rounded-xl bg-[var(--gather-ink)]/5">
+          <Gift className="size-5 text-[var(--gather-ink-soft)]" />
+        </div>
+      )}
+      <span className="line-clamp-2 px-0.5 text-xs font-medium text-[var(--gather-ink)]">{name}</span>
+      <span className="px-0.5 text-xs text-[var(--gather-ink-soft)]">{price}</span>
+      {selected && (
+        <span className="absolute right-3 top-3 flex size-6 items-center justify-center rounded-full bg-[var(--gather-accent)] text-white shadow">
+          <Check className="size-3.5" />
+        </span>
+      )}
+    </button>
   )
 }

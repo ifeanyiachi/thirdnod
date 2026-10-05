@@ -44,6 +44,7 @@ export const CRON_JOBS: CronJob[] = [
   { title: 'manager-nudges', path: '/api/cron/manager-nudges', crontab: '0 10 * * 1', schedule: s({ minutes: [0], hours: [10], wdays: [1] }) },
   { title: 'points', path: '/api/cron/points', crontab: '0 0 * * *', schedule: s({ minutes: [0], hours: [0] }) },
   { title: 'group-nudges', path: '/api/cron/group-nudges', crontab: '0 */6 * * *', schedule: s({ minutes: [0], hours: [0, 6, 12, 18] }) },
+  { title: 'group-scheduled-sends', path: '/api/cron/group-scheduled-sends', crontab: '*/5 * * * *', schedule: s({ minutes: every5 }) },
   { title: 'streak-reminder', path: '/api/cron/streak-reminder', crontab: '0 14 * * *', schedule: s({ minutes: [0], hours: [14] }) },
   { title: 'award-cycles', path: '/api/cron/award-cycles', crontab: '0 * * * *', schedule: s({ minutes: [0] }) },
   { title: 'engagement-snapshots', path: '/api/cron/engagement-snapshots', crontab: '0 0 * * 0', schedule: s({ minutes: [0], hours: [0], wdays: [0] }) },

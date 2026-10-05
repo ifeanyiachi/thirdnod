@@ -623,11 +623,11 @@ const NOTIFICATION_EVENT_LABELS: Record<
   },
   group_invite: {
     label: 'Group invite',
-    description: "When you're invited to a group nod",
+    description: "When you're invited to sign a group card",
   },
   group_published: {
     label: 'Group published',
-    description: 'When a group nod you contributed to is published',
+    description: 'When a group card you signed is sent',
   },
   schedule_sent: {
     label: 'Scheduled send',

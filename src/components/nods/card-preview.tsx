@@ -21,6 +21,8 @@ export interface CardPreviewProps {
   audioDuration?: number | null
   hasAudioBlob?: boolean
   emptyIllustration?: boolean
+  /** The group compose shows style controls in its own "Style" panel. */
+  hideToolbar?: boolean
 }
 
 export function CardPreview({
@@ -39,6 +41,7 @@ export function CardPreview({
   audioDuration,
   hasAudioBlob,
   emptyIllustration = false,
+  hideToolbar = false,
 }: CardPreviewProps) {
   const bgStyle = cardBackgroundStyle(selectedBg)
 
@@ -49,18 +52,20 @@ export function CardPreview({
       className="flex h-full w-full max-w-2xl flex-col overflow-y-auto rounded-2xl transition-colors duration-300"
       style={bgStyle}
     >
-      <CustomizationToolbar
-        backgrounds={backgrounds}
-        swatches={swatches}
-        fonts={fonts}
-        selectedBg={selectedBg}
-        selectedSwatch={selectedSwatch}
-        selectedFont={selectedFont}
-        onBgChange={onBgChange}
-        onSwatchChange={onSwatchChange}
-        onFontChange={onFontChange}
-        themeLocked={themeLocked}
-      />
+      {!hideToolbar && (
+        <CustomizationToolbar
+          backgrounds={backgrounds}
+          swatches={swatches}
+          fonts={fonts}
+          selectedBg={selectedBg}
+          selectedSwatch={selectedSwatch}
+          selectedFont={selectedFont}
+          onBgChange={onBgChange}
+          onSwatchChange={onSwatchChange}
+          onFontChange={onFontChange}
+          themeLocked={themeLocked}
+        />
+      )}
 
       <div className="flex flex-1 items-center justify-center px-6 pb-8 pt-2">
         <div

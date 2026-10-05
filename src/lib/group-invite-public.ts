@@ -50,3 +50,14 @@ export function publicSignerNames(rows: RosterRow[], limit = 3): string[] {
     .slice(0, limit)
     .map((r) => firstName(r.contributorName))
 }
+
+/** "Tunde signed", "Tunde and Chioma signed", "Tunde, Chioma and 3 others signed". */
+export function signedLine(names: string[], signedCount: number): string | null {
+  if (signedCount <= 0) return null
+  if (names.length === 0) return `${signedCount} ${signedCount === 1 ? 'person has' : 'people have'} signed`
+  const others = signedCount - names.length
+  if (others <= 0) {
+    return names.length === 1 ? `${names[0]} signed` : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]} signed`
+  }
+  return `${names.join(', ')} and ${others} other${others === 1 ? '' : 's'} signed`
+}

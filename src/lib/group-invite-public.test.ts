@@ -4,6 +4,7 @@ import {
   SAVED_SEAT_LABEL,
   firstName,
   publicSignerNames,
+  signedLine,
   toPublicSeats,
   type RosterRow,
 } from './group-invite-public'
@@ -62,5 +63,19 @@ describe('publicSignerNames', () => {
       row({ contributorName: 'Femi Ola', nodId: 'e' }),
     ]
     expect(publicSignerNames(rows)).toEqual(['Tunde', 'Kemi', 'Sade'])
+  })
+})
+
+describe('signedLine', () => {
+  it('names up to the shown signers and counts the rest (Phase 5 landing)', () => {
+    expect(signedLine([], 0)).toBeNull()
+    expect(signedLine(['Tunde'], 1)).toBe('Tunde signed')
+    expect(signedLine(['Tunde', 'Chioma'], 2)).toBe('Tunde and Chioma signed')
+    expect(signedLine(['Tunde', 'Chioma', 'Bayo'], 3)).toBe('Tunde, Chioma and Bayo signed')
+    expect(signedLine(['Tunde', 'Chioma'], 5)).toBe('Tunde, Chioma and 3 others signed')
+    expect(signedLine(['Tunde'], 2)).toBe('Tunde and 1 other signed')
+  })
+  it('falls back to a count when everyone signed anonymously', () => {
+    expect(signedLine([], 2)).toBe('2 people have signed')
   })
 })

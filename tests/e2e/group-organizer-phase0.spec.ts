@@ -90,7 +90,7 @@ async function typeMessage(page: Page, message: string) {
 
 test('rewrite opens the current card and replaces it only on save (B9)', async ({ page }) => {
   await page.goto(`/groups/${groupId}/contribute?rewrite=true`, { waitUntil: 'domcontentloaded' })
-  await expect(page.getByRole('heading', { name: 'Rewrite your card' })).toBeVisible({ timeout: 20_000 })
+  await expect(page.getByRole('heading', { name: 'Edit your card' })).toBeVisible({ timeout: 20_000 })
   await expect(page.getByPlaceholder(/Write your message/)).toHaveValue('My original card for Ada')
 
   // Opening the rewrite screen must not touch the existing card.
@@ -99,7 +99,7 @@ test('rewrite opens the current card and replaces it only on save (B9)', async (
   expect(await sql`select id from nods where id = ${originalNodId}`).toHaveLength(1)
 
   await typeMessage(page, 'My rewritten card for Ada')
-  await page.getByRole('button', { name: 'Add my card to the table' }).click()
+  await page.getByRole('button', { name: 'Save my card' }).click()
 
   await expect
     .poll(async () => (await sql`select nod_id from group_nod_contributors where id = ${organizerRowId}`)[0]!.nod_id, {
@@ -116,7 +116,7 @@ test('rewrite opens the current card and replaces it only on save (B9)', async (
 
 test('reminding lists people who cannot be emailed, with seat links (B5)', async ({ page }) => {
   await page.goto(`/groups/${groupId}`, { waitUntil: 'domcontentloaded' })
-  const remind = page.getByRole('button', { name: 'Remind everyone waiting' })
+  const remind = page.getByRole('button', { name: /^Remind \d+ people$/ })
   const notice = page.getByText(/We couldn.t email these people/)
 
   // Click until the hydrated handler runs (an early click before hydration is a no-op).

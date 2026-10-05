@@ -14,3 +14,26 @@ export function whatsappReminderUrl(phone: string | null | undefined, message: s
   if (!digits) return null
   return `https://wa.me/${digits}?text=${encodeURIComponent(message)}`
 }
+
+/**
+ * The message an organizer shares with everyone at once (WhatsApp, copy). Names
+ * the recipient and quotes the organizer's line for the card when there is one.
+ */
+export function groupShareMessage({
+  recipientName,
+  line,
+  inviteUrl,
+}: {
+  recipientName: string | null | undefined
+  line?: string | null
+  inviteUrl: string
+}): string {
+  const name = recipientName?.trim() || 'someone special'
+  const quoted = line?.trim() ? ` "${line.trim()}"` : ''
+  return `We're signing a group card for ${name}.${quoted} Add your message here, no account needed: ${inviteUrl}`
+}
+
+/** A wa.me link with no number: WhatsApp asks who to send the prefilled message to. */
+export function whatsappShareUrl(message: string): string {
+  return `https://wa.me/?text=${encodeURIComponent(message)}`
+}

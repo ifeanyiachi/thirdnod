@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react'
 import { Printer, PenLine } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { PhoneWithCountryCode } from '@/components/ui/phone-input'
@@ -32,6 +33,15 @@ export function DeliveryFields({
   onAddressChange: (update: Partial<DeliveryAddress>) => void
 }) {
   const emailInvalid = !deliveryEmailValid(recipient.email)
+  const physicalFieldsRef = useRef<HTMLDivElement>(null)
+  const wasPhysicalCopy = useRef(recipient.sendPhysicalCopy)
+
+  useEffect(() => {
+    if (recipient.sendPhysicalCopy && !wasPhysicalCopy.current) {
+      physicalFieldsRef.current?.scrollIntoView({ block: 'nearest' })
+    }
+    wasPhysicalCopy.current = recipient.sendPhysicalCopy
+  }, [recipient.sendPhysicalCopy])
 
   return (
     <div className="space-y-4">
@@ -95,7 +105,7 @@ export function DeliveryFields({
         </label>
 
         {recipient.sendPhysicalCopy && (
-          <div className="mt-3 space-y-3">
+          <div ref={physicalFieldsRef} className="mt-3 space-y-3">
             <div role="radiogroup" aria-label="Kind of copy" className="flex rounded-full bg-muted p-1">
               {PHYSICAL_TYPES.map(({ value, label, icon: Icon }) => (
                 <button

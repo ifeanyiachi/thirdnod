@@ -56,6 +56,7 @@ import { Route as ApiCronEngagementSnapshotsRouteImport } from './routes/api/cro
 import { Route as ApiCronExpiryNotificationsRouteImport } from './routes/api/cron/expiry-notifications'
 import { Route as ApiCronGiftLinkExpiryRouteImport } from './routes/api/cron/gift-link-expiry'
 import { Route as ApiCronGroupNudgesRouteImport } from './routes/api/cron/group-nudges'
+import { Route as ApiCronGroupScheduledSendsRouteImport } from './routes/api/cron/group-scheduled-sends'
 import { Route as ApiCronHighlightBudgetResetRouteImport } from './routes/api/cron/highlight-budget-reset'
 import { Route as ApiCronHighlightPublishRouteImport } from './routes/api/cron/highlight-publish'
 import { Route as ApiCronHighlightUnpinRouteImport } from './routes/api/cron/highlight-unpin'
@@ -77,6 +78,7 @@ import { Route as NGroupGroupIdRouteImport } from './routes/n/group/$groupId'
 import { Route as ProtectedGroupsGroupIdIndexRouteImport } from './routes/_protected/groups/$groupId.index'
 import { Route as ProtectedGroupsGroupIdContributeRouteImport } from './routes/_protected/groups/$groupId.contribute'
 import { Route as ProtectedGroupsGroupIdGiftRouteImport } from './routes/_protected/groups/$groupId.gift'
+import { Route as ProtectedGroupsGroupIdInviteRouteImport } from './routes/_protected/groups/$groupId.invite'
 import { Route as ProtectedShopOrderOrderIdRouteImport } from './routes/_protected/shop/order.$orderId'
 import { Route as ProtectedWorkspaceSlugAdminRouteImport } from './routes/_protected/workspace.$slug/admin'
 import { Route as ProtectedWorkspaceSlugAwardsRouteImport } from './routes/_protected/workspace.$slug/awards'
@@ -364,6 +366,12 @@ const ApiCronGroupNudgesRoute = ApiCronGroupNudgesRouteImport.update({
   path: '/api/cron/group-nudges',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiCronGroupScheduledSendsRoute =
+  ApiCronGroupScheduledSendsRouteImport.update({
+    id: '/api/cron/group-scheduled-sends',
+    path: '/api/cron/group-scheduled-sends',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiCronHighlightBudgetResetRoute =
   ApiCronHighlightBudgetResetRouteImport.update({
     id: '/api/cron/highlight-budget-reset',
@@ -472,6 +480,12 @@ const ProtectedGroupsGroupIdGiftRoute =
   ProtectedGroupsGroupIdGiftRouteImport.update({
     id: '/gift',
     path: '/gift',
+    getParentRoute: () => ProtectedGroupsGroupIdRoute,
+  } as any)
+const ProtectedGroupsGroupIdInviteRoute =
+  ProtectedGroupsGroupIdInviteRouteImport.update({
+    id: '/invite',
+    path: '/invite',
     getParentRoute: () => ProtectedGroupsGroupIdRoute,
   } as any)
 const ProtectedShopOrderOrderIdRoute =
@@ -817,6 +831,7 @@ export interface FileRoutesByFullPath {
   '/api/cron/expiry-notifications': typeof ApiCronExpiryNotificationsRoute
   '/api/cron/gift-link-expiry': typeof ApiCronGiftLinkExpiryRoute
   '/api/cron/group-nudges': typeof ApiCronGroupNudgesRoute
+  '/api/cron/group-scheduled-sends': typeof ApiCronGroupScheduledSendsRoute
   '/api/cron/highlight-budget-reset': typeof ApiCronHighlightBudgetResetRoute
   '/api/cron/highlight-publish': typeof ApiCronHighlightPublishRoute
   '/api/cron/highlight-unpin': typeof ApiCronHighlightUnpinRoute
@@ -840,6 +855,7 @@ export interface FileRoutesByFullPath {
   '/group/$inviteCode/': typeof GroupInviteCodeIndexRoute
   '/groups/$groupId/contribute': typeof ProtectedGroupsGroupIdContributeRoute
   '/groups/$groupId/gift': typeof ProtectedGroupsGroupIdGiftRoute
+  '/groups/$groupId/invite': typeof ProtectedGroupsGroupIdInviteRoute
   '/shop/order/$orderId': typeof ProtectedShopOrderOrderIdRoute
   '/workspace/$slug/admin': typeof ProtectedWorkspaceSlugAdminRouteWithChildren
   '/workspace/$slug/awards': typeof ProtectedWorkspaceSlugAwardsRouteWithChildren
@@ -933,6 +949,7 @@ export interface FileRoutesByTo {
   '/api/cron/expiry-notifications': typeof ApiCronExpiryNotificationsRoute
   '/api/cron/gift-link-expiry': typeof ApiCronGiftLinkExpiryRoute
   '/api/cron/group-nudges': typeof ApiCronGroupNudgesRoute
+  '/api/cron/group-scheduled-sends': typeof ApiCronGroupScheduledSendsRoute
   '/api/cron/highlight-budget-reset': typeof ApiCronHighlightBudgetResetRoute
   '/api/cron/highlight-publish': typeof ApiCronHighlightPublishRoute
   '/api/cron/highlight-unpin': typeof ApiCronHighlightUnpinRoute
@@ -956,6 +973,7 @@ export interface FileRoutesByTo {
   '/group/$inviteCode': typeof GroupInviteCodeIndexRoute
   '/groups/$groupId/contribute': typeof ProtectedGroupsGroupIdContributeRoute
   '/groups/$groupId/gift': typeof ProtectedGroupsGroupIdGiftRoute
+  '/groups/$groupId/invite': typeof ProtectedGroupsGroupIdInviteRoute
   '/shop/order/$orderId': typeof ProtectedShopOrderOrderIdRoute
   '/workspace/$slug/awards': typeof ProtectedWorkspaceSlugAwardsRouteWithChildren
   '/workspace/$slug/bonus': typeof ProtectedWorkspaceSlugBonusRoute
@@ -1050,6 +1068,7 @@ export interface FileRoutesById {
   '/api/cron/expiry-notifications': typeof ApiCronExpiryNotificationsRoute
   '/api/cron/gift-link-expiry': typeof ApiCronGiftLinkExpiryRoute
   '/api/cron/group-nudges': typeof ApiCronGroupNudgesRoute
+  '/api/cron/group-scheduled-sends': typeof ApiCronGroupScheduledSendsRoute
   '/api/cron/highlight-budget-reset': typeof ApiCronHighlightBudgetResetRoute
   '/api/cron/highlight-publish': typeof ApiCronHighlightPublishRoute
   '/api/cron/highlight-unpin': typeof ApiCronHighlightUnpinRoute
@@ -1073,6 +1092,7 @@ export interface FileRoutesById {
   '/group/$inviteCode/': typeof GroupInviteCodeIndexRoute
   '/_protected/groups/$groupId/contribute': typeof ProtectedGroupsGroupIdContributeRoute
   '/_protected/groups/$groupId/gift': typeof ProtectedGroupsGroupIdGiftRoute
+  '/_protected/groups/$groupId/invite': typeof ProtectedGroupsGroupIdInviteRoute
   '/_protected/shop/order/$orderId': typeof ProtectedShopOrderOrderIdRoute
   '/_protected/workspace/$slug/admin': typeof ProtectedWorkspaceSlugAdminRouteWithChildren
   '/_protected/workspace/$slug/awards': typeof ProtectedWorkspaceSlugAwardsRouteWithChildren
@@ -1170,6 +1190,7 @@ export interface FileRouteTypes {
     | '/api/cron/expiry-notifications'
     | '/api/cron/gift-link-expiry'
     | '/api/cron/group-nudges'
+    | '/api/cron/group-scheduled-sends'
     | '/api/cron/highlight-budget-reset'
     | '/api/cron/highlight-publish'
     | '/api/cron/highlight-unpin'
@@ -1193,6 +1214,7 @@ export interface FileRouteTypes {
     | '/group/$inviteCode/'
     | '/groups/$groupId/contribute'
     | '/groups/$groupId/gift'
+    | '/groups/$groupId/invite'
     | '/shop/order/$orderId'
     | '/workspace/$slug/admin'
     | '/workspace/$slug/awards'
@@ -1286,6 +1308,7 @@ export interface FileRouteTypes {
     | '/api/cron/expiry-notifications'
     | '/api/cron/gift-link-expiry'
     | '/api/cron/group-nudges'
+    | '/api/cron/group-scheduled-sends'
     | '/api/cron/highlight-budget-reset'
     | '/api/cron/highlight-publish'
     | '/api/cron/highlight-unpin'
@@ -1309,6 +1332,7 @@ export interface FileRouteTypes {
     | '/group/$inviteCode'
     | '/groups/$groupId/contribute'
     | '/groups/$groupId/gift'
+    | '/groups/$groupId/invite'
     | '/shop/order/$orderId'
     | '/workspace/$slug/awards'
     | '/workspace/$slug/bonus'
@@ -1402,6 +1426,7 @@ export interface FileRouteTypes {
     | '/api/cron/expiry-notifications'
     | '/api/cron/gift-link-expiry'
     | '/api/cron/group-nudges'
+    | '/api/cron/group-scheduled-sends'
     | '/api/cron/highlight-budget-reset'
     | '/api/cron/highlight-publish'
     | '/api/cron/highlight-unpin'
@@ -1425,6 +1450,7 @@ export interface FileRouteTypes {
     | '/group/$inviteCode/'
     | '/_protected/groups/$groupId/contribute'
     | '/_protected/groups/$groupId/gift'
+    | '/_protected/groups/$groupId/invite'
     | '/_protected/shop/order/$orderId'
     | '/_protected/workspace/$slug/admin'
     | '/_protected/workspace/$slug/awards'
@@ -1505,6 +1531,7 @@ export interface RootRouteChildren {
   ApiCronExpiryNotificationsRoute: typeof ApiCronExpiryNotificationsRoute
   ApiCronGiftLinkExpiryRoute: typeof ApiCronGiftLinkExpiryRoute
   ApiCronGroupNudgesRoute: typeof ApiCronGroupNudgesRoute
+  ApiCronGroupScheduledSendsRoute: typeof ApiCronGroupScheduledSendsRoute
   ApiCronHighlightBudgetResetRoute: typeof ApiCronHighlightBudgetResetRoute
   ApiCronHighlightPublishRoute: typeof ApiCronHighlightPublishRoute
   ApiCronHighlightUnpinRoute: typeof ApiCronHighlightUnpinRoute
@@ -1860,6 +1887,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiCronGroupNudgesRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/cron/group-scheduled-sends': {
+      id: '/api/cron/group-scheduled-sends'
+      path: '/api/cron/group-scheduled-sends'
+      fullPath: '/api/cron/group-scheduled-sends'
+      preLoaderRoute: typeof ApiCronGroupScheduledSendsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/cron/highlight-budget-reset': {
       id: '/api/cron/highlight-budget-reset'
       path: '/api/cron/highlight-budget-reset'
@@ -2005,6 +2039,13 @@ declare module '@tanstack/react-router' {
       path: '/gift'
       fullPath: '/groups/$groupId/gift'
       preLoaderRoute: typeof ProtectedGroupsGroupIdGiftRouteImport
+      parentRoute: typeof ProtectedGroupsGroupIdRoute
+    }
+    '/_protected/groups/$groupId/invite': {
+      id: '/_protected/groups/$groupId/invite'
+      path: '/invite'
+      fullPath: '/groups/$groupId/invite'
+      preLoaderRoute: typeof ProtectedGroupsGroupIdInviteRouteImport
       parentRoute: typeof ProtectedGroupsGroupIdRoute
     }
     '/_protected/shop/order/$orderId': {
@@ -2381,6 +2422,7 @@ const AuthRouteWithChildren = AuthRoute._addFileChildren(AuthRouteChildren)
 interface ProtectedGroupsGroupIdRouteChildren {
   ProtectedGroupsGroupIdContributeRoute: typeof ProtectedGroupsGroupIdContributeRoute
   ProtectedGroupsGroupIdGiftRoute: typeof ProtectedGroupsGroupIdGiftRoute
+  ProtectedGroupsGroupIdInviteRoute: typeof ProtectedGroupsGroupIdInviteRoute
   ProtectedGroupsGroupIdIndexRoute: typeof ProtectedGroupsGroupIdIndexRoute
 }
 
@@ -2389,6 +2431,7 @@ const ProtectedGroupsGroupIdRouteChildren: ProtectedGroupsGroupIdRouteChildren =
     ProtectedGroupsGroupIdContributeRoute:
       ProtectedGroupsGroupIdContributeRoute,
     ProtectedGroupsGroupIdGiftRoute: ProtectedGroupsGroupIdGiftRoute,
+    ProtectedGroupsGroupIdInviteRoute: ProtectedGroupsGroupIdInviteRoute,
     ProtectedGroupsGroupIdIndexRoute: ProtectedGroupsGroupIdIndexRoute,
   }
 
@@ -2691,6 +2734,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiCronExpiryNotificationsRoute: ApiCronExpiryNotificationsRoute,
   ApiCronGiftLinkExpiryRoute: ApiCronGiftLinkExpiryRoute,
   ApiCronGroupNudgesRoute: ApiCronGroupNudgesRoute,
+  ApiCronGroupScheduledSendsRoute: ApiCronGroupScheduledSendsRoute,
   ApiCronHighlightBudgetResetRoute: ApiCronHighlightBudgetResetRoute,
   ApiCronHighlightPublishRoute: ApiCronHighlightPublishRoute,
   ApiCronHighlightUnpinRoute: ApiCronHighlightUnpinRoute,

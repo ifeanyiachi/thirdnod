@@ -1,13 +1,16 @@
 import { createFileRoute, Link } from '@tanstack/react-router'
 import { useState } from 'react'
-import { Users, Plus, Search } from 'lucide-react'
+import { Plus, Search } from 'lucide-react'
 import { getMyGroupNods } from '@/lib/group-nods.functions'
 import { getCartItemCount } from '@/lib/cart.functions'
 import { AppShell } from '@/components/layout/app-shell'
-import { Button } from '@/components/ui/button'
+import { buttonVariants } from '@/components/ui/button'
 import { getProfileUrl } from '@/lib/constants'
 import { Badge } from '@/components/ui/badge'
 import { cn } from '@/lib/utils'
+import { getOccasion, resolveOccasionKey } from '@/lib/occasions'
+import { deadlineLabel } from '@/lib/group-checklist'
+import { CoverBackground } from '@/components/nods/group-cover'
 
 export const Route = createFileRoute('/_protected/groups/')({
   loader: async () => {
@@ -31,7 +34,7 @@ function GroupNodsPage() {
 
   const filtered = search.trim()
     ? groupNods.filter((g: GroupNodRow) =>
-        (g.title ?? '').toLowerCase().includes(search.toLowerCase()),
+        `${g.recipientName ?? ''} ${g.title ?? ''}`.toLowerCase().includes(search.toLowerCase()),
       )
     : groupNods
 
@@ -45,8 +48,8 @@ function GroupNodsPage() {
       walletBalance={walletBalance}
       workspaces={workspaces}
       wishlistEnabled={wishlistEnabled}
-      pageTitle="Group Nods"
-      pageDescription="Collaborate on nods with multiple contributors"
+      pageTitle="Group cards"
+      pageDescription="One card, signed by everyone"
     >
       <div className="px-4 pb-8 pt-5 md:px-8 md:pt-7">
         <div className="flex items-center justify-between gap-3">
@@ -57,7 +60,7 @@ function GroupNodsPage() {
                 type="search"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                placeholder="Search group nods"
+                placeholder="Search group cards"
                 className="h-9 w-full rounded-lg border border-border bg-background pl-8 pr-3 text-sm text-foreground placeholder:text-muted-foreground focus:border-ring focus:outline-none focus:ring-1 focus:ring-ring/50 sm:w-56"
               />
             </div>
@@ -65,15 +68,13 @@ function GroupNodsPage() {
               {filtered.length}
             </Badge>
           </div>
-          <Link to="/groups/new">
-            <Button
-              variant="brand"
-              className="h-9 gap-1.5 whitespace-nowrap rounded-full px-5 text-sm font-medium"
-            >
-              <Plus className="size-4" />
-              <span className="hidden sm:inline">New group nod</span>
-              <span className="sm:hidden">New</span>
-            </Button>
+          <Link
+            to="/groups/new"
+            className={cn(buttonVariants({ variant: 'brand' }), 'h-9 gap-1.5 whitespace-nowrap rounded-full px-5 text-sm font-medium')}
+          >
+            <Plus className="size-4" />
+            <span className="hidden sm:inline">New group card</span>
+            <span className="sm:hidden">New</span>
           </Link>
         </div>
 
@@ -96,21 +97,19 @@ function GroupNodsEmptyState({ hasSearch }: { hasSearch: boolean }) {
     <div className="flex min-h-[480px] flex-col items-center justify-center rounded-2xl bg-muted/50 px-8 py-16 text-center">
       <GroupIllustration />
       <h2 className="mt-6 font-heading text-[22px] font-normal leading-tight tracking-tight text-foreground">
-        {hasSearch ? 'No matching group nods' : 'No group nods yet'}
+        {hasSearch ? 'No matching group cards' : 'No group cards yet'}
       </h2>
       <p className="mt-2.5 text-sm text-muted-foreground">
         {hasSearch
           ? 'Try a different search term'
-          : 'Collaborate with others to create something special'}
+          : 'Gather everyone’s messages into one card'}
       </p>
       {!hasSearch && (
-        <Link to="/groups/new" className="mt-8">
-          <Button
-            variant="brand"
-            className="h-11 rounded-full px-8 text-sm font-medium"
-          >
-            Create your first group nod
-          </Button>
+        <Link
+          to="/groups/new"
+          className={cn(buttonVariants({ variant: 'brand' }), 'mt-8 h-11 rounded-full px-8 text-sm font-medium')}
+        >
+          Create your first group card
         </Link>
       )}
     </div>
@@ -130,68 +129,50 @@ function GroupNodsList({ nods }: { nods: GroupNodRow[] }) {
 }
 
 function GroupNodCard({ nod }: { nod: GroupNodRow }) {
-  const formattedDate = nod.createdAt
-    ? new Date(nod.createdAt).toLocaleDateString('en-US', {
-        month: 'short',
-        day: 'numeric',
-        year: 'numeric',
-      })
-    : null
-
-  const content = (
-    <div className="group flex items-center gap-3 rounded-xl border border-border bg-card px-4 py-3.5 transition-colors hover:bg-muted/40 md:gap-4 md:px-5 md:py-4">
-      <div className="flex size-9 shrink-0 items-center justify-center rounded-full bg-purple-50 text-purple-600">
-        <Users className="size-4" />
-      </div>
-
-      <div className="min-w-0 flex-1">
-        <p className="truncate text-sm font-medium text-foreground">
-          {nod.title || 'Untitled group nod'}
-        </p>
-        <div className="mt-1 flex flex-wrap items-center gap-1.5">
-          <span className="flex items-center gap-1 text-xs text-muted-foreground">
-            <Users className="size-3" />
-            {nod.contributorCount ?? 0}
-          </span>
-          <span
-            className={cn(
-              'rounded-full px-2 py-0.5 text-[11px] font-medium',
-              nod.role === 'organizer'
-                ? 'bg-blue-100 text-blue-700'
-                : 'bg-purple-100 text-purple-700',
-            )}
-          >
-            {nod.role === 'organizer' ? 'Organizer' : 'Contributor'}
-          </span>
-          <span
-            className={cn(
-              'rounded-full px-2 py-0.5 text-[11px] font-medium',
-              nod.status === 'draft' && 'bg-amber-100 text-amber-700',
-              nod.status === 'published' && 'bg-green-100 text-green-700',
-              nod.status !== 'draft' &&
-                nod.status !== 'published' &&
-                'bg-gray-100 text-gray-600',
-            )}
-          >
-            {nod.status === 'draft'
-              ? 'Draft'
-              : nod.status === 'published'
-                ? 'Published'
-                : (nod.status ?? 'Open')}
-          </span>
-          {formattedDate && (
-            <span className="hidden text-xs tabular-nums text-muted-foreground sm:inline">
-              {formattedDate}
-            </span>
-          )}
-        </div>
-      </div>
-    </div>
-  )
+  const occ = getOccasion(nod.occasion)
+  const sent = nod.status === 'published'
+  const when = sent
+    ? 'Sent'
+    : nod.scheduledPublishAt
+      ? `Scheduled ${new Date(nod.scheduledPublishAt).toLocaleDateString('en-US', { weekday: 'short' })}`
+      : deadlineLabel(nod.submissionDeadline)
+  const progress = nod.totalCount > 0 ? Math.round((nod.signedCount / nod.totalCount) * 100) : 0
 
   return (
     <Link to="/groups/$groupId" params={{ groupId: nod.id }} className="block">
-      {content}
+      <div className="flex items-center gap-3 rounded-xl border border-border bg-card px-3 py-3 transition-colors hover:bg-muted/40 md:gap-4 md:px-4">
+        <span
+          className="gathering-surface relative isolate size-12 shrink-0 overflow-hidden rounded-xl"
+          data-occasion={resolveOccasionKey(nod.occasion) ?? undefined}
+          style={nod.cover?.accent ? ({ '--cover-accent': nod.cover.accent } as React.CSSProperties) : undefined}
+          aria-hidden="true"
+        >
+          <CoverBackground cover={nod.cover} />
+        </span>
+
+        <div className="min-w-0 flex-1">
+          <p className="truncate text-sm font-medium text-foreground">
+            {nod.recipientName ? `${nod.recipientName}’s card` : nod.title || 'Untitled group card'}
+          </p>
+          <p className="mt-0.5 truncate text-xs text-muted-foreground">
+            {[occ ? `${occ.emoji} ${occ.label}` : null, nod.role === 'contributor' ? 'You signed' : null]
+              .filter(Boolean)
+              .join(' · ') || nod.title}
+          </p>
+          <div className="mt-1.5 flex items-center gap-2">
+            <div className="h-1 w-20 overflow-hidden rounded-full bg-muted" aria-hidden="true">
+              <div className="h-full rounded-full bg-brand" style={{ width: `${progress}%` }} />
+            </div>
+            <span className="whitespace-nowrap text-xs tabular-nums text-muted-foreground">
+              {nod.signedCount} of {nod.totalCount} signed
+            </span>
+          </div>
+        </div>
+
+        {when && (
+          <span className={cn('shrink-0 text-xs font-medium', sent ? 'text-foreground' : 'text-brand')}>{when}</span>
+        )}
+      </div>
     </Link>
   )
 }
@@ -199,8 +180,9 @@ function GroupNodCard({ nod }: { nod: GroupNodRow }) {
 /* ─── Group Illustration ─────────────────────────────────────────────────── */
 
 function GroupIllustration() {
-  const coral = '#f07468'
-  const ink = '#1c1c1c'
+  const coral = 'var(--accent-foreground)'
+  const ink = 'var(--foreground)'
+  const face = 'var(--secondary)'
 
   return (
     <svg
@@ -211,14 +193,14 @@ function GroupIllustration() {
       aria-hidden="true"
     >
       {/* Left person */}
-      <circle cx="70" cy="80" r="18" fill="#f5dcc8" stroke={ink} strokeWidth="1.5" />
+      <circle cx="70" cy="80" r="18" fill={face} stroke={ink} strokeWidth="1.5" />
       <circle cx="65" cy="78" r="1.5" fill={ink} />
       <circle cx="75" cy="78" r="1.5" fill={ink} />
       <path d="M 64 85 Q 70 89 76 85" stroke={ink} strokeWidth="1.2" strokeLinecap="round" fill="none" />
       <path d="M 52 80 Q 54 60 70 60 Q 86 60 88 76" fill={ink} stroke={ink} strokeWidth="1" />
 
       {/* Right person */}
-      <circle cx="130" cy="80" r="18" fill="#f5dcc8" stroke={ink} strokeWidth="1.5" />
+      <circle cx="130" cy="80" r="18" fill={face} stroke={ink} strokeWidth="1.5" />
       <circle cx="125" cy="78" r="1.5" fill={ink} />
       <circle cx="135" cy="78" r="1.5" fill={ink} />
       <path d="M 124 85 Q 130 89 136 85" stroke={ink} strokeWidth="1.2" strokeLinecap="round" fill="none" />

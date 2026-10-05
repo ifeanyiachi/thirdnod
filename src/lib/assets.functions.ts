@@ -1,6 +1,6 @@
 import { z } from 'zod/v4'
 import { createServerFn } from '@tanstack/react-start'
-import { eq } from 'drizzle-orm'
+import { and, eq, sql } from 'drizzle-orm'
 import { ensureSession } from './auth.functions'
 import { getR2PublicUrl } from './r2'
 import { db } from './db'
@@ -64,7 +64,13 @@ export const getActiveAssets = createServerFn({ method: 'GET' }).handler(
           displayOrder: designAssets.displayOrder,
         })
         .from(designAssets)
-        .where(eq(designAssets.isActive, true))
+        // Group card covers (metadata.groupCover) aren't card backgrounds.
+        .where(
+          and(
+            eq(designAssets.isActive, true),
+            sql`not coalesce(${designAssets.metadata} @> '{"groupCover": true}'::jsonb, false)`,
+          ),
+        )
         .orderBy(designAssets.displayOrder),
       db
         .select({

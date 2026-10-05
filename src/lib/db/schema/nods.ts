@@ -9,6 +9,7 @@ import {
   jsonb,
   index,
   unique,
+  uniqueIndex,
   check,
   foreignKey,
 } from 'drizzle-orm/pg-core'
@@ -203,12 +204,15 @@ export const nodReactions = pgTable(
       onDelete: 'set null',
     }),
     emoji: varchar({ length: 10 }).notNull(),
+    // sha256 of a guest's browser key (group card reveal, no account); null for users.
+    guestKey: varchar('guest_key', { length: 64 }),
     createdAt: timestamp('created_at').defaultNow(),
   },
   (t) => [
     index('idx_nod_reactions_nod_id').on(t.nodId),
     index('idx_nod_reactions_user_id').on(t.userId),
     unique('uq_nod_reactions').on(t.nodId, t.userId, t.emoji),
+    uniqueIndex('uq_nod_reactions_guest').on(t.nodId, t.guestKey, t.emoji).where(sql`${t.guestKey} IS NOT NULL`),
   ],
 )
 

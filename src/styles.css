@@ -147,7 +147,7 @@
   --gather-surface-2: oklch(0.95 0.02 33);
   --gather-ink: oklch(0.28 0.02 35);
   --gather-ink-soft: oklch(0.48 0.02 35);
-  --gather-accent: oklch(0.56 0.14 35);
+  --gather-accent: oklch(0.555 0.14 35);
   --gather-glow: oklch(0.88 0.06 35);
   --gather-seat-lit: var(--gather-accent);
   --gather-seat-dim: oklch(0.86 0.012 35);
@@ -159,7 +159,7 @@
   --gather-surface-2: oklch(0.94 0.03 25);
   --gather-ink: oklch(0.28 0.03 25);
   --gather-ink-soft: oklch(0.48 0.03 25);
-  --gather-accent: oklch(0.63 0.16 25);
+  --gather-accent: oklch(0.555 0.16 25);
   --gather-glow: oklch(0.90 0.06 30);
   --gather-seat-dim: oklch(0.87 0.02 28);
   --gather-card: oklch(0.99 0.006 28);
@@ -170,7 +170,7 @@
   --gather-surface-2: oklch(0.93 0.04 70);
   --gather-ink: oklch(0.30 0.03 70);
   --gather-ink-soft: oklch(0.50 0.03 70);
-  --gather-accent: oklch(0.70 0.11 65);
+  --gather-accent: oklch(0.545 0.11 65);
   --gather-glow: oklch(0.88 0.07 70);
   --gather-seat-dim: oklch(0.87 0.02 70);
   --gather-card: oklch(0.99 0.006 72);
@@ -181,7 +181,7 @@
   --gather-surface-2: oklch(0.94 0.03 90);
   --gather-ink: oklch(0.30 0.03 85);
   --gather-ink-soft: oklch(0.50 0.03 85);
-  --gather-accent: oklch(0.66 0.10 82);
+  --gather-accent: oklch(0.54 0.10 82);
   --gather-glow: oklch(0.90 0.06 85);
   --gather-seat-dim: oklch(0.88 0.02 85);
   --gather-card: oklch(0.99 0.006 85);
@@ -203,7 +203,7 @@
   --gather-surface-2: oklch(0.93 0.04 38);
   --gather-ink: oklch(0.29 0.03 38);
   --gather-ink-soft: oklch(0.49 0.03 38);
-  --gather-accent: oklch(0.64 0.16 40);
+  --gather-accent: oklch(0.555 0.16 40);
   --gather-glow: oklch(0.89 0.07 42);
   --gather-seat-dim: oklch(0.87 0.02 40);
   --gather-card: oklch(0.99 0.006 40);
@@ -214,7 +214,7 @@
   --gather-surface-2: oklch(0.94 0.025 345);
   --gather-ink: oklch(0.30 0.02 350);
   --gather-ink-soft: oklch(0.50 0.02 350);
-  --gather-accent: oklch(0.62 0.09 350);
+  --gather-accent: oklch(0.55 0.09 350);
   --gather-glow: oklch(0.90 0.05 350);
   --gather-seat-dim: oklch(0.88 0.015 350);
   --gather-card: oklch(0.99 0.005 350);
@@ -225,10 +225,87 @@
   --gather-surface-2: oklch(0.93 0.03 50);
   --gather-ink: oklch(0.30 0.03 50);
   --gather-ink-soft: oklch(0.50 0.03 50);
-  --gather-accent: oklch(0.60 0.11 50);
+  --gather-accent: oklch(0.54 0.11 50);
   --gather-glow: oklch(0.88 0.06 52);
   --gather-seat-dim: oklch(0.87 0.02 52);
   --gather-card: oklch(0.99 0.006 52);
+}
+
+/* Group card covers (groupredo Phase 2). Keys match design_assets
+   metadata.pattern (drizzle/0045). Every colour derives from --cover-accent
+   so any accent dot works with any pattern; the base stays pale so ink text
+   reads on it. Rendered by <GroupCover />. */
+.cover-pattern,
+.cover-pattern-veil {
+  /* --cover-accent is inherited from the cover; never set it here or it masks the parent's. */
+  --cover-base: color-mix(in srgb, var(--cover-accent, #c2553a) 9%, #fffaf6);
+  --cover-tint: color-mix(in srgb, var(--cover-accent, #c2553a) 26%, transparent);
+  --cover-tint-2: color-mix(in srgb, var(--cover-accent, #c2553a) 13%, transparent);
+}
+
+.cover-pattern {
+  background-color: var(--cover-base);
+}
+
+/* Softens the pattern behind the cover's text so it stays easy to read. */
+.cover-pattern-veil {
+  background: radial-gradient(ellipse 62% 58% at 50% 50%, var(--cover-base) 30%, transparent 100%);
+}
+
+.cover-pattern[data-pattern="confetti"] {
+  background-image:
+    radial-gradient(circle at 20% 30%, var(--cover-tint) 0 3px, transparent 3.5px),
+    radial-gradient(circle at 70% 62%, color-mix(in srgb, #c98a2b 34%, transparent) 0 2.5px, transparent 3px),
+    radial-gradient(circle at 46% 84%, var(--cover-tint) 0 2px, transparent 2.5px),
+    linear-gradient(35deg, transparent 46%, var(--cover-tint-2) 46% 54%, transparent 54%);
+  background-size: 64px 64px, 52px 52px, 40px 40px, 88px 88px;
+}
+
+.cover-pattern[data-pattern="sunburst"] {
+  background-image:
+    radial-gradient(circle at 50% 0%, var(--cover-base) 0 14%, transparent 62%),
+    repeating-conic-gradient(from 0deg at 50% 0%, var(--cover-tint-2) 0 6deg, transparent 6deg 12deg);
+}
+
+.cover-pattern[data-pattern="polka"] {
+  background-image:
+    radial-gradient(circle, var(--cover-tint) 0 5px, transparent 5.5px),
+    radial-gradient(circle, var(--cover-tint-2) 0 5px, transparent 5.5px);
+  background-size: 30px 30px;
+  background-position: 0 0, 15px 15px;
+}
+
+.cover-pattern[data-pattern="waves"] {
+  background-image:
+    radial-gradient(circle at 50% 100%, transparent 0 11px, var(--cover-tint) 12px 14px, transparent 15px),
+    radial-gradient(circle at 50% 100%, transparent 0 11px, var(--cover-tint-2) 12px 14px, transparent 15px);
+  background-size: 34px 17px;
+  background-position: 0 0, 17px 8.5px;
+}
+
+.cover-pattern[data-pattern="stripes"] {
+  background-image: repeating-linear-gradient(135deg, var(--cover-tint-2) 0 12px, transparent 12px 28px);
+}
+
+.cover-pattern[data-pattern="petals"] {
+  background-image:
+    radial-gradient(ellipse 4px 8px at 50% 32%, var(--cover-tint) 95%, transparent),
+    radial-gradient(ellipse 4px 8px at 50% 68%, var(--cover-tint) 95%, transparent),
+    radial-gradient(ellipse 8px 4px at 32% 50%, var(--cover-tint) 95%, transparent),
+    radial-gradient(ellipse 8px 4px at 68% 50%, var(--cover-tint) 95%, transparent),
+    radial-gradient(circle at 50% 50%, color-mix(in srgb, #c98a2b 40%, transparent) 0 2.5px, transparent 3px);
+  background-size: 56px 56px;
+}
+
+.cover-pattern[data-pattern="arches"] {
+  background-image: repeating-radial-gradient(circle at 50% 115%, var(--cover-tint-2) 0 10px, transparent 10px 22px);
+}
+
+.cover-pattern[data-pattern="grid"] {
+  background-image:
+    linear-gradient(var(--cover-tint-2) 1px, transparent 1px),
+    linear-gradient(90deg, var(--cover-tint-2) 1px, transparent 1px);
+  background-size: 22px 22px;
 }
 
 /* Arrival motion for cards/seats. Transform + opacity only. Stagger via

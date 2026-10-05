@@ -316,6 +316,27 @@
       "when": 1789056000000,
       "tag": "0044_contributor_email_hash",
       "breakpoints": true
+    },
+    {
+      "idx": 45,
+      "version": "7",
+      "when": 1789142400000,
+      "tag": "0045_group_nod_cover",
+      "breakpoints": true
+    },
+    {
+      "idx": 46,
+      "version": "7",
+      "when": 1789228800000,
+      "tag": "0046_group_nod_schedule_and_own_gift",
+      "breakpoints": true
+    },
+    {
+      "idx": 47,
+      "version": "7",
+      "when": 1789315200000,
+      "tag": "0047_group_reveal_guest_reactions",
+      "breakpoints": true
     }
   ]
 }

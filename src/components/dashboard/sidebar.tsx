@@ -107,7 +107,7 @@ export function DashboardSidebar({
           )}
         >
           <Users className="size-4" />
-          <span className="font-medium">Group Nods</span>
+          <span className="font-medium">Group cards</span>
         </Link>
 
         {wishlistEnabled && (

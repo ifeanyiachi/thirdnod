@@ -36,6 +36,8 @@ const getShopProductsSchema = z.object({
   search: z.string().optional(),
   categoryId: z.uuid().optional(),
   country: z.string().optional(),
+  /** Narrow to products that admin gift-suggestion rules tie to this occasion (all products when none do). */
+  occasion: z.string().max(32).optional(),
 })
 
 export const getShopProducts = createServerFn({ method: 'GET' })
@@ -47,6 +49,7 @@ export const getShopProducts = createServerFn({ method: 'GET' })
         search: data.search ?? null,
         categoryId: data.categoryId ?? null,
         country: data.country ?? null,
+        occasion: data.occasion ?? null,
       })}`,
       ttlMs: 30_000,
       loader: async () => {
@@ -67,6 +70,19 @@ export const getShopProducts = createServerFn({ method: 'GET' })
         or(eq(vendors.countryCode, data.country), isNull(products.vendorId))!,
       )
     }
+
+        if (data.occasion) {
+          const rules = await getOrSetCached({
+            namespace: 'catalog',
+            key: 'gift-suggestion-rules',
+            ttlMs: 30_000,
+            loader: loadGiftSuggestionRules,
+          })
+          const occasionIds = [
+            ...new Set(rules.filter((r) => r.occasion === data.occasion).flatMap((r) => r.productIds)),
+          ]
+          if (occasionIds.length > 0) conditions.push(inArray(products.id, occasionIds))
+        }
 
         if (data.categoryId) {
       const assignments = await db

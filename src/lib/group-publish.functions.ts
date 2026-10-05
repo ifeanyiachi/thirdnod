@@ -1,6 +1,6 @@
 import { z } from 'zod/v4'
 import { createServerFn } from '@tanstack/react-start'
-import { eq, and, count, asc, inArray, isNotNull } from 'drizzle-orm'
+import { eq, and, asc, inArray } from 'drizzle-orm'
 import { ensureSession } from './auth.functions'
 import { db } from './db'
 import {
@@ -8,87 +8,131 @@ import {
   groupNodContributors,
   nods,
   nodRecipients,
-  designAssets,
-  fonts,
-  nodSwatches,
   products,
   productImages,
+  users,
 } from './db/schema'
-import { deliverGroupNodEmail, notifyContributorsOfPublish } from './services/email-dispatch'
+import { env } from './env'
+import { sendProblem } from './group-send'
+import { whatsappReminderUrl } from './group-invite-links'
+import { countSendableCards, publishGroup } from './services/group-send'
 import { resolveOccasionKey } from './occasions'
+import { resolveGroupCover } from './services/group-cover'
+import { resolveCardStyles } from './services/group-card-style'
 
-import type { NodCustomization } from './nod.types'
+const sendSchema = z.object({
+  groupId: z.uuid(),
+  when: z.enum(['now', 'scheduled']),
+  delivery: z.enum(['email', 'whatsapp', 'link']),
+  /** ISO instant, for `when: 'scheduled'`. */
+  scheduledAt: z.string().max(40).optional(),
+  // Contact entered in the Send sheet; saved on the recipient before sending.
+  recipientEmail: z.string().max(255).optional(),
+  recipientPhone: z.string().max(30).optional(),
+})
 
-export const publishGroupNod = createServerFn({ method: 'POST' })
-  .inputValidator((data: unknown) => z.uuid().parse(data))
-  .handler(async ({ data: groupId }) => {
+/**
+ * Send a group card now or at a set time (Phase 5, B8 + B2). There is no other
+ * way to publish: the Send sheet is the only caller, and the server refuses a
+ * send with no way to reach the recipient unless the organizer chose to share
+ * the link themselves.
+ */
+export const sendGroupCard = createServerFn({ method: 'POST' })
+  .inputValidator((data: unknown) => sendSchema.parse(data))
+  .handler(async ({ data }) => {
     const session = await ensureSession()
     const [group] = await db
       .select({ organizerId: groupNods.organizerId, status: groupNods.status })
       .from(groupNods)
-      .where(eq(groupNods.id, groupId))
-    if (!group) throw new Error('Group nod not found')
+      .where(eq(groupNods.id, data.groupId))
+    if (!group) throw new Error('Group card not found')
     if (group.organizerId !== session.user.id) throw new Error('Not authorized')
-    if (group.status !== 'draft') throw new Error('Group nod is not in draft status')
-
-    // Require at least one *written* card — a contributor who actually wrote
-    // (nodId set), including the organizer's own first card. Invited-but-empty
-    // rows (Phase 4 pre-created stubs) must not satisfy the gate.
-    const [writtenCount] = await db
-      .select({ value: count() })
-      .from(groupNodContributors)
-      .where(
-        and(
-          eq(groupNodContributors.groupNodId, groupId),
-          eq(groupNodContributors.isApproved, true),
-          isNotNull(groupNodContributors.nodId),
-        ),
-      )
-    if ((writtenCount?.value ?? 0) === 0) {
-      throw new Error('Write at least one card before handing it over')
-    }
-
-    const now = new Date()
-    await db
-      .update(groupNods)
-      .set({ status: 'published', publishedAt: now, updatedAt: now })
-      .where(eq(groupNods.id, groupId))
+    if (group.status !== 'draft') throw new Error('This card has already been sent')
 
     const [recipient] = await db
-      .select({ recipientName: nodRecipients.recipientName, email: nodRecipients.email })
+      .select({ recipientName: nodRecipients.recipientName, email: nodRecipients.email, phoneNumber: nodRecipients.phoneNumber })
       .from(nodRecipients)
-      .where(eq(nodRecipients.groupNodId, groupId))
+      .where(eq(nodRecipients.groupNodId, data.groupId))
 
-    if (recipient?.email) {
-      deliverGroupNodEmail(groupId, recipient.email, recipient.recipientName, session.user.name).catch(console.error)
+    const email = data.recipientEmail?.trim() || recipient?.email || null
+    const phone = data.recipientPhone?.trim() || recipient?.phoneNumber || null
+    const problem = sendProblem({ when: data.when, delivery: data.delivery, email, phone, scheduledAt: data.scheduledAt })
+    if (problem) throw new Error(problem)
+
+    if ((await countSendableCards(data.groupId)) === 0) {
+      throw new Error('Add at least one card before sending')
     }
 
-    notifyContributorsOfPublish(
-      groupId,
-      recipient?.recipientName ?? 'someone special',
-      session.user.name,
-    ).catch(console.error)
+    // Keep what the organizer typed, so the dashboard and a later send have it.
+    const contact: { email?: string; phoneNumber?: string } = {}
+    if (data.recipientEmail?.trim()) contact.email = data.recipientEmail.trim()
+    if (data.recipientPhone?.trim()) contact.phoneNumber = data.recipientPhone.trim()
+    if (Object.keys(contact).length > 0) {
+      await db.update(nodRecipients).set(contact).where(eq(nodRecipients.groupNodId, data.groupId))
+    }
 
-    return { groupId }
+    if (data.when === 'scheduled') {
+      const scheduledAt = new Date(data.scheduledAt!)
+      await db
+        .update(groupNods)
+        .set({ scheduledPublishAt: scheduledAt, updatedAt: new Date() })
+        .where(and(eq(groupNods.id, data.groupId), eq(groupNods.status, 'draft')))
+      return { status: 'scheduled' as const, scheduledAt: scheduledAt.toISOString(), revealUrl: null, whatsappUrl: null }
+    }
+
+    const sent = await publishGroup(data.groupId, {
+      organizerName: session.user.name,
+      emailRecipient: data.delivery === 'email',
+    })
+    if (!sent) throw new Error('This card has already been sent')
+
+    const revealUrl = `${env.APP_URL}/n/group/${data.groupId}`
+    const name = recipient?.recipientName ?? 'you'
+    const whatsappUrl =
+      data.delivery === 'whatsapp'
+        ? whatsappReminderUrl(phone, `${name}, a few of us made you something. Open it here: ${revealUrl}`)
+        : null
+    return { status: 'sent' as const, scheduledAt: null, revealUrl, whatsappUrl }
   })
 
-export const getPublishedGroupNod = createServerFn({ method: 'GET' })
+/** Stop a scheduled send; the card stays open for signing. */
+export const cancelScheduledSend = createServerFn({ method: 'POST' })
   .inputValidator((data: unknown) => z.uuid().parse(data))
   .handler(async ({ data: groupId }) => {
+    const session = await ensureSession()
+    const cancelled = await db
+      .update(groupNods)
+      .set({ scheduledPublishAt: null, updatedAt: new Date() })
+      .where(
+        and(eq(groupNods.id, groupId), eq(groupNods.organizerId, session.user.id), eq(groupNods.status, 'draft')),
+      )
+      .returning({ id: groupNods.id })
+    if (cancelled.length === 0) throw new Error('This card has already been sent')
+    return { success: true }
+  })
+
+async function loadGroupCardView(groupId: string, status: 'draft' | 'published') {
     const [group] = await db
       .select({
         id: groupNods.id,
         organizerId: groupNods.organizerId,
         title: groupNods.title,
+        description: groupNods.description,
         occasion: groupNods.occasion,
+        customGiftItems: groupNods.customGiftItems,
         publishedAt: groupNods.publishedAt,
         giftMode: groupNods.giftMode,
         collectiveGiftId: groupNods.collectiveGiftId,
         collectiveGiftTarget: groupNods.collectiveGiftTarget,
+        coverDesignId: groupNods.coverDesignId,
+        coverAccent: groupNods.coverAccent,
+        coverFontId: groupNods.coverFontId,
+        coverPhotoUrl: groupNods.coverPhotoUrl,
+        status: groupNods.status,
       })
       .from(groupNods)
       .where(
-        and(eq(groupNods.id, groupId), eq(groupNods.status, 'published')),
+        and(eq(groupNods.id, groupId), eq(groupNods.status, status)),
       )
 
     if (!group) return null
@@ -106,9 +150,12 @@ export const getPublishedGroupNod = createServerFn({ method: 'GET' })
         nodId: groupNodContributors.nodId,
         photoUrl: groupNodContributors.photoUrl,
         giftProductId: groupNodContributors.giftProductId,
+        ownGiftNote: groupNodContributors.ownGiftNote,
         displayOrder: groupNodContributors.displayOrder,
+        avatarUrl: users.image,
       })
       .from(groupNodContributors)
+      .leftJoin(users, eq(users.id, groupNodContributors.userId))
       .where(
         and(
           eq(groupNodContributors.groupNodId, groupId),
@@ -145,40 +192,7 @@ export const getPublishedGroupNod = createServerFn({ method: 'GET' })
 
     const nodMap = new Map(allNods.map((n) => [n.id, n]))
 
-    const bgIds: string[] = []
-    const swatchIds: string[] = []
-    const fontIds: string[] = []
-    for (const nod of allNods) {
-      const cust = nod.customization as NodCustomization
-      if (cust.backgroundId) bgIds.push(cust.backgroundId)
-      if (cust.swatchId) swatchIds.push(cust.swatchId)
-      if (cust.fontId) fontIds.push(cust.fontId)
-    }
-
-    const [bgRows, swatchRows, fontRows] = await Promise.all([
-      bgIds.length
-        ? db
-            .select({ id: designAssets.id, colorHex: designAssets.colorHex, fileUrl: designAssets.fileUrl })
-            .from(designAssets)
-            .where(inArray(designAssets.id, bgIds))
-        : [],
-      swatchIds.length
-        ? db
-            .select({ id: nodSwatches.id, previewUrl: nodSwatches.previewUrl })
-            .from(nodSwatches)
-            .where(inArray(nodSwatches.id, swatchIds))
-        : [],
-      fontIds.length
-        ? db
-            .select({ id: fonts.id, familyName: fonts.familyName, fileUrl: fonts.fileUrl })
-            .from(fonts)
-            .where(inArray(fonts.id, fontIds))
-        : [],
-    ])
-
-    const bgMap = new Map(bgRows.map((r) => [r.id, { colorHex: r.colorHex, fileUrl: r.fileUrl }]))
-    const swatchMap = new Map(swatchRows.map((r) => [r.id, { previewUrl: r.previewUrl }]))
-    const fontMap = new Map(fontRows.map((r) => [r.id, { familyName: r.familyName, fileUrl: r.fileUrl }]))
+    const styles = await resolveCardStyles(allNods)
 
     const giftProductIds = contributors.map((c) => c.giftProductId).filter(Boolean) as string[]
     const giftMap = new Map<string, { name: string; imageUrl: string | null }>()
@@ -204,26 +218,28 @@ export const getPublishedGroupNod = createServerFn({ method: 'GET' })
       .map((c) => {
         const nod = nodMap.get(c.nodId!)
         if (!nod) return null
-        const cust = nod.customization as NodCustomization
+        const style = styles.get(nod.id)
         return {
           nodId: nod.id,
           contributorName: c.contributorName,
+          avatarUrl: c.avatarUrl,
           photoUrl: c.photoUrl,
           messageBody: nod.messageBody,
           summary: nod.summary,
           audioUrl: nod.audioUrl,
           audioDurationSecs: nod.audioDurationSecs,
           isCoverCard: nod.isCoverCard,
-          background: cust.backgroundId ? bgMap.get(cust.backgroundId) ?? null : null,
-          swatch: cust.swatchId ? swatchMap.get(cust.swatchId) ?? null : null,
-          font: cust.fontId ? fontMap.get(cust.fontId) ?? null : null,
+          background: style?.background ?? null,
+          swatch: style?.swatch ?? null,
+          font: style?.font ?? null,
           gift: c.giftProductId ? giftMap.get(c.giftProductId) ?? null : null,
+          ownGiftNote: c.ownGiftNote,
         }
       })
 
     const validCards = cards.filter(Boolean) as NonNullable<(typeof cards)[number]>[]
 
-    let collectiveGift: { name: string; imageUrl: string | null; target: number | null } | null = null
+    let collectiveGift: { name: string; imageUrl: string | null; note: string | null; target: number | null } | null = null
     if (group.giftMode === 'collective' && group.collectiveGiftId) {
       const [product] = await db
         .select({ id: products.id, name: products.name })
@@ -234,8 +250,12 @@ export const getPublishedGroupNod = createServerFn({ method: 'GET' })
           .select({ imageUrl: productImages.imageUrl })
           .from(productImages)
           .where(and(eq(productImages.productId, product.id), eq(productImages.isPrimary, true)))
-        collectiveGift = { name: product.name, imageUrl: img?.imageUrl ?? null, target: group.collectiveGiftTarget }
+        collectiveGift = { name: product.name, imageUrl: img?.imageUrl ?? null, note: null, target: group.collectiveGiftTarget }
       }
+    } else if (group.giftMode === 'collective' && group.customGiftItems?.length) {
+      // "Your own idea" gifts: the pool item is the organizer's first item.
+      const [item] = group.customGiftItems
+      collectiveGift = { name: item!.name, imageUrl: item!.imageUrl ?? null, note: item!.description ?? null, target: group.collectiveGiftTarget }
     }
 
     let totalPledged = 0
@@ -259,6 +279,28 @@ export const getPublishedGroupNod = createServerFn({ method: 'GET' })
       cards: validCards,
       collectiveGift,
       totalPledged,
+      cover: await resolveGroupCover(group),
     }
-  })
+}
 
+export const getPublishedGroupNod = createServerFn({ method: 'GET' })
+  .inputValidator((data: unknown) => z.uuid().parse(data))
+  .handler(({ data: groupId }) => loadGroupCardView(groupId, 'published'))
+
+/**
+ * The organizer's read-only view of a draft, using the same cover and card
+ * data shape as the recipient reveal. Drafts never pass through a public
+ * loader: the organizer check happens before the view is assembled.
+ */
+export const getGroupNodPreview = createServerFn({ method: 'GET' })
+  .inputValidator((data: unknown) => z.uuid().parse(data))
+  .handler(async ({ data: groupId }) => {
+    const session = await ensureSession()
+    const [group] = await db
+      .select({ organizerId: groupNods.organizerId })
+      .from(groupNods)
+      .where(and(eq(groupNods.id, groupId), eq(groupNods.status, 'draft')))
+
+    if (!group || group.organizerId !== session.user.id) return null
+    return loadGroupCardView(groupId, 'draft')
+  })

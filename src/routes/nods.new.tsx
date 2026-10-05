@@ -169,6 +169,9 @@ function NewNotePage() {
   // Send rows with the AI's picks, by recipient name and message.
   const [aiSendRows, setAiSendRows] = useState<Record<string, Awaited<ReturnType<typeof getSendRowGifts>>>>({})
   const [giftItems, setGiftItems] = useState<GiftItem[]>(cartData?.items ?? [])
+  const [giftPaneTab, setGiftPaneTab] = useState<'recommended' | 'cart'>(
+    cartData?.items?.length ? 'cart' : 'recommended',
+  )
   const [hasCart] = useState(!!cartData?.cartId)
   const [recipient, setRecipient] = useState<RecipientDetails>(initRecipient)
 
@@ -276,6 +279,7 @@ function NewNotePage() {
   }
 
   const handleAddGiftItem = (item: GiftItem) => {
+    setGiftPaneTab('cart')
     setGiftItems((prev) => {
       const existing = prev.find(
         (i) => i.productId === item.productId && i.variantId === item.variantId,
@@ -707,6 +711,24 @@ ${message.trim()}`
     ...(showHelp ? [{ value: 'help' as const, label: 'Help', icon: Sparkles }] : []),
   ]
 
+  const giftsPane = (idPrefix: string) => (
+    <GiftPicksPane
+      idPrefix={idPrefix}
+      gifts={shownSendRow?.gifts ?? []}
+      items={giftItems}
+      activeTab={giftItems.length > 0 ? giftPaneTab : 'recommended'}
+      onTabChange={setGiftPaneTab}
+      hasMessage={message.trim().length > 0}
+      recipientFirstName={recipientFirstName}
+      addedProductIds={new Set(giftItems.map((i) => i.productId))}
+      onAdd={handleAddFromSendRow}
+      onRemove={(gift) => setGiftItems((prev) => prev.filter((i) => i.productId !== gift.id))}
+      onRemoveItem={handleRemoveGiftItem}
+      onChoose={(gift) => openGiftStore(gift.slug)}
+      onBrowse={() => openGiftStore()}
+    />
+  )
+
   return (
     <div className="flex h-dvh flex-col overflow-hidden">
       {/* Header */}
@@ -885,19 +907,24 @@ ${message.trim()}`
                 </div>
               </div>
 
-              <GiftSpace
-                items={giftItems}
-                recipientFirstName={recipientFirstName}
-                fromPrice={sendRow?.fromPrice ?? null}
-                onOpenStore={() => openGiftStore()}
-                onRemove={handleRemoveGiftItem}
-              />
+              <div className="w-full md:hidden">
+                <GiftSpace
+                  items={giftItems}
+                  recipientFirstName={recipientFirstName}
+                  fromPrice={sendRow?.fromPrice ?? null}
+                  onOpenStore={() => openGiftStore()}
+                  onRemove={handleRemoveGiftItem}
+                />
+              </div>
             </div>
           </main>
 
           {/* Desktop panel: right of the card, or left of it when the gifts pane shows */}
-          <aside className="hidden w-[300px] shrink-0 flex-col border-l border-border bg-background md:flex xl:order-first xl:border-l-0 xl:border-r">
-            <div className="flex-1 space-y-6 overflow-y-auto px-5 py-5">
+          <aside className="hidden min-h-0 w-[300px] shrink-0 flex-col border-l border-border bg-background md:flex xl:order-first xl:border-l-0 xl:border-r">
+            <div className="min-h-[240px] flex-1 overflow-hidden border-b border-border xl:hidden">
+              {giftsPane('medium-gifts')}
+            </div>
+            <div className="min-h-0 flex-1 space-y-6 overflow-y-auto px-5 py-5">
               <section>
                 <h2 className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
                   Theme <span className="font-normal normal-case tracking-normal">· {themeLabel}</span>
@@ -946,16 +973,7 @@ ${message.trim()}`
 
           {/* Wide screens: the gifts pane */}
           <aside aria-label="Gifts" className="hidden w-[340px] shrink-0 flex-col border-l border-border bg-background xl:flex">
-            <GiftPicksPane
-              gifts={shownSendRow?.gifts ?? []}
-              hasMessage={message.trim().length > 0}
-              recipientFirstName={recipientFirstName}
-              addedProductIds={new Set(giftItems.map((i) => i.productId))}
-              onAdd={handleAddFromSendRow}
-              onRemove={(gift) => setGiftItems((prev) => prev.filter((i) => i.productId !== gift.id))}
-              onChoose={(gift) => openGiftStore(gift.slug)}
-              onBrowse={() => openGiftStore()}
-            />
+            {giftsPane('wide-gifts')}
           </aside>
         </div>
       )}

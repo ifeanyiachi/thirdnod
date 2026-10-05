@@ -99,7 +99,7 @@ async function processGroupNudges() {
         await sendNudgeEmail({
           to: contributor.contributorEmail,
           contributorName: contributor.contributorName,
-          groupTitle: group.title ?? 'Group Nod',
+          groupTitle: group.title ?? 'Group card',
           inviteUrl: contributorInviteUrl(env.APP_URL, group.inviteCode, contributor.id),
           nudgeType,
           deadline: group.submissionDeadline,
@@ -149,8 +149,8 @@ async function sendNudgeEmail(opts: {
     <div style="font-family: 'DM Sans', Arial, sans-serif; max-width: 560px; margin: 0 auto; padding: 32px 24px; color: #1a1a1a;">
       <h1 style="font-size: 22px; font-weight: 600; margin-bottom: 16px; color: #1a1a1a;">${heading}</h1>
       <p style="font-size: 15px; line-height: 1.6; margin-bottom: 24px; color: #4a4a4a;">${message}</p>
-      <a href="${inviteUrl}" style="display: inline-block; padding: 12px 28px; background-color: #c2553a; color: #ffffff; text-decoration: none; border-radius: 8px; font-size: 15px; font-weight: 500;">Add Your Note</a>
-      <p style="font-size: 13px; color: #999; margin-top: 32px;">You're receiving this because you were invited to contribute to "${escapeHtml(opts.groupTitle)}".</p>
+      <a href="${inviteUrl}" style="display: inline-block; padding: 12px 28px; background-color: #c2553a; color: #ffffff; text-decoration: none; border-radius: 8px; font-size: 15px; font-weight: 500;">Sign the card</a>
+      <p style="font-size: 13px; color: #999; margin-top: 32px;">You're receiving this because you were invited to sign "${escapeHtml(opts.groupTitle)}".</p>
     </div>
   `.trim()
 
@@ -168,7 +168,7 @@ function getNudgeCopy(
       return {
         subject: `Reminder: Add your note to "${ctx.title}" by ${ctx.deadline}`,
         heading: `Hey ${escapeHtml(firstName!)}, don't forget!`,
-        message: `You were invited to contribute to <strong>${escapeHtml(ctx.title)}</strong>. The deadline is <strong>${escapeHtml(ctx.deadline)}</strong> — that's just 3 days away. Take a moment to add your note before it's too late.`,
+        message: `You were invited to sign <strong>${escapeHtml(ctx.title)}</strong>. The deadline is <strong>${escapeHtml(ctx.deadline)}</strong> — that's just 3 days away. Take a moment to add your note before it's too late.`,
       }
     case '1-day':
       return {
