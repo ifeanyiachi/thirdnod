@@ -21,6 +21,8 @@ type AudioRecorderProps = {
   audioDuration: number | null
   onRecorded: (blob: Blob, durationSecs: number) => void
   onClear: () => void
+  /** Start recording as soon as it mounts (when there's no recording yet). */
+  autoStart?: boolean
 }
 
 export function AudioRecorder({
@@ -28,6 +30,7 @@ export function AudioRecorder({
   audioDuration,
   onRecorded,
   onClear,
+  autoStart = false,
 }: AudioRecorderProps) {
   const [state, setState] = useState<'idle' | 'recording' | 'recorded'>(() =>
     audioUrl ? 'recorded' : 'idle',
@@ -43,6 +46,7 @@ export function AudioRecorder({
   const startTimeRef = useRef(0)
   const localBlobUrl = useRef<string | null>(null)
   const audioEl = useRef<HTMLAudioElement | null>(null)
+  const autoStarted = useRef(false)
 
   const clearTimer = useCallback(() => {
     if (timerRef.current) {
@@ -117,6 +121,13 @@ export function AudioRecorder({
       }
     }
   }
+
+  useEffect(() => {
+    // The ref keeps Strict Mode's double effect from opening two recorders.
+    if (!autoStart || autoStarted.current || state !== 'idle') return
+    autoStarted.current = true
+    void startRecording()
+  }, [])
 
   const stopRecording = () => {
     if (mediaRecorder.current?.state === 'recording') {

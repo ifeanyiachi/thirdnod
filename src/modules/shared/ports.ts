@@ -1,6 +1,9 @@
 import type { Clock } from './clock'
 import type { EventEnvelope } from './events'
 import type { MemberId, UserId, WorkspaceId } from './ids'
+import type { PaymentProvider } from './payments'
+
+export type { PaymentProvider } from './payments'
 
 export type EffectiveRole = 'owner' | 'workspace_admin' | 'manager' | 'member'
 
@@ -16,11 +19,25 @@ export interface AuthContextPort {
   getCurrentContext(): Promise<AuthContext | null>
 }
 
+export type PermissionName = string
+
+export type WorkspaceAccessGrant = {
+  memberId: MemberId
+  userId: UserId
+  workspaceId: WorkspaceId
+  role: EffectiveRole
+}
+
 export interface WorkspaceAccessPort {
   requireMember(input: {
     userId: UserId
     workspaceId: WorkspaceId
-  }): Promise<{ memberId: MemberId; role: EffectiveRole }>
+  }): Promise<WorkspaceAccessGrant>
+  requirePermission(input: {
+    userId: UserId
+    workspaceId: WorkspaceId
+    permission: PermissionName
+  }): Promise<WorkspaceAccessGrant>
 }
 
 export interface IdGenerator {
@@ -44,23 +61,7 @@ export interface StoragePort {
   }): Promise<{ url: string }>
 }
 
-export type PaymentStatus = 'pending' | 'succeeded' | 'failed'
-
-export interface PaymentProviderPort {
-  initialize(input: {
-    reference: string
-    amountMinor: number
-    currency: string
-    email: string
-    metadata?: Record<string, string>
-  }): Promise<{ providerReference: string; authorizationUrl: string }>
-  verifySignature(input: { rawBody: string; signature: string | null }): boolean
-  parseWebhook(input: { rawBody: string }): {
-    providerReference: string
-    status: PaymentStatus
-    metadata: Record<string, string>
-  }
-}
+export type PaymentProviderPort = PaymentProvider
 
 export interface AuditPort {
   record(input: {

@@ -267,6 +267,76 @@
       "when": 1788451200000,
       "tag": "0037_phase7_module_telemetry",
       "breakpoints": true
+    },
+    {
+      "idx": 38,
+      "version": "7",
+      "when": 1788537600000,
+      "tag": "0038_phase2_outbox_consumer_ledger",
+      "breakpoints": true
+    },
+    {
+      "idx": 39,
+      "version": "7",
+      "when": 1788624000000,
+      "tag": "0039_phase5_notification_delivery",
+      "breakpoints": true
+    },
+    {
+      "idx": 40,
+      "version": "7",
+      "when": 1788710400000,
+      "tag": "0040_ai_guest_rate_limit",
+      "breakpoints": true
+    },
+    {
+      "idx": 41,
+      "version": "7",
+      "when": 1788796800000,
+      "tag": "0041_phase3_bachs_provider",
+      "breakpoints": true
+    },
+    {
+      "idx": 42,
+      "version": "7",
+      "when": 1788883200000,
+      "tag": "0042_gift_suggestion_rules",
+      "breakpoints": true
+    },
+    {
+      "idx": 43,
+      "version": "7",
+      "when": 1788969600000,
+      "tag": "0043_ai_gift_suggestions_toggle",
+      "breakpoints": true
+    },
+    {
+      "idx": 44,
+      "version": "7",
+      "when": 1789056000000,
+      "tag": "0044_contributor_email_hash",
+      "breakpoints": true
+    },
+    {
+      "idx": 45,
+      "version": "7",
+      "when": 1789142400000,
+      "tag": "0045_group_nod_cover",
+      "breakpoints": true
+    },
+    {
+      "idx": 46,
+      "version": "7",
+      "when": 1789228800000,
+      "tag": "0046_group_nod_schedule_and_own_gift",
+      "breakpoints": true
+    },
+    {
+      "idx": 47,
+      "version": "7",
+      "when": 1789315200000,
+      "tag": "0047_group_reveal_guest_reactions",
+      "breakpoints": true
     }
   ]
 }

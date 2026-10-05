@@ -82,6 +82,7 @@ export const paymentStatusEnum = pgEnum('payment_status', [
 
 export const paymentProviderEnum = pgEnum('payment_provider', [
   'paystack',
+  'bachs',
   'stripe',
   'store_credit',
 ])

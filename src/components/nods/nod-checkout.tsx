@@ -57,7 +57,7 @@ export function NodCheckout({
   giftItems: GiftItem[]
   recipient: RecipientDetails
   onBack: () => void
-  onOrderPlaced: (paystackUrl?: string) => void
+  onOrderPlaced: (checkoutUrl?: string) => void
   onCheckoutUpdate: (totals: { shippingCost: number; discountAmount: number }) => void
 }) {
   const subtotal = giftItems.reduce(
@@ -65,7 +65,19 @@ export function NodCheckout({
     0,
   )
 
-  const initCountry = recipient.deliveryAddress.country || 'NG'
+  // A physical copy already has a full address: offer it instead of the form.
+  const physicalAddress =
+    recipient.sendPhysicalCopy &&
+    recipient.deliveryAddress.address.trim() &&
+    recipient.deliveryAddress.state.trim() &&
+    recipient.deliveryAddress.country.trim()
+      ? recipient.deliveryAddress
+      : null
+  const [sameAsPhysical, setSameAsPhysical] = useState(!!physicalAddress)
+
+  // A physical-copy country is free text: leave it unset (so the order can't be
+  // placed) until the country list loads and resolves it to an ISO code.
+  const initCountry = physicalAddress ? '' : recipient.deliveryAddress.country || 'NG'
   const [shippingAddress, setShippingAddress] = useState({
     address: recipient.deliveryAddress.address || '',
     state: recipient.deliveryAddress.state || '',
@@ -88,7 +100,19 @@ export function NodCheckout({
 
   useEffect(() => {
     import('country-state-city').then(({ Country }) => {
-      setCountries(Country.getAllCountries())
+      const all = Country.getAllCountries()
+      setCountries(all)
+      if (!physicalAddress) return
+      // The physical copy's country is typed freely; shipping needs its ISO code.
+      const typed = physicalAddress.country.trim().toLowerCase()
+      const match = all.find((c) => c.name.toLowerCase() === typed || c.isoCode.toLowerCase() === typed)
+      if (!match) {
+        setSameAsPhysical(false)
+        return
+      }
+      setShippingAddress({ address: physicalAddress.address, state: physicalAddress.state, country: match.isoCode })
+      setSelectedRateId(null)
+      fetchShipping(match.isoCode)
     })
   }, [])
 
@@ -116,7 +140,8 @@ export function NodCheckout({
   }
 
   useEffect(() => {
-    fetchShipping(initCountry)
+    // With a physical-copy address, shipping is fetched once its country resolves.
+    if (!physicalAddress) fetchShipping(initCountry)
   }, [])
 
   const handleCountryChange = (countryCode: string) => {
@@ -183,7 +208,7 @@ export function NodCheckout({
         },
       })
 
-      onOrderPlaced(result.paystackUrl ?? undefined)
+      onOrderPlaced(result.checkoutUrl ?? undefined)
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to place order')
     } finally {
@@ -219,6 +244,23 @@ export function NodCheckout({
             <MapPin className="size-4" />
             Shipping Address
           </div>
+          {sameAsPhysical && physicalAddress ? (
+            <div className="mt-3 flex items-start justify-between gap-3 text-sm">
+              <div className="min-w-0">
+                <p className="font-medium text-foreground">Same address as the physical copy</p>
+                <p className="mt-0.5 truncate text-muted-foreground">
+                  {physicalAddress.address}, {physicalAddress.state}, {physicalAddress.country}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setSameAsPhysical(false)}
+                className="shrink-0 text-sm font-medium text-brand hover:underline"
+              >
+                Change
+              </button>
+            </div>
+          ) : (
           <div className="mt-3 space-y-3">
             <div>
               <label className="mb-1 block text-xs font-medium text-muted-foreground">Country</label>
@@ -267,6 +309,7 @@ export function NodCheckout({
               />
             </div>
           </div>
+          )}
 
           {shippingLoading && (
             <div className="mt-3 flex items-center gap-2 text-xs text-muted-foreground">

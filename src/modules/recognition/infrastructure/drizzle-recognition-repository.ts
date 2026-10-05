@@ -15,7 +15,7 @@ import {
 import type { RecognitionRepository } from '../application/contracts'
 import type { PersistPublishedRecognitionInput } from '../application/contracts'
 import type { RecognitionCustomization } from '../domain/recognition'
-import { asRecognitionId, asUserId } from '../../shared/ids'
+import { asMemberId, asRecognitionId, asUserId } from '../../shared/ids'
 
 type RecognitionDatabase = typeof db
 
@@ -145,10 +145,12 @@ export function createDrizzleRecognitionRepository(
         id: asRecognitionId(result.id),
         slug: result.slug,
         recipientUserId: asUserId(recipient.userId),
+        recipientMemberId: asMemberId(recipient.memberId),
         recipientEmail: recipient.email,
         recipientName: recipient.name || recipient.legalName,
         senderName,
         status: 'published' as const,
+        pointsTransferred: input.points > 0 && input.recognitionMode !== 'cash',
       }
     },
 

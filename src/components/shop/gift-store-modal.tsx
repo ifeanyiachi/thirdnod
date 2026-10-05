@@ -1,12 +1,14 @@
 import { useEffect, useState, useCallback, useRef, useLayoutEffect } from 'react'
-import { Search, Package, ChevronDown, X } from 'lucide-react'
+import { Search, Package, ChevronDown, X, Truck } from 'lucide-react'
 import { getShopProducts, getShopCategories } from '@/lib/shop.functions'
 import { getUserCountry, saveUserCountry } from '@/lib/country.functions'
 import { getCurrencyForCountry } from '@/lib/country'
 import { ProductCard, type ProductCardItem } from './product-card'
+import { ProductRow } from './product-row'
 import { ProductDetail } from './product-detail'
 import { CountryPicker } from './country-picker'
 import { Dialog, DialogContent } from '@/components/ui/dialog'
+import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { cn, formatPrice } from '@/lib/utils'
 import type { GiftItem } from '@/lib/gift-cart.types'
@@ -22,6 +24,9 @@ export function GiftStoreModal({
   hideCartSummary,
   excludeProductIds,
   excludeStoreCredits,
+  layout = 'fullscreen',
+  initialSlug,
+  recipientFirstName,
 }: {
   onClose: () => void
   onAddItem: (item: GiftItem) => void
@@ -30,9 +35,15 @@ export function GiftStoreModal({
   hideCartSummary?: boolean
   excludeProductIds?: string[]
   excludeStoreCredits?: boolean
+  /** 'drawer': full-screen on mobile, a 560px right drawer on desktop, with a running total. */
+  layout?: 'fullscreen' | 'drawer'
+  /** Open straight on this product (e.g. one that needs a variant chosen). */
+  initialSlug?: string
+  recipientFirstName?: string | null
 }) {
-  const [view, setView] = useState<'grid' | 'detail'>('grid')
-  const [selectedSlug, setSelectedSlug] = useState<string | null>(null)
+  const drawer = layout === 'drawer'
+  const [view, setView] = useState<'grid' | 'detail'>(initialSlug ? 'detail' : 'grid')
+  const [selectedSlug, setSelectedSlug] = useState<string | null>(initialSlug ?? null)
 
   const [products, setProducts] = useState<ShopProduct[]>([])
   const [categories, setCategories] = useState<ShopCategory[]>([])
@@ -232,107 +243,145 @@ export function GiftStoreModal({
     return true
   })
 
+  const searchInput = (
+    <>
+      <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+      <input
+        type="text"
+        placeholder="Search gifts..."
+        aria-label="Search gifts"
+        value={search}
+        onChange={(e) => setSearch(e.target.value)}
+        className="w-full rounded-lg border border-border bg-transparent py-2 pl-9 pr-3 text-sm text-foreground placeholder:text-muted-foreground/50 focus:outline-none focus:ring-1 focus:ring-border"
+      />
+    </>
+  )
+
+  // Category chips — inline with search
+  const chipRow =
+    categories.length > 0 && (
+      <div ref={chipContainerRef} className="flex min-w-0 flex-1 items-center gap-2">
+        {/* Hidden measurer */}
+        <div
+          ref={chipMeasureRef}
+          className="pointer-events-none invisible fixed -top-[9999px] left-0 flex gap-2 whitespace-nowrap"
+          aria-hidden="true"
+        >
+          {allChips.map((chip) => (
+            <span
+              key={chip.id ?? '_all'}
+              className="shrink-0 rounded-full border px-4 py-1 text-xs font-medium"
+            >
+              {chip.name}
+            </span>
+          ))}
+        </div>
+
+        {/* Visible chips */}
+        {(visibleChipCount !== null
+          ? allChips.slice(0, visibleChipCount)
+          : allChips
+        ).map((chip) => (
+          <button
+            key={chip.id ?? '_all'}
+            type="button"
+            onClick={() => setActiveCategoryId(chip.id)}
+            className={cn(
+              'shrink-0 rounded-full border px-4 py-1 text-xs font-medium transition-colors',
+              activeCategoryId === chip.id
+                ? 'border-foreground bg-foreground text-background'
+                : 'border-border text-muted-foreground hover:border-foreground/30 hover:text-foreground',
+            )}
+          >
+            {chip.name}
+          </button>
+        ))}
+
+        {/* More dropdown */}
+        {visibleChipCount !== null && visibleChipCount < allChips.length && (
+          <div ref={moreDropdownRef} className="relative shrink-0">
+            <button
+              type="button"
+              onClick={() => setShowMoreDropdown((v) => !v)}
+              className={cn(
+                'flex items-center gap-1 rounded-full border px-4 py-1 text-xs font-medium transition-colors',
+                allChips.slice(visibleChipCount).some((c) => c.id === activeCategoryId)
+                  ? 'border-foreground bg-foreground text-background'
+                  : 'border-border text-muted-foreground hover:border-foreground/30 hover:text-foreground',
+              )}
+            >
+              More
+              <ChevronDown className="size-3" />
+            </button>
+            {showMoreDropdown && (
+              <div className="absolute right-0 top-full z-50 mt-1.5 min-w-[160px] rounded-lg border border-border bg-background py-1 shadow-lg">
+                {allChips.slice(visibleChipCount).map((chip) => (
+                  <button
+                    key={chip.id ?? '_all'}
+                    type="button"
+                    onClick={() => {
+                      setActiveCategoryId(chip.id)
+                      setShowMoreDropdown(false)
+                    }}
+                    className={cn(
+                      'w-full px-3 py-1.5 text-left text-xs transition-colors',
+                      activeCategoryId === chip.id
+                        ? 'bg-muted font-medium text-foreground'
+                        : 'text-muted-foreground hover:bg-muted/50 hover:text-foreground',
+                    )}
+                  >
+                    {chip.name}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+      </div>
+    )
+
   return (
     <Dialog open={true} onOpenChange={handleOpenChange}>
-      <DialogContent className="mx-0 flex h-[100dvh] w-full max-w-none flex-col overflow-hidden rounded-none bg-background p-0 shadow-2xl">
+      <DialogContent
+        className={cn(
+          'mx-0 flex h-[100dvh] w-full max-w-none flex-col overflow-hidden rounded-none bg-background p-0 shadow-2xl',
+          drawer && 'md:ml-auto md:max-w-[560px]',
+        )}
+      >
         {view === 'grid' && (
           <>
             {/* Header */}
+            {drawer ? (
+              <div className="shrink-0 space-y-3 border-b px-5 pb-3 pt-4">
+                <div className="flex items-start justify-between gap-3">
+                  <div>
+                    <h2 className="font-heading text-xl text-foreground">
+                      {recipientFirstName ? `A gift for ${recipientFirstName}` : 'Add a gift'}
+                    </h2>
+                    <p className="mt-0.5 flex items-center gap-1.5 text-xs text-muted-foreground">
+                      <Truck className="size-3.5" />
+                      Arrives with your nod.
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={onClose}
+                    aria-label="Close"
+                    className="rounded-md p-1.5 text-muted-foreground transition-colors hover:text-foreground"
+                  >
+                    <X className="size-5" />
+                  </button>
+                </div>
+                <div className="relative">{searchInput}</div>
+                {chipRow && <div className="flex">{chipRow}</div>}
+              </div>
+            ) : (
             <div className="flex shrink-0 items-center gap-4 border-b px-6 py-3.5">
               <span className="text-sm text-muted-foreground">Shopping</span>
 
-              <div className="relative w-56 shrink-0">
-                <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-                <input
-                  type="text"
-                  placeholder="Search gifts..."
-                  value={search}
-                  onChange={(e) => setSearch(e.target.value)}
-                  className="w-full rounded-lg border border-border bg-transparent py-2 pl-9 pr-3 text-sm text-foreground placeholder:text-muted-foreground/50 focus:outline-none focus:ring-1 focus:ring-border"
-                />
-              </div>
+              <div className="relative w-56 shrink-0">{searchInput}</div>
 
-              {/* Category chips — inline with search */}
-              {categories.length > 0 && (
-                <div ref={chipContainerRef} className="flex min-w-0 flex-1 items-center gap-2">
-                  {/* Hidden measurer */}
-                  <div
-                    ref={chipMeasureRef}
-                    className="pointer-events-none invisible fixed -top-[9999px] left-0 flex gap-2 whitespace-nowrap"
-                    aria-hidden="true"
-                  >
-                    {allChips.map((chip) => (
-                      <span
-                        key={chip.id ?? '_all'}
-                        className="shrink-0 rounded-full border px-4 py-1 text-xs font-medium"
-                      >
-                        {chip.name}
-                      </span>
-                    ))}
-                  </div>
-
-                  {/* Visible chips */}
-                  {(visibleChipCount !== null
-                    ? allChips.slice(0, visibleChipCount)
-                    : allChips
-                  ).map((chip) => (
-                    <button
-                      key={chip.id ?? '_all'}
-                      type="button"
-                      onClick={() => setActiveCategoryId(chip.id)}
-                      className={cn(
-                        'shrink-0 rounded-full border px-4 py-1 text-xs font-medium transition-colors',
-                        activeCategoryId === chip.id
-                          ? 'border-foreground bg-foreground text-background'
-                          : 'border-border text-muted-foreground hover:border-foreground/30 hover:text-foreground',
-                      )}
-                    >
-                      {chip.name}
-                    </button>
-                  ))}
-
-                  {/* More dropdown */}
-                  {visibleChipCount !== null && visibleChipCount < allChips.length && (
-                    <div ref={moreDropdownRef} className="relative shrink-0">
-                      <button
-                        type="button"
-                        onClick={() => setShowMoreDropdown((v) => !v)}
-                        className={cn(
-                          'flex items-center gap-1 rounded-full border px-4 py-1 text-xs font-medium transition-colors',
-                          allChips.slice(visibleChipCount).some((c) => c.id === activeCategoryId)
-                            ? 'border-foreground bg-foreground text-background'
-                            : 'border-border text-muted-foreground hover:border-foreground/30 hover:text-foreground',
-                        )}
-                      >
-                        More
-                        <ChevronDown className="size-3" />
-                      </button>
-                      {showMoreDropdown && (
-                        <div className="absolute right-0 top-full z-50 mt-1.5 min-w-[160px] rounded-lg border border-border bg-background py-1 shadow-lg">
-                          {allChips.slice(visibleChipCount).map((chip) => (
-                            <button
-                              key={chip.id ?? '_all'}
-                              type="button"
-                              onClick={() => {
-                                setActiveCategoryId(chip.id)
-                                setShowMoreDropdown(false)
-                              }}
-                              className={cn(
-                                'w-full px-3 py-1.5 text-left text-xs transition-colors',
-                                activeCategoryId === chip.id
-                                  ? 'bg-muted font-medium text-foreground'
-                                  : 'text-muted-foreground hover:bg-muted/50 hover:text-foreground',
-                              )}
-                            >
-                              {chip.name}
-                            </button>
-                          ))}
-                        </div>
-                      )}
-                    </div>
-                  )}
-                </div>
-              )}
+              {chipRow}
 
               <div className="ml-auto flex shrink-0 items-center gap-4">
                 {!hideCartSummary && (
@@ -363,10 +412,25 @@ export function GiftStoreModal({
                 </button>
               </div>
             </div>
+            )}
 
             {/* Product grid */}
-            <div className="flex-1 overflow-y-auto px-6 py-6">
+            <div className={cn('flex-1 overflow-y-auto py-6', drawer ? 'px-5' : 'px-6')}>
               {loading ? (
+                drawer ? (
+                  <div>
+                    {Array.from({ length: 6 }).map((_, i) => (
+                      <div key={i} className="flex items-center gap-4 border-b border-border/60 py-3.5">
+                        <div className="flex-1 space-y-2">
+                          <Skeleton className="h-4 w-1/2" />
+                          <Skeleton className="h-3 w-full" />
+                          <Skeleton className="h-4 w-1/4" />
+                        </div>
+                        <Skeleton className="size-[92px] rounded-[14px]" />
+                      </div>
+                    ))}
+                  </div>
+                ) : (
                 <div className="grid grid-cols-2 gap-5 sm:grid-cols-3 lg:grid-cols-4">
                   {Array.from({ length: 8 }).map((_, i) => (
                     <div key={i} className="flex flex-col gap-3">
@@ -380,6 +444,7 @@ export function GiftStoreModal({
                     </div>
                   ))}
                 </div>
+                )
               ) : filteredProducts.length === 0 ? (
                 <div className="flex flex-col items-center justify-center gap-3 py-20">
                   <Package className="size-12 text-muted-foreground/30" />
@@ -390,6 +455,29 @@ export function GiftStoreModal({
                   </p>
                 </div>
               ) : (
+                drawer ? (
+                  <div>
+                    {filteredProducts.map((product) => (
+                      <ProductRow
+                        key={product.id}
+                        id={product.id}
+                        slug={product.slug}
+                        name={product.name}
+                        description={product.description}
+                        primaryImageUrl={product.primaryImageUrl}
+                        basePrice={product.basePrice}
+                        salePrice={product.salePrice}
+                        currencyCode={product.currencyCode}
+                        variantCount={product.variantCount}
+                        productType={product.productType}
+                        isCustomAmount={product.isCustomAmount}
+                        inCart={giftItems.some((i) => i.productId === product.id)}
+                        onSelect={handleSelectProduct}
+                        onAddToCart={handleDirectAdd}
+                      />
+                    ))}
+                  </div>
+                ) : (
                 <div className="grid grid-cols-2 gap-x-5 gap-y-0 sm:grid-cols-3 lg:grid-cols-4">
                   {filteredProducts.map((product) => (
                     <div key={product.id} className="border-b border-border/40 py-5">
@@ -412,20 +500,41 @@ export function GiftStoreModal({
                     </div>
                   ))}
                 </div>
+                )
               )}
             </div>
           </>
         )}
 
         {view === 'detail' && selectedSlug && (
-          <ProductDetail
-            key={selectedSlug}
-            slug={selectedSlug}
-            onBack={handleBack}
-            onAddItem={onAddItem}
-            country={countryCode ?? undefined}
-            addLabel={addLabel}
-          />
+          <div className="flex min-h-0 flex-1 flex-col">
+            <ProductDetail
+              key={selectedSlug}
+              slug={selectedSlug}
+              onBack={handleBack}
+              onAddItem={onAddItem}
+              country={countryCode ?? undefined}
+              addLabel={addLabel}
+              stacked={drawer}
+            />
+          </div>
+        )}
+        {drawer && (
+          <div className="flex shrink-0 items-center justify-between gap-3 border-t border-border bg-background px-5 py-3">
+            <p className="text-sm">
+              <span className="text-muted-foreground">
+                {cartItemCount === 0 ? 'No gift yet' : `${cartItemCount} gift${cartItemCount !== 1 ? 's' : ''}`}
+              </span>
+              {cartItemCount > 0 && (
+                <span className="ml-2 font-semibold text-foreground">
+                  {formatPrice(cartTotal.toString(), cartCurrency)}
+                </span>
+              )}
+            </p>
+            <Button variant="brand" onClick={onClose} className="h-10 rounded-full px-5">
+              Back to the card
+            </Button>
+          </div>
         )}
         {showCountryPicker && (
           <CountryPicker

@@ -1,8 +1,6 @@
 import { z } from 'zod/v4'
 
-const isDev = process.env.NODE_ENV !== 'production'
-
-const envSchema = z.object({
+export const envSchema = z.object({
   DATABASE_URL: z.url(),
   BETTER_AUTH_SECRET: z.string().min(32),
   BETTER_AUTH_URL: z.url(),
@@ -16,17 +14,65 @@ const envSchema = z.object({
   PAYSTACK_SECRET_KEY: z.string().startsWith('sk_').optional(),
   PAYSTACK_PUBLIC_KEY: z.string().startsWith('pk_').optional(),
   PAYSTACK_WEBHOOK_SECRET: z.string().min(1).optional(),
+  PAYMENT_PROVIDER: z.enum(['paystack', 'bachs']).default('bachs'),
+  BACHS_API_KEY: z.string().startsWith('sk_').optional(),
+  BACHS_WEBHOOK_SECRET: z.string().min(1).optional(),
+  BACHS_API_BASE_URL: z.url().default('https://sandbox-api.bachs.io'),
+  PAYMENT_WEBHOOK_TOLERANCE_SECONDS: z.coerce.number().int().min(1).max(3600).default(300),
+  ADMIN_PAYMENT_API_SECRET: z.string().min(32).optional(),
   ENCRYPTION_KEY: z.string().length(64),
   APP_URL: z.url(),
-  NODE_ENV: z.enum(['development', 'production', 'test']).default('development'),
+  NODE_ENV: z.enum(['development', 'staging', 'production', 'test']).default('development'),
   CRON_SECRET: z.string().min(32),
+}).superRefine((input, context) => {
+  if (input.PAYMENT_PROVIDER === 'paystack') {
+    if (!input.PAYSTACK_SECRET_KEY) {
+      context.addIssue({
+        code: 'custom',
+        path: ['PAYSTACK_SECRET_KEY'],
+        message: 'Required when PAYMENT_PROVIDER is paystack',
+      })
+    }
+    if (!input.PAYSTACK_WEBHOOK_SECRET) {
+      context.addIssue({
+        code: 'custom',
+        path: ['PAYSTACK_WEBHOOK_SECRET'],
+        message: 'Required when PAYMENT_PROVIDER is paystack',
+      })
+    }
+  }
+
+  if (input.PAYMENT_PROVIDER === 'bachs') {
+    if (!input.BACHS_API_KEY) {
+      context.addIssue({
+        code: 'custom',
+        path: ['BACHS_API_KEY'],
+        message: 'Required when PAYMENT_PROVIDER is bachs',
+      })
+    }
+    if (!input.BACHS_WEBHOOK_SECRET) {
+      context.addIssue({
+        code: 'custom',
+        path: ['BACHS_WEBHOOK_SECRET'],
+        message: 'Required when PAYMENT_PROVIDER is bachs',
+      })
+    }
+  }
+
+  if (input.NODE_ENV !== 'development' && !input.ADMIN_PAYMENT_API_SECRET) {
+    context.addIssue({
+      code: 'custom',
+      path: ['ADMIN_PAYMENT_API_SECRET'],
+      message: 'Required outside development for the admin payment boundary',
+    })
+  }
 })
 
 export type Env = z.infer<typeof envSchema>
 
-function validateEnv(): Env {
-  const input: Record<string, string | undefined> = { ...process.env }
-  if (isDev) {
+export function parseEnv(source: Record<string, string | undefined> = process.env): Env {
+  const input: Record<string, string | undefined> = { ...source }
+  if (input.NODE_ENV !== 'production') {
     for (const key in input) {
       if (input[key] === '') input[key] = undefined
     }
@@ -41,4 +87,4 @@ function validateEnv(): Env {
   return result.data
 }
 
-export const env = typeof window === 'undefined' ? validateEnv() : ({} as Env)
+export const env = typeof window === 'undefined' ? parseEnv() : ({} as Env)

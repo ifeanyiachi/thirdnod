@@ -187,6 +187,32 @@ export const uploadCustomGiftImage = createServerFn({ method: 'POST' })
   })
 
 
+/** A group card's cover photo (Phase 2 covers). Stored under group-covers/ so the server can check it. */
+export const uploadGroupCoverPhoto = createServerFn({ method: 'POST' })
+  .inputValidator((formData: FormData) => formData)
+  .handler(async ({ data: formData }) => {
+    const session = await ensureSession()
+    const { ok } = await rateLimit({ name: 'upload', key: session.user.id, limit: 20, windowMs: 300_000 })
+    if (!ok) throw new Error('Upload rate limit exceeded. Please try again later.')
+
+    const rawFile = formData.get('file') as File | null
+    const file = await validateFile(rawFile, ALLOWED_CONTRIBUTION_IMAGE_TYPES, MAX_IMAGE_SIZE_MB)
+
+    await acquireUploadSlot()
+    try {
+      const rawBuffer = Buffer.from(await file.arrayBuffer())
+      const { data, contentType, ext } = await optimizeImage(rawBuffer, file.type)
+
+      const baseName = sanitizeFilename(replaceExtension(file.name, ext))
+      const key = `group-covers/${crypto.randomUUID()}-${baseName}`
+      const publicUrl = await storeInR2(key, data, contentType)
+
+      return { publicUrl }
+    } finally {
+      releaseUploadSlot()
+    }
+  })
+
 export const uploadAwardImage = createServerFn({ method: 'POST' })
   .inputValidator((formData: FormData) => formData)
   .handler(async ({ data: formData }) => {

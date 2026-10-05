@@ -55,10 +55,14 @@ export function DepositModal({
         },
       })
       onClose()
-      navigate({
-        to: '/shop/order/$orderId',
-        params: { orderId: result.orderId },
-      })
+      if (result.checkoutUrl) {
+        window.location.href = result.checkoutUrl
+      } else {
+        navigate({
+          to: '/shop/order/$orderId',
+          params: { orderId: result.orderId },
+        })
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to create deposit')
     } finally {

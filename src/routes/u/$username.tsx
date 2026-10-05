@@ -828,7 +828,7 @@ function StoreFulfillDialog({
       const result = await initializeWishlistPurchase({
         data: { itemId: item.id, callbackUrl },
       })
-      window.location.href = result.authorizationUrl
+      window.location.href = result.checkoutUrl
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to start payment')
       setLoading(false)
@@ -844,7 +844,7 @@ function StoreFulfillDialog({
           </DialogTitle>
           <DialogDescription>
             This item will be purchased and shipped directly to {ownerName}.
-            You&apos;ll be redirected to Paystack to complete the payment.
+            You&apos;ll be redirected to secure checkout to complete the payment.
           </DialogDescription>
         </DialogHeader>
 

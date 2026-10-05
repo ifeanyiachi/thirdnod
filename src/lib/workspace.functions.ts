@@ -14,6 +14,56 @@ import {
 import { generateSlug } from './slug'
 import { sanitizeFilename, replaceExtension, resizeSquare, storeInR2 } from './services/storage'
 import { requirePermission } from './workspace-auth'
+import { enqueueCacheInvalidation } from './cache-events'
+import { getOrSetCached } from './cache'
+
+const WORKSPACE_SETTINGS_TTL_MS = 15_000
+
+async function getCachedWorkspaceSettings(workspaceId: string) {
+  return getOrSetCached({
+    namespace: 'workspace_settings',
+    key: workspaceId,
+    ttlMs: WORKSPACE_SETTINGS_TTL_MS,
+    loader: async () => {
+      const [settings] = await db
+        .select({
+          name: workspaces.name,
+          slug: workspaces.slug,
+          logoUrl: workspaces.logoUrl,
+          description: workspaces.description,
+          brandColor: workspaces.brandColor,
+          subscriptionPlan: workspaces.subscriptionPlan,
+          subscriptionStatus: workspaces.subscriptionStatus,
+          maxSeats: workspaces.maxSeats,
+          currencyCode: workspaces.currencyCode,
+          allowPublicWall: workspaces.allowPublicWall,
+          showLeaderboard: workspaces.showLeaderboard,
+          joinLinkEnabled: workspaces.joinLinkEnabled,
+          joinLinkToken: workspaces.joinLinkToken,
+          defaultJoinRole: workspaces.defaultJoinRole,
+          allowedEmailDomains: workspaces.allowedEmailDomains,
+          recognitionMode: workspaces.recognitionMode,
+          pointValue: workspaces.pointValue,
+          monthlyPointsAllowance: workspaces.monthlyPointsAllowance,
+          voteCostMode: workspaces.voteCostMode,
+          maxVotesPerRecognition: workspaces.maxVotesPerRecognition,
+          pointsExpireMonths: workspaces.pointsExpireMonths,
+          peerRecognitionPointsRequirement: workspaces.peerRecognitionPointsRequirement,
+          dashboardConfig: workspaces.dashboardConfig,
+          giftBudgetPeriod: workspaces.giftBudgetPeriod,
+          autoCelebrateBirthdays: workspaces.autoCelebrateBirthdays,
+          autoCelebrateAnniversaries: workspaces.autoCelebrateAnniversaries,
+          celebrationMode: workspaces.celebrationMode,
+          allowMemberCardCreation: workspaces.allowMemberCardCreation,
+          createdAt: workspaces.createdAt,
+        })
+        .from(workspaces)
+        .where(eq(workspaces.id, workspaceId))
+        .limit(1)
+      return settings ?? null
+    },
+  })
+}
 
 export const getUserWorkspaces = createServerFn({ method: 'GET' }).handler(
   async () => {
@@ -42,36 +92,7 @@ export const getWorkspaceSession = createServerFn({ method: 'GET' })
       .select({
         workspace: {
           id: workspaces.id,
-          name: workspaces.name,
-          slug: workspaces.slug,
           ownerId: workspaces.ownerId,
-          logoUrl: workspaces.logoUrl,
-          description: workspaces.description,
-          brandColor: workspaces.brandColor,
-          subscriptionPlan: workspaces.subscriptionPlan,
-          subscriptionStatus: workspaces.subscriptionStatus,
-          maxSeats: workspaces.maxSeats,
-          currencyCode: workspaces.currencyCode,
-          allowPublicWall: workspaces.allowPublicWall,
-          showLeaderboard: workspaces.showLeaderboard,
-          joinLinkEnabled: workspaces.joinLinkEnabled,
-          joinLinkToken: workspaces.joinLinkToken,
-          defaultJoinRole: workspaces.defaultJoinRole,
-          allowedEmailDomains: workspaces.allowedEmailDomains,
-          recognitionMode: workspaces.recognitionMode,
-          pointValue: workspaces.pointValue,
-          monthlyPointsAllowance: workspaces.monthlyPointsAllowance,
-          voteCostMode: workspaces.voteCostMode,
-          maxVotesPerRecognition: workspaces.maxVotesPerRecognition,
-          pointsExpireMonths: workspaces.pointsExpireMonths,
-          peerRecognitionPointsRequirement: workspaces.peerRecognitionPointsRequirement,
-          dashboardConfig: workspaces.dashboardConfig,
-          giftBudgetPeriod: workspaces.giftBudgetPeriod,
-          autoCelebrateBirthdays: workspaces.autoCelebrateBirthdays,
-          autoCelebrateAnniversaries: workspaces.autoCelebrateAnniversaries,
-          celebrationMode: workspaces.celebrationMode,
-          allowMemberCardCreation: workspaces.allowMemberCardCreation,
-          createdAt: workspaces.createdAt,
         },
         member: {
           id: workspaceMembers.id,
@@ -97,11 +118,18 @@ export const getWorkspaceSession = createServerFn({ method: 'GET' })
       .limit(1)
 
     if (!row) return null
+    const settings = await getCachedWorkspaceSettings(row.workspace.id)
+    if (!settings) return null
+    const workspace = {
+      ...settings,
+      id: row.workspace.id,
+      ownerId: row.workspace.ownerId,
+    }
     const isAdminOrOwner =
       row.member.role === 'workspace_admin' ||
-      row.workspace.ownerId === session.user.id
+      workspace.ownerId === session.user.id
     if (!isAdminOrOwner) {
-      row.workspace.joinLinkToken = null
+      workspace.joinLinkToken = null
     }
 
     const teams = await db
@@ -121,7 +149,7 @@ export const getWorkspaceSession = createServerFn({ method: 'GET' })
       .orderBy(orgTeams.name)
 
     return {
-      workspace: row.workspace,
+      workspace,
       member: {
         ...row.member,
         departmentName: row.departmentName,
@@ -199,11 +227,22 @@ export const updateWorkspace = createServerFn({ method: 'POST' })
     if (data.allowMemberCardCreation !== undefined) updates.allowMemberCardCreation = data.allowMemberCardCreation
     if (data.dashboardConfig !== undefined) updates.dashboardConfig = data.dashboardConfig
 
-    const [updated] = await db
-      .update(workspaces)
-      .set(updates)
-      .where(eq(workspaces.id, workspace.id))
-      .returning()
+    const updated = await db.transaction(async (tx) => {
+      const [row] = await tx
+        .update(workspaces)
+        .set(updates)
+        .where(eq(workspaces.id, workspace.id))
+        .returning()
+
+      await enqueueCacheInvalidation({
+        namespace: 'workspace_settings',
+        key: workspace.id,
+        reason: 'workspace.updated',
+        aggregateType: 'workspace',
+        aggregateId: workspace.id,
+      }, tx)
+      return row
+    })
 
     return { workspace: updated! }
   })
@@ -234,10 +273,19 @@ export const uploadWorkspaceLogo = createServerFn({ method: 'POST' })
     const key = `workspace-logos/${Date.now()}-${baseName}`
     const publicUrl = await storeInR2(key, resized, 'image/webp')
 
-    await db
-      .update(workspaces)
-      .set({ logoUrl: publicUrl, updatedAt: new Date() })
-      .where(eq(workspaces.id, workspace.id))
+    await db.transaction(async (tx) => {
+      await tx
+        .update(workspaces)
+        .set({ logoUrl: publicUrl, updatedAt: new Date() })
+        .where(eq(workspaces.id, workspace.id))
+      await enqueueCacheInvalidation({
+        namespace: 'workspace_settings',
+        key: workspace.id,
+        reason: 'workspace.logo.updated',
+        aggregateType: 'workspace',
+        aggregateId: workspace.id,
+      }, tx)
+    })
 
     return { publicUrl }
   })

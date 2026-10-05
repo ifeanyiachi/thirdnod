@@ -1,35 +1,36 @@
 import { createFileRoute, Link } from '@tanstack/react-router'
 import { useState, useEffect, useRef, useCallback } from 'react'
-import { Heart } from 'lucide-react'
+import { Check, ChevronLeft, ChevronRight, Heart, RotateCcw, Send } from 'lucide-react'
 import { getPublishedGroupNod } from '@/lib/group-publish.functions'
-import { getBulkReactions, toggleReaction, addNodResponse } from '@/lib/reactions.functions'
-import type { ReactionSummary, NodResponse } from '@/lib/reactions.functions'
+import {
+  getRevealInteractions,
+  thankEveryone,
+  toggleRevealReaction,
+  type RevealReaction,
+} from '@/lib/group-reveal.functions'
+import {
+  GUEST_KEY_PATTERN,
+  PANEL,
+  REVEAL_REACTIONS,
+  backdropTone,
+  introSeenKey,
+} from '@/lib/group-reveal'
 import { GatheringSurface, type GatheringSeat } from '@/components/nods/gathering-surface'
-import type { OccasionKey } from '@/lib/occasions'
-import { Skeleton } from '@/components/ui/skeleton'
-import { FALLBACK_BG_COLOR } from '@/lib/constants'
+import { GroupCover, useCoverFont } from '@/components/nods/group-cover'
+import { Avatar } from '@/components/ui/avatar'
+import { getOccasion, type OccasionKey } from '@/lib/occasions'
 import { cn } from '@/lib/utils'
 
 export const Route = createFileRoute('/n/group/$groupId')({
   loader: ({ params }) => getPublishedGroupNod({ data: params.groupId }),
-  pendingComponent: () => (
-    <div className="flex min-h-screen items-center justify-center bg-gradient-to-b from-[#fef0ec] to-[#faf7f4] px-4 py-12">
-      <div className="flex w-full max-w-md flex-col items-center rounded-3xl px-8 pb-12 pt-12" style={{ backgroundColor: '#fde8da' }}>
-        <Skeleton className="size-16 rounded-full bg-white/40" />
-        <Skeleton className="mt-6 h-4 w-52 rounded-lg bg-white/40" />
-        <Skeleton className="mt-3 h-8 w-44 rounded-lg bg-white/40" />
-        <Skeleton className="mt-4 h-3 w-36 rounded-lg bg-white/40" />
-        <Skeleton className="mt-8 h-12 w-full rounded-full bg-white/40" />
-      </div>
-    </div>
-  ),
+  pendingComponent: () => <div className="gathering-surface fixed inset-0" />,
   head: ({ loaderData }) => {
     const title = loaderData?.group?.title
       ? `${loaderData.group.title} — Thirdnod`
-      : 'Group Nod — Thirdnod'
+      : 'Group card — Thirdnod'
     const description = loaderData?.recipientName
-      ? `A group nod for ${loaderData.recipientName}`
-      : 'A group nod shared via Thirdnod'
+      ? `A group card for ${loaderData.recipientName}`
+      : 'A group card shared via Thirdnod'
 
     return {
       meta: [
@@ -44,13 +45,16 @@ export const Route = createFileRoute('/n/group/$groupId')({
       ],
     }
   },
-  component: GroupNodViewPage,
+  component: GroupCardRevealPage,
 })
 
+type RevealData = NonNullable<Awaited<ReturnType<typeof getPublishedGroupNod>>>
+type RevealCard = RevealData['cards'][number]
+
 /**
- * Tracks the user's reduced-motion preference so each reveal beat (envelope
- * open, room assemble, carousel slide) can swap its travel animation for an
- * instant/cross-fade path. SSR-safe: starts false, resolves in an effect.
+ * Tracks the user's reduced-motion preference so the cover opening and the
+ * card slides can swap their travel for an instant/cross-fade path.
+ * SSR-safe: starts false, resolves in an effect.
  */
 function usePrefersReducedMotion(): boolean {
   const [reduced, setReduced] = useState(false)
@@ -64,285 +68,256 @@ function usePrefersReducedMotion(): boolean {
   return reduced
 }
 
-// --- Envelope Reveal Phase ---
+const GUEST_KEY_STORAGE = 'thirdnod:guest-key'
 
-function EnvelopeReveal({
-  occasion,
-  recipientName,
-  title,
-  cardCount,
+/**
+ * A random key this browser keeps so a guest can undo their own reaction (B7).
+ * Falls back to a per-visit key when storage is blocked.
+ */
+function useGuestKey(): string | null {
+  const [key, setKey] = useState<string | null>(null)
+  useEffect(() => {
+    const make = () => crypto.randomUUID()
+    let k: string | null = null
+    try {
+      k = localStorage.getItem(GUEST_KEY_STORAGE)
+      if (!k || !GUEST_KEY_PATTERN.test(k)) {
+        k = make()
+        localStorage.setItem(GUEST_KEY_STORAGE, k)
+      }
+    } catch {
+      k = k && GUEST_KEY_PATTERN.test(k) ? k : make()
+    }
+    setKey(k)
+  }, [])
+  return key
+}
+
+// --- Cover (the envelope, drawn as the card's own cover — U5) ---
+
+function CoverReveal({
+  data,
+  peopleCount,
   onOpen,
 }: {
-  occasion: OccasionKey | null
-  recipientName: string | null
-  title: string | null
-  cardCount: number
+  data: RevealData
+  peopleCount: number
   onOpen: () => void
 }) {
   const [opening, setOpening] = useState(false)
-  const [particles, setParticles] = useState<Array<{ id: number; x: number; y: number; angle: number; speed: number; color: string }>>([])
   const reducedMotion = usePrefersReducedMotion()
 
   const handleOpen = () => {
     setOpening(true)
-    // Reduced motion: skip the burst + open choreography, go straight in.
     if (reducedMotion) {
       onOpen()
       return
     }
-    // Generate particle burst
-    const colors = ['#c2553a', '#e8a090', '#fde8da', '#9b918a', '#6b5f54']
-    const newParticles = Array.from({ length: 20 }, (_, i) => ({
-      id: i,
-      x: 50,
-      y: 45,
-      angle: (360 / 20) * i + Math.random() * 18,
-      speed: 2 + Math.random() * 3,
-      color: colors[i % colors.length]!,
-    }))
-    setParticles(newParticles)
-
-    setTimeout(() => {
-      onOpen()
-    }, 1200)
+    setTimeout(onOpen, 650)
   }
 
   return (
     <div
-      className="gathering-surface fixed inset-0 flex items-center justify-center"
-      data-occasion={occasion ?? undefined}
+      className="gathering-surface fixed inset-0 flex items-center justify-center overflow-y-auto px-5 py-10"
+      data-occasion={data.occasion ?? undefined}
       style={{ backgroundImage: 'linear-gradient(to bottom, var(--gather-surface), var(--gather-surface-2))' }}
     >
-      {/* Ambient sparkles */}
-      <div className="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden="true">
-        {[
-          { top: '15%', left: '12%', size: 5, delay: 0 },
-          { top: '25%', right: '15%', size: 4, delay: 1.5 },
-          { bottom: '30%', left: '18%', size: 6, delay: 3 },
-          { bottom: '20%', right: '12%', size: 5, delay: 4.5 },
-        ].map((s, i) => (
-          <span
-            key={i}
-            className="absolute block rounded-full bg-brand/20 animate-sparkle-float"
-            style={{
-              top: s.top,
-              bottom: s.bottom,
-              left: s.left,
-              right: s.right,
-              width: s.size,
-              height: s.size,
-              animationDelay: `${s.delay}s`,
-            }}
-          />
-        ))}
-      </div>
-
-      {/* Particle burst */}
-      {particles.map((p) => (
-        <span
-          key={p.id}
-          className="absolute size-2 rounded-full animate-particle-burst"
-          style={{
-            left: `${p.x}%`,
-            top: `${p.y}%`,
-            backgroundColor: p.color,
-            '--angle': `${p.angle}deg`,
-            '--speed': `${p.speed}`,
-          } as React.CSSProperties}
+      <div
+        className={cn(
+          'flex w-full max-w-sm flex-col items-center transition-all duration-700 motion-reduce:transition-none',
+          opening && 'scale-105 opacity-0',
+        )}
+      >
+        <GroupCover
+          occasion={data.occasion}
+          cover={data.cover}
+          recipientName={data.recipientName ?? ''}
+          title={data.group.title}
+          line={data.group.description}
+          className="w-full py-12 shadow-[0_22px_50px_rgba(60,20,10,0.18)]"
         />
-      ))}
 
-      <div className={cn(
-        'flex w-full max-w-md flex-col items-center px-8 transition-all duration-700',
-        opening && 'scale-95 opacity-0',
-      )}>
-        {/* Envelope */}
-        <div className="relative mb-8">
-          <div className={cn(
-            'relative h-24 w-36 rounded-md shadow-lg transition-transform duration-700 origin-bottom',
-            opening && 'scale-110',
-          )} style={{ backgroundColor: '#e8a090' }}>
-            {/* Envelope body */}
-            <div className="absolute inset-0 rounded-md" style={{ backgroundColor: '#fde8da' }}>
-              <div className="absolute inset-x-0 bottom-0 h-12 rounded-b-md" style={{ backgroundColor: '#e8a090', opacity: 0.3 }} />
-            </div>
-            {/* Envelope flap */}
-            <div
-              className={cn(
-                'absolute inset-x-0 top-0 h-12 origin-top transition-transform duration-700',
-                opening && '-scale-y-100',
-              )}
-              style={{
-                background: 'linear-gradient(180deg, var(--gather-accent) 0%, #e8a090 100%)',
-                clipPath: 'polygon(0 0, 50% 100%, 100% 0)',
-                borderRadius: '6px 6px 0 0',
-              }}
-            />
-            {/* Heart seal */}
-            <div className={cn(
-              'absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 flex size-8 items-center justify-center rounded-full bg-white shadow-sm transition-all duration-500',
-              opening && 'scale-0 opacity-0',
-            )}>
-              <Heart className="size-4 fill-[var(--gather-accent)] text-[var(--gather-accent)]" />
-            </div>
-          </div>
-        </div>
-
-        {/* Text */}
-        <p className="text-center text-[11px] font-semibold uppercase tracking-widest text-[var(--gather-accent)]">
-          {cardCount <= 1 ? 'Someone has something for you' : 'People have something for you'}
-        </p>
-
-        {recipientName && (
-          <h1 className="mt-3 text-center font-heading text-2xl font-normal tracking-tight text-foreground">
-            {recipientName}
-          </h1>
-        )}
-
-        {title && (
-          <p className="mt-2 text-center text-sm text-foreground/70">
-            {title}
-          </p>
-        )}
-
-        <p className="mt-4 text-center text-xs text-foreground/50">
-          {cardCount} {cardCount === 1 ? 'message' : 'messages'} waiting for you
+        <p className="mt-6 text-center text-sm text-[var(--gather-ink-soft)]">
+          {peopleCount === 1 ? 'Someone signed this for you' : `${peopleCount} people signed this for you`}
         </p>
 
         <button
           type="button"
           onClick={handleOpen}
           disabled={opening}
-          className="mt-8 flex h-12 w-full max-w-[240px] items-center justify-center rounded-full bg-foreground text-sm font-semibold text-background transition-all hover:opacity-90 active:scale-[0.98] disabled:pointer-events-none"
+          className="mt-5 flex h-12 w-full max-w-[240px] items-center justify-center rounded-full bg-[var(--gather-ink)] text-sm font-semibold text-[var(--gather-surface)] transition-all hover:opacity-90 active:scale-[0.98] disabled:pointer-events-none"
         >
-          Open your messages
+          Open your card
         </button>
 
-        <div className="mt-8 flex items-center gap-1.5 text-xs text-foreground/40">
-          Sent with <Heart className="size-3 fill-current text-red-400" /> via{' '}
-          <Link to="/" className="font-semibold text-foreground/60 hover:underline">
-            Thirdnod
-          </Link>
-        </div>
+        <Branding className="mt-8 text-[var(--gather-ink-soft)]" />
       </div>
     </div>
   )
 }
 
-// --- Assemble Beat (the room fills before the carousel) ---
+function Branding({ className }: { className?: string }) {
+  return (
+    <p className={cn('flex items-center gap-1.5 text-[11px]', className)}>
+      Sent with <Heart className="size-3 fill-current" aria-label="love" /> via{' '}
+      <Link to="/" className="font-semibold hover:underline">
+        Thirdnod
+      </Link>
+    </p>
+  )
+}
 
-function AssembleBeat({
-  occasion,
-  recipientName,
-  seats,
-  onContinue,
-}: {
-  occasion: OccasionKey | null
-  recipientName: string | null
-  seats: GatheringSeat[]
-  onContinue: () => void
-}) {
-  const peopleCount = seats.length
-  const reducedMotion = usePrefersReducedMotion()
+// --- The cards ---
 
-  // Auto-advance into the cards once the room has assembled. Skipped under
-  // reduced motion so those users set their own pace via the button below
-  // (which is always present); nobody is forced to wait either way.
+function GroupCardRevealPage() {
+  const data = Route.useLoaderData()
+  if (!data) {
+    return (
+      <div className="gathering-surface flex min-h-screen flex-col items-center justify-center px-6 text-center">
+        <h1 className="font-heading text-2xl font-normal text-[var(--gather-ink)]">Card not found</h1>
+        <p className="mt-2 text-sm text-[var(--gather-ink-soft)]">
+          This card may have been deleted, or it hasn't been sent yet.
+        </p>
+        <Link
+          to="/"
+          className="mt-6 rounded-full bg-[var(--gather-ink)] px-6 py-2 text-sm font-medium text-[var(--gather-surface)] hover:opacity-90"
+        >
+          Go home
+        </Link>
+      </div>
+    )
+  }
+  return <Reveal data={data} />
+}
+
+function Reveal({ data }: { data: RevealData }) {
+  const groupId = data.group.id
+  const cards = data.cards
+  const people = cards.filter((c) => !c.isCoverCard)
+  const occasion = data.occasion
+
+  // B11: the cover plays once per device; later visits open on the cards.
+  const [phase, setPhase] = useState<'cover' | 'cards'>('cover')
   useEffect(() => {
-    if (reducedMotion) return
-    const t = setTimeout(onContinue, 3200)
-    return () => clearTimeout(t)
-  }, [onContinue, reducedMotion])
+    try {
+      if (localStorage.getItem(introSeenKey(groupId))) setPhase('cards')
+    } catch { /* storage blocked: play the intro */ }
+  }, [groupId])
 
-  const headline =
-    peopleCount <= 1
-      ? 'Someone came together for you.'
-      : `${peopleCount} people came together for you.`
+  const openCards = () => {
+    setPhase('cards')
+    try {
+      localStorage.setItem(introSeenKey(groupId), new Date().toISOString())
+    } catch { /* storage blocked: the intro plays again next time */ }
+  }
+
+  const guestKey = useGuestKey()
+  const [reactions, setReactions] = useState<Record<string, RevealReaction[]>>({})
+  const [thankYouNote, setThankYouNote] = useState<string | null>(null)
+  const [interactionsLoaded, setInteractionsLoaded] = useState(false)
+  // Cards reacted to while a load was in flight keep their newer local state.
+  const touched = useRef(new Set<string>())
+
+  useEffect(() => {
+    if (phase !== 'cards' || !guestKey || interactionsLoaded) return
+    touched.current.clear()
+    getRevealInteractions({ data: { groupId, guestKey } })
+      .then((res) => {
+        setReactions((prev) => {
+          const next = { ...res.reactions }
+          for (const nodId of touched.current) {
+            if (prev[nodId]) next[nodId] = prev[nodId]
+            else delete next[nodId]
+          }
+          return next
+        })
+        setThankYouNote(res.thankYouNote)
+      })
+      .catch(() => { /* reactions are extras; the cards still read */ })
+      .finally(() => setInteractionsLoaded(true))
+  }, [phase, guestKey, groupId, interactionsLoaded])
+
+  const handleReaction = useCallback(
+    async (nodId: string, emoji: string) => {
+      if (!guestKey) return
+      touched.current.add(nodId)
+      setReactions((prev) => {
+        const list = prev[nodId] ?? []
+        const existing = list.find((r) => r.emoji === emoji)
+        const next = existing
+          ? list
+              .map((r) => (r.emoji === emoji ? { ...r, mine: !r.mine, count: r.count + (r.mine ? -1 : 1) } : r))
+              .filter((r) => r.count > 0)
+          : [...list, { emoji, count: 1, mine: true }]
+        return { ...prev, [nodId]: next }
+      })
+      try {
+        const res = await toggleRevealReaction({ data: { groupId, nodId, emoji, guestKey } })
+        setReactions((prev) => ({ ...prev, [nodId]: res.reactions }))
+      } catch {
+        setInteractionsLoaded(false) // reload the real counts
+      }
+    },
+    [groupId, guestKey],
+  )
+
+  if (phase === 'cover') {
+    return <CoverReveal data={data} peopleCount={people.length} onOpen={openCards} />
+  }
 
   return (
-    <div
-      className="gathering-surface fixed inset-0 flex flex-col items-center justify-center overflow-y-auto px-5 py-10"
-      data-occasion={occasion ?? undefined}
-      style={{ backgroundImage: 'linear-gradient(to bottom, var(--gather-surface), var(--gather-surface-2))' }}
-    >
-      <div className="flex w-full max-w-md flex-col items-center">
-        <p className="text-center text-[11px] font-semibold uppercase tracking-widest text-[var(--gather-accent)]">
-          Everyone who showed up
-        </p>
-        <h1 className="mt-3 text-balance text-center font-heading text-2xl font-normal leading-snug text-[var(--gather-ink)]">
-          {headline}
-        </h1>
-
-        {peopleCount > 0 && (
-          <GatheringSurface
-            occasion={occasion}
-            seats={seats}
-            size="md"
-            className="mt-7 w-full"
-          />
-        )}
-
-        <button
-          type="button"
-          onClick={onContinue}
-          className="mt-8 flex h-12 w-full max-w-[240px] items-center justify-center rounded-full bg-[var(--gather-ink)] text-sm font-semibold text-[var(--gather-surface)] transition-all hover:opacity-90 active:scale-[0.98]"
-        >
-          {recipientName ? `Read what they wrote` : 'Read their messages'}
-        </button>
-      </div>
-    </div>
+    <CardsView
+      data={data}
+      peopleCount={people.length}
+      reactions={reactions}
+      onReaction={handleReaction}
+      thankYouNote={thankYouNote}
+      onThanked={setThankYouNote}
+      onReplay={() => setPhase('cover')}
+      occasion={occasion}
+    />
   )
 }
 
-// --- Full-Screen Carousel ---
-
-const EMOJI_OPTIONS = ['❤️', '😊', '🎉', '👏', '🙏', '😍'] as const
-
-function GroupNodViewPage() {
-  const data = Route.useLoaderData()
-  // Reveal spine: envelope → assemble beat (the room fills) → cards → end card.
-  const [phase, setPhase] = useState<'envelope' | 'assemble' | 'cards'>('envelope')
-  const opened = phase === 'cards'
+function CardsView({
+  data,
+  peopleCount,
+  reactions,
+  onReaction,
+  thankYouNote,
+  onThanked,
+  onReplay,
+  occasion,
+}: {
+  data: RevealData
+  peopleCount: number
+  reactions: Record<string, RevealReaction[]>
+  onReaction: (nodId: string, emoji: string) => void
+  thankYouNote: string | null
+  onThanked: (note: string) => void
+  onReplay: () => void
+  occasion: OccasionKey | null
+}) {
+  const cards = data.cards
+  const totalSlides = cards.length + 1
   const reducedMotion = usePrefersReducedMotion()
   const [currentIndex, setCurrentIndex] = useState(0)
   const [transitioning, setTransitioning] = useState(false)
   const [slideDirection, setSlideDirection] = useState<'left' | 'right' | null>(null)
-
-  const [reactions, setReactions] = useState<Record<string, ReactionSummary[]>>({})
-  const [_responses, setResponses] = useState<Record<string, NodResponse[]>>({})
-  const [isAuthenticated, setIsAuthenticated] = useState(false)
-  const [reactionsLoaded, setReactionsLoaded] = useState(false)
-
-  // End card state
-  const [thankYouText, setThankYouText] = useState('')
-  const [sendingThankYou, setSendingThankYou] = useState(false)
-  const [thankYouSent, setThankYouSent] = useState(false)
-
   const touchStartX = useRef(0)
   const touchDeltaX = useRef(0)
 
-  // Total slides = cards + 1 end card
-  const cards = data?.cards ?? []
-  const totalSlides = cards.length + 1
   const isEndCard = currentIndex === cards.length
-
-  const occasion = data?.occasion ?? null
-  // Seats for the assemble beat + end card "full room": the real people who
-  // showed up (the "From everyone" cover card is not a person).
-  const seats: GatheringSeat[] = cards
-    .filter((c) => !c.isCoverCard)
-    .map((c, i) => ({
-      id: String(i),
-      name: c.contributorName || 'A friend',
-      filled: true,
-      photoUrl: c.photoUrl,
-      excerpt: c.summary ?? c.messageBody,
-    }))
+  const currentCard = isEndCard ? null : cards[currentIndex]
 
   const goTo = useCallback(
     (newIndex: number) => {
-      if (!data || transitioning) return
+      if (transitioning) return
       if (newIndex < 0 || newIndex >= totalSlides || newIndex === currentIndex) return
+      if (reducedMotion) {
+        setCurrentIndex(newIndex)
+        return
+      }
       setSlideDirection(newIndex > currentIndex ? 'left' : 'right')
       setTransitioning(true)
       setTimeout(() => {
@@ -351,487 +326,392 @@ function GroupNodViewPage() {
         setTransitioning(false)
       }, 300)
     },
-    [currentIndex, data, transitioning, totalSlides],
+    [currentIndex, transitioning, totalSlides, reducedMotion],
   )
-
   const goPrev = useCallback(() => goTo(currentIndex - 1), [goTo, currentIndex])
   const goNext = useCallback(() => goTo(currentIndex + 1), [goTo, currentIndex])
 
-  // Load reactions when opened
   useEffect(() => {
-    if (!opened || !data || reactionsLoaded) return
-    const nodIds = data.cards.map((c) => c.nodId)
-    if (nodIds.length === 0) return
-    getBulkReactions({ data: nodIds }).then((result) => {
-      setReactions(result.reactions)
-      setIsAuthenticated(result.isAuthenticated)
-      setReactionsLoaded(true)
-    }).catch(() => {
-      setReactionsLoaded(true)
-    })
-  }, [opened, data, reactionsLoaded])
-
-  const handleReaction = useCallback(async (nodId: string, emoji: string) => {
-    if (!isAuthenticated) return
-
-    setReactions((prev) => {
-      const existing = prev[nodId] ?? []
-      const idx = existing.findIndex((r) => r.emoji === emoji)
-      if (idx >= 0) {
-        const r = existing[idx]!
-        if (r.userReacted) {
-          const updated = r.count <= 1
-            ? existing.filter((_, i) => i !== idx)
-            : existing.map((r2, i) => i === idx ? { ...r2, count: r2.count - 1, userReacted: false } : r2)
-          return { ...prev, [nodId]: updated }
-        }
-        return {
-          ...prev,
-          [nodId]: existing.map((r2, i) =>
-            i === idx ? { ...r2, count: r2.count + 1, userReacted: true } : r2,
-          ),
-        }
-      }
-      return {
-        ...prev,
-        [nodId]: [...existing, { emoji, count: 1, userReacted: true }],
-      }
-    })
-
-    try {
-      await toggleReaction({ data: { nodId, emoji } })
-    } catch {
-      setReactionsLoaded(false)
-    }
-  }, [isAuthenticated])
-
-  // Keyboard navigation
-  useEffect(() => {
-    if (!opened) return
     const handleKeyDown = (e: KeyboardEvent) => {
+      const el = e.target as HTMLElement | null
+      if (el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.isContentEditable)) return
       if (e.key === 'ArrowLeft') goPrev()
       else if (e.key === 'ArrowRight') goNext()
     }
     window.addEventListener('keydown', handleKeyDown)
     return () => window.removeEventListener('keydown', handleKeyDown)
-  }, [opened, goPrev, goNext])
+  }, [goPrev, goNext])
 
-  // Touch handlers
-  const handleTouchStart = (e: React.TouchEvent) => {
-    touchStartX.current = e.touches[0]!.clientX
-    touchDeltaX.current = 0
-  }
-  const handleTouchMove = (e: React.TouchEvent) => {
-    touchDeltaX.current = e.touches[0]!.clientX - touchStartX.current
-  }
-  const handleTouchEnd = () => {
-    if (touchDeltaX.current > 50) goPrev()
-    else if (touchDeltaX.current < -50) goNext()
-    touchDeltaX.current = 0
-  }
-
-  if (!data) {
-    return (
-      <div className="flex min-h-screen flex-col items-center justify-center bg-background">
-        <h1 className="font-heading text-2xl font-normal text-foreground">
-          Group nod not found
-        </h1>
-        <p className="mt-2 text-sm text-muted-foreground">
-          This group nod may have been deleted or doesn't exist.
-        </p>
-        <Link
-          to="/"
-          className="mt-6 rounded-full bg-foreground px-6 py-2 text-sm font-medium text-background hover:opacity-90"
-        >
-          Go home
-        </Link>
-      </div>
-    )
-  }
-
-  if (phase === 'envelope') {
-    return (
-      <EnvelopeReveal
-        occasion={occasion}
-        recipientName={data.recipientName}
-        title={data.group.title}
-        cardCount={cards.length}
-        onOpen={() => setPhase('assemble')}
-      />
-    )
-  }
-
-  if (phase === 'assemble') {
-    return (
-      <AssembleBeat
-        occasion={occasion}
-        recipientName={data.recipientName}
-        seats={seats}
-        onContinue={() => setPhase('cards')}
-      />
-    )
-  }
-
-  const currentCard = !isEndCard ? cards[currentIndex] : null
-
-  // Background for current card
-  const getCardBg = (): React.CSSProperties => {
-    if (isEndCard) return { backgroundImage: 'linear-gradient(to bottom, var(--gather-surface), var(--gather-surface-2))' }
-    if (!currentCard) return { backgroundColor: FALLBACK_BG_COLOR }
-    if (currentCard.swatch?.previewUrl) {
-      return { backgroundImage: `url(${currentCard.swatch.previewUrl})`, backgroundSize: 'cover', backgroundPosition: 'center' }
-    }
-    if (currentCard.background?.fileUrl) {
-      return { backgroundImage: `url(${currentCard.background.fileUrl})`, backgroundSize: 'cover', backgroundPosition: 'center' }
-    }
-    if (currentCard.background?.colorHex) {
-      return { backgroundColor: currentCard.background.colorHex }
-    }
-    return { backgroundColor: FALLBACK_BG_COLOR }
-  }
+  // The card's own backdrop. Its tone picks the panel and chrome colours (U6).
+  const image = currentCard ? (currentCard.swatch?.previewUrl ?? currentCard.background?.fileUrl ?? null) : null
+  const colorHex = currentCard?.background?.colorHex ?? null
+  const tone = currentCard ? backdropTone(colorHex, !!image) : 'pale'
+  const backdrop: React.CSSProperties = image
+    ? { backgroundImage: `url(${image})`, backgroundSize: 'cover', backgroundPosition: 'center' }
+    : colorHex && currentCard
+      ? { backgroundColor: colorHex }
+      : { backgroundImage: 'linear-gradient(to bottom, var(--gather-surface), var(--gather-surface-2))' }
+  const chrome = tone === 'dark' ? 'text-white' : 'text-[var(--gather-ink)]'
+  const name = data.recipientName
 
   return (
     <div
       className="gathering-surface fixed inset-0 flex flex-col"
       data-occasion={occasion ?? undefined}
-      onTouchStart={handleTouchStart}
-      onTouchMove={handleTouchMove}
-      onTouchEnd={handleTouchEnd}
+      data-tone={tone}
+      onTouchStart={(e) => {
+        touchStartX.current = e.touches[0]!.clientX
+        touchDeltaX.current = 0
+      }}
+      onTouchMove={(e) => {
+        touchDeltaX.current = e.touches[0]!.clientX - touchStartX.current
+      }}
+      onTouchEnd={() => {
+        if (touchDeltaX.current > 50) goPrev()
+        else if (touchDeltaX.current < -50) goNext()
+        touchDeltaX.current = 0
+      }}
     >
-      {/* Full-viewport background with parallax offset */}
-      <div
-        className="absolute inset-0 transition-all duration-300 ease-out"
-        style={{
-          ...getCardBg(),
-          transform: reducedMotion || !slideDirection
-            ? 'translateX(0)'
-            : slideDirection === 'left'
-              ? 'translateX(-15%)'
-              : 'translateX(15%)',
-        }}
-      />
+      <div aria-hidden="true" className="absolute inset-0 transition-[background-color] duration-300" style={backdrop} />
+      {/* Images can't be measured, so they always get a scrim and light chrome. */}
+      {image && <div aria-hidden="true" className="absolute inset-0 bg-black/35" />}
 
-      {/* Overlay for readability */}
-      <div className="absolute inset-0 bg-black/5" />
+      <header className={cn('relative z-10 px-14 pb-2 pt-6 text-center', chrome)}>
+        <p className="text-[11px] font-semibold uppercase tracking-widest">
+          {getOccasion(occasion)?.label ?? 'A card for you'}
+        </p>
+        <h1 className="mt-1 text-balance font-heading text-2xl font-normal leading-tight md:text-3xl">
+          {name ? `${name}, ` : ''}
+          {peopleCount === 1 ? (name ? 'someone' : 'Someone') : `${peopleCount} people`} signed this for you
+        </h1>
+        <button
+          type="button"
+          onClick={onReplay}
+          className="absolute right-3 top-5 inline-flex h-9 items-center gap-1 rounded-full px-3 text-xs font-medium hover:underline"
+        >
+          <RotateCcw className="size-3.5" />
+          Replay
+        </button>
+      </header>
 
-      {/* Content */}
-      <div className={cn(
-        'relative z-10 flex flex-1 flex-col overflow-hidden transition-all duration-300 ease-out',
-        slideDirection === 'left' && cn('opacity-0', !reducedMotion && 'translate-x-[-100%]'),
-        slideDirection === 'right' && cn('opacity-0', !reducedMotion && 'translate-x-[100%]'),
-        !slideDirection && 'translate-x-0 opacity-100',
-      )}>
-        {/* Card content area — scrolls when a message is long (up to 3000 chars) */}
-        <div className="flex flex-1 flex-col items-center overflow-y-auto px-6 py-12">
+      <main className="relative z-10 flex flex-1 flex-col overflow-y-auto px-4 py-4">
+        <div
+          className={cn(
+            'm-auto flex w-full max-w-lg flex-col items-center transition-all duration-300 ease-out',
+            slideDirection === 'left' && '-translate-x-12 opacity-0',
+            slideDirection === 'right' && 'translate-x-12 opacity-0',
+          )}
+        >
           {isEndCard ? (
-            // End Card
             <EndCard
               occasion={occasion}
-              seats={seats}
-              recipientName={data.recipientName}
-              cardCount={cards.length}
+              people={cards.filter((c) => !c.isCoverCard)}
+              recipientName={name}
               collectiveGift={data.collectiveGift}
-              isAuthenticated={isAuthenticated}
-              thankYouText={thankYouText}
-              setThankYouText={setThankYouText}
-              sendingThankYou={sendingThankYou}
-              thankYouSent={thankYouSent}
-              onSendThankYou={async () => {
-                if (!thankYouText.trim() || sendingThankYou) return
-                setSendingThankYou(true)
-                try {
-                  // Use the first card's nodId for group-level response
-                  const firstNodId = cards[0]?.nodId
-                  if (firstNodId) {
-                    await addNodResponse({ data: { nodId: firstNodId, responseBody: thankYouText.trim() } })
-                  }
-                  setThankYouSent(true)
-                  setThankYouText('')
-                } catch { /* fail silently */ }
-                setSendingThankYou(false)
-              }}
-              onReaction={(emoji) => {
-                const firstNodId = cards[0]?.nodId
-                if (firstNodId) handleReaction(firstNodId, emoji)
-              }}
-              groupReactions={reactions[cards[0]?.nodId ?? ''] ?? []}
             />
           ) : currentCard ? (
-            // Card content
-            <CardContent
-              card={currentCard}
-              reactions={reactions[currentCard.nodId] ?? []}
-              isAuthenticated={isAuthenticated}
-              onReaction={handleReaction}
-              onReply={async (nodId, body) => {
-                const result = await addNodResponse({ data: { nodId, responseBody: body } })
-                setResponses((prev) => ({
-                  ...prev,
-                  [nodId]: [...(prev[nodId] ?? []), { id: result.responseId, userId: null, userName: null, responseBody: body, createdAt: new Date() }],
-                }))
-              }}
-            />
+            <>
+              <CardPanel card={currentCard} tone={tone} />
+              <ReactionChips
+                reactions={reactions[currentCard.nodId] ?? []}
+                tone={tone}
+                onReact={(emoji) => onReaction(currentCard.nodId, emoji)}
+              />
+            </>
           ) : null}
         </div>
+      </main>
 
-        {/* Bottom navigation */}
-        <div className="relative z-10 flex flex-col items-center gap-3 pb-8">
-          {/* Dot indicators */}
+      <nav aria-label="Cards" className={cn('relative z-10 flex items-center justify-center gap-3 pb-3', chrome)}>
+        <button
+          type="button"
+          onClick={goPrev}
+          disabled={currentIndex === 0}
+          aria-label="Previous card"
+          className={cn(chipBase(tone), 'size-11 justify-center p-0 disabled:opacity-30')}
+        >
+          <ChevronLeft className="size-5" />
+        </button>
+        <div className="flex flex-col items-center gap-1.5">
           <div className="flex items-center gap-1.5">
             {Array.from({ length: totalSlides }, (_, idx) => (
               <button
                 key={idx}
                 type="button"
                 onClick={() => goTo(idx)}
-                aria-label={idx === cards.length ? 'Go to closing card' : `Go to card ${idx + 1} of ${totalSlides}`}
+                aria-label={idx === cards.length ? 'Go to the last page' : `Go to card ${idx + 1} of ${cards.length}`}
                 aria-current={idx === currentIndex ? 'true' : undefined}
                 className={cn(
-                  'rounded-full transition-all duration-200',
-                  idx === currentIndex
-                    ? 'h-2 w-5 bg-white shadow-sm'
-                    : 'size-2 bg-white/40 hover:bg-white/60',
+                  'h-1.5 rounded-full bg-current transition-all duration-200',
+                  idx === currentIndex ? 'w-5' : 'w-1.5 opacity-40 hover:opacity-70',
                 )}
               />
             ))}
           </div>
-          <p className="text-xs tabular-nums text-white/70 drop-shadow-sm">
+          <p className="text-xs tabular-nums">
             {currentIndex + 1} of {totalSlides}
           </p>
         </div>
+        <button
+          type="button"
+          onClick={goNext}
+          disabled={currentIndex === totalSlides - 1}
+          aria-label="Next card"
+          className={cn(chipBase(tone), 'size-11 justify-center p-0 disabled:opacity-30')}
+        >
+          <ChevronRight className="size-5" />
+        </button>
+      </nav>
+
+      <ThankBar groupId={data.group.id} tone={tone} note={thankYouNote} onThanked={onThanked} />
+
+      <div className={cn('relative z-10 flex justify-center pb-2', chrome)}>
+        <Branding />
       </div>
-
-      {/* Edge tap zones */}
-      <button
-        type="button"
-        onClick={goPrev}
-        disabled={currentIndex === 0 || transitioning}
-        className="absolute left-0 top-0 z-20 h-full w-1/5 cursor-w-resize opacity-0 disabled:cursor-default"
-        aria-label="Previous"
-      />
-      <button
-        type="button"
-        onClick={goNext}
-        disabled={currentIndex === totalSlides - 1 || transitioning}
-        className="absolute right-0 top-0 z-20 h-full w-1/5 cursor-e-resize opacity-0 disabled:cursor-default"
-        aria-label="Next"
-      />
-
-      {/* Thirdnod branding */}
-      <div className="absolute bottom-2 left-0 right-0 z-30 flex justify-center">
-        <p className="flex items-center gap-1.5 text-[10px] text-white/40 drop-shadow-sm">
-          Sent with <Heart className="size-2.5 fill-current text-red-300" /> via{' '}
-          <Link to="/" className="font-semibold text-white/60 hover:underline">
-            Thirdnod
-          </Link>
-        </p>
-      </div>
-
-      {/* CSS animations */}
-      <style>{`
-        @keyframes sparkle-float {
-          0%, 100% { opacity: 0; transform: translateY(0) scale(0.5); }
-          20% { opacity: 1; transform: translateY(-10px) scale(1); }
-          80% { opacity: 0.5; transform: translateY(10px) scale(0.7); }
-        }
-        .animate-sparkle-float {
-          animation: sparkle-float 8s ease-in-out infinite;
-        }
-        @keyframes particle-burst {
-          0% { opacity: 1; transform: translate(0, 0) scale(1); }
-          100% { opacity: 0; transform: translate(
-            calc(cos(var(--angle)) * var(--speed) * 60px),
-            calc(sin(var(--angle)) * var(--speed) * 60px)
-          ) scale(0); }
-        }
-        .animate-particle-burst {
-          animation: particle-burst 0.8s ease-out forwards;
-        }
-        @media (prefers-reduced-motion: reduce) {
-          .animate-sparkle-float { animation: none; opacity: 0; }
-          .animate-particle-burst { animation: none; opacity: 0; }
-        }
-      `}</style>
     </div>
   )
 }
 
-// --- Card Content (Full-viewport version) ---
+function chipBase(tone: 'pale' | 'dark') {
+  return cn(
+    'inline-flex h-10 items-center gap-1.5 rounded-full border px-4 text-sm font-medium transition-colors',
+    tone === 'dark'
+      ? 'border-white/40 bg-white/15 text-white hover:bg-white/25'
+      : 'border-[var(--gather-ink)]/15 bg-white/70 text-[var(--gather-ink)] hover:bg-white',
+  )
+}
 
-function CardContent({
-  card,
-  reactions,
-  isAuthenticated,
-  onReaction,
-  onReply: _onReply,
-}: {
-  card: NonNullable<ReturnType<typeof Route.useLoaderData>>['cards'][number]
-  reactions: ReactionSummary[]
-  isAuthenticated: boolean
-  onReaction: (nodId: string, emoji: string) => void
-  onReply: (nodId: string, body: string) => Promise<void>
-}) {
-  const [showPicker, setShowPicker] = useState(false)
+function rgba([r, g, b]: readonly number[], a: number) {
+  return `rgba(${r}, ${g}, ${b}, ${a})`
+}
+
+function CardPanel({ card, tone }: { card: RevealCard; tone: 'pale' | 'dark' }) {
+  useCoverFont(card.font ?? null)
+  const panel = PANEL[tone]
+  const from = card.isCoverCard ? 'From everyone' : card.contributorName ? `From ${card.contributorName}` : 'From a friend'
 
   return (
-    <div className="my-auto flex w-full max-w-lg flex-col items-center text-center">
-      {/* From label */}
-      <p className="text-[11px] font-semibold uppercase tracking-widest text-white/70 drop-shadow-sm">
-        {card.isCoverCard ? 'From everyone' : card.contributorName ? `From ${card.contributorName}` : 'Anonymous'}
-      </p>
+    <article
+      className="w-full rounded-[22px] p-6 text-left shadow-[0_22px_50px_rgba(60,20,10,0.22)] md:p-8"
+      style={{ backgroundColor: rgba(panel.bg, panel.alpha), color: rgba(panel.text, 1) }}
+      data-testid="reveal-card"
+    >
+      <div className="flex items-center gap-2.5">
+        {!card.isCoverCard && (
+          <Avatar src={card.avatarUrl} name={card.contributorName || 'A friend'} size="md" className="bg-[var(--gather-seat-dim)] [&_span]:text-[var(--gather-ink)]" />
+        )}
+        <p
+          className={cn(
+            'text-xs font-bold uppercase tracking-wider',
+            tone === 'pale' && 'text-[var(--gather-accent)]',
+          )}
+        >
+          {from}
+        </p>
+      </div>
 
-      {/* Message */}
       <p
-        className="mt-4 max-w-md whitespace-pre-wrap break-words text-lg leading-relaxed text-white drop-shadow-sm"
-        style={card.font ? { fontFamily: card.font.familyName } : undefined}
+        className="mt-4 whitespace-pre-wrap break-words text-lg leading-relaxed md:text-xl"
+        style={card.font ? { fontFamily: `'${card.font.familyName}', var(--font-sans, sans-serif)` } : undefined}
       >
         {card.messageBody}
       </p>
 
-      {/* Photo */}
       {card.photoUrl && (
-        <img
-          src={card.photoUrl}
-          alt=""
-          className="mt-6 max-h-48 rounded-xl object-cover shadow-lg"
-        />
+        <img src={card.photoUrl} alt={`Photo from ${card.contributorName || 'a friend'}`} className="mt-5 max-h-64 w-full rounded-xl object-cover" />
       )}
 
-      {/* Audio */}
       {card.audioUrl && (
-        <div className="mt-4">
-          <audio controls src={card.audioUrl} className="h-8 w-56 opacity-90" />
-        </div>
+        <audio controls src={card.audioUrl} className="mt-4 h-10 w-full" aria-label={`Voice note from ${card.contributorName || 'a friend'}`} />
       )}
 
-      {/* Gift badge */}
-      {card.gift && (
-        <div className="mt-4 flex items-center gap-2 rounded-full border border-white/30 bg-white/20 px-3 py-1.5 backdrop-blur-sm">
-          {card.gift.imageUrl && (
-            <img src={card.gift.imageUrl} alt="" className="size-6 rounded-md object-cover" />
+      {(card.gift || card.ownGiftNote) && (
+        <div className="mt-4 flex flex-wrap gap-2">
+          {card.gift && (
+            <span className="inline-flex max-w-full items-center gap-2 rounded-full bg-current/10 px-3 py-1.5 text-xs font-medium">
+              {card.gift.imageUrl && <img src={card.gift.imageUrl} alt="" className="size-6 rounded-md object-cover" />}
+              <span className="truncate">🎁 {card.gift.name}</span>
+            </span>
           )}
-          <span className="text-xs font-medium text-white drop-shadow-sm">
-            🎁 {card.gift.name}
-          </span>
+          {card.ownGiftNote && (
+            <span className="inline-flex max-w-full items-center rounded-full bg-current/10 px-3 py-1.5 text-xs font-medium">
+              <span className="truncate">🎁 {card.ownGiftNote}</span>
+            </span>
+          )}
         </div>
       )}
+    </article>
+  )
+}
 
-      {/* Per-card reactions */}
-      <div className="mt-6 flex flex-wrap items-center justify-center gap-1.5">
-        {reactions.map((r) => (
+function ReactionChips({
+  reactions,
+  tone,
+  onReact,
+}: {
+  reactions: RevealReaction[]
+  tone: 'pale' | 'dark'
+  onReact: (emoji: string) => void
+}) {
+  return (
+    <div className="mt-5 flex flex-wrap justify-center gap-2">
+      {REVEAL_REACTIONS.map(({ emoji, label }) => {
+        const r = reactions.find((x) => x.emoji === emoji)
+        const mine = !!r?.mine
+        // Show a count only when someone besides this device reacted.
+        const others = (r?.count ?? 0) - (mine ? 1 : 0)
+        return (
           <button
-            key={r.emoji}
+            key={emoji}
             type="button"
-            onClick={() => onReaction(card.nodId, r.emoji)}
-            disabled={!isAuthenticated}
+            aria-pressed={mine}
+            onClick={() => onReact(emoji)}
             className={cn(
-              'flex h-8 items-center gap-1.5 rounded-full border px-3 text-sm transition-all backdrop-blur-sm',
-              r.userReacted
-                ? 'border-white/40 bg-white/30'
-                : 'border-white/20 bg-white/10 hover:bg-white/20',
-              !isAuthenticated && 'cursor-default',
+              chipBase(tone),
+              mine && (tone === 'dark' ? 'border-white bg-white text-[var(--gather-ink)] hover:bg-white' : 'border-[var(--gather-ink)] bg-[var(--gather-ink)] text-white hover:bg-[var(--gather-ink)]'),
             )}
           >
-            <span>{r.emoji}</span>
-            <span className="tabular-nums text-white/80">{r.count}</span>
+            <span aria-hidden="true">{emoji}</span>
+            {label}
+            {others > 0 && <span className="tabular-nums">{r!.count}</span>}
           </button>
-        ))}
-        <button
-          type="button"
-          onClick={() => setShowPicker(!showPicker)}
-          disabled={!isAuthenticated}
-          className={cn(
-            'flex size-8 items-center justify-center rounded-full border border-white/20 bg-white/10 text-sm text-white/60 transition-all hover:bg-white/20',
-            !isAuthenticated && 'cursor-default opacity-50',
-          )}
-          title={isAuthenticated ? 'Add reaction' : 'Sign in to react'}
-        >
-          +
-        </button>
-      </div>
-      {showPicker && (
-        <div className="mt-2 flex items-center gap-1 rounded-full border border-white/20 bg-white/20 px-3 py-1.5 shadow-lg backdrop-blur-sm">
-          {EMOJI_OPTIONS.map((emoji) => (
-            <button
-              key={emoji}
-              type="button"
-              onClick={() => {
-                onReaction(card.nodId, emoji)
-                setShowPicker(false)
-              }}
-              className="rounded-full p-1.5 text-lg transition-transform hover:scale-125"
-            >
-              {emoji}
-            </button>
-          ))}
-        </div>
-      )}
+        )
+      })}
     </div>
   )
 }
 
-// --- End Card ---
+/** "Thank everyone": one note from the recipient to everyone who signed (B7). */
+function ThankBar({
+  groupId,
+  tone,
+  note,
+  onThanked,
+}: {
+  groupId: string
+  tone: 'pale' | 'dark'
+  note: string | null
+  onThanked: (note: string) => void
+}) {
+  const [text, setText] = useState('')
+  const [editing, setEditing] = useState(false)
+  const [sending, setSending] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+
+  const send = async (e: React.SyntheticEvent<HTMLFormElement>) => {
+    e.preventDefault()
+    const body = text.trim()
+    if (!body || sending) return
+    setSending(true)
+    setError(null)
+    try {
+      const res = await thankEveryone({ data: { groupId, note: body } })
+      onThanked(res.thankYouNote)
+      setEditing(false)
+      setText('')
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not send your thanks')
+    } finally {
+      setSending(false)
+    }
+  }
+
+  const chrome = tone === 'dark' ? 'text-white' : 'text-[var(--gather-ink)]'
+
+  if (note && !editing) {
+    return (
+      <div className={cn('relative z-10 mx-auto flex w-full max-w-lg items-center justify-center gap-2 px-4 pb-3 text-sm', chrome)} role="status">
+        <Check className="size-4 shrink-0" />
+        <span className="font-medium">Thanks sent to everyone</span>
+        <button
+          type="button"
+          onClick={() => {
+            setText(note)
+            setEditing(true)
+          }}
+          className="ml-1 underline underline-offset-2"
+        >
+          Edit
+        </button>
+      </div>
+    )
+  }
+
+  return (
+    <form onSubmit={send} className="relative z-10 mx-auto w-full max-w-lg px-4 pb-3">
+      <div className="flex gap-2">
+        <label htmlFor="thank-everyone" className="sr-only">
+          Thank everyone
+        </label>
+        <input
+          id="thank-everyone"
+          value={text}
+          onChange={(e) => setText(e.target.value)}
+          placeholder="Thank everyone…"
+          maxLength={1000}
+          className="h-11 min-w-0 flex-1 rounded-full border border-[var(--gather-ink)]/10 bg-white px-4 text-sm text-[var(--gather-ink)] placeholder:text-[var(--gather-ink-soft)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--gather-accent)]"
+        />
+        <button
+          type="submit"
+          aria-label="Send thanks"
+          disabled={!text.trim() || sending}
+          className={cn(
+            'flex size-11 shrink-0 items-center justify-center rounded-full transition-opacity hover:opacity-90 disabled:opacity-50',
+            tone === 'dark' ? 'bg-white text-[var(--gather-ink)]' : 'bg-[var(--gather-ink)] text-white',
+          )}
+        >
+          <Send className="size-4" />
+        </button>
+      </div>
+      {error && (
+        <p role="alert" className={cn('mt-1.5 text-center text-xs', chrome)}>
+          {error}
+        </p>
+      )}
+    </form>
+  )
+}
 
 function EndCard({
   occasion,
-  seats,
+  people,
   recipientName,
-  cardCount,
   collectiveGift,
-  isAuthenticated,
-  thankYouText,
-  setThankYouText,
-  sendingThankYou,
-  thankYouSent,
-  onSendThankYou,
-  onReaction,
-  groupReactions,
 }: {
   occasion: OccasionKey | null
-  seats: GatheringSeat[]
+  people: RevealCard[]
   recipientName: string | null
-  cardCount: number
-  collectiveGift: { name: string; imageUrl: string | null; target: number | null } | null
-  isAuthenticated: boolean
-  thankYouText: string
-  setThankYouText: (v: string) => void
-  sendingThankYou: boolean
-  thankYouSent: boolean
-  onSendThankYou: () => void
-  onReaction: (emoji: string) => void
-  groupReactions: ReactionSummary[]
+  collectiveGift: RevealData['collectiveGift']
 }) {
   const [giftUnwrapped, setGiftUnwrapped] = useState(false)
+  const seats: GatheringSeat[] = people.map((c, i) => ({
+    id: String(i),
+    name: c.contributorName || 'A friend',
+    filled: true,
+    photoUrl: c.avatarUrl,
+    excerpt: c.summary ?? c.messageBody,
+  }))
 
   return (
-    <div className="my-auto flex w-full max-w-md flex-col items-center text-center">
-      {/* The full lit room — everyone who showed up, as the closing frame */}
+    <div className="flex w-full max-w-md flex-col items-center text-center">
       {seats.length > 0 && (
-        <GatheringSurface
-          occasion={occasion}
-          seats={seats}
-          size="sm"
-          animate={false}
-          className="w-full"
-        />
+        <GatheringSurface occasion={occasion} seats={seats} size="sm" animate={false} className="w-full" />
       )}
 
       <h2 className="mt-6 text-balance font-heading text-2xl font-normal text-[var(--gather-ink)]">
         {recipientName ? `That's your table, ${recipientName}.` : "That's your table."}
       </h2>
 
-      <p className="mt-2 text-sm text-[var(--gather-ink-soft)]">
-        {cardCount} {cardCount === 1 ? 'person' : 'people'} came together for you
-      </p>
-
       {collectiveGift && (
         <button
           type="button"
           onClick={() => setGiftUnwrapped(true)}
           disabled={giftUnwrapped}
-          className="mt-5 flex w-full flex-col items-center gap-2 rounded-2xl border border-[var(--gather-accent)]/25 bg-[var(--gather-card)]/70 px-5 py-4 shadow-sm backdrop-blur-sm transition-all disabled:cursor-default enabled:hover:-translate-y-0.5 enabled:hover:shadow-md enabled:active:scale-[0.99]"
+          className="mt-5 flex w-full flex-col items-center gap-2 rounded-2xl border border-[var(--gather-accent)]/25 bg-[var(--gather-card)] px-5 py-4 shadow-sm transition-all disabled:cursor-default enabled:hover:-translate-y-0.5 enabled:hover:shadow-md"
+          data-testid="reveal-gift"
         >
           <p className="text-xs font-medium uppercase tracking-wide text-[var(--gather-ink-soft)]">
-            {giftUnwrapped ? 'Group gift' : 'A group gift for you'}
+            {giftUnwrapped ? 'From all of you' : 'A gift from everyone'}
           </p>
           {giftUnwrapped ? (
             <>
@@ -839,6 +719,7 @@ function EndCard({
                 <img src={collectiveGift.imageUrl} alt="" className="size-16 rounded-lg object-cover gather-animate-card" />
               )}
               <p className="text-sm font-medium text-[var(--gather-ink)]">{collectiveGift.name}</p>
+              {collectiveGift.note && <p className="text-xs text-[var(--gather-ink-soft)]">{collectiveGift.note}</p>}
             </>
           ) : (
             <>
@@ -847,67 +728,6 @@ function EndCard({
             </>
           )}
         </button>
-      )}
-
-      {/* Group-level emoji reactions */}
-      <div className="mt-6 flex items-center gap-2">
-        {(['❤️', '😊', '🎉', '😢'] as const).map((emoji) => {
-          const existing = groupReactions.find((r) => r.emoji === emoji)
-          return (
-            <button
-              key={emoji}
-              type="button"
-              onClick={() => onReaction(emoji)}
-              disabled={!isAuthenticated}
-              className={cn(
-                'flex size-12 items-center justify-center rounded-full text-xl transition-all',
-                existing?.userReacted
-                  ? 'bg-brand/20 ring-2 ring-brand/40 scale-110'
-                  : 'bg-foreground/5 hover:bg-foreground/10 hover:scale-105',
-                !isAuthenticated && 'cursor-default',
-              )}
-            >
-              {emoji}
-            </button>
-          )
-        })}
-      </div>
-
-      {/* Thank-you note */}
-      {isAuthenticated && !thankYouSent && (
-        <div className="mt-6 w-full">
-          <div className="flex items-center gap-2">
-            <input
-              type="text"
-              value={thankYouText}
-              onChange={(e) => setThankYouText(e.target.value)}
-              placeholder="Write a thank you note..."
-              aria-label="Thank you note"
-              maxLength={500}
-              className="h-10 flex-1 rounded-full border border-foreground/10 bg-white/80 px-4 text-sm text-foreground placeholder:text-foreground/40 focus:outline-none focus:ring-2 focus:ring-brand/20"
-            />
-            <button
-              type="button"
-              onClick={onSendThankYou}
-              disabled={!thankYouText.trim() || sendingThankYou}
-              className="h-10 rounded-full bg-foreground px-5 text-sm font-medium text-background transition-opacity hover:opacity-90 disabled:opacity-50"
-            >
-              Send
-            </button>
-          </div>
-        </div>
-      )}
-
-      {thankYouSent && (
-        <div className="mt-6 flex items-center gap-2 rounded-full bg-green-50 px-4 py-2 text-sm text-green-700">
-          <span>✓</span> Thank you sent!
-        </div>
-      )}
-
-      {!isAuthenticated && (
-        <p className="mt-6 text-xs text-foreground/40">
-          Sign in to react and leave a thank you note
-        </p>
       )}
     </div>
   )

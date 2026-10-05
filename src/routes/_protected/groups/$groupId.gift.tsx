@@ -1,9 +1,11 @@
 import { createFileRoute, Link, useNavigate } from '@tanstack/react-router'
+import { useState } from 'react'
 import { ArrowLeft } from 'lucide-react'
-import { getGroupNod } from '@/lib/group-nods.functions'
+import { getGroupNod, updateGroupNod } from '@/lib/group-nods.functions'
 import { resolveOccasionKey } from '@/lib/occasions'
-import { Button } from '@/components/ui/button'
-import { GiftConfigForm } from '@/components/nods/gift-config-form'
+import { cn } from '@/lib/utils'
+import { buttonVariants } from '@/components/ui/button'
+import { GiftConfigForm, GiftModeToggle, type GiftMode } from '@/components/nods/gift-config-form'
 
 export const Route = createFileRoute('/_protected/groups/$groupId/gift')({
   loader: ({ params }) => getGroupNod({ data: params.groupId }),
@@ -16,6 +18,8 @@ function GiftStepPage() {
   const navigate = useNavigate()
 
   const group = data.group
+  const initialMode = (group.giftMode ?? 'none') as GiftMode
+  const [giftMode, setGiftMode] = useState<GiftMode>(initialMode)
   const occasion = resolveOccasionKey(group.occasion)
   const recipientName = data.recipient?.recipientName ?? null
 
@@ -45,15 +49,14 @@ function GiftStepPage() {
       style={{ backgroundImage: 'linear-gradient(to bottom, var(--gather-surface), var(--gather-surface-2))' }}
     >
       <header className="sticky top-0 z-10 flex h-14 items-center gap-3 border-b border-[var(--gather-seat-dim)] bg-[var(--gather-surface)]/85 px-4 backdrop-blur md:px-6">
-        <Link to="/groups/$groupId" params={{ groupId }}>
-          <Button
-            variant="outline"
-            size="sm"
-            className="h-8 gap-1.5 rounded-full border-[var(--gather-seat-dim)] bg-transparent px-3.5 text-xs font-medium text-[var(--gather-ink)]"
-          >
-            <ArrowLeft className="size-3.5" />
-            <span className="hidden sm:inline">Go back</span>
-          </Button>
+        <Link
+          to="/groups/$groupId"
+          params={{ groupId }}
+          aria-label="Go back"
+          className={cn(buttonVariants({ variant: 'outline', size: 'sm' }), 'h-8 gap-1.5 rounded-full border-[var(--gather-seat-dim)] bg-transparent px-3.5 text-xs font-medium text-[var(--gather-ink)]')}
+        >
+          <ArrowLeft className="size-3.5" />
+          <span className="hidden sm:inline">Go back</span>
         </Link>
         <h1 className="font-heading text-lg font-normal tracking-tight text-[var(--gather-ink)] md:text-xl">
           Add a gift?
@@ -72,23 +75,29 @@ function GiftStepPage() {
               </span>
             </div>
             <p className="mt-1 text-sm text-[var(--gather-ink-soft)]">
-              Add one shared gift, let everyone bring their own, or skip it and keep
-              {recipientName ? ` ${recipientName}'s` : ' the'} gathering card-only.
+              Chip in together on one gift, let everyone bring their own, or keep
+              {recipientName ? ` ${recipientName}'s` : ' the'} card without a gift.
             </p>
           </div>
 
+          <GiftModeToggle value={giftMode} onChange={setGiftMode} />
+
           <GiftConfigForm
-            groupId={groupId}
+            mode={giftMode}
+            occasion={occasion}
             initial={{
-              giftMode: (group.giftMode ?? 'none') as 'none' | 'individual' | 'collective',
+              giftMode: initialMode,
               collectiveGift: initialCollectiveGift,
               collectiveGiftTarget: group.collectiveGiftTarget ?? null,
               customGiftItems: group.customGiftItems ?? null,
               fundingAccountDetails: group.fundingAccountDetails ?? null,
             }}
             existingPledgeTotal={data.totalPledged}
-            onSaved={goToDashboard}
-            saveLabel="Save & continue"
+            onSubmit={async (payload) => {
+              await updateGroupNod({ data: { groupId, ...payload } })
+              goToDashboard()
+            }}
+            submitLabel="Save gift"
           />
 
           <button
@@ -96,7 +105,7 @@ function GiftStepPage() {
             onClick={goToDashboard}
             className="w-full text-center text-sm font-medium text-[var(--gather-ink-soft)] underline-offset-4 hover:text-[var(--gather-ink)] hover:underline"
           >
-            Skip for now — keep it card-only
+            Cancel
           </button>
         </div>
       </div>

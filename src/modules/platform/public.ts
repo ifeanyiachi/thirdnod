@@ -3,6 +3,7 @@ export type {
   EmailPort,
   EventPublisher,
   IdGenerator,
+  PaymentProvider,
   PaymentProviderPort,
   StoragePort,
 } from '../shared/ports'

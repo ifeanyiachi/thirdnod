@@ -52,4 +52,25 @@ describe('versioned event contracts', () => {
     expect(isVersionedEventEnvelope(invalid)).toBe(false)
     expect(() => assertVersionedEventEnvelope(invalid)).toThrow('Invalid versioned event envelope')
   })
+
+  it('validates cache invalidation events as versioned contracts', () => {
+    const event = createEventEnvelope(
+      {
+        eventType: 'cache.invalidated.v1',
+        producer: 'platform',
+        aggregateType: 'cache',
+        aggregateId: 'workspace-1',
+        workspaceId: null,
+        dedupeKey: 'cache:workspace_settings:workspace-1:update-1',
+        payload: {
+          namespace: 'workspace_settings',
+          key: 'workspace-1',
+          reason: 'workspace.updated',
+        },
+      },
+      dependencies,
+    )
+
+    expect(isVersionedEventEnvelope(event)).toBe(true)
+  })
 })

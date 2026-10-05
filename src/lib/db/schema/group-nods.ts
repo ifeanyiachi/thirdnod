@@ -15,7 +15,7 @@ import { workspaces } from './workspaces'
 import { nods } from './nods'
 import { products } from './shop'
 import { designAssets } from './assets'
-import { nodSwatches } from './assets'
+import { nodSwatches, fonts } from './assets'
 import { encryptedText } from './custom-types'
 
 export const groupNods = pgTable(
@@ -52,9 +52,19 @@ export const groupNods = pgTable(
     collectiveGiftTarget: integer('collective_gift_target'),
     customGiftItems: jsonb('custom_gift_items').$type<{ name: string; description?: string; price: number; imageUrl?: string }[] | null>(),
     fundingAccountDetails: text('funding_account_details'),
+    // Cover (all optional; none set = the occasion palette). See lib/group-cover.ts.
+    coverDesignId: uuid('cover_design_id').references(() => designAssets.id, { onDelete: 'set null' }),
+    coverAccent: varchar('cover_accent', { length: 7 }),
+    coverFontId: uuid('cover_font_id').references(() => fonts.id, { onDelete: 'set null' }),
+    coverPhotoUrl: varchar('cover_photo_url', { length: 500 }),
     autoNudgeEnabled: boolean('auto_nudge_enabled').default(true),
     lastManualNudgeAt: timestamp('last_manual_nudge_at'),
     publishedAt: timestamp('published_at'),
+    // Phase 5: send at this instant (cron publishes it); null = not scheduled.
+    scheduledPublishAt: timestamp('scheduled_publish_at', { withTimezone: true }),
+    // Phase 6: the recipient's "Thank everyone" note (no account needed).
+    thankYouNote: varchar('thank_you_note', { length: 1000 }),
+    thankedAt: timestamp('thanked_at', { withTimezone: true }),
     createdAt: timestamp('created_at').defaultNow(),
     updatedAt: timestamp('updated_at').defaultNow(),
   },
@@ -76,11 +86,16 @@ export const groupNodContributors = pgTable(
     userId: uuid('user_id').references(() => users.id),
     contributorName: varchar('contributor_name', { length: 255 }).notNull(),
     contributorEmail: encryptedText('contributor_email'),
+    // Deterministic keyed hash of the normalized email (see
+    // lib/contributor-email-hash.ts) — the encrypted column can't be matched.
+    contributorEmailHash: varchar('contributor_email_hash', { length: 64 }),
     contributorPhone: encryptedText('contributor_phone'),
     nodId: uuid('nod_id').references(() => nods.id),
     photoUrl: varchar('photo_url', { length: 500 }),
     giftProductId: uuid('gift_product_id').references(() => products.id),
     chipInAmount: integer('chip_in_amount'),
+    // "Everyone brings their own": a gift promise that isn't a shop product.
+    ownGiftNote: varchar('own_gift_note', { length: 280 }),
     // Contributor's pledge/name privacy choice; when true the reveal + any
     // contributor-facing pledge list render "Anonymous" (real name is
     // returned only to the creator's authenticated dashboard queries).
@@ -102,5 +117,6 @@ export const groupNodContributors = pgTable(
     index('idx_group_contributors_group_id').on(t.groupNodId),
     index('idx_group_contributors_user_id').on(t.userId),
     index('idx_group_contributors_nod_id').on(t.nodId),
+    index('idx_group_contributors_email_hash').on(t.groupNodId, t.contributorEmailHash),
   ],
 )

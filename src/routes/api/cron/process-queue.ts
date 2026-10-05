@@ -2,8 +2,10 @@ import { createFileRoute } from '@tanstack/react-router'
 import { verifyCronSecret } from '@/lib/cron-auth'
 import '@/lib/event-handlers'
 import '@/lib/outbox-handlers'
+import { getApplicationComposition } from '@/modules/composition-root'
 import { processEventQueue } from '@/lib/event-queue'
 import { processOutboxQueue } from '@/lib/outbox'
+import { processNotificationDeliveries } from '@/lib/notification-worker'
 import { recordOperationalMetric } from '@/lib/operational-metrics'
 
 export const Route = createFileRoute('/api/cron/process-queue')({
@@ -19,6 +21,30 @@ export const Route = createFileRoute('/api/cron/process-queue')({
           processEventQueue(),
           processOutboxQueue(),
         ])
+        // Deliver notifications after the outbox so intents created by
+        // `notification.requested.v1` consumers this run are drained promptly.
+        const notificationsStartedAt = Date.now()
+        const notifications = await processNotificationDeliveries()
+        const commerceReconciliation = await getApplicationComposition().commerce.reconcilePayments()
+        await recordOperationalMetric({
+          module: 'commerce',
+          metric: 'commerce_reconciliation_mismatch_count',
+          value: commerceReconciliation.mismatches.length,
+          success: commerceReconciliation.mismatches.length === 0,
+          metadata: {
+            mismatchKinds: commerceReconciliation.mismatches.map((mismatch) => mismatch.kind),
+          },
+        })
+        await recordOperationalMetric({
+          module: 'notifications',
+          metric: 'notification_delivery_duration_ms',
+          value: Date.now() - notificationsStartedAt,
+          metadata: {
+            delivered: notifications.delivered,
+            failed: notifications.failed,
+            deadLettered: notifications.deadLettered,
+          },
+        })
         await recordOperationalMetric({
           module: 'platform',
           metric: 'queue_run_duration_ms',
@@ -28,12 +54,15 @@ export const Route = createFileRoute('/api/cron/process-queue')({
             outboxProcessed: outbox.processed,
             scheduledFailed: events.failed,
             outboxFailed: outbox.failed,
+            notificationsDelivered: notifications.delivered,
           },
         })
         return Response.json({
           ...events,
           events,
           outbox,
+          notifications,
+          commerceReconciliation,
           timestamp: new Date().toISOString(),
         })
       },

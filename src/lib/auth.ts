@@ -1,11 +1,36 @@
 import { betterAuth } from 'better-auth'
 import { drizzleAdapter } from 'better-auth/adapters/drizzle'
 import { tanstackStartCookies } from 'better-auth/tanstack-start'
+import { emailOTP } from 'better-auth/plugins'
+import { APIError, createAuthMiddleware } from 'better-auth/api'
 import { db } from './db'
 import * as schema from './db/schema'
 import { sendEmail, escapeHtml } from './email'
 import { buildEmailHtml } from './email-templates'
 import { env } from './env'
+import { rateLimit, rateLimitByHeaders } from './rate-limit'
+import { captureDevOtp, devOtpCaptureEnabled } from './dev-otp-sink'
+
+const OTP_EXPIRES_IN_SECONDS = 10 * 60
+
+async function sendSignInCode(email: string, otp: string) {
+  if (devOtpCaptureEnabled(env.NODE_ENV)) captureDevOtp(email, otp)
+
+  const html = buildEmailHtml({
+    headerTitle: 'Your sign-in code',
+    bodyHtml: `<p style="margin:0 0 8px;font-size:15px;line-height:1.6;color:#44403c;text-align:center;">
+        Enter this code to sign in to Thirdnod:
+      </p>
+      <p style="margin:0 0 8px;font-size:36px;font-weight:700;letter-spacing:8px;color:#1c1917;text-align:center;">${escapeHtml(otp)}</p>
+      <p style="margin:0;font-size:13px;color:#78716c;text-align:center;">Expires in 10 minutes.</p>`,
+  })
+  const text = `Your Thirdnod code is ${otp}
+
+Expires in 10 minutes. If you didn't ask for it, you can ignore this email.`
+
+  const result = await sendEmail({ to: email, subject: `Your Thirdnod code: ${otp}`, html, text })
+  if (!result.ok) console.error('[auth] sign-in code email failed', result.error)
+}
 
 export const auth = betterAuth({
   database: drizzleAdapter(db, {
@@ -79,5 +104,42 @@ export const auth = betterAuth({
       generateId: 'uuid',
     },
   },
-  plugins: [tanstackStartCookies()],
+  hooks: {
+    // Code sends: 5 per hour per IP and 3 per 10 minutes per email, on top of
+    // the plugin's own per-path limit. Counted in Postgres so every instance agrees.
+    before: createAuthMiddleware(async (ctx) => {
+      if (ctx.path !== '/email-otp/send-verification-otp') return
+      const tooMany = () =>
+        new APIError('TOO_MANY_REQUESTS', { message: 'Too many codes requested. Please wait a few minutes and try again.' })
+      const byIp = await rateLimitByHeaders(ctx.headers ?? new Headers(), {
+        name: 'email-otp-send-ip',
+        limit: 5,
+        windowMs: 60 * 60_000,
+      })
+      if (!byIp.ok) throw tooMany()
+      const email = typeof ctx.body?.email === 'string' ? ctx.body.email.trim().toLowerCase() : ''
+      if (email) {
+        const byEmail = await rateLimit({ name: 'email-otp-send-email', key: email, limit: 3, windowMs: 10 * 60_000 })
+        if (!byEmail.ok) throw tooMany()
+      }
+    }),
+  },
+  plugins: [
+    emailOTP({
+      otpLength: 6,
+      expiresIn: OTP_EXPIRES_IN_SECONDS,
+      allowedAttempts: 5,
+      // Per-IP, per-path limit for sends and verifies. Kept above 5/min so
+      // a user can use all 5 attempts; the hook above caps sends tighter.
+      rateLimit: { window: 60, max: 10 },
+      // Only sign-in codes are used (the composer's send-time sheet).
+      // Signup links and password resets keep their existing flows.
+      sendVerificationOTP: async ({ email, otp, type }) => {
+        if (type !== 'sign-in') return
+        await sendSignInCode(email, otp)
+      },
+    }),
+    // Must stay last so it sees cookies set by the plugins above.
+    tanstackStartCookies(),
+  ],
 })

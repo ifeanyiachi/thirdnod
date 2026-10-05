@@ -11,6 +11,7 @@ export type VersionedEventType =
   | 'notification.requested.v1'
   | 'notification.delivered.v1'
   | 'analytics.refresh.requested.v1'
+  | 'cache.invalidated.v1'
 
 export type VersionedEventPayloads = {
   'recognition.published.v1': {
@@ -27,6 +28,7 @@ export type VersionedEventPayloads = {
   }
   'payment.completed.v1': {
     paymentId: string
+    orderId: string
     providerReference: string
     amountMinor: number
     currency: string
@@ -45,6 +47,11 @@ export type VersionedEventPayloads = {
     from: string
     to: string
     workspaceId?: WorkspaceId
+  }
+  'cache.invalidated.v1': {
+    namespace: 'catalog' | 'workspace_settings' | 'public_wall' | 'public_profile' | 'analytics'
+    key?: string
+    reason: string
   }
 }
 
@@ -71,6 +78,7 @@ const knownEventTypes = new Set<VersionedEventType>([
   'notification.requested.v1',
   'notification.delivered.v1',
   'analytics.refresh.requested.v1',
+  'cache.invalidated.v1',
 ])
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -114,6 +122,7 @@ export function isVersionedEventEnvelope(value: unknown): value is VersionedEven
         hasNumber(payload, 'points')
     case 'payment.completed.v1':
       return hasNonEmptyString(payload, 'paymentId') &&
+        hasNonEmptyString(payload, 'orderId') &&
         hasNonEmptyString(payload, 'providerReference') &&
         hasNumber(payload, 'amountMinor') &&
         hasNonEmptyString(payload, 'currency')
@@ -128,6 +137,12 @@ export function isVersionedEventEnvelope(value: unknown): value is VersionedEven
     case 'analytics.refresh.requested.v1':
       return hasNonEmptyString(payload, 'from') && hasNonEmptyString(payload, 'to') &&
         (payload.workspaceId === undefined || hasNonEmptyString(payload, 'workspaceId'))
+    case 'cache.invalidated.v1':
+      return hasNonEmptyString(payload, 'namespace') &&
+        typeof payload.namespace === 'string' &&
+        ['catalog', 'workspace_settings', 'public_wall', 'public_profile', 'analytics'].includes(payload.namespace) &&
+        hasNonEmptyString(payload, 'reason') &&
+        (payload.key === undefined || hasNonEmptyString(payload, 'key'))
   }
 
   return false

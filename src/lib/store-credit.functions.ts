@@ -13,6 +13,10 @@ import {
 } from './db/schema'
 import { ensureSession } from './auth.functions'
 import { writeAuditLog } from './audit'
+import {
+  configuredPaymentProviderId,
+  initializePaymentCheckout,
+} from './payment-provider'
 
 export const getWallet = createServerFn({ method: 'GET' }).handler(
   async () => {
@@ -481,7 +485,10 @@ export const createSelfDeposit = createServerFn({ method: 'POST' })
     if (!product) throw new Error('Store credit product not found')
 
     let amount: number
-    if (product.isCustomAmount && data.customAmount) {
+    if (product.isCustomAmount) {
+      if (typeof data.customAmount !== 'number' || !Number.isFinite(data.customAmount)) {
+        throw new Error('Please enter a valid amount')
+      }
       if (
         product.customAmountMax &&
         data.customAmount > Number(product.customAmountMax)
@@ -498,7 +505,7 @@ export const createSelfDeposit = createServerFn({ method: 'POST' })
 
     const orderNumber = generateOrderNumber()
 
-    return await db.transaction(async (tx) => {
+    const result = await db.transaction(async (tx) => {
       const [order] = await tx
         .insert(orders)
         .values({
@@ -527,25 +534,44 @@ export const createSelfDeposit = createServerFn({ method: 'POST' })
         fulfillmentStatus: 'pending',
       })
 
-      await tx.insert(payments).values({
+      const [payment] = await tx.insert(payments).values({
         orderId: order.id,
         userId,
-        provider: 'paystack',
+        provider: configuredPaymentProviderId(),
         amount: amount.toFixed(2),
         currencyCode: 'NGN',
         status: 'pending',
-      })
-
-      const { scheduleEvent } = await import('./event-queue')
-      await scheduleEvent('stale_order_check', new Date(Date.now() + 30 * 60 * 1000), {
-        orderId: order.id,
-        dedupeKey: order.id,
-      }, 3, order.id).catch(() => {})
+      }).returning({ id: payments.id })
 
       return {
         orderId: order.id,
         orderNumber: order.orderNumber,
+        paymentId: payment?.id ?? null,
         amount: amount.toFixed(2),
       }
     })
+
+    if (!result.paymentId) throw new Error('Payment record was not created')
+    const { scheduleEvent } = await import('./event-queue')
+    await scheduleEvent('stale_order_check', new Date(Date.now() + 30 * 60 * 1000), {
+      orderId: result.orderId,
+      dedupeKey: result.orderId,
+    }, 3, result.orderId).catch(() => {})
+
+    const { env } = await import('./env')
+    const checkout = await initializePaymentCheckout({
+      paymentId: result.paymentId,
+      orderId: result.orderId,
+      amount: result.amount,
+      currency: 'NGN',
+      customerEmail: session.user.email,
+      returnUrl: `${env.APP_URL}/shop/order/${result.orderId}`,
+      cancelUrl: `${env.APP_URL}/wallet`,
+      metadata: {
+        purpose: 'wallet_deposit',
+        isSelfDeposit: 'true',
+      },
+    })
+
+    return { ...result, checkoutUrl: checkout.checkoutUrl }
   })

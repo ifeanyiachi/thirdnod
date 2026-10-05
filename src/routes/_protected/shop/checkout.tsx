@@ -201,8 +201,8 @@ function CheckoutPage() {
         },
       })
 
-      if (result.paystackUrl) {
-        window.location.href = result.paystackUrl
+      if (result.checkoutUrl) {
+        window.location.href = result.checkoutUrl
         return
       }
 

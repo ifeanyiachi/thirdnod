@@ -151,8 +151,10 @@ export function InvitePanel({
                 {r.channel === 'email' ? <Mail className="size-3.5 shrink-0 text-muted-foreground" /> : <MessageSquare className="size-3.5 shrink-0 text-muted-foreground" />}
                 <span className="truncate font-medium text-foreground">{r.name}</span>
               </span>
-              {r.channel === 'email' ? (
-                <span className={cn('flex shrink-0 items-center gap-1', r.emailSent ? 'text-green-600' : 'text-amber-600')}>
+              {r.alreadyInvited ? (
+                <span className="shrink-0 text-muted-foreground">Already invited</span>
+              ) : r.channel === 'email' ? (
+                <span className={cn('flex shrink-0 items-center gap-1', r.emailSent ? 'text-[var(--gather-ink-soft)]' : 'font-medium text-[var(--gather-accent)]')}>
                   {r.emailSent ? <><Check className="size-3.5" /> Email sent</> : 'Email failed'}
                 </span>
               ) : r.whatsappUrl ? (

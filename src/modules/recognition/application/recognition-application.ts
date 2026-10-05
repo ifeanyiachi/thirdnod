@@ -55,6 +55,34 @@ export function createRecognitionApplication(
       assertVersionedEventEnvelope(event)
       await dependencies.events.publish(event)
 
+      // Points ledger transfer is a recognition-owned command; emit a durable,
+      // replayable event after commit so downstream consumers (analytics,
+      // leaderboards) never read the ledger tables directly.
+      if (created.pointsTransferred && command.actor.memberId) {
+        const pointsEvent = createEventEnvelope(
+          {
+            eventType: 'points.transferred.v1',
+            producer: 'recognition',
+            aggregateType: 'points',
+            aggregateId: created.id,
+            workspaceId: command.workspaceId,
+            dedupeKey: `points:${created.id}:transferred`,
+            payload: {
+              transferId: `${created.id}:points`,
+              fromMemberId: command.actor.memberId,
+              toMemberId: created.recipientMemberId,
+              points: command.points,
+            },
+          },
+          {
+            nextEventId: dependencies.nextEventId,
+            now: dependencies.now,
+          },
+        )
+        assertVersionedEventEnvelope(pointsEvent)
+        await dependencies.events.publish(pointsEvent)
+      }
+
       return created
     },
 

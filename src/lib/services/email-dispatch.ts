@@ -1,14 +1,17 @@
-import { eq, and } from 'drizzle-orm'
+import { eq, and, isNotNull } from 'drizzle-orm'
 import { db } from '../db'
 import {
   users,
   nodDeliveries,
+  groupNods,
   groupNodContributors,
+  nodRecipients,
 } from '../db/schema'
 import { sendEmail } from '../email'
 import { buildEmailHtml, buildNotificationEmailHtml } from '../email-templates'
 import { env } from '../env'
 import { BRAND_COLOR } from '../constants'
+import { buildGroupThanksEmail } from '../group-thanks-email'
 
 export async function deliverNodEmail(
   nodId: string,
@@ -71,17 +74,17 @@ export async function deliverGroupNodEmail(
     headerSubtitle: 'A group of people have a message for you',
     bodyHtml: `<p style="margin:0 0 24px;font-size:15px;line-height:1.6;color:#44403c;">
             Hi ${recipientName},<br><br>
-            A group of people came together to send you a heartfelt group nod on Thirdnod. Click below to read all their messages.
+            A group of people signed a card for you on Thirdnod. Open it to read all their messages.
           </p>`,
     ctaUrl: nodUrl,
-    ctaLabel: 'Read your group nod',
+    ctaLabel: 'Open your card',
   })
 
-  const text = `Hi ${recipientName},\n\nA group of people organized by ${organizerName} sent you a group nod on Thirdnod.\n\nRead it here: ${nodUrl}\n\nSent with love via Thirdnod`
+  const text = `Hi ${recipientName},\n\nA group of people organized by ${organizerName} signed a card for you on Thirdnod.\n\nRead it here: ${nodUrl}\n\nSent with love via Thirdnod`
 
   const result = await sendEmail({
     to: recipientEmail,
-    subject: `${organizerName} and others sent you a group nod`,
+    subject: `${organizerName} and others signed a card for you`,
     html,
     text,
   })
@@ -120,22 +123,63 @@ export async function notifyContributorsOfPublish(
     if (!c.contributorEmail) continue
 
     const html = buildNotificationEmailHtml({
-      headerTitle: 'The group nod has been published!',
+      headerTitle: 'The card has been sent!',
       bodyHtml: `<p style="margin:0;font-size:15px;line-height:1.6;color:#44403c;">
             Hi ${c.contributorName},<br><br>
-            The group nod for <strong>${recipientName}</strong>, organized by ${organizerName}, has been published. Your message is now part of it!
+            The group card for <strong>${recipientName}</strong>, organized by ${organizerName}, has been sent. Your message is part of it!
           </p>`,
       ctaUrl: viewUrl,
-      ctaLabel: 'View group nod',
+      ctaLabel: 'See the card',
     })
 
     sendEmail({
       to: c.contributorEmail,
-      subject: `The group nod for ${recipientName} is live!`,
+      subject: `${recipientName}'s card has been sent`,
       html,
-      text: `The group nod for ${recipientName} has been published! View it at: ${viewUrl}`,
+      text: `The group card for ${recipientName} has been sent! See it at: ${viewUrl}`,
     }).catch(console.error)
   }
+}
+
+/** Tell signed contributors when the recipient leaves a thank-you note. */
+export async function notifyContributorsOfThanks(groupId: string, note: string) {
+  const [group] = await db
+    .select({ recipientName: nodRecipients.recipientName })
+    .from(groupNods)
+    .innerJoin(nodRecipients, eq(nodRecipients.groupNodId, groupNods.id))
+    .where(eq(groupNods.id, groupId))
+    .limit(1)
+
+  if (!group) return
+
+  const contributors = await db
+    .select({
+      contributorEmail: groupNodContributors.contributorEmail,
+      contributorName: groupNodContributors.contributorName,
+    })
+    .from(groupNodContributors)
+    .where(
+      and(
+        eq(groupNodContributors.groupNodId, groupId),
+        eq(groupNodContributors.isApproved, true),
+        isNotNull(groupNodContributors.nodId),
+      ),
+    )
+
+  const viewUrl = `${env.APP_URL}/n/group/${groupId}`
+  await Promise.all(
+    contributors
+      .filter((contributor) => !!contributor.contributorEmail)
+      .map(async (contributor) => {
+        const email = buildGroupThanksEmail({
+          recipientName: group.recipientName,
+          contributorName: contributor.contributorName,
+          note,
+          viewUrl,
+        })
+        await sendEmail({ to: contributor.contributorEmail!, ...email })
+      }),
+  )
 }
 
 export async function sendWorkspaceNodEmail(opts: {

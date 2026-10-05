@@ -1,5 +1,5 @@
 import type { AuthContext, EventPublisher } from '../../shared/ports'
-import type { RecognitionId, UserId, WorkspaceId } from '../../shared/ids'
+import type { MemberId, RecognitionId, UserId, WorkspaceId } from '../../shared/ids'
 import type { RecognitionCustomization, RecognitionMode } from '../domain/recognition'
 
 export type CreatePublishedRecognitionCommand = {
@@ -22,10 +22,13 @@ export type CreatedRecognition = {
   id: RecognitionId
   slug: string | null
   recipientUserId: UserId
+  recipientMemberId: MemberId
   recipientEmail: string | null
   recipientName: string
   senderName: string
   status: 'published'
+  /** Whether a points ledger transfer was committed with this recognition. */
+  pointsTransferred: boolean
 }
 
 export type PublishedRecognitionDetails = {

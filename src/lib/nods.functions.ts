@@ -4,8 +4,9 @@ import { eq, and, isNull } from 'drizzle-orm'
 import { physicalDeliveryTypeSchema, customizationSchema } from '@/lib/schemas'
 import { ensureSession } from './auth.functions'
 import { db } from './db'
-import { nods, nodRecipients, platformSettings, contacts } from './db/schema'
+import { nods, nodRecipients, platformSettings } from './db/schema'
 import { generateSlug } from './slug'
+import { saveRecipientAsContact } from './nod-publish'
 import { deliverNodEmail } from './services/email-dispatch'
 
 const deliveryAddressSchema = z.object({
@@ -138,22 +139,23 @@ export const saveNod = createServerFn({ method: 'POST' })
       deliverNodEmail(nodId, slug ?? null, recipientData.email, recipientData.recipientName, userId).catch(console.error)
     }
 
-    if (data.publish && data.recipient.saveAsContact && data.recipient.recipientName.trim()) {
-      void db
-        .insert(contacts)
-        .values({
-          userId,
-          name: data.recipient.recipientName.trim(),
-          email: data.recipient.email || null,
-          phoneNumber: data.recipient.phoneNumber || null,
-          instagramHandle: data.recipient.instagramHandle || null,
-          twitterHandle: data.recipient.twitterHandle || null,
+    // Every sent nod saves its recipient as a contact (no checkbox): a failure
+    // here is logged and never blocks the send.
+    let contactSaved = false
+    if (data.publish) {
+      try {
+        contactSaved = await saveRecipientAsContact(userId, {
+          name: recipientData.recipientName,
+          email: recipientData.email,
+          phoneNumber: recipientData.phoneNumber,
+          address: recipientData.deliveryAddress,
         })
-        .then(() => {})
-        .catch((err) => console.error('[saveAsContact] Failed:', err))
+      } catch (err) {
+        console.error('[saveNod] Saving the contact failed:', err)
+      }
     }
 
-    return { nodId, slug: slug ?? null, status }
+    return { nodId, slug: slug ?? null, status, contactSaved }
   })
 
 import type { NodCustomization } from './nod.types'

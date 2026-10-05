@@ -79,6 +79,7 @@ export const ProductCard = memo(function ProductCard({
       <button
         type="button"
         onClick={() => onSelect(slug)}
+        aria-label={`View ${name}`}
         className="group aspect-square overflow-hidden rounded-xl border border-border/60 bg-muted/30 transition-shadow hover:shadow-md"
       >
         {primaryImageUrl ? (
@@ -102,7 +103,7 @@ export const ProductCard = memo(function ProductCard({
 
       <div className="mt-3 flex items-baseline justify-between gap-2">
         <p className="text-sm font-semibold leading-tight text-foreground">{name}</p>
-        <span className="shrink-0 text-sm font-bold text-brand">
+        <span className="shrink-0 text-sm font-bold text-[#a8432b]">
           {isCustomAmount
             ? 'Custom amount'
             : formatPrice(displayPrice, currencyCode)}

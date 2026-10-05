@@ -5,6 +5,7 @@ import { eq, and, desc, isNull, or, sql } from 'drizzle-orm'
 import { getSession } from './auth.functions'
 import { db } from './db'
 import { rateLimitByHeaders } from './rate-limit'
+import { getOrSetCached } from './cache'
 import { summarize } from './utils'
 import {
   users,
@@ -96,11 +97,19 @@ export const getPublicProfile = createServerFn({ method: 'GET' })
       isOwner || settings.receivedNodsVisibility === 'public'
     const showSent = isOwner || settings.sentNodsVisibility === 'public'
 
-    const [receivedNods, sentNods, wishlistData] = await Promise.all([
+    const loadPublicSections = () => Promise.all([
       showReceived ? getProfileReceivedNods(user.id, user.email) : null,
       showSent ? getProfileSentNods(user.id) : null,
       settings.wishlistEnabled ? getProfileWishlist(user.id) : null,
     ])
+    const [receivedNods, sentNods, wishlistData] = !isOwner
+      ? await getOrSetCached({
+          namespace: 'public_profile',
+          key: `${user.id}:${settings.receivedNodsVisibility}:${settings.sentNodsVisibility}:${settings.wishlistEnabled}`,
+          ttlMs: 20_000,
+          loader: loadPublicSections,
+        })
+      : await loadPublicSections()
 
     return {
       profile,
