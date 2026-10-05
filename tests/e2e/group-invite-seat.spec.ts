@@ -26,6 +26,10 @@ test.describe.configure({ mode: 'serial' })
 test.beforeAll(async () => {
   expect(new URL(databaseUrl).hostname, 'must run against staging').toContain('ep-dry-snow')
 
+  // Locally every request shares the 'unknown' IP bucket of the anonymous
+  // contribution limit (10 / 15 min), so repeated runs would trip it.
+  await sql`delete from rate_limit_buckets where name = 'anon-contribute' and key = 'unknown'`
+
   const [organizer] = await sql`select id, name from users order by created_at asc limit 1`
   expect(organizer, 'staging needs at least one user to act as organizer').toBeTruthy()
 
@@ -56,16 +60,18 @@ async function roster() {
 async function signFromContributePage(page: import('@playwright/test').Page, opts: { name?: string; email?: string; message: string }) {
   const submit = page.getByRole('button', { name: 'Add my card to the table' })
   const messageBox = page.getByPlaceholder(/Write your message/)
-  // Hydration gate: the dev client can hydrate late (tens of seconds while
-  // compiling) or not at all when a dynamic import fails, and input typed
-  // before then never reaches React state. Keep typing the message until
-  // React's character counter reflects it; reload if it never does.
+  // Hydration gate: the dev client can hydrate late or not at all when a
+  // dynamic import fails, and input typed before then never reaches React
+  // state. Keep typing the message until React's character counter reflects
+  // it; reload if it never does. Clear first: React adopts pre-hydration text
+  // as the input's known value, so re-filling the same text fires no onChange.
   const expected = `${opts.message.length}/3000`
   for (let round = 0; round < 3; round++) {
     try {
       await expect
         .poll(
           async () => {
+            await messageBox.fill('')
             await messageBox.fill(opts.message)
             return page.getByText(/^\d+\/3000$/).first().textContent()
           },
