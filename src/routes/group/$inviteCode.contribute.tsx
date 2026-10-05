@@ -20,10 +20,19 @@ import { Spinner } from '@/components/ui/spinner'
 import { cn, formatPrice } from '@/lib/utils'
 import { Textarea } from '@/components/ui/textarea'
 
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+
 export const Route = createFileRoute('/group/$inviteCode/contribute')({
-  loader: async ({ params }) => {
+  // `c` is the invited person's row id from their personal invite link, so the
+  // card fills their seat instead of adding a second one.
+  validateSearch: (search: Record<string, unknown>): { c?: string } =>
+    typeof search.c === 'string' && UUID_RE.test(search.c) ? { c: search.c } : {},
+  loaderDeps: ({ search }) => ({ c: search.c }),
+  loader: async ({ params, deps }) => {
     const [groupData, assets] = await Promise.all([
-      getGroupNodByInviteForContribute({ data: params.inviteCode }),
+      getGroupNodByInviteForContribute({
+        data: deps.c ? { inviteCode: params.inviteCode, contributorId: deps.c } : params.inviteCode,
+      }),
       getActiveAssets(),
     ])
     return { groupData, ...assets }
@@ -79,8 +88,9 @@ function PublicContributePage() {
       occasion={groupData.occasion}
       recipientName={groupData.recipientName}
       isAuthenticated={groupData.isAuthenticated}
-      userName={groupData.userName}
+      userName={groupData.userName ?? groupData.invitee?.name ?? null}
       userEmail={groupData.userEmail}
+      contributorId={groupData.invitee?.contributorId}
       inviteCode={inviteCode}
       backgrounds={backgrounds}
       swatches={swatches}
@@ -102,6 +112,7 @@ function ContributeForm({
   isAuthenticated,
   userName,
   userEmail,
+  contributorId,
   inviteCode,
   backgrounds,
   swatches,
@@ -119,6 +130,7 @@ function ContributeForm({
   isAuthenticated: boolean
   userName: string | null
   userEmail: string | null
+  contributorId?: string
   inviteCode: string
   backgrounds: Background[]
   swatches: Swatch[]
@@ -220,6 +232,7 @@ function ContributeForm({
       const result = await contributeToGroupNodViaInvite({
         data: {
           inviteCode,
+          contributorId,
           contributorName: contributorName.trim(),
           contributorEmail: contributorEmail.trim() || undefined,
           messageBody: message,

@@ -1,7 +1,7 @@
 import { randomBytes } from 'node:crypto'
 import { z } from 'zod/v4'
 import { createServerFn } from '@tanstack/react-start'
-import { eq, and, ne, desc, count, asc, inArray, isNull } from 'drizzle-orm'
+import { eq, and, ne, desc, count, asc, inArray, isNull, or } from 'drizzle-orm'
 import { getSession, ensureSession } from './auth.functions'
 import { db } from './db'
 import {
@@ -16,6 +16,9 @@ import {
 import { env } from './env'
 import { sendEmail, escapeHtml } from './email'
 import { resolveOccasionKey } from './occasions'
+import { hashContributorEmail } from './contributor-email-hash'
+import { publicSignerNames, toPublicSeats } from './group-invite-public'
+import { contributorInviteUrl, whatsappReminderUrl } from './group-invite-links'
 
 function generateInviteCode(): string {
   return randomBytes(10).toString('base64url').slice(0, 12).toLowerCase()
@@ -104,6 +107,7 @@ export const createGroupNod = createServerFn({ method: 'POST' })
       userId,
       contributorName: session.user.name,
       contributorEmail: session.user.email,
+      contributorEmailHash: hashContributorEmail(session.user.email),
       displayOrder: 0,
       createdAt: now,
       updatedAt: now,
@@ -369,7 +373,8 @@ export const getGroupNod = createServerFn({ method: 'GET' })
     return {
       group: isOrganizer ? group : { ...group, inviteCode: undefined },
       contributors: contributorsWithNods,
-      recipient: recipient ?? null,
+      // Only the organizer needs the recipient's email.
+      recipient: recipient ? (isOrganizer ? recipient : { ...recipient, email: null }) : null,
       isOrganizer,
       inviteUrl: isOrganizer ? `${appUrl}/group/${group.inviteCode}` : null,
       collectiveGift,
@@ -418,6 +423,7 @@ export const getGroupNodByInvite = createServerFn({ method: 'GET' })
           photoUrl: groupNodContributors.photoUrl,
           nodId: groupNodContributors.nodId,
           userId: groupNodContributors.userId,
+          isAnonymous: groupNodContributors.isAnonymous,
         })
         .from(groupNodContributors)
         .where(eq(groupNodContributors.groupNodId, group.id))
@@ -433,13 +439,8 @@ export const getGroupNodByInvite = createServerFn({ method: 'GET' })
     // Seats for the Gathering surface: everyone at the table so far. A lit seat
     // = message written (nodId present); a dim seat = invited/awaited. Capped so
     // the payload stays small; the surface collapses the rest into a "+N" tile.
-    const seats = contributorRows.slice(0, 30).map((c, i) => ({
-      id: String(i),
-      name: c.contributorName,
-      photoUrl: c.photoUrl,
-      filled: c.nodId !== null,
-      isOrganizer: c.userId != null && c.userId === group.organizerId,
-    }))
+    // Anyone with the link can load this, so only signers' first names go out.
+    const seats = toPublicSeats(contributorRows.slice(0, 30), group.organizerId)
 
     const deadlinePassed = group.submissionDeadline
       ? new Date() > new Date(group.submissionDeadline)
@@ -455,9 +456,7 @@ export const getGroupNodByInvite = createServerFn({ method: 'GET' })
       organizerName: organizer?.name ?? 'Someone',
       contributorCount: contributorRows.length,
       contributedCount: contributorsWithNods.length,
-      contributorNames: contributorsWithNods
-        .slice(0, 3)
-        .map((c) => c.contributorName),
+      contributorNames: publicSignerNames(contributorRows),
       seats,
       submissionDeadline: group.submissionDeadline,
       deadlinePassed,
@@ -534,6 +533,19 @@ export const inviteContributors = createServerFn({ method: 'POST' })
       return true
     })
 
+    // Emails already on this gathering's list — inviting them again would add a
+    // second row for the same person.
+    const existingByHash = new Map(
+      (
+        await db
+          .select({ id: groupNodContributors.id, hash: groupNodContributors.contributorEmailHash })
+          .from(groupNodContributors)
+          .where(eq(groupNodContributors.groupNodId, data.groupId))
+      )
+        .filter((r) => r.hash)
+        .map((r) => [r.hash!, r.id]),
+    )
+
     const now = new Date()
     const results: {
       id: string
@@ -543,11 +555,28 @@ export const inviteContributors = createServerFn({ method: 'POST' })
       inviteUrl: string
       whatsappUrl: string | null
       emailSent: boolean
+      alreadyInvited: boolean
     }[] = []
 
     for (const person of people) {
       const contact = person.contact.trim()
       const channel = detectChannel(contact)
+      const emailHash = channel === 'email' ? hashContributorEmail(contact) : null
+
+      const existingId = emailHash ? existingByHash.get(emailHash) : undefined
+      if (existingId) {
+        results.push({
+          id: existingId,
+          name: person.name.trim(),
+          channel,
+          contact,
+          inviteUrl: contributorInviteUrl(env.APP_URL, group.inviteCode, existingId),
+          whatsappUrl: null,
+          emailSent: false,
+          alreadyInvited: true,
+        })
+        continue
+      }
 
       const [row] = await db
         .insert(groupNodContributors)
@@ -555,6 +584,7 @@ export const inviteContributors = createServerFn({ method: 'POST' })
           groupNodId: data.groupId,
           contributorName: person.name.trim(),
           contributorEmail: channel === 'email' ? contact : null,
+          contributorEmailHash: emailHash,
           contributorPhone: channel === 'whatsapp' ? contact : null,
           inviteChannel: channel,
           displayOrder: order++,
@@ -564,7 +594,8 @@ export const inviteContributors = createServerFn({ method: 'POST' })
         .returning({ id: groupNodContributors.id })
 
       const rowId = row!.id
-      const inviteUrl = `${env.APP_URL}/group/${group.inviteCode}?c=${rowId}`
+      if (emailHash) existingByHash.set(emailHash, rowId)
+      const inviteUrl = contributorInviteUrl(env.APP_URL, group.inviteCode, rowId)
 
       let emailSent = false
       let whatsappUrl: string | null = null
@@ -599,12 +630,11 @@ export const inviteContributors = createServerFn({ method: 'POST' })
           console.error('[inviteContributors] email failed:', e)
         }
       } else {
-        const digits = contact.replace(/[^\d]/g, '')
         const message = `Hi ${person.name.trim()}! ${session.user.name} invited you to sign a card for ${recipientName}. Add your message here: ${inviteUrl}`
-        whatsappUrl = `https://wa.me/${digits}?text=${encodeURIComponent(message)}`
+        whatsappUrl = whatsappReminderUrl(contact, message)
       }
 
-      results.push({ id: rowId, name: person.name.trim(), channel, contact, inviteUrl, whatsappUrl, emailSent })
+      results.push({ id: rowId, name: person.name.trim(), channel, contact, inviteUrl, whatsappUrl, emailSent, alreadyInvited: false })
     }
 
     return { invited: results }
@@ -709,6 +739,7 @@ export const sendNudge = createServerFn({ method: 'POST' })
       .select({
         id: groupNodContributors.id,
         contributorEmail: groupNodContributors.contributorEmail,
+        contributorPhone: groupNodContributors.contributorPhone,
         contributorName: groupNodContributors.contributorName,
         nudgeSentAt: groupNodContributors.nudgeSentAt,
       })
@@ -717,7 +748,9 @@ export const sendNudge = createServerFn({ method: 'POST' })
         and(
           eq(groupNodContributors.groupNodId, groupId),
           isNull(groupNodContributors.nodId),
-          ne(groupNodContributors.userId, userId),
+          // Invited guests have no userId; a bare `user_id <> organizer` is
+          // NULL for them in SQL and would silently skip every one.
+          or(isNull(groupNodContributors.userId), ne(groupNodContributors.userId, userId)),
           ...(targetContributorId ? [eq(groupNodContributors.id, targetContributorId)] : []),
         ),
       )
@@ -742,24 +775,47 @@ export const sendNudge = createServerFn({ method: 'POST' })
       .from(nodRecipients)
       .where(eq(nodRecipients.groupNodId, groupId))
 
-    const inviteLink = `${env.APP_URL}/group/${group.inviteCode}`
+    const recipientName = recipient?.recipientName ?? 'someone special'
     const now = new Date()
     let sentCount = 0
+    // People we couldn't email: the organizer reminds them on WhatsApp (or by
+    // hand when there's no number), so they're reported instead of skipped.
+    const needsManual: { id: string; name: string; whatsappUrl: string | null }[] = []
 
     for (const contributor of pendingContributors) {
-      if (!contributor.contributorEmail) continue
+      const link = contributorInviteUrl(env.APP_URL, group.inviteCode, contributor.id)
+      const manual = () =>
+        needsManual.push({
+          id: contributor.id,
+          name: contributor.contributorName,
+          whatsappUrl: whatsappReminderUrl(
+            contributor.contributorPhone,
+            `Hi ${contributor.contributorName}! A quick reminder from ${session.user.name}: add your message to ${recipientName}'s card here: ${link}`,
+          ),
+        })
 
-      await sendEmail({
-        to: contributor.contributorEmail,
-        subject: `Reminder: Add your message for ${recipient?.recipientName ?? 'the group nod'}`,
-        html: `
-          <p>Hey ${contributor.contributorName}!</p>
-          <p>${session.user.name} is reminding you to add your message to "${group.title || 'a group nod'}" for ${recipient?.recipientName ?? 'someone special'}.</p>
+      if (!contributor.contributorEmail) {
+        manual()
+        continue
+      }
+
+      try {
+        await sendEmail({
+          to: contributor.contributorEmail,
+          subject: `Reminder: Add your message for ${recipientName}`,
+          html: `
+          <p>Hey ${escapeHtml(contributor.contributorName)}!</p>
+          <p>${escapeHtml(session.user.name)} is reminding you to add your message to "${escapeHtml(group.title || 'a group nod')}" for ${escapeHtml(recipientName)}.</p>
           <p>It only takes a minute:</p>
-          <p><a href="${inviteLink}">${inviteLink}</a></p>
+          <p><a href="${link}">${link}</a></p>
           <p style="color:#666;font-size:13px;">Sent via Thirdnod</p>
         `,
-      })
+        })
+      } catch (e) {
+        console.error('[sendNudge] email failed:', e)
+        manual()
+        continue
+      }
 
       await db
         .update(groupNodContributors)
@@ -769,16 +825,17 @@ export const sendNudge = createServerFn({ method: 'POST' })
       sentCount++
     }
 
-    // Only a group-wide nudge consumes the shared group cooldown; a single-seat
-    // nudge is rate-limited by the contributor's own nudgeSentAt (set above).
-    if (!targetContributorId) {
+    // Only a group-wide nudge that actually emailed someone consumes the shared
+    // group cooldown; a single-seat nudge is rate-limited by the contributor's
+    // own nudgeSentAt (set above).
+    if (!targetContributorId && sentCount > 0) {
       await db
         .update(groupNods)
         .set({ lastManualNudgeAt: now, updatedAt: now })
         .where(eq(groupNods.id, groupId))
     }
 
-    return { sentCount, contributorId: targetContributorId }
+    return { sentCount, contributorId: targetContributorId, needsManual }
   })
 
 export const toggleAutoNudge = createServerFn({ method: 'POST' })

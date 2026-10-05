@@ -68,6 +68,12 @@ function ManageGroupNotePage() {
 
   const [rewriting, setRewriting] = useState(false)
 
+  // People a reminder couldn't email — the organizer reminds them on WhatsApp.
+  type ManualReminder = { id: string; name: string; whatsappUrl: string | null }
+  const [manualReminders, setManualReminders] = useState<ManualReminder[]>([])
+  const addManualReminders = (people: ManualReminder[]) =>
+    setManualReminders((prev) => [...prev.filter((p) => !people.some((n) => n.id === p.id)), ...people])
+
   const handleCopy = async () => {
     try {
       await navigator.clipboard.writeText(inviteUrl!)
@@ -222,9 +228,12 @@ function ManageGroupNotePage() {
     setNudging(true)
     try {
       const result = await sendNudge({ data: group.id })
-      setNudgeSuccess(`Sent! Reminded ${result.sentCount} contributor${result.sentCount === 1 ? '' : 's'}`)
-      setGroup((g) => ({ ...g, lastManualNudgeAt: new Date() }))
-      setTimeout(() => setNudgeSuccess(null), 4000)
+      addManualReminders(result.needsManual)
+      if (result.sentCount > 0) {
+        setNudgeSuccess(`Sent! Emailed ${result.sentCount} contributor${result.sentCount === 1 ? '' : 's'}`)
+        setGroup((g) => ({ ...g, lastManualNudgeAt: new Date() }))
+        setTimeout(() => setNudgeSuccess(null), 4000)
+      }
     } catch (err) {
       setNudgeError(err instanceof Error ? err.message : 'Failed to send reminder')
     } finally {
@@ -237,7 +246,8 @@ function ManageGroupNotePage() {
     setSeatNudgeError(null)
     setSeatNudging(true)
     try {
-      await sendNudge({ data: { groupId: group.id, contributorId: nudgeSeat.id } })
+      const result = await sendNudge({ data: { groupId: group.id, contributorId: nudgeSeat.id } })
+      addManualReminders(result.needsManual)
       setNudgeSeat(null)
     } catch (err) {
       setSeatNudgeError(err instanceof Error ? err.message : 'Failed to send reminder')
@@ -246,19 +256,13 @@ function ManageGroupNotePage() {
     }
   }
 
-  // Rewrite the organizer's own first card: drop the existing contribution,
-  // then reopen the full compose (which blocks while a card already exists).
-  const handleRewrite = async () => {
+  // Rewrite the organizer's own first card: reopen compose with the current
+  // card loaded. The old card is only replaced once the new one saves, so
+  // backing out leaves it untouched.
+  const handleRewrite = () => {
     if (!organizerRow || rewriting) return
-    setError(null)
     setRewriting(true)
-    try {
-      await removeContribution({ data: organizerRow.id })
-      navigate({ to: '/groups/$groupId/contribute', params: { groupId: group.id } })
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to reset your card')
-      setRewriting(false)
-    }
+    navigate({ to: '/groups/$groupId/contribute', params: { groupId: group.id }, search: { rewrite: true } })
   }
 
   const handleToggleAutoNudge = async () => {
@@ -361,8 +365,10 @@ function ManageGroupNotePage() {
       const results = await Promise.allSettled(
         openedNotWritten.map((c) => sendNudge({ data: { groupId: group.id, contributorId: c.id } })),
       )
-      const sent = results.filter((r) => r.status === 'fulfilled').length
-      setRemindOpenedMsg(`Reminded ${sent} of ${openedNotWritten.length}`)
+      const done = results.flatMap((r) => (r.status === 'fulfilled' ? [r.value] : []))
+      const sent = done.reduce((sum, r) => sum + r.sentCount, 0)
+      addManualReminders(done.flatMap((r) => r.needsManual))
+      setRemindOpenedMsg(`Emailed ${sent} of ${openedNotWritten.length}`)
       setTimeout(() => setRemindOpenedMsg(null), 4000)
     } catch (err) {
       setNudgeError(err instanceof Error ? err.message : 'Failed to send reminders')
@@ -791,6 +797,32 @@ function ManageGroupNotePage() {
                     </p>
                   )}
 
+                  {manualReminders.length > 0 && (
+                    <div className="mt-3 space-y-1.5 rounded-lg border border-[var(--gather-seat-dim)] p-3">
+                      <p className="text-[11px] text-[var(--gather-ink-soft)]">
+                        We couldn&rsquo;t email {manualReminders.length === 1 ? 'this person' : 'these people'}. Remind them yourself:
+                      </p>
+                      {manualReminders.map((p) => (
+                        <div key={p.id} className="flex items-center justify-between gap-2 text-xs">
+                          <span className="min-w-0 truncate font-medium text-[var(--gather-ink)]">{p.name}</span>
+                          {p.whatsappUrl ? (
+                            <a
+                              href={p.whatsappUrl}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="flex shrink-0 items-center gap-1 font-medium text-[var(--gather-accent)] hover:underline"
+                            >
+                              <MessageSquare className="size-3.5" />
+                              WhatsApp
+                            </a>
+                          ) : (
+                            <span className="shrink-0 text-[var(--gather-ink-soft)]">No contact saved</span>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  )}
+
                   <div className="mt-3 flex items-center justify-between border-t border-[var(--gather-seat-dim)] pt-3">
                     <div>
                       <p className="text-xs font-medium text-[var(--gather-ink)]">Automated reminders</p>
@@ -926,7 +958,7 @@ function ManageGroupNotePage() {
       {nudgeSeat && (
         <Modal onClose={() => setNudgeSeat(null)} closeDisabled={seatNudging} labelledBy="nudge-seat-title">
           <h3 id="nudge-seat-title" className="font-heading text-lg font-normal text-foreground">Save {nudgeSeat.name} a seat?</h3>
-          <p className="mt-1.5 text-sm text-muted-foreground">We'll email {nudgeSeat.name} a friendly reminder to add their message.</p>
+          <p className="mt-1.5 text-sm text-muted-foreground">We'll email {nudgeSeat.name} a friendly reminder to add their message, or give you a WhatsApp link if we have no email.</p>
           {seatNudgeError && <p className="mt-3 text-xs text-destructive">{seatNudgeError}</p>}
           <div className="mt-5 flex justify-end gap-2">
             <Button variant="outline" size="sm" onClick={() => setNudgeSeat(null)} disabled={seatNudging} className="rounded-full px-4 text-xs font-medium">Cancel</Button>

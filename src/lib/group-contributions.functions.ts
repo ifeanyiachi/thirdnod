@@ -1,8 +1,10 @@
 import { z } from 'zod/v4'
 import { createServerFn } from '@tanstack/react-start'
-import { eq, and, ne } from 'drizzle-orm'
+import { eq, and, ne, isNull } from 'drizzle-orm'
 import { customizationSchema } from '@/lib/schemas'
 import { resolveOccasionKey } from './occasions'
+import { hashContributorEmail } from './contributor-email-hash'
+import { resolveContributionTarget, type CandidateRow } from './group-contribution-target'
 import { getSession, ensureSession } from './auth.functions'
 import { db } from './db'
 import {
@@ -32,11 +34,40 @@ const contributeSchema = z.object({
   giftProductId: z.uuid().optional(),
   chipInAmount: z.number().int().min(1).optional(),
   isAnonymous: z.boolean().optional(),
+  // Rewrite the caller's existing card in place: the old card is only
+  // replaced once the new one is saved.
+  replaceExisting: z.boolean().optional(),
 })
 
+/** The caller's rows in a group, preferring one that already holds a card. */
+function pickUserRow(rows: CandidateRow[]): CandidateRow | null {
+  return rows.find((r) => r.nodId !== null) ?? rows[0] ?? null
+}
+
+/** Rows invited under this email that could be the same person. */
+function findRowsByEmail(groupId: string, email: string | null | undefined): Promise<CandidateRow[]> {
+  const hash = hashContributorEmail(email)
+  if (!hash) return Promise.resolve([])
+  return db
+    .select({ id: groupNodContributors.id, nodId: groupNodContributors.nodId })
+    .from(groupNodContributors)
+    .where(
+      and(
+        eq(groupNodContributors.groupNodId, groupId),
+        eq(groupNodContributors.contributorEmailHash, hash),
+      ),
+    )
+}
+
 export const getGroupNodForContribute = createServerFn({ method: 'GET' })
-  .inputValidator((data: unknown) => z.uuid().parse(data))
-  .handler(async ({ data: groupId }) => {
+  .inputValidator((data: unknown) =>
+    z
+      .union([z.uuid(), z.object({ groupId: z.uuid(), rewrite: z.boolean().optional() })])
+      .parse(data),
+  )
+  .handler(async ({ data }) => {
+    const groupId = typeof data === 'string' ? data : data.groupId
+    const rewrite = typeof data === 'string' ? false : !!data.rewrite
     const session = await ensureSession()
     const userId = session.user.id
 
@@ -70,7 +101,13 @@ export const getGroupNodForContribute = createServerFn({ method: 'GET' })
     )
 
     const existing = await db
-      .select({ nodId: groupNodContributors.nodId })
+      .select({
+        nodId: groupNodContributors.nodId,
+        photoUrl: groupNodContributors.photoUrl,
+        giftProductId: groupNodContributors.giftProductId,
+        chipInAmount: groupNodContributors.chipInAmount,
+        isAnonymous: groupNodContributors.isAnonymous,
+      })
       .from(groupNodContributors)
       .where(
         and(
@@ -79,9 +116,13 @@ export const getGroupNodForContribute = createServerFn({ method: 'GET' })
         ),
       )
 
-    const hasContributed = existing.some((r) => r.nodId !== null)
+    const contributedRow = existing.find((r) => r.nodId !== null)
 
-    if (hasContributed) throw new Error('You have already contributed to this group nod')
+    if (contributedRow && !rewrite) throw new Error('You have already contributed to this group nod')
+    if (!contributedRow && rewrite) throw new Error('There is no card to rewrite')
+
+    // Rewriting: hand back the current card so the compose form starts from it.
+    const existingCard = contributedRow ? await loadCardForRewrite(contributedRow) : null
 
     const [[recipient], lockedBg, lockedSw, collectiveGift] = await Promise.all([
       db.select({ recipientName: nodRecipients.recipientName }).from(nodRecipients).where(eq(nodRecipients.groupNodId, groupId)),
@@ -121,8 +162,64 @@ export const getGroupNodForContribute = createServerFn({ method: 'GET' })
       lockedSwatch: lockedSw,
       collectiveGift,
       totalPledged,
+      existingCard,
     }
   })
+
+async function loadCardForRewrite(row: {
+  nodId: string | null
+  photoUrl: string | null
+  giftProductId: string | null
+  chipInAmount: number | null
+  isAnonymous: boolean
+}) {
+  if (!row.nodId) return null
+  const [[nod], gift] = await Promise.all([
+    db
+      .select({
+        messageBody: nods.messageBody,
+        summary: nods.summary,
+        audioUrl: nods.audioUrl,
+        audioDurationSecs: nods.audioDurationSecs,
+        customization: nods.customization,
+      })
+      .from(nods)
+      .where(eq(nods.id, row.nodId)),
+    row.giftProductId
+      ? db
+          .select({
+            id: products.id,
+            name: products.name,
+            basePrice: products.basePrice,
+            salePrice: products.salePrice,
+          })
+          .from(products)
+          .where(eq(products.id, row.giftProductId))
+          .then(async (r) => {
+            if (!r[0]) return null
+            const [img] = await db.select({ imageUrl: productImages.imageUrl }).from(productImages)
+              .where(and(eq(productImages.productId, r[0].id), eq(productImages.isPrimary, true)))
+            // Group gifts are priced in NGN throughout the group flow.
+            return { ...r[0], currencyCode: 'NGN', primaryImageUrl: img?.imageUrl ?? null }
+          })
+      : Promise.resolve(null),
+  ])
+  if (!nod) return null
+  const customization = (nod.customization ?? {}) as { backgroundId?: string; swatchId?: string; fontId?: string }
+  return {
+    messageBody: nod.messageBody,
+    summary: nod.summary,
+    audioUrl: nod.audioUrl,
+    audioDurationSecs: nod.audioDurationSecs,
+    backgroundId: customization.backgroundId ?? null,
+    swatchId: customization.swatchId ?? null,
+    fontId: customization.fontId ?? null,
+    photoUrl: row.photoUrl,
+    chipInAmount: row.chipInAmount,
+    isAnonymous: row.isAnonymous,
+    gift,
+  }
+}
 
 export const contributeToGroupNod = createServerFn({ method: 'POST' })
   .inputValidator((data: unknown) => contributeSchema.parse(data))
@@ -144,17 +241,27 @@ export const contributeToGroupNod = createServerFn({ method: 'POST' })
 
     assertAcceptingContributions(group)
 
-    const existingContributions = await db
-      .select({ id: groupNodContributors.id, nodId: groupNodContributors.nodId })
-      .from(groupNodContributors)
-      .where(
-        and(
-          eq(groupNodContributors.groupNodId, data.groupId),
-          eq(groupNodContributors.userId, userId),
+    const [userRows, emailRows] = await Promise.all([
+      db
+        .select({ id: groupNodContributors.id, nodId: groupNodContributors.nodId })
+        .from(groupNodContributors)
+        .where(
+          and(
+            eq(groupNodContributors.groupNodId, data.groupId),
+            eq(groupNodContributors.userId, userId),
+          ),
         ),
-      )
+      findRowsByEmail(data.groupId, session.user.email),
+    ])
+    const userRow = pickUserRow(userRows)
 
-    if (existingContributions.some((c) => c.nodId !== null)) {
+    const replacing = !!data.replaceExisting
+    if (replacing && !userRow?.nodId) throw new Error('There is no card to rewrite')
+
+    const target = replacing
+      ? ({ kind: 'update', rowId: userRow!.id } as const)
+      : resolveContributionTarget({ userRow, emailRows })
+    if (target.kind === 'already-contributed') {
       throw new Error('You have already contributed')
     }
 
@@ -183,20 +290,36 @@ export const contributeToGroupNod = createServerFn({ method: 'POST' })
 
     const nodId = nod!.id
 
-    const existingEntry = existingContributions[0]
-    if (existingEntry) {
-      await db
+    if (target.kind === 'update') {
+      const claimed = await db
         .update(groupNodContributors)
         .set({
           nodId,
+          userId,
+          contributorEmail: session.user.email,
+          contributorEmailHash: hashContributorEmail(session.user.email),
           photoUrl: data.photoUrl || null,
           giftProductId: data.giftProductId || null,
           chipInAmount: data.chipInAmount || null,
           isAnonymous: data.isAnonymous ?? false,
-          isLate,
+          // A rewrite keeps the card's original lateness.
+          ...(replacing ? {} : { isLate }),
           updatedAt: now,
         })
-        .where(eq(groupNodContributors.id, existingEntry.id))
+        .where(
+          replacing
+            ? eq(groupNodContributors.id, target.rowId)
+            : and(eq(groupNodContributors.id, target.rowId), isNull(groupNodContributors.nodId)),
+        )
+        .returning({ id: groupNodContributors.id })
+
+      if (claimed.length === 0) {
+        await discardCard(nodId)
+        throw new Error('You have already contributed')
+      }
+
+      // The row now points at the new card, so the old one can go.
+      if (replacing && userRow?.nodId) await discardCard(userRow.nodId)
     } else {
       const [maxOrder] = await db
         .select({ max: groupNodContributors.displayOrder })
@@ -208,6 +331,7 @@ export const contributeToGroupNod = createServerFn({ method: 'POST' })
         userId,
         contributorName: session.user.name,
         contributorEmail: session.user.email,
+        contributorEmailHash: hashContributorEmail(session.user.email),
         nodId,
         photoUrl: data.photoUrl || null,
         giftProductId: data.giftProductId || null,
@@ -221,13 +345,15 @@ export const contributeToGroupNod = createServerFn({ method: 'POST' })
       })
     }
 
-    notifyOrganizerOfContribution({
-      groupId: data.groupId,
-      organizerId: group.organizerId,
-      title: group.title,
-      contributorName: session.user.name,
-      recipientName: null,
-    }).catch(console.error)
+    if (!replacing) {
+      notifyOrganizerOfContribution({
+        groupId: data.groupId,
+        organizerId: group.organizerId,
+        title: group.title,
+        contributorName: session.user.name,
+        recipientName: null,
+      }).catch(console.error)
+    }
 
     return { nodId }
   })
@@ -245,11 +371,20 @@ const guestContributeSchema = z.object({
   giftProductId: z.uuid().optional(),
   chipInAmount: z.number().int().min(1).optional(),
   isAnonymous: z.boolean().optional(),
+  // The invited row id from a personal invite link (`?c=`), so the card fills
+  // that row instead of adding a second one.
+  contributorId: z.uuid().optional(),
 })
 
 export const getGroupNodByInviteForContribute = createServerFn({ method: 'GET' })
-  .inputValidator((data: unknown) => z.string().min(1).parse(data))
-  .handler(async ({ data: inviteCode }) => {
+  .inputValidator((data: unknown) =>
+    z
+      .union([z.string().min(1), z.object({ inviteCode: z.string().min(1), contributorId: z.uuid().optional() })])
+      .parse(data),
+  )
+  .handler(async ({ data }) => {
+    const inviteCode = typeof data === 'string' ? data : data.inviteCode
+    const contributorId = typeof data === 'string' ? undefined : data.contributorId
     const session = await getSession()
     const userId = session?.user.id ?? null
 
@@ -300,6 +435,18 @@ export const getGroupNodByInviteForContribute = createServerFn({ method: 'GET' }
 
     if (alreadyContributed) return null
 
+    // A personal invite link: greet them by the name they were invited under.
+    // A row that already holds a card means this link was already used.
+    let invitee: { contributorId: string; name: string } | null = null
+    if (contributorId) {
+      const [row] = await db
+        .select({ id: groupNodContributors.id, name: groupNodContributors.contributorName, nodId: groupNodContributors.nodId })
+        .from(groupNodContributors)
+        .where(and(eq(groupNodContributors.id, contributorId), eq(groupNodContributors.groupNodId, group.id)))
+      if (row?.nodId) return null
+      if (row) invitee = { contributorId: row.id, name: row.name }
+    }
+
     const [[recipient], lockedBg, lockedSw, collectiveGift] = await Promise.all([
       db.select({ recipientName: nodRecipients.recipientName }).from(nodRecipients).where(eq(nodRecipients.groupNodId, group.id)),
       group.lockedBackgroundId
@@ -337,6 +484,7 @@ export const getGroupNodByInviteForContribute = createServerFn({ method: 'GET' }
       isAuthenticated: !!userId,
       userName: session?.user.name ?? null,
       userEmail: session?.user.email ?? null,
+      invitee,
       lockedBackground: lockedBg,
       lockedSwatch: lockedSw,
       collectiveGift,
@@ -376,35 +524,42 @@ export const contributeToGroupNodViaInvite = createServerFn({ method: 'POST' })
         ?? 'unknown'
       const rl = await rateLimit({ name: 'anon-contribute', key: ip, limit: 10, windowMs: 15 * 60_000 })
       if (!rl.ok) throw new Error('Too many contributions, please try again later')
-
-      if (data.contributorEmail) {
-        const [existing] = await db
-          .select({ id: groupNodContributors.id })
-          .from(groupNodContributors)
-          .where(
-            and(
-              eq(groupNodContributors.groupNodId, group.id),
-              eq(groupNodContributors.contributorEmail, data.contributorEmail),
-            ),
-          )
-          .limit(1)
-        if (existing) throw new Error('A contribution with this email already exists')
-      }
     }
 
-    if (userId) {
-      const existing = await db
-        .select({ nodId: groupNodContributors.nodId })
-        .from(groupNodContributors)
-        .where(
-          and(
-            eq(groupNodContributors.groupNodId, group.id),
-            eq(groupNodContributors.userId, userId),
-          ),
-        )
-      if (existing.some((c) => c.nodId !== null)) {
-        throw new Error('You have already contributed')
-      }
+    const email = data.contributorEmail?.trim() || session?.user.email || null
+    const [[invitedRow], userRows, emailRows] = await Promise.all([
+      data.contributorId
+        ? db
+            .select({ id: groupNodContributors.id, nodId: groupNodContributors.nodId })
+            .from(groupNodContributors)
+            .where(
+              and(
+                eq(groupNodContributors.id, data.contributorId),
+                eq(groupNodContributors.groupNodId, group.id),
+              ),
+            )
+        : Promise.resolve([]),
+      userId
+        ? db
+            .select({ id: groupNodContributors.id, nodId: groupNodContributors.nodId })
+            .from(groupNodContributors)
+            .where(
+              and(
+                eq(groupNodContributors.groupNodId, group.id),
+                eq(groupNodContributors.userId, userId),
+              ),
+            )
+        : Promise.resolve([]),
+      findRowsByEmail(group.id, email),
+    ])
+
+    const target = resolveContributionTarget({
+      invitedRow: invitedRow ?? null,
+      userRow: pickUserRow(userRows),
+      emailRows,
+    })
+    if (target.kind === 'already-contributed') {
+      throw new Error('You have already added your card to this gathering')
     }
 
     const now = new Date()
@@ -431,45 +586,34 @@ export const contributeToGroupNodViaInvite = createServerFn({ method: 'POST' })
       .returning({ id: nods.id })
 
     const nodId = nod!.id
+    const cardFields = {
+      nodId,
+      contributorName: data.contributorName,
+      photoUrl: data.photoUrl || null,
+      giftProductId: data.giftProductId || null,
+      chipInAmount: data.chipInAmount || null,
+      isAnonymous: data.isAnonymous ?? false,
+      isLate,
+    }
 
-    if (userId) {
-      const [existingEntry] = await db
-        .select({ id: groupNodContributors.id })
-        .from(groupNodContributors)
-        .where(
-          and(
-            eq(groupNodContributors.groupNodId, group.id),
-            eq(groupNodContributors.userId, userId),
-          ),
-        )
-
-      if (existingEntry) {
-        await db
-          .update(groupNodContributors)
-          .set({ nodId, photoUrl: data.photoUrl || null, giftProductId: data.giftProductId || null, chipInAmount: data.chipInAmount || null, isAnonymous: data.isAnonymous ?? false, isLate, updatedAt: now })
-          .where(eq(groupNodContributors.id, existingEntry.id))
-      } else {
-        const [maxOrder] = await db
-          .select({ max: groupNodContributors.displayOrder })
-          .from(groupNodContributors)
-          .where(eq(groupNodContributors.groupNodId, group.id))
-
-        await db.insert(groupNodContributors).values({
-          groupNodId: group.id,
-          userId,
-          contributorName: data.contributorName,
-          contributorEmail: data.contributorEmail || session?.user.email || null,
-          nodId,
-          photoUrl: data.photoUrl || null,
-          giftProductId: data.giftProductId || null,
-          chipInAmount: data.chipInAmount || null,
-          isAnonymous: data.isAnonymous ?? false,
-          isLate,
-          isApproved: group.isOpen,
-          displayOrder: (maxOrder?.max ?? 0) + 1,
-          createdAt: now,
+    if (target.kind === 'update') {
+      // Fill the invited row. Keep its stored contact unless a new email was given.
+      const claimed = await db
+        .update(groupNodContributors)
+        .set({
+          ...cardFields,
+          ...(userId ? { userId } : {}),
+          ...(email ? { contributorEmail: email, contributorEmailHash: hashContributorEmail(email) } : {}),
           updatedAt: now,
         })
+        .where(
+          and(eq(groupNodContributors.id, target.rowId), isNull(groupNodContributors.nodId)),
+        )
+        .returning({ id: groupNodContributors.id })
+
+      if (claimed.length === 0) {
+        await discardCard(nodId)
+        throw new Error('You have already added your card to this gathering')
       }
     } else {
       const [maxOrder] = await db
@@ -479,15 +623,10 @@ export const contributeToGroupNodViaInvite = createServerFn({ method: 'POST' })
 
       await db.insert(groupNodContributors).values({
         groupNodId: group.id,
-        userId: null,
-        contributorName: data.contributorName,
-        contributorEmail: data.contributorEmail || null,
-        nodId,
-        photoUrl: data.photoUrl || null,
-        giftProductId: data.giftProductId || null,
-        chipInAmount: data.chipInAmount || null,
-        isAnonymous: data.isAnonymous ?? false,
-        isLate,
+        userId,
+        ...cardFields,
+        contributorEmail: email,
+        contributorEmailHash: hashContributorEmail(email),
         isApproved: group.isOpen,
         displayOrder: (maxOrder?.max ?? 0) + 1,
         createdAt: now,
@@ -583,6 +722,13 @@ export const reorderContributions = createServerFn({ method: 'POST' })
     }
     return { reordered: true }
   })
+
+/** Delete a card no roster row points at. Best effort: an orphaned card is never listed. */
+async function discardCard(nodId: string) {
+  await db.delete(nods).where(eq(nods.id, nodId)).catch((e) => {
+    console.error('[group-contributions] could not delete card', nodId, e)
+  })
+}
 
 /* ─── Guards ───────────────────────────────────────────────────────────── */
 

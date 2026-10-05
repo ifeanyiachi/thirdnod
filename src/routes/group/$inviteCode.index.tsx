@@ -1,5 +1,5 @@
 import { createFileRoute, Link } from '@tanstack/react-router'
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import { Clock, Heart, Check } from 'lucide-react'
 import { getGroupNodByInvite, markInviteOpened } from '@/lib/group-nods.functions'
 import { GatheringSurface, type GatheringSeat } from '@/components/nods/gathering-surface'
@@ -47,14 +47,17 @@ function daysUntil(date: Date): number {
 function InvitePage() {
   const data = Route.useLoaderData()
   const { inviteCode } = Route.useParams()
+  const [contributorId, setContributorId] = useState<string | undefined>()
 
   // Stamp "opened" the first time this invitee lands here. The invite link
   // carries their row id in `?c=`; read it from the URL (client-only) so the
-  // route keeps no search schema. Idempotent server-side.
+  // route keeps no search schema. Idempotent server-side. The id is passed on
+  // to the write screen so their card fills their own seat.
   useEffect(() => {
-    const contributorId = new URLSearchParams(window.location.search).get('c')
-    if (!contributorId) return
-    markInviteOpened({ data: { inviteCode, contributorId } }).catch(() => {})
+    const id = new URLSearchParams(window.location.search).get('c')
+    if (!id) return
+    setContributorId(id)
+    markInviteOpened({ data: { inviteCode, contributorId: id } }).catch(() => {})
   }, [inviteCode])
 
   if (!data) {
@@ -166,9 +169,9 @@ function InvitePage() {
           ) : data.alreadyContributed ? (
             <AlreadyInState />
           ) : deadlinePassed ? (
-            <LateButOpenState inviteCode={inviteCode} />
+            <LateButOpenState inviteCode={inviteCode} contributorId={contributorId} />
           ) : (
-            <TakeSeatState inviteCode={inviteCode} />
+            <TakeSeatState inviteCode={inviteCode} contributorId={contributorId} />
           )}
         </div>
       </div>
@@ -189,12 +192,13 @@ function InvitePage() {
 
 /* ─── Action states ─────────────────────────────────────────────────────── */
 
-function TakeSeatState({ inviteCode }: { inviteCode: string }) {
+function TakeSeatState({ inviteCode, contributorId }: { inviteCode: string; contributorId?: string }) {
   return (
     <div className="flex flex-col items-center gap-3">
       <Link
         to="/group/$inviteCode/contribute"
         params={{ inviteCode }}
+        search={{ c: contributorId }}
         className="flex h-12 w-full max-w-xs items-center justify-center rounded-full bg-[var(--gather-accent)] text-sm font-semibold text-white shadow-[0_8px_24px_-6px_var(--gather-glow)] transition-all hover:brightness-105 active:scale-[0.98]"
       >
         Take your seat
@@ -206,7 +210,7 @@ function TakeSeatState({ inviteCode }: { inviteCode: string }) {
   )
 }
 
-function LateButOpenState({ inviteCode }: { inviteCode: string }) {
+function LateButOpenState({ inviteCode, contributorId }: { inviteCode: string; contributorId?: string }) {
   return (
     <div className="flex flex-col items-center gap-3">
       <p className="text-center text-sm text-[var(--gather-ink-soft)]">
@@ -215,6 +219,7 @@ function LateButOpenState({ inviteCode }: { inviteCode: string }) {
       <Link
         to="/group/$inviteCode/contribute"
         params={{ inviteCode }}
+        search={{ c: contributorId }}
         className={cn(
           'flex h-12 w-full max-w-xs items-center justify-center rounded-full text-sm font-semibold text-white shadow-[0_8px_24px_-6px_var(--gather-glow)] transition-all hover:brightness-105 active:scale-[0.98]',
           'bg-[var(--gather-accent)]',

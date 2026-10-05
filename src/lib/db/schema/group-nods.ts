@@ -76,6 +76,9 @@ export const groupNodContributors = pgTable(
     userId: uuid('user_id').references(() => users.id),
     contributorName: varchar('contributor_name', { length: 255 }).notNull(),
     contributorEmail: encryptedText('contributor_email'),
+    // Deterministic keyed hash of the normalized email (see
+    // lib/contributor-email-hash.ts) — the encrypted column can't be matched.
+    contributorEmailHash: varchar('contributor_email_hash', { length: 64 }),
     contributorPhone: encryptedText('contributor_phone'),
     nodId: uuid('nod_id').references(() => nods.id),
     photoUrl: varchar('photo_url', { length: 500 }),
@@ -102,5 +105,6 @@ export const groupNodContributors = pgTable(
     index('idx_group_contributors_group_id').on(t.groupNodId),
     index('idx_group_contributors_user_id').on(t.userId),
     index('idx_group_contributors_nod_id').on(t.nodId),
+    index('idx_group_contributors_email_hash').on(t.groupNodId, t.contributorEmailHash),
   ],
 )

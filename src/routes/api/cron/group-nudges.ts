@@ -1,9 +1,10 @@
 import { createFileRoute } from '@tanstack/react-router'
-import { and, eq, isNull, lt, or } from 'drizzle-orm'
+import { and, eq, isNull, lt, ne, or } from 'drizzle-orm'
 import { db } from '@/lib/db'
 import { groupNods, groupNodContributors } from '@/lib/db/schema'
 import { sendEmail, escapeHtml } from '@/lib/email'
 import { env } from '@/lib/env'
+import { contributorInviteUrl } from '@/lib/group-invite-links'
 
 export const Route = createFileRoute('/api/cron/group-nudges')({
   server: {
@@ -82,6 +83,8 @@ async function processGroupNudges() {
         and(
           eq(groupNodContributors.groupNodId, group.id),
           isNull(groupNodContributors.nodId),
+          // Not the organizer's own seat (guests have no userId, hence the isNull).
+          or(isNull(groupNodContributors.userId), ne(groupNodContributors.userId, group.organizerId)),
           or(
             isNull(groupNodContributors.nudgeSentAt),
             lt(groupNodContributors.nudgeSentAt, nudgeThreshold),
@@ -97,7 +100,7 @@ async function processGroupNudges() {
           to: contributor.contributorEmail,
           contributorName: contributor.contributorName,
           groupTitle: group.title ?? 'Group Nod',
-          inviteCode: group.inviteCode,
+          inviteUrl: contributorInviteUrl(env.APP_URL, group.inviteCode, contributor.id),
           nudgeType,
           deadline: group.submissionDeadline,
         })
@@ -124,12 +127,11 @@ async function sendNudgeEmail(opts: {
   to: string
   contributorName: string
   groupTitle: string
-  inviteCode: string
+  inviteUrl: string
   nudgeType: NudgeType
   deadline: Date
 }) {
-  const appUrl = env.APP_URL
-  const inviteUrl = `${appUrl}/invite/${opts.inviteCode}`
+  const inviteUrl = opts.inviteUrl
   const deadlineStr = opts.deadline.toLocaleDateString('en-US', {
     weekday: 'long',
     year: 'numeric',

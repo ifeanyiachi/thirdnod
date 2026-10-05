@@ -21,9 +21,16 @@ import { Textarea } from '@/components/ui/textarea'
 export const Route = createFileRoute(
   '/_protected/groups/$groupId/contribute',
 )({
-  loader: async ({ params }) => {
+  // `rewrite` reopens the caller's existing card for editing; the old card is
+  // only replaced once the new one saves.
+  validateSearch: (search: Record<string, unknown>): { rewrite?: boolean } =>
+    search.rewrite === true || search.rewrite === 'true' ? { rewrite: true } : {},
+  loaderDeps: ({ search }) => ({ rewrite: search.rewrite }),
+  loader: async ({ params, deps }) => {
     const [groupData, assets] = await Promise.all([
-      getGroupNodForContribute({ data: params.groupId }),
+      getGroupNodForContribute({
+        data: deps.rewrite ? { groupId: params.groupId, rewrite: true } : params.groupId,
+      }),
       getActiveAssets(),
     ])
     return { ...groupData, ...assets }
@@ -32,34 +39,45 @@ export const Route = createFileRoute(
 })
 
 function ContributePage() {
-  const { group, occasion, recipientName, collectiveGift, totalPledged, lockedBackground, lockedSwatch: lockedSwatchData, backgrounds, swatches, fonts: fontList } =
+  const { group, occasion, recipientName, collectiveGift, totalPledged, lockedBackground, lockedSwatch: lockedSwatchData, existingCard, backgrounds, swatches, fonts: fontList } =
     Route.useLoaderData()
   const navigate = useNavigate()
 
   const themeLocked = group.themeLocked ?? false
+  const rewriting = !!existingCard
 
-  const [message, setMessage] = useState('')
-  const [summary, setSummary] = useState('')
-  const [selectedBg, setSelectedBg] = useState<Background | null>(themeLocked && lockedBackground ? lockedBackground as Background : null)
-  const [selectedSwatch, setSelectedSwatch] = useState<Swatch | null>(themeLocked && lockedSwatchData ? lockedSwatchData as Swatch : null)
-  const [selectedFont, setSelectedFont] = useState<AppFont | null>(null)
+  const [message, setMessage] = useState(existingCard?.messageBody ?? '')
+  const [summary, setSummary] = useState(existingCard?.summary ?? '')
+  const [selectedBg, setSelectedBg] = useState<Background | null>(
+    themeLocked && lockedBackground
+      ? lockedBackground as Background
+      : (backgrounds.find((b) => b.id === existingCard?.backgroundId) ?? null),
+  )
+  const [selectedSwatch, setSelectedSwatch] = useState<Swatch | null>(
+    themeLocked && lockedSwatchData
+      ? lockedSwatchData as Swatch
+      : (swatches.find((s) => s.id === existingCard?.swatchId) ?? null),
+  )
+  const [selectedFont, setSelectedFont] = useState<AppFont | null>(
+    fontList.find((f) => f.id === existingCard?.fontId) ?? null,
+  )
 
-  const [photoUrl, setPhotoUrl] = useState<string | null>(null)
+  const [photoUrl, setPhotoUrl] = useState<string | null>(existingCard?.photoUrl ?? null)
   const [uploadingPhoto, setUploadingPhoto] = useState(false)
 
-  const [audioUrl, setAudioUrl] = useState<string | null>(null)
-  const [audioDuration, setAudioDuration] = useState<number | null>(null)
+  const [audioUrl, setAudioUrl] = useState<string | null>(existingCard?.audioUrl ?? null)
+  const [audioDuration, setAudioDuration] = useState<number | null>(existingCard?.audioDurationSecs ?? null)
   const [uploadingAudio, setUploadingAudio] = useState(false)
 
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
-  const [selectedGift, setSelectedGift] = useState<{ id: string; name: string; primaryImageUrl: string | null; basePrice: string; salePrice: string | null; currencyCode: string } | null>(null)
+  const [selectedGift, setSelectedGift] = useState<{ id: string; name: string; primaryImageUrl: string | null; basePrice: string; salePrice: string | null; currencyCode: string } | null>(existingCard?.gift ?? null)
   const [giftPickerOpen, setGiftPickerOpen] = useState(false)
   const [giftProducts, setGiftProducts] = useState<Awaited<ReturnType<typeof getShopProducts>> | null>(null)
   const [loadingGifts, setLoadingGifts] = useState(false)
-  const [chipInAmount, setChipInAmount] = useState('')
-  const [showName, setShowName] = useState(true)
+  const [chipInAmount, setChipInAmount] = useState(existingCard?.chipInAmount ? String(existingCard.chipInAmount) : '')
+  const [showName, setShowName] = useState(!(existingCard?.isAnonymous ?? false))
 
   useLoadFonts(fontList)
 
@@ -133,6 +151,7 @@ function ContributePage() {
             swatchId: selectedSwatch?.id,
             fontId: selectedFont?.id,
           },
+          replaceExisting: rewriting || undefined,
         },
       })
       navigate({ to: '/groups/$groupId', params: { groupId: group.id } })
@@ -168,7 +187,7 @@ function ContributePage() {
         </Link>
         <div className="min-w-0">
           <h1 className="font-heading text-base font-normal tracking-tight text-[var(--gather-ink)] md:text-lg">
-            Take your seat
+            {rewriting ? 'Rewrite your card' : 'Take your seat'}
           </h1>
           {recipientName && (
             <p className="truncate text-xs text-[var(--gather-ink-soft)]">
