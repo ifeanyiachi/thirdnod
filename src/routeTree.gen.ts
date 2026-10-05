@@ -15,6 +15,7 @@ import { Route as ProtectedRouteImport } from './routes/_protected'
 import { Route as AdminRouteImport } from './routes/admin'
 import { Route as ClaimAccountRouteImport } from './routes/claim-account'
 import { Route as OpenWorkspaceRouteImport } from './routes/open-workspace'
+import { Route as PrivacyRouteImport } from './routes/privacy'
 import { Route as WallRouteImport } from './routes/wall'
 import { Route as AuthForgotPasswordRouteImport } from './routes/_auth/forgot-password'
 import { Route as AuthLoginRouteImport } from './routes/_auth/login'
@@ -153,6 +154,11 @@ const ClaimAccountRoute = ClaimAccountRouteImport.update({
 const OpenWorkspaceRoute = OpenWorkspaceRouteImport.update({
   id: '/open-workspace',
   path: '/open-workspace',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PrivacyRoute = PrivacyRouteImport.update({
+  id: '/privacy',
+  path: '/privacy',
   getParentRoute: () => rootRouteImport,
 } as any)
 const WallRoute = WallRouteImport.update({
@@ -773,6 +779,7 @@ export interface FileRoutesByFullPath {
   '/admin': typeof AdminRouteWithChildren
   '/claim-account': typeof ClaimAccountRoute
   '/open-workspace': typeof OpenWorkspaceRoute
+  '/privacy': typeof PrivacyRoute
   '/wall': typeof WallRoute
   '/forgot-password': typeof AuthForgotPasswordRoute
   '/login': typeof AuthLoginRoute
@@ -890,6 +897,7 @@ export interface FileRoutesByTo {
   '/admin': typeof AdminRouteWithChildren
   '/claim-account': typeof ClaimAccountRoute
   '/open-workspace': typeof OpenWorkspaceRoute
+  '/privacy': typeof PrivacyRoute
   '/wall': typeof WallRoute
   '/forgot-password': typeof AuthForgotPasswordRoute
   '/login': typeof AuthLoginRoute
@@ -1004,6 +1012,7 @@ export interface FileRoutesById {
   '/admin': typeof AdminRouteWithChildren
   '/claim-account': typeof ClaimAccountRoute
   '/open-workspace': typeof OpenWorkspaceRoute
+  '/privacy': typeof PrivacyRoute
   '/wall': typeof WallRoute
   '/_auth/forgot-password': typeof AuthForgotPasswordRoute
   '/_auth/login': typeof AuthLoginRoute
@@ -1123,6 +1132,7 @@ export interface FileRouteTypes {
     | '/admin'
     | '/claim-account'
     | '/open-workspace'
+    | '/privacy'
     | '/wall'
     | '/forgot-password'
     | '/login'
@@ -1240,6 +1250,7 @@ export interface FileRouteTypes {
     | '/admin'
     | '/claim-account'
     | '/open-workspace'
+    | '/privacy'
     | '/wall'
     | '/forgot-password'
     | '/login'
@@ -1353,6 +1364,7 @@ export interface FileRouteTypes {
     | '/admin'
     | '/claim-account'
     | '/open-workspace'
+    | '/privacy'
     | '/wall'
     | '/_auth/forgot-password'
     | '/_auth/login'
@@ -1473,6 +1485,7 @@ export interface RootRouteChildren {
   AdminRoute: typeof AdminRouteWithChildren
   ClaimAccountRoute: typeof ClaimAccountRoute
   OpenWorkspaceRoute: typeof OpenWorkspaceRoute
+  PrivacyRoute: typeof PrivacyRoute
   WallRoute: typeof WallRoute
   CardTokenRoute: typeof CardTokenRoute
   GroupInviteCodeRoute: typeof GroupInviteCodeRouteWithChildren
@@ -1558,6 +1571,13 @@ declare module '@tanstack/react-router' {
       path: '/open-workspace'
       fullPath: '/open-workspace'
       preLoaderRoute: typeof OpenWorkspaceRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/privacy': {
+      id: '/privacy'
+      path: '/privacy'
+      fullPath: '/privacy'
+      preLoaderRoute: typeof PrivacyRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/wall': {
@@ -2651,6 +2671,7 @@ const rootRouteChildren: RootRouteChildren = {
   AdminRoute: AdminRouteWithChildren,
   ClaimAccountRoute: ClaimAccountRoute,
   OpenWorkspaceRoute: OpenWorkspaceRoute,
+  PrivacyRoute: PrivacyRoute,
   WallRoute: WallRoute,
   CardTokenRoute: CardTokenRoute,
   GroupInviteCodeRoute: GroupInviteCodeRouteWithChildren,
