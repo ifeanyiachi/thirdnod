@@ -53,7 +53,7 @@ test('guest signs in with an email code at send and the draft survives', async (
   const dialog = page.getByRole('dialog')
   await expect(dialog.getByText('Sign in to send your nod')).toBeVisible()
   await dialog.getByLabel('Email').fill(email)
-  await dialog.getByRole('button', { name: 'Continue' }).click()
+  await dialog.getByRole('button', { name: 'Email me a code' }).click()
 
   // Code step: read the code from the dev capture.
   await expect(dialog.getByText('Check your email')).toBeVisible({ timeout: 20_000 })
