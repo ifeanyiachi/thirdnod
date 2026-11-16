@@ -11,7 +11,7 @@ import {
   nodSwatches,
 } from '@/lib/db/schema'
 
-import type { NodCustomization } from '@/lib/nod.types'
+import { readNodCustomization } from '@/lib/nod.types'
 
 type NodData = {
   messageBody: string
@@ -310,7 +310,7 @@ async function fetchNodData(nodId: string): Promise<NodData | null> {
     .from(nodRecipients)
     .where(eq(nodRecipients.nodId, nod.id))
 
-  const cust = nod.customization as NodCustomization
+  const cust = readNodCustomization(nod.customization)
 
   const [bg, _swatch, font] = await Promise.all([
     cust.backgroundId

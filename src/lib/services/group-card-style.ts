@@ -1,7 +1,7 @@
 import { inArray } from 'drizzle-orm'
 import { db } from '../db'
 import { designAssets, fonts, nodSwatches } from '../db/schema'
-import type { NodCustomization } from '../nod.types'
+import { readNodCustomization } from '../nod.types'
 import type { CoverFont } from '../group-cover'
 
 /** How one signed card looks: the contributor's background, swatch and font. */
@@ -18,7 +18,7 @@ export type CardStyle = {
 export async function resolveCardStyles(
   cards: { id: string; customization: unknown }[],
 ): Promise<Map<string, CardStyle>> {
-  const custs = cards.map((c) => ({ id: c.id, cust: (c.customization ?? {}) as NodCustomization }))
+  const custs = cards.map((c) => ({ id: c.id, cust: readNodCustomization(c.customization) }))
   const bgIds = custs.flatMap((c) => (c.cust.backgroundId ? [c.cust.backgroundId] : []))
   const swatchIds = custs.flatMap((c) => (c.cust.swatchId ? [c.cust.swatchId] : []))
   const fontIds = custs.flatMap((c) => (c.cust.fontId ? [c.cust.fontId] : []))

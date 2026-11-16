@@ -24,6 +24,8 @@ import { getRequestHeaders } from '@tanstack/react-start/server'
 import { sendEmail, escapeHtml } from './email'
 import { env } from './env'
 import { rateLimit } from './rate-limit'
+import { validateThemeSelection } from './theme-validation'
+import { readNodCustomization } from './nod.types'
 
 const contributeSchema = z.object({
   groupId: z.uuid(),
@@ -253,7 +255,7 @@ async function loadCardForRewrite(row: {
       : Promise.resolve(null),
   ])
   if (!nod) return null
-  const customization = (nod.customization ?? {}) as { backgroundId?: string; swatchId?: string; fontId?: string }
+  const customization = readNodCustomization(nod.customization)
   return {
     messageBody: nod.messageBody,
     summary: nod.summary,
@@ -275,6 +277,7 @@ export const contributeToGroupNod = createServerFn({ method: 'POST' })
   .handler(async ({ data }) => {
     const session = await ensureSession()
     const userId = session.user.id
+    await validateThemeSelection(data.customization)
 
     const [group] = await db
       .select({
@@ -578,6 +581,7 @@ export const contributeToGroupNodViaInvite = createServerFn({ method: 'POST' })
   .handler(async ({ data }) => {
     const session = await getSession()
     const userId = session?.user.id ?? null
+    await validateThemeSelection(data.customization)
 
     const [group] = await db
       .select({

@@ -2,7 +2,7 @@ import { z } from 'zod/v4'
 import { createServerFn } from '@tanstack/react-start'
 import { eq, ne, and, or, desc, count, sql, isNull, isNotNull } from 'drizzle-orm'
 import { ensureSession } from './auth.functions'
-import type { NodCustomization } from './nod.types'
+import { readNodCustomization } from './nod.types'
 import { db } from './db'
 import { summarize } from './utils'
 import {
@@ -130,7 +130,7 @@ async function getSentNods(userId: string) {
     status: r.status,
     hasGiftCard: r.hasGiftCard,
     hasAudio: !!r.audioUrl,
-    customization: r.customization as NodCustomization,
+    customization: readNodCustomization(r.customization),
     reactionCount: r.reactionCount,
     responseCount: r.responseCount,
     date: r.publishedAt ?? r.createdAt,
@@ -166,7 +166,7 @@ async function getDrafts(userId: string) {
     recipientName: r.recipientName ?? 'Untitled draft',
     summary: summarize(r.summary, r.messageBody),
     hasAudio: !!r.audioUrl,
-    customization: r.customization as NodCustomization,
+    customization: readNodCustomization(r.customization),
     updatedAt: r.updatedAt,
   }))
 }
@@ -217,7 +217,7 @@ async function getReceivedNods(userId: string, userEmail: string) {
     senderName: r.senderName,
     summary: summarize(r.summary, r.messageBody),
     hasAudio: !!r.audioUrl,
-    customization: r.customization as NodCustomization,
+    customization: readNodCustomization(r.customization),
     publishedAt: r.publishedAt,
     reactionCount: r.reactionCount,
     responseCount: r.responseCount,
@@ -263,7 +263,7 @@ async function getArchivedNods(userId: string) {
     status: r.status,
     hasGiftCard: r.hasGiftCard,
     hasAudio: !!r.audioUrl,
-    customization: r.customization as NodCustomization,
+    customization: readNodCustomization(r.customization),
     date: r.publishedAt ?? r.archivedAt,
   }))
 }

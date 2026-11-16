@@ -1,20 +1,37 @@
 import { z } from 'zod/v4'
 import { createServerFn } from '@tanstack/react-start'
-import { and, eq, sql } from 'drizzle-orm'
+import { and, eq, isNotNull, sql } from 'drizzle-orm'
 import { ensureSession } from './auth.functions'
 import { getR2PublicUrl } from './r2'
 import { db } from './db'
 import { designAssets, fonts, nodSwatches, platformSettings } from './db/schema'
+import { isValidPaperColorHex } from './theme-validation.rules'
 
 export type DefaultDesignConfig = {
   backgroundId?: string
   swatchId?: string
+  paperId?: string
   fontId?: string
 }
 
+export const defaultDesignConfigSchema = z.object({
+  backgroundId: z.uuid().optional(),
+  swatchId: z.uuid().optional(),
+  paperId: z.uuid().optional(),
+  fontId: z.uuid().optional(),
+})
+
 export type ResolvedDefaults = {
   background: { id: string; colorHex: string | null; fileUrl: string | null } | null
-  swatch: { id: string; previewUrl: string | null } | null
+  paper: {
+    id: string
+    name: string
+    paperType: 'solid_color' | 'texture'
+    colorHex: string | null
+    previewUrl: string | null
+  } | null
+  /** @deprecated Use paper. Kept while existing creator callers migrate. */
+  swatch: ResolvedDefaults['paper']
   font: { id: string; familyName: string; fileUrl: string } | null
 }
 
@@ -25,34 +42,65 @@ async function resolveDefaultDesign(): Promise<ResolvedDefaults> {
     .where(eq(platformSettings.key, 'default_design'))
     .limit(1)
 
-  const config = (row?.value ?? {}) as DefaultDesignConfig
-  const result: ResolvedDefaults = { background: null, swatch: null, font: null }
-
-  const fetches = await Promise.all([
+  const parsedConfig = defaultDesignConfigSchema.safeParse(row?.value ?? {})
+  const config: DefaultDesignConfig = parsedConfig.success ? parsedConfig.data : {}
+  const paperId = config.paperId ?? config.swatchId
+  const [background, paper, font] = await Promise.all([
     config.backgroundId
-      ? db.select({ id: designAssets.id, colorHex: designAssets.colorHex, fileUrl: designAssets.fileUrl })
-          .from(designAssets).where(eq(designAssets.id, config.backgroundId)).then((r) => r[0] ?? null)
+      ? db
+          .select({ id: designAssets.id, colorHex: designAssets.colorHex, fileUrl: designAssets.fileUrl })
+          .from(designAssets)
+          .where(
+            and(
+              eq(designAssets.id, config.backgroundId),
+              eq(designAssets.type, 'background'),
+              eq(designAssets.isActive, true),
+              isNotNull(designAssets.fileUrl),
+              sql`not coalesce(${designAssets.metadata} @> '{"groupCover": true}'::jsonb, false)`,
+            ),
+          )
+          .then((r) => r[0] ?? null)
       : null,
-    config.swatchId
-      ? db.select({ id: nodSwatches.id, previewUrl: nodSwatches.previewUrl })
-          .from(nodSwatches).where(eq(nodSwatches.id, config.swatchId)).then((r) => r[0] ?? null)
+    paperId
+      ? db
+          .select({
+            id: nodSwatches.id,
+            name: nodSwatches.name,
+            paperType: nodSwatches.paperType,
+            colorHex: nodSwatches.colorHex,
+            previewUrl: nodSwatches.previewUrl,
+          })
+          .from(nodSwatches)
+          .where(
+            and(
+              eq(nodSwatches.id, paperId),
+              eq(nodSwatches.isActive, true),
+              isNotNull(nodSwatches.paperType),
+              sql`(${nodSwatches.paperType} <> 'solid_color' OR ${nodSwatches.colorHex} ~ '^#[0-9A-Fa-f]{6}$')`,
+            ),
+          )
+          .then((r) => {
+            const row = r[0]
+            return row && row.paperType && (row.paperType === 'texture' || isValidPaperColorHex(row.colorHex))
+              ? { ...row, paperType: row.paperType }
+              : null
+          })
       : null,
     config.fontId
-      ? db.select({ id: fonts.id, familyName: fonts.familyName, fileUrl: fonts.fileUrl })
-          .from(fonts).where(eq(fonts.id, config.fontId)).then((r) => r[0] ?? null)
+      ? db
+          .select({ id: fonts.id, familyName: fonts.familyName, fileUrl: fonts.fileUrl })
+          .from(fonts)
+          .where(and(eq(fonts.id, config.fontId), eq(fonts.isActive, true)))
+          .then((r) => r[0] ?? null)
       : null,
   ])
 
-  result.background = fetches[0]
-  result.swatch = fetches[1]
-  result.font = fetches[2]
-
-  return result
+  return { background, paper, swatch: paper, font }
 }
 
 export const getActiveAssets = createServerFn({ method: 'GET' }).handler(
   async () => {
-    const [backgrounds, swatchList, fontList, defaults] = await Promise.all([
+    const [backgrounds, papers, fontList, defaults] = await Promise.all([
       db
         .select({
           id: designAssets.id,
@@ -68,6 +116,8 @@ export const getActiveAssets = createServerFn({ method: 'GET' }).handler(
         .where(
           and(
             eq(designAssets.isActive, true),
+            eq(designAssets.type, 'background'),
+            isNotNull(designAssets.fileUrl),
             sql`not coalesce(${designAssets.metadata} @> '{"groupCover": true}'::jsonb, false)`,
           ),
         )
@@ -76,11 +126,19 @@ export const getActiveAssets = createServerFn({ method: 'GET' }).handler(
         .select({
           id: nodSwatches.id,
           name: nodSwatches.name,
+          paperType: nodSwatches.paperType,
+          colorHex: nodSwatches.colorHex,
           previewUrl: nodSwatches.previewUrl,
           displayOrder: nodSwatches.displayOrder,
         })
         .from(nodSwatches)
-        .where(eq(nodSwatches.isActive, true))
+        .where(
+          and(
+            eq(nodSwatches.isActive, true),
+            isNotNull(nodSwatches.paperType),
+            sql`(${nodSwatches.paperType} <> 'solid_color' OR ${nodSwatches.colorHex} ~ '^#[0-9A-Fa-f]{6}$')`,
+          ),
+        )
         .orderBy(nodSwatches.displayOrder),
       db
         .select({
@@ -97,7 +155,7 @@ export const getActiveAssets = createServerFn({ method: 'GET' }).handler(
       resolveDefaultDesign(),
     ])
 
-    return { backgrounds, swatches: swatchList, fonts: fontList, defaults }
+    return { backgrounds, papers, swatches: papers, fonts: fontList, defaults }
   },
 )
 

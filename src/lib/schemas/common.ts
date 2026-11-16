@@ -2,6 +2,7 @@ import { z } from 'zod/v4'
 
 export const customizationSchema = z.object({
   backgroundId: z.uuid().optional(),
+  // The persisted key remains swatchId for compatibility; it selects a paper row.
   swatchId: z.uuid().optional(),
   fontId: z.uuid().optional(),
 })

@@ -8,6 +8,7 @@ import { nods, nodRecipients, platformSettings } from './db/schema'
 import { generateSlug } from './slug'
 import { saveRecipientAsContact } from './nod-publish'
 import { deliverNodEmail } from './services/email-dispatch'
+import { validateThemeSelection } from './theme-validation'
 
 const deliveryAddressSchema = z.object({
   address: z.string(),
@@ -48,6 +49,7 @@ export const saveNod = createServerFn({ method: 'POST' })
   .handler(async ({ data }) => {
     const session = await ensureSession()
     const userId = session.user.id
+    await validateThemeSelection(data.customization)
 
     if (data.publish) {
       const textContent = data.messageBody.replace(/<[^>]*>/g, '').trim()
@@ -158,7 +160,7 @@ export const saveNod = createServerFn({ method: 'POST' })
     return { nodId, slug: slug ?? null, status, contactSaved }
   })
 
-import type { NodCustomization } from './nod.types'
+import { readNodCustomization } from './nod.types'
 
 export const getNod = createServerFn({ method: 'GET' })
   .inputValidator((data: unknown) => z.uuid().parse(data))
@@ -206,7 +208,7 @@ export const getNod = createServerFn({ method: 'GET' })
     return {
       nod: {
         ...nod,
-        customization: nod.customization as NodCustomization,
+        customization: readNodCustomization(nod.customization),
       },
       recipient: recipient
         ? {
