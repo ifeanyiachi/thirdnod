@@ -12,6 +12,8 @@ export const HERO_HEADLINES: { lead: string; accent: string }[] = [
 
 export type HeroNod = {
   id: string
+  /** Which kind of nod the tile shows. Defaults to a written one. */
+  kind?: 'text' | 'voice' | 'video' | 'photo'
   /** Small bold line above the message ("To Mum", "Voice note · 0:18"). */
   label: string
   message: string
@@ -23,7 +25,7 @@ export type HeroNod = {
 const INK = '#1e1a17'
 const WHITE = '#ffffff'
 
-/** The five tiles that gather into the hero strip, in slot order. */
+/** The six tiles that gather into the hero strip, one per kind of nod. */
 export const HERO_NODS: HeroNod[] = [
   {
     id: 'mum',
@@ -35,6 +37,7 @@ export const HERO_NODS: HeroNod[] = [
   },
   {
     id: 'voice',
+    kind: 'voice',
     label: 'Voice note · 0:18',
     message: 'I really enjoyed dinner last night. You were the sweetest. I miss you',
     bg: '#c2553a',
@@ -59,8 +62,18 @@ export const HERO_NODS: HeroNod[] = [
     labelColor: '#f2b8a6',
   },
   {
+    id: 'video',
+    kind: 'video',
+    label: 'Video · coming soon',
+    message: '',
+    bg: '#dceee7',
+    fg: INK,
+    labelColor: INK,
+  },
+  {
     id: 'kunle',
-    label: 'To Kunle',
+    kind: 'photo',
+    label: 'Photo nod · To Kunle',
     message: 'You are the most beautiful and kind hearted person I know. Keep soaring! Happy birthday!',
     bg: '#dceee7',
     fg: INK,

@@ -358,3 +358,31 @@
     animation: none;
   }
 }
+
+/* "Never too late" rows: each track holds its items twice, so -50% loops. */
+@keyframes landing-marquee {
+  to { transform: translateX(-50%); }
+}
+
+.landing-marquee {
+  animation: landing-marquee 60s linear infinite;
+}
+
+.landing-marquee-reverse {
+  animation-direction: reverse;
+  animation-duration: 70s;
+}
+
+.landing-marquee-row:hover .landing-marquee {
+  animation-play-state: paused;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .landing-marquee {
+    animation: none;
+  }
+
+  .landing-marquee-row {
+    overflow-x: auto;
+  }
+}

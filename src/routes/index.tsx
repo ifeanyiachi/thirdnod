@@ -3,7 +3,9 @@ import { MotionConfig } from 'motion/react'
 import { PublicNav } from '@/components/layout/public-nav'
 import { HeroWall } from '@/components/landing/hero-wall'
 import { HERO_HEADLINES } from '@/components/landing/landing-data'
+import { MomentBand } from '@/components/landing/moment-band'
 import { FeatureSections } from '@/components/landing/feature-sections'
+import { Moments } from '@/components/landing/moments'
 import { NeverTooLate } from '@/components/landing/never-too-late'
 import { WhyWall } from '@/components/landing/why-wall'
 import { ClosingCTA } from '@/components/landing/closing-cta'
@@ -43,7 +45,9 @@ function HomePage() {
         <PublicNav />
         <main>
           <HeroWall headline={headline} />
+          <MomentBand />
           <FeatureSections />
+          <Moments />
           <NeverTooLate />
           <WhyWall />
           <ClosingCTA />
