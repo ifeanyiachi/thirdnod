@@ -1,6 +1,6 @@
 import { z } from 'zod/v4'
 import { createServerFn } from '@tanstack/react-start'
-import { eq, and, asc } from 'drizzle-orm'
+import { eq, and, asc, gt, max, sql } from 'drizzle-orm'
 import { ensureSession } from './auth.functions'
 import { db } from './db'
 import {
@@ -20,6 +20,11 @@ import {
   configuredPaymentProviderId,
   initializePaymentCheckout,
 } from './payment-provider'
+import {
+  WISHLIST_CHECKOUT_HOLD_MS,
+  decideStoreItemPurchase,
+  nextDisplayOrder,
+} from './wishlist-rules'
 
 async function ensureWishlistFeatureEnabled() {
   const [flag] = await db
@@ -183,13 +188,11 @@ export const addCustomWishlistItem = createServerFn({ method: 'POST' })
     await ensureShippingAddress(session.user.id)
 
     const [maxOrder] = await db
-      .select({ max: wishlistItems.displayOrder })
+      .select({ max: max(wishlistItems.displayOrder) })
       .from(wishlistItems)
       .where(eq(wishlistItems.wishlistId, wishlist.id))
-      .orderBy(asc(wishlistItems.displayOrder))
-      .limit(1)
 
-    const nextOrder = (maxOrder?.max ?? -1) + 1
+    const nextOrder = nextDisplayOrder(maxOrder?.max)
 
     const [item] = await db
       .insert(wishlistItems)
@@ -267,13 +270,11 @@ export const addStoreWishlistItem = createServerFn({ method: 'POST' })
       .limit(1)
 
     const [maxOrder] = await db
-      .select({ max: wishlistItems.displayOrder })
+      .select({ max: max(wishlistItems.displayOrder) })
       .from(wishlistItems)
       .where(eq(wishlistItems.wishlistId, wishlist.id))
-      .orderBy(asc(wishlistItems.displayOrder))
-      .limit(1)
 
-    const nextOrder = (maxOrder?.max ?? -1) + 1
+    const nextOrder = nextDisplayOrder(maxOrder?.max)
 
     const [item] = await db
       .insert(wishlistItems)
@@ -505,6 +506,7 @@ export const getRecipientBankDetails = createServerFn({ method: 'POST' })
       .limit(1)
 
     if (!wishlist) throw new Error('Wishlist not found')
+    if (!(await isWishlistPublic(db, item.wishlistId))) throw new Error('This wishlist is not available')
 
     const [bank] = await db
       .select({
@@ -551,7 +553,6 @@ export const initializeWishlistPurchase = createServerFn({ method: 'POST' })
           id: wishlistItems.id,
           itemType: wishlistItems.itemType,
           name: wishlistItems.name,
-          price: wishlistItems.price,
           currencyCode: wishlistItems.currencyCode,
           isFulfilled: wishlistItems.isFulfilled,
           wishlistId: wishlistItems.wishlistId,
@@ -563,9 +564,6 @@ export const initializeWishlistPurchase = createServerFn({ method: 'POST' })
         .limit(1)
 
       if (!item) throw new Error('Item not found')
-      if (item.itemType !== 'store') throw new Error('Only store items can be purchased')
-      if (item.isFulfilled) throw new Error('This item has already been fulfilled')
-      if (!item.price || Number(item.price) <= 0) throw new Error('Item has no valid price')
 
       const [wishlist] = await tx
         .select({ userId: wishlists.userId })
@@ -574,7 +572,68 @@ export const initializeWishlistPurchase = createServerFn({ method: 'POST' })
         .limit(1)
 
       if (!wishlist) throw new Error('Wishlist not found')
-      if (wishlist.userId === session.user.id) throw new Error('You cannot purchase your own wishlist item')
+
+      const [product] = item.productId
+        ? await tx
+            .select({
+              status: products.status,
+              basePrice: products.basePrice,
+              salePrice: products.salePrice,
+            })
+            .from(products)
+            .where(eq(products.id, item.productId))
+            .limit(1)
+        : []
+
+      // Stored in providerResponse.metadata at insert (below) and by initializePaymentCheckout.
+      const [pendingPayment] = await tx
+        .select({ userId: payments.userId, orderId: payments.orderId, paymentId: payments.id })
+        .from(payments)
+        .where(
+          and(
+            eq(payments.status, 'pending'),
+            gt(payments.createdAt, new Date(Date.now() - WISHLIST_CHECKOUT_HOLD_MS)),
+            sql`${payments.providerResponse}->'metadata'->>'wishlistItemId' = ${item.id}`,
+          ),
+        )
+        .limit(1)
+
+      const decision = decideStoreItemPurchase({
+        item,
+        product: product ?? null,
+        ownerId: wishlist.userId,
+        buyerId: session.user.id,
+        isVisible: await isWishlistPublic(tx, item.wishlistId),
+        pendingPayment: pendingPayment ?? null,
+      })
+
+      if (decision.kind === 'error') throw new Error(decision.message)
+
+      const currencyCode = (item.currencyCode ?? 'NGN').toUpperCase()
+
+      if (decision.kind === 'resume') {
+        const [existing] = await tx
+          .select({ orderNumber: orders.orderNumber, amount: payments.amount })
+          .from(payments)
+          .innerJoin(orders, eq(orders.id, payments.orderId))
+          .where(eq(payments.id, decision.paymentId))
+          .limit(1)
+        return {
+          resumed: true,
+          orderId: decision.orderId,
+          orderNumber: existing?.orderNumber ?? '',
+          paymentId: decision.paymentId,
+          amount: existing?.amount ?? '0.00',
+          currencyCode,
+          wishlistItemId: item.id,
+          itemName: item.name,
+          productId: item.productId,
+        }
+      }
+
+      const amount = decision.amount
+      // Keep the item's displayed price in step with the store.
+      await tx.update(wishlistItems).set({ price: amount }).where(eq(wishlistItems.id, item.id))
 
       const [recipient] = await tx
         .select({ shippingAddress: users.shippingAddress })
@@ -582,8 +641,6 @@ export const initializeWishlistPurchase = createServerFn({ method: 'POST' })
         .where(eq(users.id, wishlist.userId))
         .limit(1)
 
-      const amount = Number(item.price).toFixed(2)
-      const currencyCode = (item.currencyCode ?? 'NGN').toUpperCase()
       const [order] = await tx
         .insert(orders)
         .values({
@@ -621,10 +678,13 @@ export const initializeWishlistPurchase = createServerFn({ method: 'POST' })
           amount,
           currencyCode,
           status: 'pending',
+          // Seen by the pending-checkout check above before the provider checkout exists.
+          providerResponse: { metadata: { wishlistItemId: item.id } },
         })
         .returning({ id: payments.id })
 
       return {
+        resumed: false,
         orderId: order.id,
         orderNumber: order.orderNumber,
         paymentId: payment?.id ?? null,
@@ -637,11 +697,13 @@ export const initializeWishlistPurchase = createServerFn({ method: 'POST' })
     })
 
     if (!result.paymentId) throw new Error('Payment record was not created')
-    const { scheduleEvent } = await import('./event-queue')
-    await scheduleEvent('stale_order_check', new Date(Date.now() + 30 * 60 * 1000), {
-      orderId: result.orderId,
-      dedupeKey: result.orderId,
-    }, 3, result.orderId).catch(() => {})
+    if (!result.resumed) {
+      const { scheduleEvent } = await import('./event-queue')
+      await scheduleEvent('stale_order_check', new Date(Date.now() + WISHLIST_CHECKOUT_HOLD_MS), {
+        orderId: result.orderId,
+        dedupeKey: result.orderId,
+      }, 3, result.orderId).catch(() => {})
+    }
 
     const checkout = await initializePaymentCheckout({
       paymentId: result.paymentId,
@@ -668,6 +730,19 @@ export const initializeWishlistPurchase = createServerFn({ method: 'POST' })
   })
 
 // ── Helpers ─────────────────────────────────────────────────────
+
+type WishlistDbClient = Pick<typeof db, 'select'>
+
+/** A wishlist is visible to others only when it is active and its owner shows it on their profile. */
+async function isWishlistPublic(client: WishlistDbClient, wishlistId: string) {
+  const [row] = await client
+    .select({ wishlistEnabled: userProfileSettings.wishlistEnabled })
+    .from(wishlists)
+    .innerJoin(userProfileSettings, eq(userProfileSettings.userId, wishlists.userId))
+    .where(and(eq(wishlists.id, wishlistId), eq(wishlists.isActive, true)))
+    .limit(1)
+  return !!row?.wishlistEnabled
+}
 
 async function ensureShippingAddress(userId: string) {
   const [user] = await db
