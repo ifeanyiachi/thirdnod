@@ -23,7 +23,7 @@ import {
 import { getRequestHeaders } from '@tanstack/react-start/server'
 import { sendEmail, escapeHtml } from './email'
 import { env } from './env'
-import { rateLimit } from './rate-limit'
+import { getClientIp, rateLimit } from './rate-limit'
 import { validateThemeSelection } from './theme-validation'
 import { readNodCustomization } from './nod.types'
 
@@ -604,9 +604,7 @@ export const contributeToGroupNodViaInvite = createServerFn({ method: 'POST' })
 
     if (!userId) {
       const headers = getRequestHeaders() as unknown as Record<string, string>
-      const ip = headers['x-forwarded-for']?.split(',')[0]?.trim()
-        ?? headers['x-real-ip']
-        ?? 'unknown'
+      const ip = getClientIp(headers)
       const rl = await rateLimit({ name: 'anon-contribute', key: ip, limit: 10, windowMs: 15 * 60_000 })
       if (!rl.ok) throw new Error('Too many contributions, please try again later')
     }

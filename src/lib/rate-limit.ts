@@ -64,15 +64,27 @@ export async function rateLimit(opts: RateLimitOptions): Promise<RateLimitResult
   }
 }
 
-function getClientIp(headers: Headers | Record<string, string>): string {
+/**
+ * Headers to read the client IP from, most trusted first. Only headers the
+ * host overwrites are safe: on Vercel that is x-vercel-forwarded-for. On a VPS
+ * behind Cloudflare set CLIENT_IP_HEADER=cf-connecting-ip (and firewall the
+ * origin to Cloudflare IPs) so a client cannot spoof it.
+ */
+export function clientIpHeaders(): string[] {
+  if (process.env.CLIENT_IP_HEADER) return [process.env.CLIENT_IP_HEADER.toLowerCase()]
+  if (process.env.VERCEL) return ['x-vercel-forwarded-for', 'x-forwarded-for', 'x-real-ip']
+  return ['x-forwarded-for', 'x-real-ip']
+}
+
+export function getClientIp(headers: Headers | Record<string, string>): string {
   const get = (key: string) =>
     headers instanceof Headers ? headers.get(key) : headers[key]
 
-  return (
-    get('x-forwarded-for')?.split(',')[0]?.trim() ??
-    get('x-real-ip') ??
-    'unknown'
-  )
+  for (const name of clientIpHeaders()) {
+    const ip = get(name)?.split(',')[0]?.trim()
+    if (ip) return ip
+  }
+  return 'unknown'
 }
 
 export function rateLimitByIp(

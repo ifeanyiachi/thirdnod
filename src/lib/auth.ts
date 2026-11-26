@@ -8,7 +8,7 @@ import * as schema from './db/schema'
 import { sendEmail, escapeHtml } from './email'
 import { buildEmailHtml } from './email-templates'
 import { env } from './env'
-import { rateLimit, rateLimitByHeaders } from './rate-limit'
+import { clientIpHeaders, rateLimit, rateLimitByHeaders } from './rate-limit'
 import { captureDevOtp, devOtpCaptureEnabled } from './dev-otp-sink'
 
 const OTP_EXPIRES_IN_SECONDS = 10 * 60
@@ -102,6 +102,9 @@ export const auth = betterAuth({
   advanced: {
     database: {
       generateId: 'uuid',
+    },
+    ipAddress: {
+      ipAddressHeaders: clientIpHeaders(),
     },
   },
   hooks: {

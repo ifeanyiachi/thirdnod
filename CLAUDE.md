@@ -27,7 +27,7 @@ Requires Node.js >= 22.12.0. Uses **pnpm** (not npm).
 
 ## Architecture
 
-**TanStack Start v1** (React 19) with **Nitro** server, deployed to **Vercel**. File-based routing via TanStack Router.
+**TanStack Start v1** (React 19) with **Nitro** server, deployed to **Vercel** (builds the `vercel` preset when `VERCEL=1`) or a **VPS** (any other build produces the `node-server` preset; run with `pnpm start`). Crons are triggered externally by cron-job.org (`pnpm cron:setup`). File-based routing via TanStack Router.
 
 ### Stack layers
 
