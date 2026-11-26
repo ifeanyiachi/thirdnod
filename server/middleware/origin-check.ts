@@ -1,4 +1,4 @@
-import { defineEventHandler, getRequestURL, getRequestHeader, send, setResponseStatus } from 'nitro/h3'
+import { defineEventHandler, getRequestURL, getRequestHeader } from 'nitro/h3'
 
 const EXEMPT_PATHS = ['/api/webhooks/']
 
@@ -14,8 +14,6 @@ export default defineEventHandler((event) => {
   if (!origin) return
 
   const expected = `${url.protocol}//${url.host}`
-  if (origin !== expected) {
-    setResponseStatus(event, 403)
-    return send(event, 'Forbidden')
-  }
+  // h3 v2: returning a Response from middleware ends the request.
+  if (origin !== expected) return new Response('Forbidden', { status: 403 })
 })
