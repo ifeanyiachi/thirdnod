@@ -22,6 +22,7 @@ import { awardPoints } from './services/points'
 import { checkAndAwardBadges, updateStreak, checkLevelProgression } from './workspace-badges.functions'
 import { getApplicationComposition } from '@/modules/composition-root'
 import { asRecognitionId, asWorkspaceId } from '@/modules/shared/ids'
+import { validateThemeSelection } from './theme-validation'
 
 // ── Save workspace nod ────────────────────────────────────────────────────
 
@@ -43,6 +44,7 @@ export const saveWorkspaceNod = createServerFn({ method: 'POST' })
   .inputValidator((data: unknown) => saveWorkspaceNodSchema.parse(data))
   .handler(async ({ data }) => {
     const { session, workspace, member: senderMember } = await requireWorkspaceMember(data.slug)
+    await validateThemeSelection(data.customization)
     const workspaceId = workspace.id
     const workspaceName = workspace.name
 

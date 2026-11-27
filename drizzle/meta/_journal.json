@@ -337,6 +337,27 @@
       "when": 1789315200000,
       "tag": "0047_group_reveal_guest_reactions",
       "breakpoints": true
+    },
+    {
+      "idx": 48,
+      "version": "7",
+      "when": 1789401600000,
+      "tag": "0048_nod_paper_backgrounds",
+      "breakpoints": true
+    },
+    {
+      "idx": 49,
+      "version": "7",
+      "when": 1789488000000,
+      "tag": "0049_nod_paper_backgrounds_data",
+      "breakpoints": true
+    },
+    {
+      "idx": 50,
+      "version": "7",
+      "when": 1789574400000,
+      "tag": "0050_wishlist_contributions",
+      "breakpoints": true
     }
   ]
 }

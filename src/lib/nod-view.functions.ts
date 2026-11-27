@@ -18,7 +18,7 @@ import {
   orderItems,
 } from './db/schema'
 
-import type { NodCustomization } from './nod.types'
+import { readNodCustomization } from './nod.types'
 
 export const getPublicNod = createServerFn({ method: 'GET' })
   .inputValidator((data: unknown) => z.string().min(1).parse(data))
@@ -60,7 +60,7 @@ export const getPublicNod = createServerFn({ method: 'GET' })
       .from(nodRecipients)
       .where(eq(nodRecipients.nodId, nod.id))
 
-    const cust = nod.customization as NodCustomization
+    const cust = readNodCustomization(nod.customization)
 
     const [bg, swatch, font] = await Promise.all([
       cust.backgroundId
@@ -151,7 +151,7 @@ export const getSenderNod = createServerFn({ method: 'GET' })
       .from(nodRecipients)
       .where(eq(nodRecipients.nodId, nod.id))
 
-    const cust = nod.customization as NodCustomization
+    const cust = readNodCustomization(nod.customization)
 
     const [bg, swatch, font, hasAttachments] = await Promise.all([
       cust.backgroundId

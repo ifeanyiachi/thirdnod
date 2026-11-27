@@ -25,7 +25,11 @@ export default defineConfig({
     }),
     viteReact(),
     nitro({
-      preset: 'vercel',
+      // Vercel sets VERCEL=1 during its builds; anywhere else builds the Node
+      // server (.output/server/index.mjs) for a VPS. NITRO_PRESET overrides both.
+      preset: process.env.NITRO_PRESET ?? (process.env.VERCEL ? 'vercel' : 'node-server'),
+      // Nitro v3 only scans server/ (middleware/) when serverDir is set.
+      serverDir: './server',
       experimental: { tasks: true },
       routeRules: {
         '/**': {

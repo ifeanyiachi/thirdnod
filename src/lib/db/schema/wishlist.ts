@@ -8,10 +8,14 @@ import {
   decimal,
   timestamp,
   index,
+  uniqueIndex,
+  check,
 } from 'drizzle-orm/pg-core'
+import { sql } from 'drizzle-orm'
 import { wishlistItemTypeEnum } from './enums'
 import { users } from './users'
 import { products } from './shop'
+import { payments } from './orders'
 import { encryptedText } from './custom-types'
 
 export const wishlists = pgTable(
@@ -53,12 +57,42 @@ export const wishlistItems = pgTable(
       { onDelete: 'set null' },
     ),
     displayOrder: integer('display_order').default(0),
+    /** Running total of completed contributions (custom items). */
+    amountRaised: decimal('amount_raised', { precision: 12, scale: 2 }).notNull().default('0'),
     createdAt: timestamp('created_at').defaultNow(),
   },
   (t) => [
     index('idx_wishlist_items_wishlist_id').on(t.wishlistId),
     index('idx_wishlist_items_product_id').on(t.productId),
     index('idx_wishlist_items_fulfilled').on(t.isFulfilled),
+  ],
+)
+
+/** One row per chip-in checkout toward a custom item; credited to the owner's wallet as store credit. */
+export const wishlistContributions = pgTable(
+  'wishlist_contributions',
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    wishlistItemId: uuid('wishlist_item_id')
+      .notNull()
+      .references(() => wishlistItems.id, { onDelete: 'cascade' }),
+    contributorUserId: uuid('contributor_user_id').references(() => users.id, {
+      onDelete: 'set null',
+    }),
+    amount: decimal({ precision: 12, scale: 2 }).notNull(),
+    currencyCode: varchar('currency_code', { length: 3 }).notNull().default('NGN'),
+    paymentId: uuid('payment_id').references(() => payments.id, { onDelete: 'set null' }),
+    status: varchar({ length: 20 }).$type<'pending' | 'completed' | 'failed'>().notNull().default('pending'),
+    message: varchar({ length: 500 }),
+    createdAt: timestamp('created_at').defaultNow(),
+    completedAt: timestamp('completed_at'),
+  },
+  (t) => [
+    index('idx_wishlist_contributions_item').on(t.wishlistItemId),
+    index('idx_wishlist_contributions_contributor').on(t.contributorUserId),
+    uniqueIndex('uq_wishlist_contributions_payment').on(t.paymentId),
+    check('chk_wishlist_contributions_status', sql`${t.status} IN ('pending', 'completed', 'failed')`),
+    check('chk_wishlist_contributions_amount', sql`${t.amount} > 0`),
   ],
 )
 

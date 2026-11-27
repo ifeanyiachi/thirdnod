@@ -19,7 +19,6 @@ import {
   removeWishlistItem,
   reorderWishlistItems,
   markWishlistItemFulfilled,
-  isWishlistFeatureEnabled,
 } from '@/lib/wishlist.functions'
 import { getMyBankDetails, upsertBankDetails } from '@/lib/bank-details.functions'
 import { getSettingsData, updateProfile } from '@/lib/settings.functions'
@@ -46,15 +45,16 @@ const inputClass =
   'w-full rounded-lg border border-border bg-transparent px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground/50 focus:outline-none focus:ring-1 focus:ring-border'
 
 export const Route = createFileRoute('/_protected/wishlist')({
-  loader: async () => {
-    const [featureEnabled, wishlist, bankDetails, settingsData, cartItemCount] =
-      await Promise.all([
-        isWishlistFeatureEnabled(),
-        getMyWishlist().catch(() => null),
-        getMyBankDetails().catch(() => null),
-        getSettingsData(),
-        getCartItemCount(),
-      ])
+  loader: async ({ context }) => {
+    const featureEnabled = context.wishlistEnabled
+    // getMyWishlist throws when the feature is off, so only ask for it when it's on. Its errors are not
+    // swallowed: a failed load must not look like "no wishlist yet".
+    const [wishlist, bankDetails, settingsData, cartItemCount] = await Promise.all([
+      featureEnabled ? getMyWishlist() : null,
+      getMyBankDetails().catch(() => null),
+      getSettingsData(),
+      getCartItemCount(),
+    ])
     return { featureEnabled, wishlist, bankDetails, settingsData, cartItemCount }
   },
   component: WishlistPage,
@@ -174,7 +174,7 @@ function WishlistManager({
   setWishlist,
   bankDetails,
   setBankDetails,
-  shippingAddress,
+  shippingAddress: initialShippingAddress,
 }: {
   wishlist: WishlistData
   setWishlist: React.Dispatch<React.SetStateAction<WishlistData | null>>
@@ -186,9 +186,11 @@ function WishlistManager({
   const [showAddStore, setShowAddStore] = useState(false)
   const [showBankForm, setShowBankForm] = useState(false)
   const [showAddressForm, setShowAddressForm] = useState(false)
-  const [pendingAction, setPendingAction] = useState<'custom' | null>(null)
+  const [pendingAction, setPendingAction] = useState<'custom' | 'store' | null>(null)
   const [pendingDeleteId, setPendingDeleteId] = useState<string | null>(null)
   const [deleting, setDeleting] = useState(false)
+  // Updated after the address dialog saves, so it doesn't keep asking until a reload.
+  const [hasShippingAddress, setHasShippingAddress] = useState(!!initialShippingAddress)
 
   function handleAddCustomClick() {
     if (!bankDetails) {
@@ -196,7 +198,7 @@ function WishlistManager({
       setShowBankForm(true)
       return
     }
-    if (!shippingAddress) {
+    if (!hasShippingAddress) {
       setPendingAction('custom')
       setShowAddressForm(true)
       return
@@ -205,7 +207,8 @@ function WishlistManager({
   }
 
   function handleAddStoreClick() {
-    if (!shippingAddress) {
+    if (!hasShippingAddress) {
+      setPendingAction('store')
       setShowAddressForm(true)
       return
     }
@@ -347,7 +350,7 @@ function WishlistManager({
           setBankDetails(details)
           setShowBankForm(false)
           if (pendingAction === 'custom') {
-            if (!shippingAddress) {
+            if (!hasShippingAddress) {
               setShowAddressForm(true)
             } else {
               setShowAddCustom(true)
@@ -359,12 +362,13 @@ function WishlistManager({
 
       <ShippingAddressDialog
         open={showAddressForm}
-        existingAddress={shippingAddress as { street: string; state: string; country: string } | null}
+        existingAddress={initialShippingAddress as { street: string; state: string; country: string } | null}
         onOpenChange={(open) => {
           setShowAddressForm(open)
           if (!open) setPendingAction(null)
         }}
         onSaved={() => {
+          setHasShippingAddress(true)
           setShowAddressForm(false)
           if (pendingAction === 'custom') {
             if (!bankDetails) {
@@ -374,6 +378,7 @@ function WishlistManager({
               setPendingAction(null)
             }
           } else {
+            if (pendingAction === 'store') setShowAddStore(true)
             setPendingAction(null)
           }
         }}
@@ -426,7 +431,7 @@ function WishlistItemCard({
   index: number
   totalItems: number
   onRemove: () => void
-  onMarkFulfilled: () => void
+  onMarkFulfilled: () => Promise<void>
   onMoveUp: () => void
   onMoveDown: () => void
 }) {
@@ -513,10 +518,13 @@ function WishlistItemCard({
           <button
             type="button"
             disabled={fulfilling}
-            onClick={() => {
+            onClick={async () => {
               setFulfilling(true)
-              onMarkFulfilled()
-              setFulfilling(false)
+              try {
+                await onMarkFulfilled()
+              } finally {
+                setFulfilling(false)
+              }
             }}
             className="rounded-md p-1.5 text-muted-foreground transition-colors hover:bg-emerald-50 hover:text-emerald-600"
             title="Mark as fulfilled"

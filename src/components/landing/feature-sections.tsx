@@ -1,6 +1,9 @@
+import { Link } from '@tanstack/react-router'
 import { motion } from 'motion/react'
 import { Play } from 'lucide-react'
+import { useSession } from '@/lib/auth-client'
 import { cn } from '@/lib/utils'
+import { ArtSlideshow } from './art'
 import { Reveal } from './reveal'
 
 const AVATARS = ['#c2553a', '#6b5cc7', '#2d8a5e', '#b58a2e']
@@ -180,30 +183,29 @@ function FormatsSection() {
 
 /* ─── 2. Attach a gift ──────────────────────────────────────────────────── */
 
+/** Rotating scenes with the gift box and gift card laid over them. */
 function GiftVisual() {
-  const amounts = ['₦5,000', '₦10,000', '₦25,000', 'From the shop']
   return (
-    <div className="mx-auto flex w-full max-w-[400px] flex-col gap-3.5" aria-hidden="true">
-      <div className="flex flex-col gap-7 rounded-3xl bg-[linear-gradient(135deg,#c2553a,#8f3420)] p-[26px] text-white shadow-[0_30px_60px_-30px_rgba(143,52,32,0.6)]">
-        <span className="text-xs font-bold uppercase tracking-[0.12em] opacity-85">Gift card</span>
-        <span className="font-heading text-[44px] leading-none">₦10,000</span>
-        <span className="text-sm opacity-90">Attached to your nod for Kunle</span>
-      </div>
-      <div className="flex flex-wrap gap-2">
-        {amounts.map((a) => (
-          <span
-            key={a}
-            className={cn(
-              'rounded-full px-3.5 py-1.5 text-sm',
-              a === '₦10,000'
-                ? 'bg-foreground font-semibold text-white'
-                : 'border border-border bg-white text-foreground',
-            )}
-          >
-            {a}
-          </span>
-        ))}
-      </div>
+    <div aria-hidden="true" className="mx-auto w-full max-w-[520px]">
+      <ArtSlideshow tones={['peach', 'sand', 'blush']} className="aspect-[5/4] rounded-[28px]">
+        <svg
+          viewBox="0 0 220 200"
+          className="absolute left-5 top-5 w-[110px] drop-shadow-[0_18px_24px_rgba(60,20,10,0.35)] sm:w-[150px]"
+        >
+          <g transform="rotate(-6 110 100)">
+            <rect x="40" y="78" width="140" height="104" rx="14" fill="#c2553a" />
+            <rect x="30" y="56" width="160" height="34" rx="10" fill="#d9694c" />
+            <rect x="100" y="56" width="20" height="126" fill="#f6dcc8" />
+            <path d="M110 56 C 82 20, 52 34, 74 56 Z" fill="none" stroke="#f6dcc8" strokeWidth="10" strokeLinejoin="round" />
+            <path d="M110 56 C 138 20, 168 34, 146 56 Z" fill="none" stroke="#f6dcc8" strokeWidth="10" strokeLinejoin="round" />
+          </g>
+        </svg>
+        <div className="absolute bottom-5 right-5 flex w-[190px] rotate-[4deg] flex-col gap-3 rounded-[22px] bg-[linear-gradient(135deg,#c2553a,#8f3420)] p-[18px] text-white shadow-[0_30px_60px_-30px_rgba(143,52,32,0.7)] sm:w-[220px]">
+          <span className="text-[11px] font-bold uppercase tracking-[0.12em] opacity-85">Gift card</span>
+          <span className="font-heading text-[32px] leading-none sm:text-[38px]">₦10,000</span>
+          <span className="text-[13px] opacity-90">Inside your nod for Kunle</span>
+        </div>
+      </ArtSlideshow>
     </div>
   )
 }
@@ -284,6 +286,34 @@ function WishlistVisual() {
   )
 }
 
+/** Send a nod, or start a wishlist (guests sign up first, then land on it). */
+function WishlistActions() {
+  const { data: session } = useSession()
+  return (
+    <div className="flex flex-wrap gap-2.5 pt-2">
+      <Link
+        to="/nods/new"
+        search={{ draftId: undefined, fromCart: undefined, recipientName: undefined, recipientEmail: undefined }}
+        className="inline-flex h-12 items-center rounded-full bg-brand px-6 text-[15px] font-semibold text-white transition-colors hover:bg-[#a8432b] focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-brand/45 focus-visible:ring-offset-2"
+      >
+        Send a nod
+      </Link>
+      {session ? (
+        <Link to="/wishlist" className={SECONDARY_BUTTON}>
+          Start your wishlist
+        </Link>
+      ) : (
+        <Link to="/signup" search={{ redirect: '/wishlist' }} className={SECONDARY_BUTTON}>
+          Start your wishlist
+        </Link>
+      )}
+    </div>
+  )
+}
+
+const SECONDARY_BUTTON =
+  'inline-flex h-12 items-center rounded-full border border-foreground bg-white px-6 text-[15px] font-semibold text-foreground transition-colors hover:bg-foreground hover:text-white focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-brand/45 focus-visible:ring-offset-2'
+
 /* ─── Exported composition ──────────────────────────────────────────────── */
 
 export function FeatureSections() {
@@ -334,6 +364,7 @@ export function FeatureSections() {
           Make your own and share your link, so the people who want to thank you get it
           right too.
         </p>
+        <WishlistActions />
       </SplitSection>
     </>
   )

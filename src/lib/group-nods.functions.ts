@@ -24,6 +24,7 @@ import { HEX_COLOR_RE } from './group-cover'
 import { isCoverDesign, loadCoverOptions, resolveGroupCover, resolveGroupCovers } from './services/group-cover'
 import { resolveCardStyles } from './services/group-card-style'
 import { getR2PublicUrl } from './r2'
+import { validateThemeSelection } from './theme-validation'
 
 function generateInviteCode(): string {
   return randomBytes(10).toString('base64url').slice(0, 12).toLowerCase()
@@ -84,6 +85,10 @@ export const createGroupNod = createServerFn({ method: 'POST' })
     const session = await ensureSession()
     const userId = session.user.id
     await assertValidCover(data)
+    await validateThemeSelection({
+      backgroundId: data.lockedBackgroundId,
+      swatchId: data.lockedSwatchId,
+    })
 
     const inviteCode = generateInviteCode()
     const now = new Date()
@@ -248,6 +253,10 @@ export const updateGroupNod = createServerFn({ method: 'POST' })
     if (!group) throw new Error('Group card not found or not authorized')
     if (group.status === 'published') throw new Error("This card has already been sent")
     await assertValidCover(data)
+    await validateThemeSelection({
+      backgroundId: data.lockedBackgroundId,
+      swatchId: data.lockedSwatchId,
+    })
 
     const updates: Record<string, unknown> = { updatedAt: new Date() }
     if (data.submissionDeadline !== undefined) {

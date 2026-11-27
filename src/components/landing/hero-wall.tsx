@@ -8,7 +8,9 @@ import {
   useTransform,
   type MotionValue,
 } from 'motion/react'
+import { Play } from 'lucide-react'
 import { cn } from '@/lib/utils'
+import { Art } from './art'
 import { HERO_HEADLINES, HERO_NODS, type HeroNod } from './landing-data'
 import { SendNodForm } from './send-nod-form'
 
@@ -32,8 +34,6 @@ type HeroTile = {
   scale: number
   /** Resting tilt (deg) once it lands in the strip. */
   restRotate: number
-  /** Slot classes (spans) below lg. */
-  slotClassName?: string
   /** Scatter position inside the hero overlay. */
   className: string
 }
@@ -70,6 +70,14 @@ const TILES: HeroTile[] = [
       'top-[550px] -left-[50px] sm:top-[600px] lg:top-[700px] lg:left-[calc(50%-min(50vw,800px)+70px)] lg:-translate-x-1/2',
   },
   {
+    nod: nod('video'),
+    rotate: 9,
+    scale: 0.65,
+    restRotate: 1,
+    className:
+      'top-[640px] -right-12 sm:top-[680px] lg:top-[720px] lg:right-[calc(50%-min(50vw,800px)+60px)] lg:translate-x-1/2',
+  },
+  {
     nod: nod('gift'),
     rotate: 12,
     scale: 0.6,
@@ -82,7 +90,6 @@ const TILES: HeroTile[] = [
     rotate: -8,
     scale: 0.65,
     restRotate: -1.5,
-    slotClassName: 'col-span-2 lg:col-span-1',
     className:
       'top-[430px] -right-12 lg:top-[440px] lg:right-[calc(50%-min(50vw,800px)+90px)] lg:translate-x-1/2',
   },
@@ -155,7 +162,7 @@ function TileStrip({ sectionRef }: { sectionRef: React.RefObject<HTMLElement | n
   return (
     <>
       <div className="relative mx-auto mt-7 w-fit max-w-[calc(100%-32px)] rounded-t-[28px] border border-b-0 border-[#ecd9d1] bg-white p-3 text-left sm:p-[18px]">
-        <div className={cn('grid grid-cols-[repeat(2,140px)] sm:grid-cols-[repeat(2,200px)] lg:grid-cols-[repeat(5,172px)]', CELL)}>
+        <div className={cn('grid grid-cols-[repeat(2,140px)] sm:grid-cols-[repeat(2,200px)] lg:grid-cols-[repeat(3,172px)] xl:grid-cols-[repeat(6,172px)]', CELL)}>
           {TILES.map((tile) => (
             <GatherTile
               key={tile.nod.id}
@@ -178,16 +185,62 @@ function TileStrip({ sectionRef }: { sectionRef: React.RefObject<HTMLElement | n
   )
 }
 
+const TILE = 'h-full w-full overflow-hidden rounded-[20px] shadow-[0_10px_30px_-14px_rgba(30,26,23,0.35)]'
+const TILE_WAVE = [8, 16, 22, 12, 18, 7, 14, 20, 10, 16]
+
+/** A tag pinned over an image tile. */
+function ArtLabel({ children }: { children: React.ReactNode }) {
+  return (
+    <b className="absolute left-2.5 top-2.5 rounded-full bg-white/85 px-2 py-0.5 text-[11px] font-bold text-foreground">
+      {children}
+    </b>
+  )
+}
+
 function TileCard({ nod }: { nod: HeroNod }) {
+  if (nod.kind === 'video') {
+    return (
+      <Art tone="mint" className={cn(TILE, 'flex items-center justify-center')}>
+        <ArtLabel>{nod.label}</ArtLabel>
+        <span className="flex size-11 items-center justify-center rounded-full bg-white/90">
+          <Play className="ml-0.5 size-4 fill-foreground text-foreground" />
+        </span>
+      </Art>
+    )
+  }
+
+  if (nod.kind === 'photo') {
+    return (
+      <Art tone="blush" className={TILE}>
+        <ArtLabel>{nod.label}</ArtLabel>
+        <span className="absolute inset-x-2.5 bottom-2.5 line-clamp-3 rounded-[10px] bg-white/90 px-2 py-1.5 text-[11.5px] leading-[1.35] text-foreground sm:text-[12.5px]">
+          {nod.message}
+        </span>
+      </Art>
+    )
+  }
+
   return (
     <div
-      className="flex h-full w-full flex-col gap-2 overflow-hidden rounded-[20px] p-3 shadow-[0_10px_30px_-14px_rgba(30,26,23,0.35)] sm:p-4"
+      className={cn(TILE, 'flex flex-col gap-2 p-3 sm:p-4')}
       style={{ backgroundColor: nod.bg, color: nod.fg }}
     >
       <b className="text-[11px] font-bold" style={{ color: nod.labelColor }}>
         {nod.label}
       </b>
-      <span className="line-clamp-5 text-[12px] leading-[1.4] sm:text-[13.5px]">
+      {nod.kind === 'voice' && (
+        <span className="flex h-6 items-center gap-[3px]">
+          {TILE_WAVE.map((h, i) => (
+            <span key={i} className="w-[3px] rounded-sm opacity-80" style={{ height: h, backgroundColor: nod.fg }} />
+          ))}
+        </span>
+      )}
+      <span
+        className={cn(
+          'text-[12px] leading-[1.4] sm:text-[13.5px]',
+          nod.kind === 'voice' ? 'line-clamp-3' : 'line-clamp-5',
+        )}
+      >
         {nod.message}
       </span>
     </div>
@@ -251,7 +304,7 @@ function GatherTile({
     <>
       <div
         ref={slotRef}
-        className={cn('relative rounded-[20px]', tile.slotClassName)}
+        className="relative rounded-[20px] border-[1.5px] border-dashed border-[#f0d6cc]"
         style={overlay ? undefined : { transform: `rotate(${tile.restRotate}deg)` }}
       >
         {!overlay && card}
@@ -259,7 +312,7 @@ function GatherTile({
       {overlay &&
         createPortal(
           <div ref={setStart} className={cn('absolute inline-grid', CELL, tile.className)}>
-            <motion.div className={tile.slotClassName} style={{ x, y, scale, rotate }}>
+            <motion.div style={{ x, y, scale, rotate }}>
               {card}
             </motion.div>
           </div>,
