@@ -53,7 +53,7 @@ function jobBody(job: CronJob) {
   }
 }
 
-async function api(path: string, init?: RequestInit) {
+async function api(path: string, init?: RequestInit, attempt = 1): Promise<unknown> {
   const res = await fetch(`${API_BASE}${path}`, {
     ...init,
     headers: {
@@ -62,6 +62,11 @@ async function api(path: string, init?: RequestInit) {
       ...(init?.headers ?? {}),
     },
   })
+  // cron-job.org rate-limits job creation; back off and retry instead of failing mid-run.
+  if (res.status === 429 && attempt < 6) {
+    await new Promise((resolve) => setTimeout(resolve, 15_000 * attempt))
+    return api(path, init, attempt + 1)
+  }
   const text = await res.text()
   if (!res.ok) throw new Error(`${init?.method ?? 'GET'} ${path} -> ${res.status}: ${text}`)
   return text ? JSON.parse(text) : {}
