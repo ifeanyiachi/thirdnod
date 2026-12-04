@@ -1,6 +1,6 @@
 import { createFileRoute } from '@tanstack/react-router'
 import { useState, useCallback } from 'react'
-import { Plus, Wallet } from 'lucide-react'
+import { Plus, Wallet, X } from 'lucide-react'
 import {
   getWallet,
   getWalletTransactions,
@@ -13,7 +13,7 @@ import { Label } from '@/components/ui/label'
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs'
 import { TransactionList } from '@/components/wallet/transaction-list'
 import { GiftLinksList } from '@/components/wallet/gift-links-list'
-import { DepositModal } from '@/components/wallet/deposit-modal'
+import { DepositPanel } from '@/components/wallet/deposit-panel'
 import { getCartItemCount } from '@/lib/cart.functions'
 import { getProfileUrl } from '@/lib/constants'
 import { formatPrice } from '@/lib/utils'
@@ -45,7 +45,7 @@ function WalletPage() {
 
   const profileUrl = getProfileUrl(user)
 
-  const [depositOpen, setDepositOpen] = useState(false)
+  const [depositOpen, setDepositOpen] = useState(true)
 
   const [txData, setTxData] = useState(initialTx)
   const [txPage, setTxPage] = useState(1)
@@ -97,80 +97,103 @@ function WalletPage() {
       pageDescription="Manage your store credit balance"
     >
       <div className="flex-1 px-4 pb-8 pt-5 md:px-8 md:pt-7">
-        <div className="mx-auto max-w-2xl">
-          {/* Balance card */}
-          <div
-            className="overflow-hidden rounded-2xl p-6"
-            style={{ backgroundColor: 'oklch(0.61 0.17 25 / 0.08)' }}
-          >
-            <div className="flex items-center justify-between">
-              <div>
-                <Label variant="overline">
-                  Wallet balance
-                </Label>
-                <p className="mt-1 text-3xl font-bold text-foreground">
-                  {formatPrice(balance, 'NGN')}
-                </p>
-              </div>
-              <div
-                className="flex size-12 items-center justify-center rounded-full bg-background shadow-sm"
-              >
-                <Wallet className="size-6 text-brand" />
-              </div>
-            </div>
-            <Button
-              variant="brand"
-              className="mt-4 gap-2"
-              onClick={() => setDepositOpen(true)}
+        <div className="mx-auto flex max-w-2xl flex-col gap-6 md:max-w-5xl md:flex-row md:items-start">
+          <div className="min-w-0 flex-1">
+            {/* Balance card */}
+            <div
+              className="overflow-hidden rounded-2xl p-5 md:p-6"
+              style={{ backgroundColor: 'oklch(0.61 0.17 25 / 0.08)' }}
             >
-              <Plus className="size-4" />
-              Deposit
-            </Button>
+              <div className="flex items-center justify-between gap-4">
+                <div>
+                  <Label variant="overline">
+                    Wallet balance
+                  </Label>
+                  <p className="mt-1 text-3xl font-bold text-foreground md:text-4xl">
+                    {formatPrice(balance, 'NGN')}
+                  </p>
+                  <p className="mt-1.5 hidden text-[13px] text-muted-foreground md:block">
+                    Use it at checkout in the Shop
+                  </p>
+                </div>
+                <div
+                  className="hidden size-14 items-center justify-center rounded-full bg-background shadow-sm md:flex"
+                >
+                  <Wallet className="size-6 text-brand" />
+                </div>
+                <Button
+                  variant={depositOpen ? 'outline' : 'brand'}
+                  className="h-11 gap-1.5 rounded-full px-3.5 text-sm font-semibold md:hidden"
+                  aria-expanded={depositOpen}
+                  onClick={() => setDepositOpen((v) => !v)}
+                >
+                  {depositOpen ? <X className="size-4" /> : <Plus className="size-4" />}
+                  {depositOpen ? 'Close' : 'Add money'}
+                </Button>
+              </div>
+
+              {depositOpen && (
+                <div className="mt-4 rounded-2xl bg-card p-4 md:hidden">
+                  <DepositPanel products={depositProducts} balance={balance} />
+                </div>
+              )}
+            </div>
+
+            {/* Tabs */}
+            <Tabs defaultValue="transactions" className="mt-6">
+              <TabsList variant="pill">
+                <TabsTrigger value="transactions">Transactions</TabsTrigger>
+                <TabsTrigger value="gifts">
+                  Sent Gifts
+                  {linksData.total > 0 && (
+                    <span className="ml-1.5 text-xs text-muted-foreground">
+                      ({linksData.total})
+                    </span>
+                  )}
+                </TabsTrigger>
+              </TabsList>
+
+              <TabsContent value="transactions" className="mt-4">
+                <TransactionList
+                  transactions={txData.transactions}
+                  total={txData.total}
+                  page={txPage}
+                  pageSize={txData.pageSize}
+                  loading={txLoading}
+                  onPageChange={handleTxPageChange}
+                />
+              </TabsContent>
+              <TabsContent value="gifts" className="mt-4">
+                <GiftLinksList
+                  links={linksData.links}
+                  total={linksData.total}
+                  page={linksPage}
+                  pageSize={linksData.pageSize}
+                  loading={linksLoading}
+                  onPageChange={handleLinksPageChange}
+                />
+              </TabsContent>
+            </Tabs>
           </div>
 
-          {/* Tabs */}
-          <Tabs defaultValue="transactions" className="mt-6">
-            <TabsList variant="pill">
-              <TabsTrigger value="transactions">Transactions</TabsTrigger>
-              <TabsTrigger value="gifts">
-                Sent Gifts
-                {linksData.total > 0 && (
-                  <span className="ml-1.5 text-xs text-muted-foreground">
-                    ({linksData.total})
-                  </span>
-                )}
-              </TabsTrigger>
-            </TabsList>
-
-            <TabsContent value="transactions" className="mt-4">
-              <TransactionList
-                transactions={txData.transactions}
-                total={txData.total}
-                page={txPage}
-                pageSize={txData.pageSize}
-                loading={txLoading}
-                onPageChange={handleTxPageChange}
-              />
-            </TabsContent>
-            <TabsContent value="gifts" className="mt-4">
-              <GiftLinksList
-                links={linksData.links}
-                total={linksData.total}
-                page={linksPage}
-                pageSize={linksData.pageSize}
-                loading={linksLoading}
-                onPageChange={handleLinksPageChange}
-              />
-            </TabsContent>
-          </Tabs>
+          {/* Always-visible deposit panel (desktop) */}
+          <section
+            aria-labelledby="deposit-panel-title"
+            className="hidden w-[360px] shrink-0 rounded-2xl border border-border bg-card p-[22px] md:sticky md:top-7 md:block"
+          >
+            <h2
+              id="deposit-panel-title"
+              className="font-heading text-[22px] font-normal text-foreground"
+            >
+              Add money
+            </h2>
+            <p className="mb-3.5 mt-0.5 text-[13px] text-muted-foreground">
+              Pick an amount or type your own.
+            </p>
+            <DepositPanel products={depositProducts} balance={balance} />
+          </section>
         </div>
       </div>
-
-      <DepositModal
-        open={depositOpen}
-        onClose={() => setDepositOpen(false)}
-        products={depositProducts}
-      />
     </AppShell>
   )
 }
