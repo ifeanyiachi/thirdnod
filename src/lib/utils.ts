@@ -1,5 +1,12 @@
 import { clsx, type ClassValue } from "clsx"
-import { twMerge } from "tailwind-merge"
+import { extendTailwindMerge } from "tailwind-merge"
+import { type } from "@/lib/design/tokens"
+
+// Register the type scale so `text-title` counts as a font size, not a colour; otherwise
+// cn('text-title', 'text-brand') drops `text-title`.
+const twMerge = extendTailwindMerge({
+  extend: { theme: { text: Object.keys(type) } },
+})
 
 export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs))
