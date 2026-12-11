@@ -146,7 +146,7 @@ async function sendNudgeEmail(opts: {
   })
 
   const html = `
-    <div style="font-family: 'DM Sans', Arial, sans-serif; max-width: 560px; margin: 0 auto; padding: 32px 24px; color: #1a1a1a;">
+    <div style="font-family: 'Plus Jakarta Sans',-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif; max-width: 560px; margin: 0 auto; padding: 32px 24px; color: #1a1a1a;">
       <h1 style="font-size: 22px; font-weight: 600; margin-bottom: 16px; color: #1a1a1a;">${heading}</h1>
       <p style="font-size: 15px; line-height: 1.6; margin-bottom: 24px; color: #4a4a4a;">${message}</p>
       <a href="${inviteUrl}" style="display: inline-block; padding: 12px 28px; background-color: #c2553a; color: #ffffff; text-decoration: none; border-radius: 8px; font-size: 15px; font-weight: 500;">Sign the card</a>

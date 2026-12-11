@@ -82,7 +82,7 @@ describe('fontSource', () => {
   it('handles the three fileUrl forms', () => {
     expect(fontSource({ id: '1', familyName: 'Dancing Script', fileUrl: 'google:Dancing+Script' })).toEqual({
       kind: 'stylesheet',
-      value: 'https://fonts.googleapis.com/css2?family=Dancing+Script:wght@400;600;700&display=swap',
+      value: 'https://fonts.googleapis.com/css2?family=Dancing+Script:wght@400;500;600;700&display=swap',
     })
     const css = 'https://fonts.googleapis.com/css2?family=Caveat:wght@400;500;600;700&display=swap'
     expect(fontSource({ id: '2', familyName: 'Caveat', fileUrl: css })).toEqual({ kind: 'stylesheet', value: css })

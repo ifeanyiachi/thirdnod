@@ -96,7 +96,7 @@ export const inviteMember = createServerFn({ method: 'POST' })
       to: data.email,
       subject: `You're invited to join ${workspace.name} on Thirdnod`,
       html: `
-        <div style="font-family: sans-serif; max-width: 480px; margin: 0 auto; padding: 24px;">
+        <div style="font-family: 'Plus Jakarta Sans',-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif; max-width: 480px; margin: 0 auto; padding: 24px;">
           <h2 style="margin: 0 0 16px;">You've been invited!</h2>
           <p style="color: #555; line-height: 1.6;">
             <strong>${escapeHtml(session.user.name || '')}</strong> has invited you to join
@@ -193,7 +193,7 @@ export const resendInvitation = createServerFn({ method: 'POST' })
       to: invitation.email,
       subject: `Reminder: You're invited to join ${workspace.name} on Thirdnod`,
       html: `
-        <div style="font-family: sans-serif; max-width: 480px; margin: 0 auto; padding: 24px;">
+        <div style="font-family: 'Plus Jakarta Sans',-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif; max-width: 480px; margin: 0 auto; padding: 24px;">
           <h2 style="margin: 0 0 16px;">Invitation Reminder</h2>
           <p style="color: #555; line-height: 1.6;">
             <strong>${escapeHtml(session.user.name || '')}</strong> has invited you to join

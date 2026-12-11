@@ -1,25 +1,53 @@
 import { useEffect } from 'react'
-import type { AppFont } from '@/components/nods/nod-editor.types'
+import { fontSource, type CoverFont } from '@/lib/group-cover'
 
-export function useLoadFonts(fonts: AppFont[]) {
+type UserFont = Pick<CoverFont, 'familyName' | 'fileUrl'>
+
+/**
+ * Loads a user-pickable font (a `fonts` row) once per page, keyed by family so the same font
+ * isn't fetched twice by different components. Render it with `fontStack()`.
+ */
+export function loadFont(font: UserFont) {
+  const family = safeFamily(font.familyName)
+  const id = `font-${family.replace(/\s+/g, '-')}`
+  if (!family || document.getElementById(id)) return
+  const source = fontSource(font)
+  if (source.kind === 'stylesheet') {
+    const link = document.createElement('link')
+    link.id = id
+    link.rel = 'stylesheet'
+    link.href = source.value
+    document.head.appendChild(link)
+    return
+  }
+  try {
+    if (new URL(source.value).protocol !== 'https:') return
+  } catch {
+    return
+  }
+  const style = document.createElement('style')
+  style.id = id
+  style.textContent = `@font-face { font-family: '${family}'; src: url('${CSS.escape(source.value)}'); font-display: swap; }`
+  document.head.appendChild(style)
+}
+
+/** A user font with the brand face as fallback while it loads (or if it fails). */
+export function fontStack(font: Pick<CoverFont, 'familyName'>) {
+  return `'${safeFamily(font.familyName)}', var(--font-sans)`
+}
+
+function safeFamily(name: string) {
+  return name.replace(/[^a-zA-Z0-9 _-]/g, '')
+}
+
+export function useLoadFont(font: UserFont | null | undefined) {
   useEffect(() => {
-    fonts.forEach((f) => {
-      const id = `font-${f.id}`
-      if (document.getElementById(id)) return
+    if (font) loadFont(font)
+  }, [font])
+}
 
-      if (f.fileUrl.startsWith('google:')) {
-        const family = f.fileUrl.slice('google:'.length)
-        const link = document.createElement('link')
-        link.id = id
-        link.rel = 'stylesheet'
-        link.href = `https://fonts.googleapis.com/css2?family=${family}:wght@300;400;500;600;700&display=swap`
-        document.head.appendChild(link)
-      } else {
-        const style = document.createElement('style')
-        style.id = id
-        style.textContent = `@font-face { font-family: '${f.familyName}'; src: url('${f.fileUrl}'); font-display: swap; }`
-        document.head.appendChild(style)
-      }
-    })
+export function useLoadFonts(fonts: UserFont[]) {
+  useEffect(() => {
+    fonts.forEach(loadFont)
   }, [fonts])
 }

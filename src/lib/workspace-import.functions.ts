@@ -175,7 +175,7 @@ export const bulkImportMembers = createServerFn({ method: 'POST' })
           to: email,
           subject: `You've been added to ${workspace.name} on Thirdnod`,
           html: `
-            <div style="font-family: sans-serif; max-width: 480px; margin: 0 auto; padding: 24px;">
+            <div style="font-family: 'Plus Jakarta Sans',-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif; max-width: 480px; margin: 0 auto; padding: 24px;">
               <h2 style="margin: 0 0 16px;">Welcome to ${workspace.name}!</h2>
               <p style="color: #555; line-height: 1.6;">
                 You've been added to <strong>${workspace.name}</strong> on Thirdnod.
@@ -322,7 +322,7 @@ export const bulkImportMembers = createServerFn({ method: 'POST' })
               to: email,
               subject: `You're invited to join ${workspace.name} on Thirdnod`,
               html: `
-                <div style="font-family: sans-serif; max-width: 480px; margin: 0 auto; padding: 24px;">
+                <div style="font-family: 'Plus Jakarta Sans',-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif; max-width: 480px; margin: 0 auto; padding: 24px;">
                   <h2 style="margin: 0 0 16px;">You've been invited!</h2>
                   <p style="color: #555; line-height: 1.6;">
                     You've been invited to join <strong>${workspace.name}</strong> on Thirdnod.

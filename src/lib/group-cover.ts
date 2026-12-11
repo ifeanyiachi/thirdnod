@@ -36,7 +36,7 @@ export type GroupCoverData = {
 export const COVER_ACCENTS = ['#c2553a', '#c98a2b', '#d0607e', '#2f7f86', '#3d6b4f', '#5a4fa0', '#1e1a17'] as const
 
 /**
- * The name styles offered besides the default (DM Serif Display), by `fonts.name`.
+ * The name styles offered besides the default (the brand face, Plus Jakarta Sans), by `fonts.name`.
  * Missing rows are simply not offered.
  */
 export const COVER_FONT_NAMES = { modern: 'Montserrat', handwritten: 'Caveat' } as const
@@ -90,10 +90,10 @@ export function pickDefaultDesign(
 }
 
 /** The stylesheet or @font-face that loads a font row, whichever form its fileUrl takes. */
-export function fontSource(font: CoverFont): { kind: 'stylesheet' | 'face'; value: string } {
+export function fontSource(font: Partial<CoverFont> & Pick<CoverFont, 'fileUrl'>): { kind: 'stylesheet' | 'face'; value: string } {
   if (font.fileUrl.startsWith('google:')) {
     const family = font.fileUrl.slice('google:'.length).replace(/[^a-zA-Z0-9+ -]/g, '')
-    return { kind: 'stylesheet', value: `https://fonts.googleapis.com/css2?family=${family}:wght@400;600;700&display=swap` }
+    return { kind: 'stylesheet', value: `https://fonts.googleapis.com/css2?family=${family}:wght@400;500;600;700&display=swap` }
   }
   if (font.fileUrl.startsWith('https://fonts.googleapis.com/')) return { kind: 'stylesheet', value: font.fileUrl }
   return { kind: 'face', value: font.fileUrl }

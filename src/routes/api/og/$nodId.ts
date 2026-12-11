@@ -24,7 +24,8 @@ type NodData = {
 
 const BRAND_CORAL = '#fde8da'
 const BRAND_ACCENT = '#c84b31'
-const DEFAULT_FONT_FAMILY = 'Inter'
+// The brand face (DESIGN.md). Satori needs static TTF, so each weight is fetched separately.
+const DEFAULT_FONT_FAMILY = 'Plus Jakarta Sans'
 const OG_WIDTH = 1200
 const OG_HEIGHT = 630
 const MAX_MESSAGE_LENGTH = 200
@@ -47,18 +48,12 @@ async function fetchFontData(url: string): Promise<ArrayBuffer> {
   return buffer
 }
 
-async function getGoogleFontUrl(family: string): Promise<string> {
-  // Google Fonts CSS API returns @font-face with the TTF/WOFF2 URL
-  // We request with a user-agent that triggers TTF responses
-  const cssUrl = `https://fonts.googleapis.com/css2?family=${encodeURIComponent(family)}:wght@400;600&display=swap`
-  const response = await fetch(cssUrl, {
-    signal: AbortSignal.timeout(5000),
-    headers: {
-      // Request TTF format (woff2 is not supported by Satori)
-      'User-Agent':
-        'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/58.0.3029.110 Safari/537.36',
-    },
-  })
+async function getGoogleFontUrl(family: string, weight: 400 | 600 = 400): Promise<string> {
+  // Google Fonts CSS API returns @font-face with the font file URL. Satori can't read woff2, and any
+  // browser user-agent (even an old Chrome) now gets woff2 split into subsets; a plain fetch with
+  // no browser user-agent gets a single TTF.
+  const cssUrl = `https://fonts.googleapis.com/css2?family=${encodeURIComponent(family)}:wght@${weight}&display=swap`
+  const response = await fetch(cssUrl, { signal: AbortSignal.timeout(5000) })
   if (!response.ok) throw new Error(`Failed to fetch Google Fonts CSS`)
   const css = await response.text()
 
@@ -73,18 +68,19 @@ async function loadFonts(
 ): Promise<{ name: string; data: ArrayBuffer; weight: 400 | 600; style: 'normal' }[]> {
   const fonts: { name: string; data: ArrayBuffer; weight: 400 | 600; style: 'normal' }[] = []
 
-  // Always load Inter as the default / branding font
+  // Always load the brand font (regular + semibold) as the default / branding font
   try {
-    const interUrl = await getGoogleFontUrl('Inter')
-    const interData = await fetchFontData(interUrl)
-    fonts.push({ name: 'Inter', data: interData, weight: 400, style: 'normal' })
+    for (const weight of [400, 600] as const) {
+      const data = await fetchFontData(await getGoogleFontUrl(DEFAULT_FONT_FAMILY, weight))
+      fonts.push({ name: DEFAULT_FONT_FAMILY, data, weight, style: 'normal' })
+    }
   } catch {
-    // If Inter fails to load, we still need at least one font
+    // If the brand font fails to load, we still need at least one font
     // Satori will error without any font data
     throw new Error('Failed to load default font')
   }
 
-  // Load the nod's custom font if it's a Google Font and different from Inter
+  // Load the nod's custom font if it's a Google Font and different from the brand font
   if (
     nodData.fontFileUrl &&
     nodData.fontFamily !== DEFAULT_FONT_FAMILY
@@ -101,7 +97,7 @@ async function loadFonts(
         fonts.push({ name: nodData.fontFamily, data, weight: 400, style: 'normal' })
       }
     } catch {
-      // Fall back to Inter if custom font fails
+      // Fall back to the brand font if the custom font fails
     }
   }
 
@@ -390,13 +386,12 @@ export const Route = createFileRoute('/api/og/$nodId')({
 
           // Attempt fallback image
           try {
-            const interUrl = await getGoogleFontUrl('Inter')
-            const interData = await fetchFontData(interUrl)
+            const brandData = await fetchFontData(await getGoogleFontUrl(DEFAULT_FONT_FAMILY))
 
             const svg = await satori(buildFallbackJsx() as React.ReactNode, {
               width: OG_WIDTH,
               height: OG_HEIGHT,
-              fonts: [{ name: 'Inter', data: interData, weight: 400, style: 'normal' as const }],
+              fonts: [{ name: DEFAULT_FONT_FAMILY, data: brandData, weight: 400, style: 'normal' as const }],
             })
 
             const pngBuf = await sharp(Buffer.from(svg)).png({ quality: 90 }).toBuffer()

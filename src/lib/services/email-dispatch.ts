@@ -194,7 +194,7 @@ export async function sendWorkspaceNodEmail(opts: {
     to: opts.recipientEmail,
     subject: `${opts.senderName} sent you a nod in ${opts.workspaceName}`,
     html: `
-      <div style="font-family: sans-serif; max-width: 480px; margin: 0 auto; padding: 24px;">
+      <div style="font-family: 'Plus Jakarta Sans',-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif; max-width: 480px; margin: 0 auto; padding: 24px;">
         <h2 style="margin: 0 0 16px;">You've received a nod!</h2>
         <p style="color: #555; line-height: 1.6;">
           <strong>${opts.senderName}</strong> sent you a nod in
