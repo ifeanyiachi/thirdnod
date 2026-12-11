@@ -43,6 +43,7 @@ tests/e2e/.auth
 !README.md
 !CLAUDE.md
 !AGENTS.md
+!DESIGN.md
 /docs/
 /knowledge/
 
