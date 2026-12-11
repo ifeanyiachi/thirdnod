@@ -26,14 +26,14 @@ export function ValueHeatmap({ matrix, departmentNames, valueNames }: ValueHeatm
 
   return (
     <div className="overflow-x-auto" role="img" aria-label={`Heatmap showing recognition counts across ${departmentNames.length} departments and ${valueNames.length} values`}>
-      <table className="w-full border-collapse text-xs" aria-label="Department by value recognition heatmap">
+      <table className="w-full border-collapse text-caption" aria-label="Department by value recognition heatmap">
         <thead>
           <tr>
-            <th className="sticky left-0 z-10 bg-background px-2 py-1.5 text-left text-[11px] font-medium text-muted-foreground" />
+            <th className="sticky left-0 z-10 bg-background px-2 py-1.5 text-left text-micro font-medium text-muted-foreground" />
             {valueNames.map((v) => (
               <th
                 key={v}
-                className="px-1 py-1.5 text-center text-[10px] font-medium text-muted-foreground"
+                className="px-1 py-1.5 text-center text-micro font-medium text-muted-foreground"
                 style={{ minWidth: 48 }}
               >
                 <span className="inline-block max-w-[60px] truncate">{v}</span>
@@ -46,7 +46,7 @@ export function ValueHeatmap({ matrix, departmentNames, valueNames }: ValueHeatm
             const row = matrix.find((r) => r.department === dept) ?? {}
             return (
               <tr key={dept}>
-                <td className="sticky left-0 z-10 bg-background px-2 py-1 text-[11px] font-medium text-foreground">
+                <td className="sticky left-0 z-10 bg-background px-2 py-1 text-micro font-medium text-foreground">
                   <span className="inline-block max-w-[120px] truncate">{dept}</span>
                 </td>
                 {valueNames.map((v) => {
@@ -55,7 +55,7 @@ export function ValueHeatmap({ matrix, departmentNames, valueNames }: ValueHeatm
                     <td key={v} className="px-1 py-1">
                       <div
                         title={`${dept} — ${v}: ${count}`}
-                        className={`mx-auto flex size-8 items-center justify-center rounded ${getIntensity(count)} text-[10px] font-medium tabular-nums transition-colors ${count === 0 ? 'text-muted-foreground/40' : ''}`}
+                        className={`mx-auto flex size-8 items-center justify-center rounded ${getIntensity(count)} text-micro font-medium tabular-nums transition-colors ${count === 0 ? 'text-muted-foreground/40' : ''}`}
                       >
                         {count}
                       </div>

@@ -70,7 +70,7 @@ export function InvitePanel({
   return (
     <div className="space-y-3">
       {error && (
-        <p className="rounded-lg border border-destructive/20 bg-destructive/5 px-3 py-2 text-xs text-destructive">
+        <p className="rounded-lg border border-destructive/20 bg-destructive/5 px-3 py-2 text-caption text-destructive">
           {error}
         </p>
       )}
@@ -85,7 +85,7 @@ export function InvitePanel({
                 value={line.name}
                 onChange={(e) => updateLine(line.id, { name: e.target.value })}
                 placeholder="Name"
-                className="w-28 shrink-0 rounded-lg border border-border bg-transparent px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground/50 focus:outline-none focus:ring-1 focus:ring-border"
+                className="w-28 shrink-0 rounded-lg border border-border bg-transparent px-3 py-2 text-body text-foreground placeholder:text-muted-foreground/50 focus:outline-none focus:ring-1 focus:ring-border"
               />
               <div className="relative flex-1">
                 <input
@@ -93,7 +93,7 @@ export function InvitePanel({
                   value={line.contact}
                   onChange={(e) => updateLine(line.id, { contact: e.target.value })}
                   placeholder="Email or WhatsApp number"
-                  className="w-full rounded-lg border border-border bg-transparent py-2 pl-3 pr-9 text-sm text-foreground placeholder:text-muted-foreground/50 focus:outline-none focus:ring-1 focus:ring-border"
+                  className="w-full rounded-lg border border-border bg-transparent py-2 pl-3 pr-9 text-body text-foreground placeholder:text-muted-foreground/50 focus:outline-none focus:ring-1 focus:ring-border"
                 />
                 {channel && (
                   <span className="pointer-events-none absolute inset-y-0 right-2.5 flex items-center text-muted-foreground">
@@ -118,7 +118,7 @@ export function InvitePanel({
       <button
         type="button"
         onClick={addLine}
-        className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground"
+        className="flex items-center gap-1.5 text-caption font-medium text-muted-foreground transition-colors hover:text-foreground"
       >
         <Plus className="size-3.5" />
         Add another
@@ -127,7 +127,7 @@ export function InvitePanel({
       <Button
         onClick={handleSend}
         disabled={sending || ready.length === 0}
-        className="h-10 w-full gap-1.5 rounded-full bg-brand text-sm font-medium text-white hover:bg-brand/90"
+        className="h-10 w-full gap-1.5 rounded-full bg-brand text-body font-medium text-white hover:bg-brand/90"
       >
         {sending ? (
           <>
@@ -146,7 +146,7 @@ export function InvitePanel({
       {results && results.length > 0 && (
         <div className="space-y-1.5 rounded-lg border border-border bg-muted/20 p-3">
           {results.map((r) => (
-            <div key={r.id} className="flex items-center justify-between gap-2 text-xs">
+            <div key={r.id} className="flex items-center justify-between gap-2 text-caption">
               <span className="flex min-w-0 items-center gap-1.5">
                 {r.channel === 'email' ? <Mail className="size-3.5 shrink-0 text-muted-foreground" /> : <MessageSquare className="size-3.5 shrink-0 text-muted-foreground" />}
                 <span className="truncate font-medium text-foreground">{r.name}</span>
@@ -154,7 +154,7 @@ export function InvitePanel({
               {r.alreadyInvited ? (
                 <span className="shrink-0 text-muted-foreground">Already invited</span>
               ) : r.channel === 'email' ? (
-                <span className={cn('flex shrink-0 items-center gap-1', r.emailSent ? 'text-[var(--gather-ink-soft)]' : 'font-medium text-[var(--gather-accent)]')}>
+                <span className={cn('flex shrink-0 items-center gap-1', r.emailSent ? 'text-gather-ink-soft' : 'font-medium text-gather-accent')}>
                   {r.emailSent ? <><Check className="size-3.5" /> Email sent</> : 'Email failed'}
                 </span>
               ) : r.whatsappUrl ? (
@@ -162,7 +162,7 @@ export function InvitePanel({
                   href={r.whatsappUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="flex shrink-0 items-center gap-1 font-medium text-brand hover:underline"
+                  className="flex shrink-0 items-center gap-1 font-medium text-brand-strong hover:underline"
                 >
                   Open WhatsApp <ExternalLink className="size-3" />
                 </a>

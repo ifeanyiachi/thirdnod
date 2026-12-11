@@ -37,20 +37,20 @@ export function EconomySection({ workspace }: { workspace: WorkspaceCtx }) {
   }
 
   const selectClass =
-    'w-full rounded-lg border border-border bg-transparent px-3 py-2 text-sm text-foreground focus:outline-none focus:ring-1 focus:ring-border'
+    'w-full rounded-lg border border-border bg-transparent px-3 py-2 text-body text-foreground focus:outline-none focus:ring-1 focus:ring-border'
 
   return (
     <div className="space-y-4">
       <div>
-        <h2 className="text-sm font-semibold text-foreground">Points Economy</h2>
-        <p className="mt-0.5 text-xs text-muted-foreground">
+        <h2 className="text-body font-semibold text-foreground">Points Economy</h2>
+        <p className="mt-0.5 text-caption text-muted-foreground">
           Configure how points are earned, given, and voted on.
         </p>
       </div>
 
       <div className="grid gap-4 sm:grid-cols-2">
         <div>
-          <label className="mb-1.5 block text-xs font-medium text-foreground">
+          <label className="mb-1.5 block text-caption font-medium text-foreground">
             Recognition Mode
           </label>
           <select aria-label="Recognition mode"
@@ -67,7 +67,7 @@ export function EconomySection({ workspace }: { workspace: WorkspaceCtx }) {
         {recMode !== 'cash' && (
           <>
             <div>
-              <label className="mb-1.5 block text-xs font-medium text-foreground">
+              <label className="mb-1.5 block text-caption font-medium text-foreground">
                 Point Value (cash equivalent)
               </label>
               <input
@@ -82,7 +82,7 @@ export function EconomySection({ workspace }: { workspace: WorkspaceCtx }) {
             </div>
 
             <div>
-              <label className="mb-1.5 block text-xs font-medium text-foreground">
+              <label className="mb-1.5 block text-caption font-medium text-foreground">
                 Monthly Points Allowance
               </label>
               <input
@@ -93,13 +93,13 @@ export function EconomySection({ workspace }: { workspace: WorkspaceCtx }) {
                 placeholder="e.g. 50"
                 className={inputClass}
               />
-              <p className="mt-1 text-[11px] text-muted-foreground">
+              <p className="mt-1 text-micro text-muted-foreground">
                 Points each member can give per month. Resets monthly.
               </p>
             </div>
 
             <div>
-              <label className="mb-1.5 block text-xs font-medium text-foreground">
+              <label className="mb-1.5 block text-caption font-medium text-foreground">
                 Vote Cost Model
               </label>
               <select aria-label="Vote mode"
@@ -115,7 +115,7 @@ export function EconomySection({ workspace }: { workspace: WorkspaceCtx }) {
 
             {voteMode === 'free_capped' && (
               <div>
-                <label className="mb-1.5 block text-xs font-medium text-foreground">
+                <label className="mb-1.5 block text-caption font-medium text-foreground">
                   Max Votes Per Recognition
                 </label>
                 <input
@@ -130,7 +130,7 @@ export function EconomySection({ workspace }: { workspace: WorkspaceCtx }) {
             )}
 
             <div>
-              <label className="mb-1.5 block text-xs font-medium text-foreground">
+              <label className="mb-1.5 block text-caption font-medium text-foreground">
                 Peer Recognition Points
               </label>
               <select aria-label="Peer points requirement"
@@ -142,13 +142,13 @@ export function EconomySection({ workspace }: { workspace: WorkspaceCtx }) {
                 <option value="optional">Optional (can attach points)</option>
                 <option value="disabled">Disabled (no points on posts)</option>
               </select>
-              <p className="mt-1 text-[11px] text-muted-foreground">
+              <p className="mt-1 text-micro text-muted-foreground">
                 Controls whether members must, may, or cannot attach points to peer recognition posts.
               </p>
             </div>
 
             <div>
-              <label className="mb-1.5 block text-xs font-medium text-foreground">
+              <label className="mb-1.5 block text-caption font-medium text-foreground">
                 Points Expiry (months)
               </label>
               <input
@@ -159,7 +159,7 @@ export function EconomySection({ workspace }: { workspace: WorkspaceCtx }) {
                 placeholder="Never (leave empty)"
                 className={inputClass}
               />
-              <p className="mt-1 text-[11px] text-muted-foreground">
+              <p className="mt-1 text-micro text-muted-foreground">
                 Months until redeemable points expire. Leave empty for no expiry.
               </p>
             </div>

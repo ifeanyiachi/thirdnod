@@ -257,7 +257,7 @@ export function CreateCardDialog({
           {step === 'occasion' && (
             <div className="space-y-5">
               <div>
-                <label className="mb-2 block text-sm font-medium text-foreground">
+                <label className="mb-2 block text-body font-medium text-foreground">
                   What's the occasion?
                 </label>
                 <div className="grid grid-cols-3 gap-2">
@@ -270,9 +270,9 @@ export function CreateCardDialog({
                         type="button"
                         onClick={() => handleOccasionSelect(o.type)}
                         className={cn(
-                          'flex flex-col items-center gap-1.5 rounded-xl border p-3 text-xs font-medium transition-colors',
+                          'flex flex-col items-center gap-1.5 rounded-xl border p-3 text-caption font-medium transition-colors',
                           selected
-                            ? 'border-brand bg-brand/5 text-brand'
+                            ? 'border-brand bg-brand/5 text-brand-strong'
                             : 'border-border text-muted-foreground hover:border-brand/40 hover:bg-muted/50',
                         )}
                       >
@@ -285,7 +285,7 @@ export function CreateCardDialog({
               </div>
 
               <div>
-                <label className="mb-1.5 block text-sm font-medium text-foreground">
+                <label className="mb-1.5 block text-body font-medium text-foreground">
                   Recipients
                 </label>
                 <MemberMultiPicker
@@ -297,7 +297,7 @@ export function CreateCardDialog({
               </div>
 
               <div>
-                <label className="mb-1.5 block text-sm font-medium text-foreground">
+                <label className="mb-1.5 block text-body font-medium text-foreground">
                   Card Title
                 </label>
                 <input
@@ -313,12 +313,12 @@ export function CreateCardDialog({
                       : generateTitle() || 'Select an occasion first'
                   }
                   maxLength={200}
-                  className="w-full rounded-lg border border-border bg-transparent px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground/50 focus:outline-none focus:ring-1 focus:ring-ring/50"
+                  className="w-full rounded-lg border border-border bg-transparent px-3 py-2 text-body text-foreground placeholder:text-muted-foreground/50 focus:outline-none focus:ring-1 focus:ring-ring/50"
                 />
               </div>
 
               <div>
-                <label className="mb-1.5 block text-sm font-medium text-foreground">
+                <label className="mb-1.5 block text-body font-medium text-foreground">
                   Personal Note{' '}
                   <span className="font-normal text-muted-foreground">
                     (optional — visible on delivered card only)
@@ -340,7 +340,7 @@ export function CreateCardDialog({
           {step === 'theme' && (
             <div className="space-y-5">
               <div>
-                <label className="mb-2 block text-sm font-medium text-foreground">
+                <label className="mb-2 block text-body font-medium text-foreground">
                   Card Theme
                 </label>
                 <div className="grid grid-cols-5 gap-2">
@@ -350,9 +350,9 @@ export function CreateCardDialog({
                       type="button"
                       onClick={() => setCardTheme(t.slug)}
                       className={cn(
-                        'flex flex-col items-center gap-1.5 rounded-xl border p-3 text-xs font-medium transition-colors',
+                        'flex flex-col items-center gap-1.5 rounded-xl border p-3 text-caption font-medium transition-colors',
                         cardTheme === t.slug
-                          ? 'border-brand bg-brand/5 text-brand'
+                          ? 'border-brand bg-brand/5 text-brand-strong'
                           : 'border-border text-muted-foreground hover:border-brand/40',
                       )}
                     >
@@ -369,7 +369,7 @@ export function CreateCardDialog({
               </div>
 
               <div>
-                <label className="mb-1.5 block text-sm font-medium text-foreground">
+                <label className="mb-1.5 block text-body font-medium text-foreground">
                   Who can sign?
                 </label>
                 <div className="flex gap-2">
@@ -379,9 +379,9 @@ export function CreateCardDialog({
                       type="button"
                       onClick={() => setScope(opt.value)}
                       className={cn(
-                        'rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors',
+                        'rounded-lg border px-3 py-1.5 text-caption font-medium transition-colors',
                         scope === opt.value
-                          ? 'border-brand bg-brand/5 text-brand'
+                          ? 'border-brand bg-brand/5 text-brand-strong'
                           : 'border-border text-muted-foreground hover:border-brand/40',
                       )}
                     >
@@ -393,10 +393,10 @@ export function CreateCardDialog({
 
               <div className="flex items-center justify-between">
                 <div>
-                  <p className="text-sm font-medium text-foreground">
+                  <p className="text-body font-medium text-foreground">
                     Set a Deadline
                   </p>
-                  <p className="text-xs text-muted-foreground">
+                  <p className="text-caption text-muted-foreground">
                     Auto-close the card at a specific date
                   </p>
                 </div>
@@ -408,7 +408,7 @@ export function CreateCardDialog({
 
               {hasDeadline && (
                 <div>
-                  <label className="mb-1.5 block text-sm font-medium text-foreground">
+                  <label className="mb-1.5 block text-body font-medium text-foreground">
                     Closes at
                   </label>
                   <div className="relative">
@@ -418,14 +418,14 @@ export function CreateCardDialog({
                       value={closesAt}
                       onChange={(e) => setClosesAt(e.target.value)}
                       min={new Date().toISOString().slice(0, 16)}
-                      className="w-full rounded-lg border border-border bg-transparent py-2 pl-9 pr-3 text-sm text-foreground focus:outline-none focus:ring-1 focus:ring-ring/50"
+                      className="w-full rounded-lg border border-border bg-transparent py-2 pl-9 pr-3 text-body text-foreground focus:outline-none focus:ring-1 focus:ring-ring/50"
                     />
                   </div>
                 </div>
               )}
 
               <div>
-                <label className="mb-1.5 block text-sm font-medium text-foreground">
+                <label className="mb-1.5 block text-body font-medium text-foreground">
                   Points per Signer{' '}
                   <span className="font-normal text-muted-foreground">
                     (awarded on delivery)
@@ -438,7 +438,7 @@ export function CreateCardDialog({
                   onChange={(e) =>
                     setPointsToAward(Math.max(0, parseInt(e.target.value) || 0))
                   }
-                  className="w-32 rounded-lg border border-border bg-transparent px-3 py-2 text-sm text-foreground focus:outline-none focus:ring-1 focus:ring-ring/50"
+                  className="w-32 rounded-lg border border-border bg-transparent px-3 py-2 text-body text-foreground focus:outline-none focus:ring-1 focus:ring-ring/50"
                 />
               </div>
             </div>
@@ -474,19 +474,19 @@ export function CreateCardDialog({
                     <div>
                       <p
                         className={cn(
-                          'text-lg font-semibold font-heading',
+                          'text-title-sm font-semibold',
                           theme.accent,
                         )}
                       >
                         {title}
                       </p>
-                      <p className="text-xs text-muted-foreground">
+                      <p className="text-caption text-muted-foreground">
                         {selectedOccasion?.label} Card
                       </p>
                     </div>
                   </div>
                   {personalNote && (
-                    <p className="mt-3 text-sm text-muted-foreground italic">
+                    <p className="mt-3 text-body text-muted-foreground italic">
                       "{personalNote}"
                     </p>
                   )}
@@ -495,10 +495,10 @@ export function CreateCardDialog({
 
               {/* Summary */}
               <div className="space-y-3 rounded-xl border border-border bg-card p-4">
-                <h3 className="text-sm font-semibold text-foreground">
+                <h3 className="text-body font-semibold text-foreground">
                   Summary
                 </h3>
-                <div className="space-y-2 text-sm">
+                <div className="space-y-2 text-body">
                   <div className="flex justify-between">
                     <span className="text-muted-foreground">Recipients</span>
                     <span className="font-medium text-foreground">

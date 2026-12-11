@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { fontStack } from '@/lib/hooks/use-load-fonts'
 import { ArrowLeft, Check, Copy, Gift, Heart, ImagePlus, MessageSquare, Mic, Palette, X } from 'lucide-react'
 import { getShopProducts } from '@/lib/shop.functions'
 import { uploadContributionAudio, uploadContributionPhoto } from '@/lib/upload.functions'
@@ -72,7 +73,7 @@ type Extra = 'voice' | 'photo' | 'style' | 'gift'
 const QUICK_AMOUNTS = [2000, 5000, 10000]
 
 const inputClass =
-  'w-full rounded-xl border border-[var(--gather-seat-dim)] bg-[var(--gather-card)] px-3.5 py-2.5 text-sm text-[var(--gather-ink)] placeholder:text-[var(--gather-ink-soft)]/60 focus:outline-none focus:ring-2 focus:ring-[var(--gather-accent)]/40'
+  'w-full rounded-xl border border-gather-seat-dim bg-gather-card px-3.5 py-2.5 text-body text-gather-ink placeholder:text-gather-ink-soft/60 focus:outline-none focus:ring-2 focus:ring-gather-accent/40'
 
 /**
  * The one compose form for signing a group card (F5), used by the guest route
@@ -272,9 +273,9 @@ export function GroupCompose({
       data-occasion={group.occasion ?? undefined}
       style={{ backgroundImage: 'linear-gradient(to bottom, var(--gather-surface), var(--gather-surface-2))' }}
     >
-      <header className="sticky top-0 z-10 flex h-14 shrink-0 items-center gap-3 border-b border-[var(--gather-seat-dim)] bg-[var(--gather-surface)]/85 px-4 backdrop-blur md:px-6">
+      <header className="sticky top-0 z-10 flex h-14 shrink-0 items-center gap-3 border-b border-gather-seat-dim bg-gather-surface/85 px-4 backdrop-blur md:px-6">
         {backLink}
-        <h1 className="min-w-0 truncate font-heading text-base font-normal tracking-tight text-[var(--gather-ink)] md:text-lg">
+        <h1 className="min-w-0 truncate text-body-lg text-gather-ink md:text-title-sm">
           {editing ? 'Edit your card' : name ? `Sign ${name}’s card` : 'Sign the card'}
         </h1>
       </header>
@@ -302,7 +303,7 @@ export function GroupCompose({
         {/* Name first (F4) */}
         {guest ? (
           <section>
-            <label htmlFor="compose-name" className="text-sm font-medium text-[var(--gather-ink)]">
+            <label htmlFor="compose-name" className="text-body font-medium text-gather-ink">
               Your name
             </label>
             <input
@@ -327,23 +328,23 @@ export function GroupCompose({
               <button
                 type="button"
                 onClick={() => setShowEmail(true)}
-                className="mt-2 text-xs font-medium text-[var(--gather-ink-soft)] underline-offset-2 hover:text-[var(--gather-ink)] hover:underline"
+                className="mt-2 text-caption font-medium text-gather-ink-soft underline-offset-2 hover:text-gather-ink hover:underline"
               >
                 Add your email to hear when {name ?? 'they'} opens it
               </button>
             )}
           </section>
         ) : (
-          signerName && <p className="text-sm text-[var(--gather-ink-soft)]">Signing as {signerName}</p>
+          signerName && <p className="text-body text-gather-ink-soft">Signing as {signerName}</p>
         )}
 
         {/* The message */}
         <section>
           <div className="flex items-baseline justify-between">
-            <label htmlFor="compose-message" className="text-sm font-medium text-[var(--gather-ink)]">
+            <label htmlFor="compose-message" className="text-body font-medium text-gather-ink">
               Your message
             </label>
-            <span className="text-xs tabular-nums text-[var(--gather-ink-soft)]">{message.length}/3000</span>
+            <span className="text-caption tabular-nums text-gather-ink-soft">{message.length}/3000</span>
           </div>
           <Textarea
             id="compose-message"
@@ -352,7 +353,7 @@ export function GroupCompose({
             maxLength={3000}
             placeholder={name ? `Write your message for ${name}...` : 'Write your message...'}
             rows={6}
-            className="mt-2 resize-none border-[var(--gather-seat-dim)] bg-[var(--gather-card)] p-3 text-[var(--gather-ink)]"
+            className="mt-2 resize-none border-gather-seat-dim bg-gather-card p-3 text-gather-ink"
           />
           {message.length === 0 && <WritingPrompts recipientName={name} onSelect={setMessage} />}
         </section>
@@ -367,16 +368,16 @@ export function GroupCompose({
                 aria-expanded={open === key}
                 onClick={() => setOpen((o) => (o === key ? null : key))}
                 className={cn(
-                  'flex h-9 items-center gap-1.5 rounded-full border px-3.5 text-sm transition-colors',
+                  'flex h-9 items-center gap-1.5 rounded-full border px-3.5 text-body transition-colors',
                   open === key
-                    ? 'border-[var(--gather-accent)] bg-[var(--gather-accent)]/10 text-[var(--gather-ink)]'
-                    : 'border-[var(--gather-seat-dim)] bg-[var(--gather-card)] text-[var(--gather-ink-soft)] hover:border-[var(--gather-accent)]/50',
+                    ? 'border-gather-accent bg-gather-accent/10 text-gather-ink'
+                    : 'border-gather-seat-dim bg-gather-card text-gather-ink-soft hover:border-gather-accent/50',
                 )}
               >
                 <Icon className="size-4" />
                 {label}
                 {chipNote[key] && (
-                  <span className="flex max-w-28 items-center gap-1 truncate text-xs font-medium text-[var(--gather-accent)]">
+                  <span className="flex max-w-28 items-center gap-1 truncate text-caption font-medium text-gather-accent">
                     <Check className="size-3 shrink-0" />
                     {chipNote[key]}
                   </span>
@@ -386,7 +387,7 @@ export function GroupCompose({
           </div>
 
           {open && (
-            <div ref={panelRef} className="mt-3 rounded-2xl border border-[var(--gather-seat-dim)] bg-[var(--gather-card)] p-4">
+            <div ref={panelRef} className="mt-3 rounded-2xl border border-gather-seat-dim bg-gather-card p-4">
               {open === 'voice' &&
                 (uploadingAudio ? (
                   <AudioUploadingIndicator />
@@ -410,13 +411,13 @@ export function GroupCompose({
                       type="button"
                       onClick={() => setPhotoUrl(null)}
                       aria-label="Remove photo"
-                      className="absolute -right-2 -top-2 flex size-6 items-center justify-center rounded-full bg-[var(--gather-ink)] text-white"
+                      className="absolute -right-2 -top-2 flex size-6 items-center justify-center rounded-full bg-gather-ink text-white"
                     >
                       <X className="size-3.5" />
                     </button>
                   </div>
                 ) : (
-                  <label className="flex h-20 w-full cursor-pointer items-center justify-center gap-2 rounded-xl border-2 border-dashed border-[var(--gather-seat-dim)] text-sm text-[var(--gather-ink-soft)] transition-colors hover:border-[var(--gather-accent)]/50">
+                  <label className="flex h-20 w-full cursor-pointer items-center justify-center gap-2 rounded-xl border-2 border-dashed border-gather-seat-dim text-body text-gather-ink-soft transition-colors hover:border-gather-accent/50">
                     {uploadingPhoto ? <Spinner size="sm" /> : <><ImagePlus className="size-4" />Upload a photo</>}
                     <input type="file" accept="image/*" onChange={handlePhoto} disabled={uploadingPhoto} className="sr-only" />
                   </label>
@@ -457,19 +458,19 @@ export function GroupCompose({
         </section>
 
         {error && (
-          <p role="alert" className="text-center text-sm text-destructive">
+          <p role="alert" className="text-center text-body text-destructive">
             {error}
           </p>
         )}
       </main>
 
-      <div className="fixed inset-x-0 bottom-0 z-10 border-t border-[var(--gather-seat-dim)] bg-[var(--gather-surface)]/90 px-4 py-3 backdrop-blur-sm md:sticky">
+      <div className="fixed inset-x-0 bottom-0 z-10 border-t border-gather-seat-dim bg-gather-surface/90 px-4 py-3 backdrop-blur-sm md:sticky">
         <div className="mx-auto max-w-xl">
           <button
             type="button"
             onClick={handleSubmit}
             disabled={!canSubmit || submitting}
-            className="flex h-12 w-full items-center justify-center gap-1.5 rounded-full bg-[var(--gather-accent)] text-sm font-semibold text-white shadow-[0_8px_24px_-6px_var(--gather-glow)] transition-all hover:brightness-105 disabled:cursor-default disabled:opacity-60"
+            className="flex h-12 w-full items-center justify-center gap-1.5 rounded-full bg-gather-accent text-body font-semibold text-white shadow-[0_8px_24px_-6px_var(--gather-glow)] transition-all hover:brightness-105 disabled:cursor-default disabled:opacity-60"
           >
             {submitting ? <Spinner size="sm" /> : editing ? 'Save my card' : 'Sign the card'}
           </button>
@@ -517,10 +518,10 @@ function ChipInPanel({
 
   const amountButton = (selected: boolean) =>
     cn(
-      'h-9 rounded-full border px-3.5 text-sm font-medium transition-colors',
+      'h-9 rounded-full border px-3.5 text-body font-medium transition-colors',
       selected
-        ? 'border-[var(--gather-accent)] bg-[var(--gather-accent)] text-white'
-        : 'border-[var(--gather-seat-dim)] text-[var(--gather-ink)] hover:border-[var(--gather-accent)]/50',
+        ? 'border-gather-accent bg-gather-accent text-white'
+        : 'border-gather-seat-dim text-gather-ink hover:border-gather-accent/50',
     )
 
   return (
@@ -529,32 +530,32 @@ function ChipInPanel({
         {image ? (
           <img src={image} alt="" className="size-11 shrink-0 rounded-lg object-cover" />
         ) : (
-          <span className="flex size-11 shrink-0 items-center justify-center rounded-lg bg-[var(--gather-accent)]/10 text-[var(--gather-accent)]">
+          <span className="flex size-11 shrink-0 items-center justify-center rounded-lg bg-gather-accent/10 text-gather-accent">
             <Gift className="size-5" />
           </span>
         )}
         <div className="min-w-0">
-          <p className="truncate text-sm font-medium text-[var(--gather-ink)]">
+          <p className="truncate text-body font-medium text-gather-ink">
             {itemName}
             {more}
           </p>
-          <p className="text-xs text-[var(--gather-ink-soft)]">
+          <p className="text-caption text-gather-ink-soft">
             {formatPrice(String(group.totalPledged), 'NGN')}
             {target ? ` of ${formatPrice(String(target), 'NGN')}` : ''} pledged
           </p>
         </div>
       </div>
       {target && target > 0 ? (
-        <div className="h-1.5 overflow-hidden rounded-full bg-[var(--gather-seat-dim)]">
+        <div className="h-1.5 overflow-hidden rounded-full bg-gather-seat-dim">
           <div
-            className="h-full rounded-full bg-[var(--gather-accent)]"
+            className="h-full rounded-full bg-gather-accent"
             style={{ width: `${Math.min(100, (group.totalPledged / target) * 100)}%` }}
           />
         </div>
       ) : null}
 
       <fieldset>
-        <legend className="text-sm font-medium text-[var(--gather-ink)]">How much will you put in?</legend>
+        <legend className="text-body font-medium text-gather-ink">How much will you put in?</legend>
         <div className="mt-2 flex flex-wrap gap-2">
           {QUICK_AMOUNTS.map((a) => (
             <button
@@ -599,37 +600,37 @@ function ChipInPanel({
       </fieldset>
 
       {account && (
-        <div className="rounded-xl border border-[var(--gather-seat-dim)] p-3">
+        <div className="rounded-xl border border-gather-seat-dim p-3">
           <div className="flex items-center justify-between gap-2">
-            <p className="text-xs font-medium text-[var(--gather-ink)]">Where to send your pledge</p>
+            <p className="text-caption font-medium text-gather-ink">Where to send your pledge</p>
             <button
               type="button"
               onClick={copyAccount}
-              className="flex items-center gap-1 text-xs font-medium text-[var(--gather-accent)] hover:underline"
+              className="flex items-center gap-1 text-caption font-medium text-gather-accent hover:underline"
             >
               {copied ? <><Check className="size-3.5" />Copied</> : <><Copy className="size-3.5" />Copy</>}
             </button>
           </div>
-          <p className="mt-1 whitespace-pre-wrap break-words text-sm text-[var(--gather-ink)]" data-testid="funding-account">
+          <p className="mt-1 whitespace-pre-wrap break-words text-body text-gather-ink" data-testid="funding-account">
             {account}
           </p>
         </div>
       )}
-      <p className="text-xs text-[var(--gather-ink-soft)]">
+      <p className="text-caption text-gather-ink-soft">
         Pledges, not payments: nothing is charged here.{account ? ' Send it yourself using the details above.' : ''}
       </p>
 
       <label className="flex items-start justify-between gap-3">
         <span>
-          <span className="block text-xs font-medium text-[var(--gather-ink)]">Show my name with my pledge</span>
-          <span className="block text-[11px] text-[var(--gather-ink-soft)]">Off shows it as “Anonymous”. The organizer still sees it was you.</span>
+          <span className="block text-caption font-medium text-gather-ink">Show my name with my pledge</span>
+          <span className="block text-micro text-gather-ink-soft">Off shows it as “Anonymous”. The organizer still sees it was you.</span>
         </span>
         <input
           type="checkbox"
           role="switch"
           checked={showName}
           onChange={(e) => onShowName(e.target.checked)}
-          className="mt-0.5 size-4 accent-[var(--gather-accent)]"
+          className="mt-0.5 size-4 accent-gather-accent"
         />
       </label>
     </div>
@@ -669,13 +670,13 @@ function OwnGiftPanel({
 
   const tabClass = (on: boolean) =>
     cn(
-      'flex-1 rounded-full py-1.5 text-sm font-medium transition-colors',
-      on ? 'bg-[var(--gather-card)] text-[var(--gather-ink)] shadow-sm' : 'text-[var(--gather-ink-soft)]',
+      'flex-1 rounded-full py-1.5 text-body font-medium transition-colors',
+      on ? 'bg-gather-card text-gather-ink shadow-sm' : 'text-gather-ink-soft',
     )
 
   return (
     <div className="space-y-3">
-      <div role="tablist" className="flex rounded-full bg-[var(--gather-ink)]/5 p-1">
+      <div role="tablist" className="flex rounded-full bg-gather-ink/5 p-1">
         <button type="button" role="tab" aria-selected={tab === 'shop'} className={tabClass(tab === 'shop')} onClick={() => setTab('shop')}>
           From the shop
         </button>
@@ -701,16 +702,16 @@ function OwnGiftPanel({
             onChange={(e) => onNote(e.target.value.slice(0, 280))}
             placeholder="e.g. I’m taking her to lunch on Friday"
             rows={3}
-            className="resize-none border-[var(--gather-seat-dim)] bg-[var(--gather-card)] p-3 text-[var(--gather-ink)]"
+            className="resize-none border-gather-seat-dim bg-gather-card p-3 text-gather-ink"
           />
-          <p className="mt-1 text-right text-xs tabular-nums text-[var(--gather-ink-soft)]">{note.length}/280</p>
+          <p className="mt-1 text-right text-caption tabular-nums text-gather-ink-soft">{note.length}/280</p>
         </div>
       ) : selected ? (
-        <div className="flex items-center gap-3 rounded-xl border border-[var(--gather-seat-dim)] p-3">
+        <div className="flex items-center gap-3 rounded-xl border border-gather-seat-dim p-3">
           {selected.primaryImageUrl && <img src={selected.primaryImageUrl} alt="" className="size-12 rounded-md object-cover" />}
           <div className="min-w-0 flex-1">
-            <p className="truncate text-sm font-medium text-[var(--gather-ink)]">{selected.name}</p>
-            <p className="text-xs text-[var(--gather-ink-soft)]">
+            <p className="truncate text-body font-medium text-gather-ink">{selected.name}</p>
+            <p className="text-caption text-gather-ink-soft">
               {formatPrice(selected.salePrice ?? selected.basePrice, selected.currencyCode)}
             </p>
           </div>
@@ -718,7 +719,7 @@ function OwnGiftPanel({
             type="button"
             onClick={() => onSelect(null)}
             aria-label="Remove gift"
-            className="rounded-full p-1 text-[var(--gather-ink-soft)] hover:text-[var(--gather-ink)]"
+            className="rounded-full p-1 text-gather-ink-soft hover:text-gather-ink"
           >
             <X className="size-4" />
           </button>
@@ -727,12 +728,12 @@ function OwnGiftPanel({
         <button
           type="button"
           onClick={loadProducts}
-          className="w-full rounded-xl border border-dashed border-[var(--gather-seat-dim)] px-4 py-3 text-sm text-[var(--gather-ink-soft)] transition-colors hover:border-[var(--gather-accent)]/50"
+          className="w-full rounded-xl border border-dashed border-gather-seat-dim px-4 py-3 text-body text-gather-ink-soft transition-colors hover:border-gather-accent/50"
         >
           {loading ? <Spinner size="sm" /> : 'Browse gifts'}
         </button>
       ) : products.length === 0 ? (
-        <p className="py-3 text-center text-sm text-[var(--gather-ink-soft)]">No gifts available right now.</p>
+        <p className="py-3 text-center text-body text-gather-ink-soft">No gifts available right now.</p>
       ) : (
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
           {products.map((p) => (
@@ -749,17 +750,17 @@ function OwnGiftPanel({
                   currencyCode: p.currencyCode,
                 })
               }
-              className="flex flex-col gap-1.5 rounded-xl border border-[var(--gather-seat-dim)] p-2 text-left transition-colors hover:border-[var(--gather-accent)]/50"
+              className="flex flex-col gap-1.5 rounded-xl border border-gather-seat-dim p-2 text-left transition-colors hover:border-gather-accent/50"
             >
               {p.primaryImageUrl ? (
                 <img src={p.primaryImageUrl} alt="" className="aspect-square w-full rounded-lg object-cover" />
               ) : (
-                <span className="flex aspect-square w-full items-center justify-center rounded-lg bg-[var(--gather-ink)]/5">
-                  <Gift className="size-6 text-[var(--gather-ink-soft)]" />
+                <span className="flex aspect-square w-full items-center justify-center rounded-lg bg-gather-ink/5">
+                  <Gift className="size-6 text-gather-ink-soft" />
                 </span>
               )}
-              <span className="truncate text-xs font-medium text-[var(--gather-ink)]">{p.name}</span>
-              <span className="text-xs text-[var(--gather-ink-soft)]">{formatPrice(p.salePrice ?? p.basePrice, p.currencyCode)}</span>
+              <span className="truncate text-caption font-medium text-gather-ink">{p.name}</span>
+              <span className="text-caption text-gather-ink-soft">{formatPrice(p.salePrice ?? p.basePrice, p.currencyCode)}</span>
             </button>
           ))}
         </div>
@@ -817,33 +818,33 @@ function SignedScreen({
           style={bgStyle}
           data-testid="signed-card"
         >
-          <div className="rounded-lg bg-[var(--gather-card)]/92 p-2.5 text-left">
+          <div className="rounded-lg bg-gather-card/92 p-2.5 text-left">
             <p
-              className="line-clamp-4 text-xs leading-snug text-[var(--gather-ink)]"
-              style={font ? { fontFamily: font.familyName } : undefined}
+              className="line-clamp-4 text-caption leading-snug text-gather-ink"
+              style={font ? { fontFamily: fontStack(font) } : undefined}
             >
               {message}
             </p>
           </div>
         </div>
 
-        <h1 className="mt-8 font-heading text-3xl font-normal tracking-tight text-[var(--gather-ink)]">
+        <h1 className="mt-8 text-headline text-gather-ink">
           {edited ? 'Your card is updated' : 'Your card is in'}
         </h1>
-        <p className="mt-2 text-sm text-[var(--gather-ink-soft)]">
+        <p className="mt-2 text-body text-gather-ink-soft">
           {line ? `${line}. ` : ''}
           {name ? `${name} sees every card when it’s sent.` : 'Everyone’s cards are sent together.'}
         </p>
 
-        <section className="mt-8 w-full rounded-2xl border border-[var(--gather-seat-dim)] bg-[var(--gather-card)] p-5 text-left">
-          <p className="text-sm font-medium text-[var(--gather-ink)]">Know someone who should sign?</p>
-          <p className="mt-0.5 text-xs text-[var(--gather-ink-soft)]">Share the link. No account needed.</p>
+        <section className="mt-8 w-full rounded-2xl border border-gather-seat-dim bg-gather-card p-5 text-left">
+          <p className="text-body font-medium text-gather-ink">Know someone who should sign?</p>
+          <p className="mt-0.5 text-caption text-gather-ink-soft">Share the link. No account needed.</p>
           <div className="mt-3 flex gap-2">
             <a
               href={whatsappShareUrl(message_)}
               target="_blank"
               rel="noopener noreferrer"
-              className="flex h-10 flex-1 items-center justify-center gap-1.5 rounded-full bg-[var(--gather-accent)] text-sm font-medium text-white hover:opacity-90"
+              className="flex h-10 flex-1 items-center justify-center gap-1.5 rounded-full bg-gather-accent text-body font-medium text-white hover:opacity-90"
             >
               <MessageSquare className="size-4" />
               WhatsApp
@@ -851,7 +852,7 @@ function SignedScreen({
             <button
               type="button"
               onClick={copy}
-              className="flex h-10 flex-1 items-center justify-center gap-1.5 rounded-full border border-[var(--gather-seat-dim)] text-sm font-medium text-[var(--gather-ink)]"
+              className="flex h-10 flex-1 items-center justify-center gap-1.5 rounded-full border border-gather-seat-dim text-body font-medium text-gather-ink"
             >
               {copied ? <><Check className="size-4" />Copied</> : <><Copy className="size-4" />Copy link</>}
             </button>
@@ -860,8 +861,8 @@ function SignedScreen({
 
         <div className="mt-6 flex flex-col items-center gap-3">{afterSign}</div>
 
-        <p className="mt-10 flex items-center gap-1.5 text-xs text-[var(--gather-ink-soft)]">
-          {occ ? `${occ.emoji} ` : ''}Made with <Heart className="size-3 fill-current text-[var(--gather-accent)]" /> on Thirdnod
+        <p className="mt-10 flex items-center gap-1.5 text-caption text-gather-ink-soft">
+          {occ ? `${occ.emoji} ` : ''}Made with <Heart className="size-3 fill-current text-gather-accent" /> on Thirdnod
         </p>
       </div>
     </div>
@@ -871,7 +872,7 @@ function SignedScreen({
 /** The header's back link, styled the same on both routes. */
 export function ComposeBackLabel() {
   return (
-    <span className="inline-flex h-8 items-center gap-1.5 rounded-full border border-[var(--gather-seat-dim)] px-3.5 text-xs font-medium text-[var(--gather-ink)]">
+    <span className="inline-flex h-8 items-center gap-1.5 rounded-full border border-gather-seat-dim px-3.5 text-caption font-medium text-gather-ink">
       <ArrowLeft className="size-3.5" />
       <span className="hidden sm:inline">Go back</span>
     </span>

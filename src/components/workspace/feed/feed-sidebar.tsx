@@ -71,7 +71,7 @@ function LeaderboardWidget({ slug }: { slug: string }) {
     <div className="rounded-xl border border-border bg-white p-4 shadow-sm">
       <div className="mb-3 flex items-center gap-2">
         <Trophy className="size-4 text-brand" />
-        <h3 className="text-xs font-semibold text-foreground">
+        <h3 className="text-caption font-semibold text-foreground">
           Top Recognizers
         </h3>
       </div>
@@ -91,7 +91,7 @@ function LeaderboardWidget({ slug }: { slug: string }) {
         <div className="space-y-2">
           {leaders.map((entry, i) => (
             <div key={entry.userId} className="flex items-center gap-2">
-              <span className="w-4 text-right text-[10px] font-medium text-muted-foreground">
+              <span className="w-4 text-right text-micro font-medium text-muted-foreground">
                 {i + 1}
               </span>
               <Avatar
@@ -99,10 +99,10 @@ function LeaderboardWidget({ slug }: { slug: string }) {
                 name={entry.userName || '?'}
                 size="xs"
               />
-              <span className="min-w-0 flex-1 truncate text-xs text-foreground">
+              <span className="min-w-0 flex-1 truncate text-caption text-foreground">
                 {entry.userName || 'Unknown'}
               </span>
-              <span className="text-[10px] tabular-nums text-muted-foreground">
+              <span className="text-micro tabular-nums text-muted-foreground">
                 {entry.nodCount}
               </span>
             </div>
@@ -113,7 +113,7 @@ function LeaderboardWidget({ slug }: { slug: string }) {
       <Link
         to="/workspace/$slug/leaderboard"
         params={{ slug }}
-        className="mt-3 block text-[11px] font-medium text-brand transition-colors hover:text-brand/80"
+        className="mt-3 block text-micro font-medium text-brand-strong transition-colors hover:text-brand-strong/80"
       >
         View full leaderboard
       </Link>
@@ -138,7 +138,7 @@ function TrendingValuesWidget({ slug }: { slug: string }) {
     <div className="rounded-xl border border-border bg-white p-4 shadow-sm">
       <div className="mb-3 flex items-center gap-2">
         <TrendingUp className="size-4 text-brand" />
-        <h3 className="text-xs font-semibold text-foreground">
+        <h3 className="text-caption font-semibold text-foreground">
           Trending Values
         </h3>
       </div>
@@ -156,11 +156,11 @@ function TrendingValuesWidget({ slug }: { slug: string }) {
         <div className="space-y-1.5">
           {values.map((v) => (
             <div key={v.id} className="flex items-center justify-between">
-              <span className="flex items-center gap-1.5 text-xs text-foreground">
+              <span className="flex items-center gap-1.5 text-caption text-foreground">
                 {v.emoji && <span>{v.emoji}</span>}
                 {v.name}
               </span>
-              <span className="text-[10px] tabular-nums text-muted-foreground">
+              <span className="text-micro tabular-nums text-muted-foreground">
                 {v.mentions} {v.mentions === 1 ? 'mention' : 'mentions'}
               </span>
             </div>
@@ -190,10 +190,10 @@ function QuickStatsWidget({
     <div className="rounded-xl border border-border bg-white p-4 shadow-sm">
       <div className="mb-3 flex items-center gap-2">
         <BarChart3 className="size-4 text-brand" />
-        <h3 className="text-xs font-semibold text-foreground">Your Activity</h3>
+        <h3 className="text-caption font-semibold text-foreground">Your Activity</h3>
       </div>
 
-      <div className="space-y-1.5 text-xs">
+      <div className="space-y-1.5 text-caption">
         {stats ? (
           <>
             <div className="flex justify-between">
@@ -269,14 +269,14 @@ function StreakLevelWidget({ slug: _slug, memberId }: { slug: string; memberId: 
     <div className="rounded-xl border border-border bg-white p-4 shadow-sm">
       <div className="mb-3 flex items-center gap-2">
         <Flame className="size-4 text-brand" />
-        <h3 className="text-xs font-semibold text-foreground">Your Progress</h3>
+        <h3 className="text-caption font-semibold text-foreground">Your Progress</h3>
       </div>
 
-      <div className="space-y-2 text-xs">
+      <div className="space-y-2 text-caption">
         {streak && streak.currentStreak > 0 && (
           <div className="flex items-center justify-between">
             <span className="flex items-center gap-1 text-muted-foreground">
-              <span className={streak.currentStreak >= 5 ? 'text-red-500' : 'text-orange-400'}>
+              <span className={streak.currentStreak >= 5 ? 'text-destructive-strong' : 'text-orange-400'}>
                 🔥
               </span>
               Streak
@@ -295,7 +295,7 @@ function StreakLevelWidget({ slug: _slug, memberId }: { slug: string; memberId: 
             </div>
             {level.pointsToNextLevel > 0 && (
               <div>
-                <div className="mb-1 flex justify-between text-[10px] text-muted-foreground">
+                <div className="mb-1 flex justify-between text-micro text-muted-foreground">
                   <span>Progress</span>
                   <span>{level.pointsToNextLevel} pts to next</span>
                 </div>

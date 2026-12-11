@@ -37,11 +37,11 @@ export function EmptyState({
             )}
           />
         ))}
-      <p className={cn('font-medium text-foreground', compact ? 'mt-2 text-xs' : 'mt-3 text-sm')}>
+      <p className={cn('font-medium text-foreground', compact ? 'mt-2 text-caption' : 'mt-3 text-body')}>
         {title}
       </p>
       {description && (
-        <p className={cn('text-muted-foreground', compact ? 'mt-1 text-xs' : 'mt-1 text-sm')}>
+        <p className={cn('text-muted-foreground', compact ? 'mt-1 text-caption' : 'mt-1 text-body')}>
           {description}
         </p>
       )}

@@ -168,13 +168,13 @@ export function CardSigningModal({
       <Dialog open onOpenChange={(open) => { if (!open) { router.invalidate(); onClose() } }}>
         <DialogContent onClose={() => { router.invalidate(); onClose() }}>
           <div className="flex flex-col items-center justify-center py-10 text-center">
-            <div className="mb-3 flex items-center justify-center gap-1 text-4xl">
+            <div className="mb-3 flex items-center justify-center gap-1 text-display font-normal">
               <Flame className="size-10 text-orange-500" />
             </div>
-            <p className="text-lg font-semibold text-foreground">
+            <p className="text-title-sm font-semibold text-foreground">
               {streakCelebration}-milestone streak!
             </p>
-            <p className="mt-1 text-sm text-muted-foreground">
+            <p className="mt-1 text-body text-muted-foreground">
               You&apos;ve signed {streakCelebration} cards in a row. Keep it going!
             </p>
           </div>
@@ -223,7 +223,7 @@ export function CardSigningModal({
 
                   return (
                     <div key={msg.id} className="flex items-center gap-1">
-                      <span className="text-[10px] text-muted-foreground">{msg.authorName}:</span>
+                      <span className="text-micro text-muted-foreground">{msg.authorName}:</span>
                       <div className="relative flex flex-wrap items-center gap-0.5">
                         {reactions.map((r) => (
                           <button
@@ -231,9 +231,9 @@ export function CardSigningModal({
                             type="button"
                             onClick={() => handleToggleReaction(msg.id, r.emoji)}
                             className={cn(
-                              'inline-flex items-center gap-0.5 rounded-full border px-1 py-0 text-[9px] transition-colors',
+                              'inline-flex items-center gap-0.5 rounded-full border px-1 py-0 text-micro transition-colors',
                               r.userReacted
-                                ? 'border-brand/30 bg-brand/5 text-brand'
+                                ? 'border-brand/30 bg-brand/5 text-brand-strong'
                                 : 'border-border bg-white text-muted-foreground hover:border-brand/20',
                             )}
                           >
@@ -272,7 +272,7 @@ export function CardSigningModal({
         {/* Compose area */}
         <div className="mt-3 space-y-3 rounded-lg border border-border bg-muted/20 p-3">
           <div>
-            <label className="mb-1 block text-xs font-medium text-muted-foreground">
+            <label className="mb-1 block text-caption font-medium text-muted-foreground">
               Your signature
             </label>
             <Textarea
@@ -287,9 +287,9 @@ export function CardSigningModal({
             <div className="mt-0.5 flex justify-end">
               <span
                 className={cn(
-                  'text-[10px] tabular-nums',
+                  'text-micro tabular-nums',
                   messageBody.length > MAX_CHARS * 0.9
-                    ? 'text-red-500'
+                    ? 'text-destructive-strong'
                     : 'text-muted-foreground',
                 )}
               >
@@ -299,7 +299,7 @@ export function CardSigningModal({
           </div>
 
           <div>
-            <label className="mb-1.5 block text-xs font-medium text-muted-foreground">
+            <label className="mb-1.5 block text-caption font-medium text-muted-foreground">
               Add a stamp
             </label>
             <div className="flex flex-wrap gap-1.5">
@@ -309,7 +309,7 @@ export function CardSigningModal({
                   type="button"
                   onClick={() => setEmojiStamp(emojiStamp === emoji ? '' : emoji)}
                   className={cn(
-                    'flex size-8 items-center justify-center rounded-lg border text-base transition-colors',
+                    'flex size-8 items-center justify-center rounded-lg border text-body-lg transition-colors',
                     emojiStamp === emoji
                       ? 'border-brand bg-brand/10 ring-1 ring-brand/30'
                       : 'border-border bg-white hover:border-brand/30',
@@ -322,7 +322,7 @@ export function CardSigningModal({
           </div>
 
           {error && (
-            <p className="text-xs text-red-600">{error}</p>
+            <p className="text-caption text-destructive-strong">{error}</p>
           )}
         </div>
 

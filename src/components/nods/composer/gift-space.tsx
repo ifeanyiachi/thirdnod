@@ -26,11 +26,11 @@ export function GiftSpace({
         onClick={onOpenStore}
         className="flex w-full flex-col items-center gap-1 rounded-2xl border border-dashed border-border bg-white/60 px-4 py-4 transition-colors hover:border-brand/40 hover:bg-white"
       >
-        <span className="flex items-center gap-2 text-sm font-medium text-foreground">
+        <span className="flex items-center gap-2 text-body font-medium text-foreground">
           <Gift className="size-4 text-brand" />
           Add a gift{recipientFirstName ? ` for ${recipientFirstName}` : ''}
         </span>
-        <span className="text-xs text-muted-foreground">
+        <span className="text-caption text-muted-foreground">
           Delivered with your nod{fromPrice ? ` · from ${formatPrice(fromPrice.amount.toString(), fromPrice.currencyCode)}` : ''}
         </span>
       </button>
@@ -50,8 +50,8 @@ export function GiftSpace({
         )}
       </div>
       <div className="min-w-0 flex-1">
-        <p className="truncate text-sm font-medium text-foreground">{first.productName}</p>
-        <p className="text-xs text-muted-foreground">
+        <p className="truncate text-body font-medium text-foreground">{first.productName}</p>
+        <p className="text-caption text-muted-foreground">
           {formatPrice(first.unitPrice, first.currencyCode)}
           {first.quantity > 1 && ` × ${first.quantity}`}
           {first.variantName && ` · ${first.variantName}`}
@@ -62,7 +62,7 @@ export function GiftSpace({
         <button
           type="button"
           onClick={onOpenStore}
-          className="rounded-full px-2.5 py-1.5 text-xs font-medium text-foreground hover:bg-muted"
+          className="rounded-full px-2.5 py-1.5 text-caption font-medium text-foreground hover:bg-muted"
         >
           Change
         </button>
@@ -70,7 +70,7 @@ export function GiftSpace({
           type="button"
           onClick={() => onRemove(first.id)}
           aria-label={`Remove ${first.productName}`}
-          className="rounded-full px-2.5 py-1.5 text-xs font-medium text-muted-foreground hover:bg-muted hover:text-foreground"
+          className="rounded-full px-2.5 py-1.5 text-caption font-medium text-muted-foreground hover:bg-muted hover:text-foreground"
         >
           Remove
         </button>

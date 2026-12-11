@@ -94,16 +94,16 @@ function OrgDepartmentsPage() {
           />
         ) : (
           <div className="overflow-hidden rounded-xl border border-border bg-card">
-            <table className="w-full text-left text-sm">
+            <table className="w-full text-left text-body">
               <thead>
                 <tr className="border-b border-border bg-muted/50">
-                  <th className="px-4 py-3 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                  <th className="px-4 py-3 text-eyebrow uppercase text-muted-foreground">
                     Department
                   </th>
-                  <th className="px-4 py-3 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                  <th className="px-4 py-3 text-eyebrow uppercase text-muted-foreground">
                     Head
                   </th>
-                  <th className="px-4 py-3 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                  <th className="px-4 py-3 text-eyebrow uppercase text-muted-foreground">
                     Members
                   </th>
                   <th className="w-24 px-4 py-3" />
@@ -127,7 +127,7 @@ function OrgDepartmentsPage() {
                             {dept.name}
                           </p>
                           {dept.description && (
-                            <p className="truncate text-xs text-muted-foreground">
+                            <p className="truncate text-caption text-muted-foreground">
                               {dept.description}
                             </p>
                           )}
@@ -144,7 +144,7 @@ function OrgDepartmentsPage() {
                         <button
                           type="button"
                           onClick={() => setHeadDept(dept)}
-                          className="text-xs font-medium text-brand hover:text-brand/80"
+                          className="text-caption font-medium text-brand-strong hover:text-brand-strong/80"
                         >
                           Assign head
                         </button>
@@ -286,7 +286,7 @@ function DepartmentFormDialog({
 
         <div className="space-y-3">
           <div>
-            <label className="mb-1 block text-xs font-medium text-muted-foreground">Name</label>
+            <label className="mb-1 block text-caption font-medium text-muted-foreground">Name</label>
             <Input
               value={name}
               onChange={(e) => setName(e.target.value)}
@@ -296,7 +296,7 @@ function DepartmentFormDialog({
             />
           </div>
           <div>
-            <label className="mb-1 block text-xs font-medium text-muted-foreground">
+            <label className="mb-1 block text-caption font-medium text-muted-foreground">
               Description <span className="font-normal text-muted-foreground/60">(optional)</span>
             </label>
             <Textarea
@@ -397,9 +397,9 @@ function SetHeadDialog({
         </DialogHeader>
 
         {loading ? (
-          <div className="py-8 text-center text-sm text-muted-foreground">Loading…</div>
+          <div className="py-8 text-center text-body text-muted-foreground">Loading…</div>
         ) : members.length === 0 ? (
-          <p className="py-8 text-center text-sm text-muted-foreground">
+          <p className="py-8 text-center text-body text-muted-foreground">
             No one is in this department yet. Assign people to it from the People tab first.
           </p>
         ) : (
@@ -415,7 +415,7 @@ function SetHeadDialog({
             </div>
             <div className="max-h-64 overflow-y-auto rounded-lg border border-border">
               {filtered.length === 0 ? (
-                <p className="p-4 text-center text-xs text-muted-foreground">No matching members.</p>
+                <p className="p-4 text-center text-caption text-muted-foreground">No matching members.</p>
               ) : (
                 filtered.map((m) => {
                   const isHead = m.id === headMemberId
@@ -425,7 +425,7 @@ function SetHeadDialog({
                       type="button"
                       onClick={() => !isHead && handleSet(m.id)}
                       disabled={busy || isHead}
-                      className="flex w-full items-center gap-2.5 px-3 py-2 text-left text-sm transition-colors hover:bg-muted/50 disabled:cursor-default"
+                      className="flex w-full items-center gap-2.5 px-3 py-2 text-left text-body transition-colors hover:bg-muted/50 disabled:cursor-default"
                     >
                       <Avatar src={m.userImage} name={m.userName} size="sm" />
                       <div className="min-w-0 flex-1">
@@ -433,11 +433,11 @@ function SetHeadDialog({
                           {m.userName ?? m.userEmail}
                         </p>
                         {m.jobTitle && (
-                          <p className="truncate text-xs text-muted-foreground">{m.jobTitle}</p>
+                          <p className="truncate text-caption text-muted-foreground">{m.jobTitle}</p>
                         )}
                       </div>
                       {isHead && (
-                        <span className="flex items-center gap-1 rounded-full bg-accent px-2 py-0.5 text-[10px] font-semibold text-brand">
+                        <span className="flex items-center gap-1 rounded-full bg-accent px-2 py-0.5 text-micro font-semibold text-brand-strong">
                           <Crown className="size-3" />
                           Head
                         </span>

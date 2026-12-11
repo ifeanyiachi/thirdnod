@@ -39,9 +39,9 @@ function PrivacyPage() {
       <PublicNav />
       <main className="mx-auto max-w-[760px] px-4 py-12 sm:px-6 md:py-16">
         <header className="space-y-3">
-          <h1 className="font-heading text-4xl text-foreground md:text-5xl">Privacy policy</h1>
-          <p className="text-sm text-muted-foreground">Last updated {LAST_UPDATED}</p>
-          <p className="text-base leading-relaxed text-foreground">
+          <h1 className="text-display text-foreground md:text-display">Privacy policy</h1>
+          <p className="text-body text-muted-foreground">Last updated {LAST_UPDATED}</p>
+          <p className="text-body-lg leading-relaxed text-foreground">
             Thirdnod lets you tell someone they crossed your mind: a few words, a voice note, maybe a gift. People
             use it on their own, and teams use it at work through a workspace. This policy covers both. Where the
             two differ, we say so.
@@ -49,11 +49,11 @@ function PrivacyPage() {
         </header>
 
         <nav aria-label="On this page" className="mt-10 rounded-2xl border border-border bg-white p-5">
-          <h2 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">On this page</h2>
-          <ol className="mt-3 grid gap-x-6 gap-y-1.5 text-sm sm:grid-cols-2">
+          <h2 className="text-eyebrow uppercase text-muted-foreground">On this page</h2>
+          <ol className="mt-3 grid gap-x-6 gap-y-1.5 text-body sm:grid-cols-2">
             {SECTIONS.map((s, i) => (
               <li key={s.id}>
-                <a href={`#${s.id}`} className="text-[#a8432b] hover:underline">
+                <a href={`#${s.id}`} className="text-brand-strong hover:underline">
                   {i + 1}. {s.title}
                 </a>
               </li>
@@ -239,8 +239,8 @@ function PrivacyPage() {
           <Section id="how-we-use">
             <P>Data protection law requires a lawful basis for each use. Ours are:</P>
             <div className="overflow-x-auto rounded-xl border border-border">
-              <table className="w-full min-w-[520px] text-left text-sm">
-                <thead className="bg-muted/40 text-xs uppercase tracking-wider text-muted-foreground">
+              <table className="w-full min-w-[520px] text-left text-body">
+                <thead className="bg-muted/40 text-eyebrow uppercase text-muted-foreground">
                   <tr>
                     <th scope="col" className="px-4 py-3 font-semibold">What we do</th>
                     <th scope="col" className="px-4 py-3 font-semibold">Lawful basis</th>
@@ -358,7 +358,7 @@ function Section({ id, children }: { id: string; children: ReactNode }) {
   const title = SECTIONS[n - 1]?.title
   return (
     <section id={id} aria-labelledby={`${id}-title`} className="scroll-mt-24 space-y-4">
-      <h2 id={`${id}-title`} className="font-heading text-2xl text-foreground md:text-3xl">
+      <h2 id={`${id}-title`} className="text-title-lg text-foreground md:text-headline">
         {n}. {title}
       </h2>
       {children}
@@ -367,20 +367,20 @@ function Section({ id, children }: { id: string; children: ReactNode }) {
 }
 
 function H3({ children }: { children: ReactNode }) {
-  return <h3 className="pt-2 text-base font-semibold text-foreground">{children}</h3>
+  return <h3 className="pt-2 text-body-lg font-semibold text-foreground">{children}</h3>
 }
 
 function P({ children }: { children: ReactNode }) {
-  return <p className="text-[15px] leading-relaxed text-foreground/90">{children}</p>
+  return <p className="text-body-lg leading-relaxed text-foreground/90">{children}</p>
 }
 
 function List({ children }: { children: ReactNode }) {
-  return <ul className="list-disc space-y-2 pl-5 text-[15px] leading-relaxed text-foreground/90 marker:text-muted-foreground">{children}</ul>
+  return <ul className="list-disc space-y-2 pl-5 text-body-lg leading-relaxed text-foreground/90 marker:text-muted-foreground">{children}</ul>
 }
 
 function A({ href, children }: { href: string; children: ReactNode }) {
   return (
-    <a href={href} className="text-[#a8432b] underline-offset-2 hover:underline">
+    <a href={href} className="text-brand-strong underline-offset-2 hover:underline">
       {children}
     </a>
   )

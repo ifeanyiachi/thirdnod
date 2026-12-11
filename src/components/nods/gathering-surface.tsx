@@ -56,27 +56,27 @@ export interface GatheringSurfaceProps {
 const SIZES = {
   sm: {
     card: 'w-16 min-h-[84px] p-2 gap-1.5',
-    avatar: 'size-6 text-[10px]',
-    name: 'text-[10px]',
+    avatar: 'size-6 text-micro',
+    name: 'text-micro',
     excerpt: null as string | null,
     cluster: 'gap-2.5',
-    overflow: 'w-16 min-h-[84px] text-xs',
+    overflow: 'w-16 min-h-[84px] text-caption',
   },
   md: {
     card: 'w-24 min-h-[128px] p-3 gap-2',
-    avatar: 'size-8 text-xs',
-    name: 'text-xs',
-    excerpt: 'text-[10px] line-clamp-2',
+    avatar: 'size-8 text-caption',
+    name: 'text-caption',
+    excerpt: 'text-micro line-clamp-2',
     cluster: 'gap-3.5',
-    overflow: 'w-24 min-h-[128px] text-sm',
+    overflow: 'w-24 min-h-[128px] text-body',
   },
   lg: {
     card: 'w-28 min-h-[148px] p-3.5 gap-2.5',
-    avatar: 'size-10 text-sm',
-    name: 'text-sm',
-    excerpt: 'text-xs line-clamp-3',
+    avatar: 'size-10 text-body',
+    name: 'text-body',
+    excerpt: 'text-caption line-clamp-3',
     cluster: 'gap-4',
-    overflow: 'w-28 min-h-[148px] text-base',
+    overflow: 'w-28 min-h-[148px] text-body-lg',
   },
 } as const
 
@@ -141,12 +141,12 @@ function Seat({
           'relative flex flex-col items-center rounded-2xl text-center',
           s.card,
           seat.filled
-            ? 'bg-[var(--gather-card)] shadow-[0_6px_20px_rgba(30,26,23,0.10),0_1.5px_5px_rgba(30,26,23,0.05)] ring-1 ring-black/[0.04]'
+            ? 'bg-gather-card shadow-[0_6px_20px_rgba(30,26,23,0.10),0_1.5px_5px_rgba(30,26,23,0.05)] ring-1 ring-black/[0.04]'
             : seat.seen
-              ? 'border-[1.5px] border-dashed border-[var(--gather-accent)]/45 bg-[var(--gather-card)]/70'
-              : 'border-[1.5px] border-dashed border-[var(--gather-seat-dim)] bg-[var(--gather-card)]/40',
+              ? 'border-[1.5px] border-dashed border-gather-accent/45 bg-gather-card/70'
+              : 'border-[1.5px] border-dashed border-gather-seat-dim bg-gather-card/40',
           actionable &&
-            'cursor-pointer transition-all hover:border-[var(--gather-accent)] hover:bg-[var(--gather-card)]/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--gather-accent)]',
+            'cursor-pointer transition-all hover:border-gather-accent hover:bg-gather-card/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gather-accent',
         )}
       >
         <div
@@ -154,10 +154,10 @@ function Seat({
             'flex items-center justify-center overflow-hidden rounded-full font-semibold',
             s.avatar,
             seat.filled
-              ? 'bg-[var(--gather-accent)] text-white'
+              ? 'bg-gather-accent text-white'
               : seat.seen
-                ? 'bg-[var(--gather-accent)]/15 text-[var(--gather-accent)]'
-                : 'bg-[var(--gather-seat-dim)] text-[var(--gather-ink-soft)]',
+                ? 'bg-gather-accent/15 text-gather-accent'
+                : 'bg-gather-seat-dim text-gather-ink-soft',
           )}
         >
           {seat.photoUrl ? (
@@ -171,23 +171,23 @@ function Seat({
           className={cn(
             'w-full truncate font-medium',
             s.name,
-            seat.filled ? 'text-[var(--gather-ink)]' : 'text-[var(--gather-ink-soft)]',
+            seat.filled ? 'text-gather-ink' : 'text-gather-ink-soft',
           )}
         >
           {seat.name}
         </span>
 
         {seat.filled && seat.excerpt && s.excerpt && (
-          <p className={cn('w-full text-[var(--gather-ink-soft)]', s.excerpt)}>{seat.excerpt}</p>
+          <p className={cn('w-full text-gather-ink-soft', s.excerpt)}>{seat.excerpt}</p>
         )}
 
         {seat.isOrganizer && (
-          <span className="mt-auto rounded-full bg-[var(--gather-accent)]/12 px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wide text-[var(--gather-accent)]">
+          <span className="mt-auto rounded-full bg-gather-accent/12 px-1.5 py-0.5 text-eyebrow uppercase text-gather-accent">
             First card
           </span>
         )}
         {seat.pending && (
-          <span className="mt-auto rounded-full bg-[var(--gather-ink)]/8 px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wide text-[var(--gather-ink-soft)]">
+          <span className="mt-auto rounded-full bg-gather-ink/8 px-1.5 py-0.5 text-eyebrow uppercase text-gather-ink-soft">
             Needs ok
           </span>
         )}
@@ -235,7 +235,7 @@ export function GatheringSurface({
       {children && <div className="relative mb-6">{children}</div>}
 
       {seats.length === 0 ? (
-        <div className="relative flex min-h-[128px] items-center justify-center text-center text-sm text-[var(--gather-ink-soft)]">
+        <div className="relative flex min-h-[128px] items-center justify-center text-center text-body text-gather-ink-soft">
           {emptyLabel ?? 'No one has arrived yet.'}
         </div>
       ) : (
@@ -251,7 +251,7 @@ export function GatheringSurface({
           {hidden > 0 && (
             <li
               className={cn(
-                'flex shrink-0 flex-col items-center justify-center rounded-2xl border-[1.5px] border-dashed border-[var(--gather-seat-dim)] font-semibold text-[var(--gather-ink-soft)]',
+                'flex shrink-0 flex-col items-center justify-center rounded-2xl border-[1.5px] border-dashed border-gather-seat-dim font-semibold text-gather-ink-soft',
                 s.overflow,
               )}
               aria-label={`${hidden} more ${hidden === 1 ? 'person' : 'people'}`}

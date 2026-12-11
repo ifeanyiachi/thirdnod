@@ -26,7 +26,7 @@ function FeedPostDetailPage() {
         <Link
           to="/workspace/$slug/feed"
           params={{ slug }}
-          className="mb-6 inline-flex items-center gap-1.5 text-sm text-muted-foreground transition-colors hover:text-foreground"
+          className="mb-6 inline-flex items-center gap-1.5 text-body text-muted-foreground transition-colors hover:text-foreground"
         >
           <ArrowLeft className="size-4" />
           Back to Feed

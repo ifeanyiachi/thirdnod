@@ -79,15 +79,15 @@ function ProfilePage() {
   if (!data) {
     return (
       <div className="flex min-h-screen flex-col items-center justify-center bg-background">
-        <h1 className="font-heading text-2xl font-normal text-foreground">
+        <h1 className="text-title-lg text-foreground">
           Profile not found
         </h1>
-        <p className="mt-2 text-sm text-muted-foreground">
+        <p className="mt-2 text-body text-muted-foreground">
           This user doesn't exist or may have been removed.
         </p>
         <Link
           to="/"
-          className="mt-6 rounded-full bg-foreground px-6 py-2 text-sm font-medium text-background hover:opacity-90"
+          className="mt-6 rounded-full bg-foreground px-6 py-2 text-body font-medium text-background hover:opacity-90"
         >
           Go home
         </Link>
@@ -114,10 +114,10 @@ function PrivateProfile({ data }: { data: ProfileData }) {
           <div className="flex size-12 items-center justify-center rounded-full bg-muted">
             <Lock className="size-5 text-muted-foreground" />
           </div>
-          <h2 className="mt-4 font-heading text-lg font-normal text-foreground">
+          <h2 className="mt-4 text-title-sm text-foreground">
             This profile is private
           </h2>
-          <p className="mt-1.5 text-sm text-muted-foreground">
+          <p className="mt-1.5 text-body text-muted-foreground">
             {data.profile.displayName} has chosen to keep their profile private.
           </p>
         </div>
@@ -236,20 +236,20 @@ function ProfileHeader() {
         <div className="flex items-center gap-4">
           <Link
             to="/"
-            className="flex items-center gap-1.5 text-sm text-muted-foreground transition-colors hover:text-foreground"
+            className="flex items-center gap-1.5 text-body text-muted-foreground transition-colors hover:text-foreground"
           >
             <ArrowLeft className="size-4" />
           </Link>
           <Link
             to="/"
-            className="text-lg font-bold tracking-tight text-foreground"
+            className="text-title-sm font-bold text-foreground"
           >
             thirdnod
           </Link>
         </div>
         <Link
           to="/signup"
-          className="rounded-full px-4 py-2 text-sm font-medium text-white transition-opacity hover:opacity-90"
+          className="rounded-full px-4 py-2 text-body font-medium text-white transition-opacity hover:opacity-90"
           style={{ backgroundColor: 'var(--brand)' }}
         >
           Get started
@@ -332,30 +332,30 @@ function CoverHero({ data }: { data: ProfileData }) {
 
         <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
           <div className="min-w-0 flex-1">
-            <h1 className="font-heading text-xl font-normal tracking-tight text-foreground">
+            <h1 className="text-title text-foreground">
               {profile.displayName}
             </h1>
             {profile.username && (
-              <p className="text-sm text-muted-foreground">
+              <p className="text-body text-muted-foreground">
                 @{profile.username}
               </p>
             )}
 
             {'bio' in profile && profile.bio && (
-              <p className="mt-2 text-sm leading-relaxed text-foreground/80">
+              <p className="mt-2 text-body leading-relaxed text-foreground/80">
                 {profile.bio}
               </p>
             )}
 
             <div className="mt-3 flex flex-wrap items-center gap-3">
               {flag && (
-                <span className="flex items-center gap-1 text-xs text-muted-foreground">
+                <span className="flex items-center gap-1 text-caption text-muted-foreground">
                   <MapPin className="size-3" />
                   {flag}
                 </span>
               )}
               {joinDate && (
-                <span className="flex items-center gap-1 text-xs text-muted-foreground">
+                <span className="flex items-center gap-1 text-caption text-muted-foreground">
                   <Calendar className="size-3" />
                   Joined {joinDate}
                 </span>
@@ -386,7 +386,7 @@ function CoverHero({ data }: { data: ProfileData }) {
               >
                 <button
                   type="button"
-                  className="flex items-center gap-2 rounded-full px-5 py-2.5 text-sm font-medium text-white transition-opacity hover:opacity-90"
+                  className="flex items-center gap-2 rounded-full px-5 py-2.5 text-body font-medium text-white transition-opacity hover:opacity-90"
                   style={{ backgroundColor: 'var(--brand)' }}
                 >
                   <Send className="size-4" />
@@ -399,7 +399,7 @@ function CoverHero({ data }: { data: ProfileData }) {
               <Link
                 to="/settings"
                 search={{ tab: 'profile' }}
-                className="rounded-full border border-border px-4 py-2 text-sm font-medium text-foreground transition-colors hover:bg-muted"
+                className="rounded-full border border-border px-4 py-2 text-body font-medium text-foreground transition-colors hover:bg-muted"
               >
                 Edit profile
               </Link>
@@ -493,7 +493,7 @@ function ProfileNodCard({
           {/* Gift badge */}
           {nod.hasGiftCard && (
             <div className="mb-3 flex items-center">
-              <span className="flex items-center gap-1 rounded-full bg-white/80 px-2 py-0.5 text-xs font-medium text-foreground/70 backdrop-blur-sm">
+              <span className="flex items-center gap-1 rounded-full bg-white/80 px-2 py-0.5 text-caption font-medium text-foreground/70 backdrop-blur-sm">
                 <Gift className="size-3" />
                 Gift
               </span>
@@ -502,18 +502,18 @@ function ProfileNodCard({
 
           {/* Centered message */}
           <div className="flex flex-1 items-center justify-center px-1">
-            <p className="line-clamp-6 text-center text-sm font-medium leading-relaxed text-foreground">
+            <p className="line-clamp-6 text-center text-body font-medium leading-relaxed text-foreground">
               {nod.summary || nod.messagePreview || 'A nod of appreciation'}
             </p>
           </div>
 
           {/* Bottom: label + reactions */}
           <div className="mt-4 flex items-center justify-between rounded-lg bg-muted/60 px-3 py-2">
-            <span className="truncate text-xs text-muted-foreground">
+            <span className="truncate text-caption text-muted-foreground">
               {label}
             </span>
             {nod.reactionCount > 0 && (
-              <span className="flex shrink-0 items-center gap-1 text-xs text-muted-foreground">
+              <span className="flex shrink-0 items-center gap-1 text-caption text-muted-foreground">
                 <Heart className="size-3" />
                 {nod.reactionCount}
               </span>
@@ -560,7 +560,7 @@ function WishlistTab({
 
       {fulfilled.length > 0 && (
         <div className="mt-6">
-          <p className="mb-3 text-xs font-medium uppercase tracking-wide text-muted-foreground">
+          <p className="mb-3 text-eyebrow uppercase text-muted-foreground">
             Fulfilled
           </p>
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
@@ -629,15 +629,15 @@ function WishlistCard({
         )}
       </div>
       <div className="p-3">
-        <p className="truncate text-sm font-semibold text-foreground">{item.name}</p>
+        <p className="truncate text-body font-semibold text-foreground">{item.name}</p>
         <div className="mt-1 flex items-center justify-between">
           {item.price && (
-            <span className="text-sm font-bold text-brand">
+            <span className="text-body font-bold text-brand-strong">
               {formatPrice(item.price, item.currencyCode ?? 'NGN')}
             </span>
           )}
           {fulfilled && (
-            <span className="flex items-center gap-0.5 text-[10px] font-medium text-emerald-600">
+            <span className="flex items-center gap-0.5 text-micro font-medium text-success-strong">
               <Check className="size-3" />
               Fulfilled
             </span>
@@ -647,7 +647,7 @@ function WishlistCard({
           <button
             type="button"
             onClick={onSelect}
-            className="mt-2 w-full rounded-lg py-2 text-xs font-semibold transition-colors"
+            className="mt-2 w-full rounded-lg py-2 text-caption font-semibold transition-colors"
             style={{
               backgroundColor: 'color-mix(in srgb, var(--brand) 12%, transparent)',
               color: 'var(--brand)',
@@ -742,7 +742,7 @@ function CustomFulfillDialog({
         {step === 'confirm' ? (
           <>
             <DialogHeader>
-              <DialogTitle className="text-base">
+              <DialogTitle className="text-body-lg">
                 Fulfill &ldquo;{item.name}&rdquo;
               </DialogTitle>
               <DialogDescription>
@@ -752,10 +752,10 @@ function CustomFulfillDialog({
             </DialogHeader>
 
             {item.description && (
-              <p className="mt-3 text-sm text-muted-foreground">{item.description}</p>
+              <p className="mt-3 text-body text-muted-foreground">{item.description}</p>
             )}
 
-            {error && <p className="mt-2 text-xs text-destructive">{error}</p>}
+            {error && <p className="mt-2 text-caption text-destructive">{error}</p>}
 
             <DialogFooter className="mt-4">
               <Button variant="outline" size="sm" onClick={handleClose}>
@@ -770,7 +770,7 @@ function CustomFulfillDialog({
         ) : (
           <>
             <DialogHeader>
-              <DialogTitle className="text-base">Bank details</DialogTitle>
+              <DialogTitle className="text-body-lg">Bank details</DialogTitle>
               <DialogDescription>
                 Transfer {item.price ? formatPrice(item.price, item.currencyCode ?? 'NGN') : ''} to
                 the account below. {ownerName} will mark this item as fulfilled once received.
@@ -780,16 +780,16 @@ function CustomFulfillDialog({
             {bankDetails && (
               <div className="mt-4 space-y-3 rounded-lg border border-border p-4">
                 <div>
-                  <p className="text-xs text-muted-foreground">Bank</p>
-                  <p className="text-sm font-medium text-foreground">{bankDetails.bankName}</p>
+                  <p className="text-caption text-muted-foreground">Bank</p>
+                  <p className="text-body font-medium text-foreground">{bankDetails.bankName}</p>
                 </div>
                 <div>
-                  <p className="text-xs text-muted-foreground">Account number</p>
-                  <p className="text-sm font-mono font-medium text-foreground">{bankDetails.accountNumber}</p>
+                  <p className="text-caption text-muted-foreground">Account number</p>
+                  <p className="text-body font-mono font-medium text-foreground">{bankDetails.accountNumber}</p>
                 </div>
                 <div>
-                  <p className="text-xs text-muted-foreground">Account name</p>
-                  <p className="text-sm font-medium text-foreground">{bankDetails.accountName}</p>
+                  <p className="text-caption text-muted-foreground">Account name</p>
+                  <p className="text-body font-medium text-foreground">{bankDetails.accountName}</p>
                 </div>
               </div>
             )}
@@ -839,7 +839,7 @@ function StoreFulfillDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-sm rounded-xl bg-background" onClose={() => onOpenChange(false)}>
         <DialogHeader>
-          <DialogTitle className="text-base">
+          <DialogTitle className="text-body-lg">
             Purchase &ldquo;{item.name}&rdquo; for {ownerName}
           </DialogTitle>
           <DialogDescription>
@@ -857,15 +857,15 @@ function StoreFulfillDialog({
         )}
 
         <div className="mt-3 flex items-center justify-between">
-          <span className="text-sm text-muted-foreground">{item.name}</span>
+          <span className="text-body text-muted-foreground">{item.name}</span>
           {item.price && (
-            <span className="text-lg font-bold text-brand">
+            <span className="text-title-sm font-bold text-brand">
               {formatPrice(item.price, item.currencyCode ?? 'NGN')}
             </span>
           )}
         </div>
 
-        {error && <p className="mt-2 text-xs text-destructive">{error}</p>}
+        {error && <p className="mt-2 text-caption text-destructive">{error}</p>}
 
         <DialogFooter className="mt-4">
           <Button variant="outline" size="sm" onClick={() => onOpenChange(false)}>

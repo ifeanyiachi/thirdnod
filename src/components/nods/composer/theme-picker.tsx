@@ -75,11 +75,11 @@ export function ThemePicker({
         <button
           type="button"
           onClick={() => setView('customize')}
-          className="flex w-full items-center gap-2.5 rounded-xl border border-border bg-white px-3 py-2.5 text-left text-sm font-medium text-foreground transition-colors hover:bg-muted"
+          className="flex w-full items-center gap-2.5 rounded-xl border border-border bg-white px-3 py-2.5 text-left text-body font-medium text-foreground transition-colors hover:bg-muted"
         >
           <SlidersHorizontal className="size-4 text-muted-foreground" />
           Customize
-          <span className="ml-auto text-xs font-normal text-muted-foreground">Background, paper, font</span>
+          <span className="ml-auto text-caption font-normal text-muted-foreground">Background, paper, font</span>
         </button>
       </div>
     )
@@ -91,12 +91,12 @@ export function ThemePicker({
         <button
           type="button"
           onClick={() => setView('themes')}
-          className="flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"
+          className="flex items-center gap-1 text-body text-muted-foreground hover:text-foreground"
         >
           <ArrowLeft className="size-3.5" />
           Themes
         </button>
-        <span className="text-sm font-semibold text-foreground">Customize</span>
+        <span className="text-body font-semibold text-foreground">Customize</span>
       </div>
 
       <div role="tablist" aria-label="Customize" className="flex rounded-full bg-muted p-1">
@@ -110,7 +110,7 @@ export function ThemePicker({
             aria-controls="theme-tabpanel"
             onClick={() => setTab(t.value)}
             className={cn(
-              'h-8 flex-1 rounded-full text-xs font-medium transition-colors',
+              'h-8 flex-1 rounded-full text-caption font-medium transition-colors',
               tab === t.value ? 'bg-white text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground',
             )}
           >
@@ -196,7 +196,7 @@ function ThemeTile({
       type="button"
       onClick={onSelect}
       aria-pressed={selected}
-      className="flex flex-col items-center gap-1.5 text-xs text-foreground"
+      className="flex flex-col items-center gap-1.5 text-caption text-foreground"
     >
       <span
         className={cn(
@@ -206,7 +206,7 @@ function ThemeTile({
         style={cardBackgroundStyle(theme.background)}
       >
         <span
-          className={cn('flex h-10 items-center justify-center rounded text-sm', !theme.swatch && 'bg-[#f7f5f2]')}
+          className={cn('flex h-10 items-center justify-center rounded text-body', !theme.swatch && 'bg-paper')}
           style={cardPaperStyle(theme.swatch, theme.font)}
         >
           Aa

@@ -32,15 +32,15 @@ function WorkspaceInvitePage() {
     return (
       <CenteredCard>
         <X className="mx-auto size-10 text-muted-foreground/40" />
-        <h1 className="mt-4 font-heading text-lg font-normal text-foreground">
+        <h1 className="mt-4 text-title-sm text-foreground">
           Invalid Invitation
         </h1>
-        <p className="mt-2 text-sm text-muted-foreground">
+        <p className="mt-2 text-body text-muted-foreground">
           This invitation link is invalid or has already been used.
         </p>
         <Link
           to="/login"
-          className="mt-6 inline-block rounded-full bg-brand px-5 py-2 text-sm font-medium text-white transition-colors hover:bg-brand/90"
+          className="mt-6 inline-block rounded-full bg-brand px-5 py-2 text-body font-medium text-white transition-colors hover:bg-brand/90"
         >
           Go to Thirdnod
         </Link>
@@ -52,17 +52,17 @@ function WorkspaceInvitePage() {
     return (
       <CenteredCard>
         <X className="mx-auto size-10 text-muted-foreground/40" />
-        <h1 className="mt-4 font-heading text-lg font-normal text-foreground">
+        <h1 className="mt-4 text-title-sm text-foreground">
           Invitation {invite.status === 'expired' ? 'Expired' : 'Already Used'}
         </h1>
-        <p className="mt-2 text-sm text-muted-foreground">
+        <p className="mt-2 text-body text-muted-foreground">
           {invite.status === 'expired'
             ? 'This invitation has expired. Ask the workspace admin to send a new one.'
             : `This invitation has already been ${invite.status}.`}
         </p>
         <Link
           to="/nods"
-          className="mt-6 inline-block rounded-full bg-brand px-5 py-2 text-sm font-medium text-white transition-colors hover:bg-brand/90"
+          className="mt-6 inline-block rounded-full bg-brand px-5 py-2 text-body font-medium text-white transition-colors hover:bg-brand/90"
         >
           Go to Nods
         </Link>
@@ -74,17 +74,17 @@ function WorkspaceInvitePage() {
     return (
       <CenteredCard>
         <InviteHeader invite={invite} />
-        <p className="mt-4 text-sm text-muted-foreground">
+        <p className="mt-4 text-body text-muted-foreground">
           Sign in to accept this invitation.
         </p>
         <Link
           to="/login"
           search={{ redirect: `/workspace-invite/${token}` }}
-          className="mt-6 inline-block rounded-full bg-brand px-5 py-2 text-sm font-medium text-white transition-colors hover:bg-brand/90"
+          className="mt-6 inline-block rounded-full bg-brand px-5 py-2 text-body font-medium text-white transition-colors hover:bg-brand/90"
         >
           Sign in to accept
         </Link>
-        <p className="mt-4 text-xs text-muted-foreground">
+        <p className="mt-4 text-caption text-muted-foreground">
           Don&apos;t have an account?{' '}
           <Link
             to="/signup"
@@ -103,11 +103,11 @@ function WorkspaceInvitePage() {
       <CenteredCard>
         <InviteHeader invite={invite} />
         <div className="mt-4 rounded-lg bg-destructive/10 px-4 py-3">
-          <p className="text-sm text-destructive">
+          <p className="text-body text-destructive">
             This invitation was sent to <strong>{invite.email}</strong>, but
             you&apos;re signed in as <strong>{session.user.email}</strong>.
           </p>
-          <p className="mt-1 text-xs text-muted-foreground">
+          <p className="mt-1 text-caption text-muted-foreground">
             Sign in with the invited email address to accept.
           </p>
         </div>
@@ -144,7 +144,7 @@ function WorkspaceInvitePage() {
   return (
     <CenteredCard>
       <InviteHeader invite={invite} />
-      <p className="mt-4 text-sm text-muted-foreground">
+      <p className="mt-4 text-body text-muted-foreground">
         You&apos;ll join as a{' '}
         <strong className="text-foreground">
           {(invite.role ?? 'member').replace('_', ' ')}
@@ -153,7 +153,7 @@ function WorkspaceInvitePage() {
       </p>
 
       {error && (
-        <p className="mt-3 rounded-lg bg-destructive/10 px-3 py-2 text-sm text-destructive">
+        <p className="mt-3 rounded-lg bg-destructive/10 px-3 py-2 text-body text-destructive">
           {error}
         </p>
       )}
@@ -181,7 +181,7 @@ function WorkspaceInvitePage() {
 
 function CenteredCard({ children }: { children: React.ReactNode }) {
   return (
-    <div className="flex min-h-screen items-center justify-center bg-gradient-to-b from-[#fef0ec] to-[#faf7f4] px-4">
+    <div className="flex min-h-screen items-center justify-center bg-gradient-to-b from-accent to-background px-4">
       <div className="w-full max-w-sm rounded-2xl border border-border bg-card p-8 text-center shadow-sm">
         {children}
       </div>
@@ -211,11 +211,11 @@ function InviteHeader({
           <Building2 className="size-7 text-brand" />
         </span>
       )}
-      <h1 className="mt-4 font-heading text-lg font-normal text-foreground">
+      <h1 className="mt-4 text-title-sm text-foreground">
         Join {invite.workspaceName}
       </h1>
       {invite.inviterName && (
-        <p className="mt-1 text-sm text-muted-foreground">
+        <p className="mt-1 text-body text-muted-foreground">
           Invited by {invite.inviterName}
         </p>
       )}

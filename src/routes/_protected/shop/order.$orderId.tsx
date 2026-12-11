@@ -60,22 +60,22 @@ function OrderConfirmationPage() {
           <div className="mx-auto max-w-2xl">
             <div className="flex flex-col items-center text-center">
               {isPending ? (
-                <div className="flex size-16 items-center justify-center rounded-full bg-amber-50">
-                  <Clock className="size-8 text-amber-500" />
+                <div className="flex size-16 items-center justify-center rounded-full bg-warning-soft">
+                  <Clock className="size-8 text-warning-strong" />
                 </div>
               ) : (
-                <div className="flex size-16 items-center justify-center rounded-full bg-green-50">
-                  <CheckCircle2 className="size-8 text-green-500" />
+                <div className="flex size-16 items-center justify-center rounded-full bg-success-soft">
+                  <CheckCircle2 className="size-8 text-success-strong" />
                 </div>
               )}
-              <h1 className="mt-4 font-heading text-2xl font-normal tracking-tight text-foreground">
+              <h1 className="mt-4 text-title-lg text-foreground">
                 {isPending ? 'Order Placed' : 'Order Confirmed'}
               </h1>
-              <p className="mt-1 text-sm text-muted-foreground">
+              <p className="mt-1 text-body text-muted-foreground">
                 Order #{order.orderNumber}
               </p>
               {isPending && (
-                <p className="mt-2 text-sm text-amber-600">
+                <p className="mt-2 text-body text-warning-strong">
                   Payment is pending. You'll receive a confirmation once payment is complete.
                 </p>
               )}
@@ -85,7 +85,7 @@ function OrderConfirmationPage() {
             <div className="mt-8 space-y-4">
               {/* Items */}
               <div className="rounded-xl border border-border bg-card p-5">
-                <div className="flex items-center gap-2 text-sm font-semibold text-foreground">
+                <div className="flex items-center gap-2 text-body font-semibold text-foreground">
                   <Package className="size-4" />
                   Items
                 </div>
@@ -109,19 +109,19 @@ function OrderConfirmationPage() {
                       </div>
                       <div className="flex flex-1 justify-between">
                         <div>
-                          <p className="text-sm font-medium text-foreground">
+                          <p className="text-body font-medium text-foreground">
                             {item.productName}
                           </p>
                           {item.variantName && (
-                            <p className="text-xs text-muted-foreground">
+                            <p className="text-caption text-muted-foreground">
                               {item.variantName}
                             </p>
                           )}
-                          <p className="text-xs text-muted-foreground">
+                          <p className="text-caption text-muted-foreground">
                             Qty: {item.quantity}
                           </p>
                         </div>
-                        <p className="text-sm font-semibold text-foreground">
+                        <p className="text-body font-semibold text-foreground">
                           {formatPrice(item.totalPrice, order.currencyCode)}
                         </p>
                       </div>
@@ -133,11 +133,11 @@ function OrderConfirmationPage() {
               {/* Shipping address */}
               {address && (
                 <div className="rounded-xl border border-border bg-card p-5">
-                  <div className="flex items-center gap-2 text-sm font-semibold text-foreground">
+                  <div className="flex items-center gap-2 text-body font-semibold text-foreground">
                     <MapPin className="size-4" />
                     Shipping Address
                   </div>
-                  <p className="mt-2 text-sm text-muted-foreground">
+                  <p className="mt-2 text-body text-muted-foreground">
                     {address.address}
                     <br />
                     {address.state}, {address.country}
@@ -147,7 +147,7 @@ function OrderConfirmationPage() {
 
               {/* Totals */}
               <div className="rounded-xl border border-border bg-card p-5">
-                <div className="space-y-2 text-sm">
+                <div className="space-y-2 text-body">
                   <div className="flex justify-between text-muted-foreground">
                     <span>Subtotal</span>
                     <span>
@@ -163,7 +163,7 @@ function OrderConfirmationPage() {
                     </div>
                   )}
                   {Number(order.discountAmount) > 0 && (
-                    <div className="flex justify-between text-green-600">
+                    <div className="flex justify-between text-success-strong">
                       <span>Discount</span>
                       <span>
                         -{formatPrice(order.discountAmount!, order.currencyCode)}
@@ -171,14 +171,14 @@ function OrderConfirmationPage() {
                     </div>
                   )}
                   {Number(order.storeCreditApplied) > 0 && (
-                    <div className="flex justify-between text-green-600">
+                    <div className="flex justify-between text-success-strong">
                       <span>Store Credit</span>
                       <span>
                         -{formatPrice(order.storeCreditApplied!, order.currencyCode)}
                       </span>
                     </div>
                   )}
-                  <div className="flex justify-between border-t border-border pt-2 text-base font-semibold text-foreground">
+                  <div className="flex justify-between border-t border-border pt-2 text-body-lg font-semibold text-foreground">
                     <span>Total</span>
                     <span>
                       {formatPrice(order.total, order.currencyCode)}

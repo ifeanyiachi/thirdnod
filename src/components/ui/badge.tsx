@@ -5,7 +5,7 @@ import { cva, type VariantProps } from "class-variance-authority"
 import { cn } from "@/lib/utils"
 
 const badgeVariants = cva(
-  "group/badge inline-flex h-5 w-fit shrink-0 items-center justify-center gap-1 overflow-hidden border border-transparent px-2 py-0.5 text-xs font-medium whitespace-nowrap transition-all focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 has-data-[icon=inline-end]:pr-1.5 has-data-[icon=inline-start]:pl-1.5 aria-invalid:border-destructive aria-invalid:ring-destructive/20 [&>svg]:pointer-events-none [&>svg]:size-3!",
+  "group/badge inline-flex h-5 w-fit shrink-0 items-center justify-center gap-1 overflow-hidden border border-transparent px-2 py-0.5 text-caption font-medium whitespace-nowrap transition-all focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 has-data-[icon=inline-end]:pr-1.5 has-data-[icon=inline-start]:pl-1.5 aria-invalid:border-destructive aria-invalid:ring-destructive/20 [&>svg]:pointer-events-none [&>svg]:size-3!",
   {
     variants: {
       variant: {
@@ -20,21 +20,21 @@ const badgeVariants = cva(
           "hover:bg-muted hover:text-muted-foreground",
         link: "text-primary underline-offset-4 hover:underline",
         success:
-          "bg-[var(--status-success-bg)] text-[var(--status-success)]",
+          "bg-success-soft text-success",
         warning:
-          "bg-[var(--status-warning-bg)] text-[var(--status-warning)]",
+          "bg-warning-soft text-warning",
         info:
-          "bg-blue-50 text-blue-700",
+          "bg-info-soft text-info-strong",
         contributor:
-          "bg-[var(--status-contributor-bg)] text-[var(--status-contributor)]",
+          "bg-contributor-soft text-contributor",
         brand:
           "bg-accent text-accent-foreground",
         count:
-          "bg-[#ede8e2] text-muted-foreground",
+          "bg-muted text-muted-foreground",
       },
       shape: {
         default: "rounded-sm",
-        pill: "rounded-full text-[11px] font-semibold px-2.5",
+        pill: "rounded-full text-micro font-semibold px-2.5",
       },
     },
     defaultVariants: {

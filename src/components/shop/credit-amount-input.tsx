@@ -54,7 +54,7 @@ export function CreditAmountInput({
             type="button"
             onClick={() => handlePreset(amount)}
             className={cn(
-              'rounded-lg border px-3 py-2 text-sm transition-colors',
+              'rounded-lg border px-3 py-2 text-body transition-colors',
               !isCustom && value === amount
                 ? 'border-foreground bg-foreground/5 font-medium'
                 : 'border-border hover:border-foreground/30',
@@ -70,7 +70,7 @@ export function CreditAmountInput({
             onChange(null)
           }}
           className={cn(
-            'rounded-lg border px-3 py-2 text-sm transition-colors',
+            'rounded-lg border px-3 py-2 text-body transition-colors',
             isCustom
               ? 'border-foreground bg-foreground/5 font-medium'
               : 'border-border hover:border-foreground/30',
@@ -91,12 +91,12 @@ export function CreditAmountInput({
             className="max-w-48"
           />
           {maxAmount && (
-            <p className="text-xs text-muted-foreground">
+            <p className="text-caption text-muted-foreground">
               Maximum: {formatPrice(maxAmount.toString(), currencyCode)}
             </p>
           )}
           {customInput && Number(customInput) > 0 && maxAmount && Number(customInput) > maxAmount && (
-            <p className="text-xs text-red-500">
+            <p className="text-caption text-destructive-strong">
               Amount exceeds maximum of {formatPrice(maxAmount.toString(), currencyCode)}
             </p>
           )}

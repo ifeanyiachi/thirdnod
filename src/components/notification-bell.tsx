@@ -189,7 +189,7 @@ export function NotificationBell() {
       >
         <Bell className="size-4" />
         {unreadCount > 0 && (
-          <span className="absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-brand px-1 text-[10px] font-semibold leading-none text-white">
+          <span className="absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-brand px-1 text-micro font-semibold leading-none text-white">
             {unreadCount > 99 ? '99+' : unreadCount}
           </span>
         )}
@@ -199,14 +199,14 @@ export function NotificationBell() {
         <div className="absolute right-0 top-full z-50 mt-2 w-80 rounded-xl border border-border bg-white shadow-lg">
           {/* Header */}
           <div className="flex items-center justify-between border-b border-border px-4 py-3">
-            <h3 className="text-sm font-semibold text-foreground">
+            <h3 className="text-body font-semibold text-foreground">
               Notifications
             </h3>
             {unreadCount > 0 && (
               <button
                 type="button"
                 onClick={handleMarkAllRead}
-                className="text-xs font-medium text-brand hover:text-brand/80"
+                className="text-caption font-medium text-brand-strong hover:text-brand-strong/80"
               >
                 Mark all read
               </button>
@@ -222,7 +222,7 @@ export function NotificationBell() {
             ) : notifications.length === 0 ? (
               <div className="flex flex-col items-center gap-2 py-10">
                 <Bell className="size-8 text-muted-foreground/40" />
-                <p className="text-sm text-muted-foreground">
+                <p className="text-body text-muted-foreground">
                   No notifications yet
                 </p>
               </div>
@@ -246,15 +246,15 @@ export function NotificationBell() {
                       )}
                     </div>
                     <div className="min-w-0 flex-1">
-                      <p className="text-sm font-medium text-foreground">
+                      <p className="text-body font-medium text-foreground">
                         {notif.title}
                       </p>
                       {notif.body && (
-                        <p className="truncate text-xs text-muted-foreground">
+                        <p className="truncate text-caption text-muted-foreground">
                           {notif.body}
                         </p>
                       )}
-                      <p className="mt-0.5 text-xs text-muted-foreground/70">
+                      <p className="mt-0.5 text-caption text-muted-foreground">
                         {timeAgo(notif.createdAt)}
                       </p>
                     </div>

@@ -81,13 +81,13 @@ export function WorkspaceTopBar({
 
   return (
     <header className="flex h-14 shrink-0 items-center justify-between border-b border-border bg-card/60 px-6">
-      <p className="font-heading text-[15px] font-normal text-foreground">
+      <p className="text-body-lg text-foreground">
         {pageTitle}
       </p>
 
       <div className="flex items-center gap-3">
         {showAllowance && (
-          <div className="rounded-lg border border-border bg-card px-3 py-1.5 text-xs">
+          <div className="rounded-lg border border-border bg-card px-3 py-1.5 text-caption">
             <span className="text-muted-foreground">Allowance: </span>
             <span className="font-semibold text-foreground">
               {points.allowanceRemaining}
@@ -101,7 +101,7 @@ export function WorkspaceTopBar({
 
         {canHighlight ? (
           <DropdownMenu>
-            <DropdownMenuTrigger className="inline-flex items-center gap-1.5 rounded-lg bg-brand px-3 py-1.5 text-xs font-semibold text-white shadow-sm transition-all hover:shadow-md hover:brightness-110">
+            <DropdownMenuTrigger className="inline-flex items-center gap-1.5 rounded-lg bg-brand px-3 py-1.5 text-caption font-semibold text-white shadow-sm transition-all hover:shadow-md hover:brightness-110">
               <Send className="size-3" />
               Send Nod
               <ChevronDown className="size-3" />
@@ -128,7 +128,7 @@ export function WorkspaceTopBar({
           <button
             type="button"
             onClick={() => openSendNod()}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-brand px-3 py-1.5 text-xs font-semibold text-white shadow-sm transition-all hover:shadow-md hover:brightness-110"
+            className="inline-flex items-center gap-1.5 rounded-lg bg-brand px-3 py-1.5 text-caption font-semibold text-white shadow-sm transition-all hover:shadow-md hover:brightness-110"
           >
             <Send className="size-3" />
             Send Nod

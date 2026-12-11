@@ -193,16 +193,16 @@ export function AudioRecorder({
             onClick={startRecording}
             className="flex w-full items-center gap-3 rounded-xl border border-border/50 bg-muted/30 px-4 py-3.5 text-left transition-colors hover:bg-muted/50"
           >
-            <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-brand/10 text-brand">
+            <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-brand/10 text-brand-strong">
               <Mic className="size-4" />
             </span>
             <div className="min-w-0">
-              <p className="text-sm font-medium text-foreground">Add a voice message</p>
-              <p className="text-xs text-muted-foreground">Record a personal audio note (optional)</p>
+              <p className="text-body font-medium text-foreground">Add a voice message</p>
+              <p className="text-caption text-muted-foreground">Record a personal audio note (optional)</p>
             </div>
           </button>
           {recordError && (
-            <p className="mt-1.5 text-xs text-destructive" role="alert">{recordError}</p>
+            <p className="mt-1.5 text-caption text-destructive" role="alert">{recordError}</p>
           )}
         </div>
       )}
@@ -213,17 +213,17 @@ export function AudioRecorder({
             type="button"
             onClick={stopRecording}
             aria-label="Stop recording"
-            className="flex size-9 shrink-0 items-center justify-center rounded-full bg-red-500 text-white transition-transform hover:scale-105 active:scale-95 motion-reduce:transition-none"
+            className="flex size-9 shrink-0 items-center justify-center rounded-full bg-destructive text-white transition-transform hover:scale-105 active:scale-95 motion-reduce:transition-none"
           >
             <Square className="size-3.5 fill-current" />
           </button>
-          <span aria-hidden="true" className="size-2 animate-pulse rounded-full bg-red-500 motion-reduce:animate-none" />
-          <span role="timer" aria-label={`Recording, ${formatTime(elapsed)}`} className="text-sm font-medium tabular-nums text-foreground">
+          <span aria-hidden="true" className="size-2 animate-pulse rounded-full bg-destructive motion-reduce:animate-none" />
+          <span role="timer" aria-label={`Recording, ${formatTime(elapsed)}`} className="text-body font-medium tabular-nums text-foreground">
             {formatTime(elapsed)}
           </span>
           <div className="h-1 w-24 overflow-hidden rounded-full bg-muted">
             <div
-              className="h-full rounded-full bg-red-500 transition-all motion-reduce:transition-none"
+              className="h-full rounded-full bg-destructive transition-all motion-reduce:transition-none"
               style={{ width: `${(elapsed / MAX_DURATION) * 100}%` }}
             />
           </div>
@@ -251,7 +251,7 @@ export function AudioRecorder({
               }}
             />
           </div>
-          <span className="text-xs tabular-nums text-muted-foreground">
+          <span className="text-caption tabular-nums text-muted-foreground">
             {formatTime(duration)}
           </span>
           <button
@@ -271,7 +271,7 @@ export function AudioRecorder({
 
 export function AudioUploadingIndicator() {
   return (
-    <div className="flex items-center gap-2 text-xs text-muted-foreground">
+    <div className="flex items-center gap-2 text-caption text-muted-foreground">
       <Spinner size="sm" />
       <span>Uploading audio...</span>
     </div>

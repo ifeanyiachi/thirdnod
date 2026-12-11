@@ -42,7 +42,7 @@ import { getProfileUrl } from '@/lib/constants'
 import { Textarea } from '@/components/ui/textarea'
 
 const inputClass =
-  'w-full rounded-lg border border-border bg-transparent px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground/50 focus:outline-none focus:ring-1 focus:ring-border'
+  'w-full rounded-lg border border-border bg-transparent px-3 py-2 text-body text-foreground placeholder:text-muted-foreground/50 focus:outline-none focus:ring-1 focus:ring-border'
 
 export const Route = createFileRoute('/_protected/wishlist')({
   loader: async ({ context }) => {
@@ -83,8 +83,8 @@ function WishlistPage() {
       >
         <div className="flex flex-1 flex-col items-center justify-center px-4 py-20 text-center">
           <Heart className="mb-4 size-12 text-muted-foreground/30" />
-          <h2 className="text-lg font-semibold text-foreground">Wishlist is currently unavailable</h2>
-          <p className="mt-1 text-sm text-muted-foreground">This feature is not enabled at the moment. Check back later.</p>
+          <h2 className="text-title-sm font-semibold text-foreground">Wishlist is currently unavailable</h2>
+          <p className="mt-1 text-body text-muted-foreground">This feature is not enabled at the moment. Check back later.</p>
         </div>
       </AppShell>
     )
@@ -142,8 +142,8 @@ function CreateWishlistPrompt({ onCreated }: { onCreated: (w: NonNullable<Awaite
   return (
     <div className="mx-auto flex max-w-md flex-col items-center py-20 text-center">
       <Heart className="mb-4 size-12 text-muted-foreground/30" />
-      <h2 className="text-lg font-semibold text-foreground">Create your wishlist</h2>
-      <p className="mt-1 text-sm text-muted-foreground">
+      <h2 className="text-title-sm font-semibold text-foreground">Create your wishlist</h2>
+      <p className="mt-1 text-body text-muted-foreground">
         Add items you&apos;d love to receive. Share your profile so others can fulfill them.
       </p>
       <div className="mt-6 w-full space-y-3">
@@ -271,10 +271,10 @@ function WishlistManager({
     <>
       <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h2 className="text-lg font-semibold text-foreground">
+          <h2 className="text-title-sm font-semibold text-foreground">
             {wishlist.title || 'My Wishlist'}
           </h2>
-          <p className="text-sm text-muted-foreground">
+          <p className="text-body text-muted-foreground">
             {wishlist.items.length} item{wishlist.items.length !== 1 ? 's' : ''}
           </p>
         </div>
@@ -387,7 +387,7 @@ function WishlistManager({
       <Dialog open={!!pendingDeleteId} onOpenChange={(open) => { if (!open) setPendingDeleteId(null) }}>
         <DialogContent className="max-w-sm rounded-xl bg-background" onClose={() => setPendingDeleteId(null)}>
           <DialogHeader>
-            <DialogTitle className="text-base">Remove item</DialogTitle>
+            <DialogTitle className="text-body-lg">Remove item</DialogTitle>
             <DialogDescription>
               Are you sure you want to remove{' '}
               <span className="font-medium text-foreground">
@@ -481,31 +481,31 @@ function WishlistItemCard({
 
       <div className="min-w-0 flex-1">
         <div className="flex items-baseline gap-2">
-          <p className="truncate text-sm font-semibold text-foreground">
+          <p className="truncate text-body font-semibold text-foreground">
             {item.name}
           </p>
           <span className={cn(
-            'shrink-0 rounded-full px-1.5 py-0.5 text-[10px] font-medium',
+            'shrink-0 rounded-full px-1.5 py-0.5 text-micro font-medium',
             item.itemType === 'store'
-              ? 'bg-blue-50 text-blue-600'
-              : 'bg-amber-50 text-amber-600',
+              ? 'bg-info-soft text-info-strong'
+              : 'bg-warning-soft text-warning-strong',
           )}>
             {item.itemType === 'store' ? 'Store' : 'Custom'}
           </span>
         </div>
         {item.description && (
-          <p className="mt-0.5 line-clamp-1 text-xs text-muted-foreground">
+          <p className="mt-0.5 line-clamp-1 text-caption text-muted-foreground">
             {item.description}
           </p>
         )}
         <div className="mt-1 flex items-center gap-3">
           {item.price && (
-            <span className="text-sm font-bold text-brand">
+            <span className="text-body font-bold text-brand-strong">
               {formatPrice(item.price, item.currencyCode ?? 'NGN')}
             </span>
           )}
           {item.isFulfilled && (
-            <span className="flex items-center gap-1 text-xs font-medium text-emerald-600">
+            <span className="flex items-center gap-1 text-caption font-medium text-success-strong">
               <Check className="size-3" />
               Fulfilled
             </span>
@@ -526,7 +526,7 @@ function WishlistItemCard({
                 setFulfilling(false)
               }
             }}
-            className="rounded-md p-1.5 text-muted-foreground transition-colors hover:bg-emerald-50 hover:text-emerald-600"
+            className="rounded-md p-1.5 text-muted-foreground transition-colors hover:bg-success-soft hover:text-success-strong"
             title="Mark as fulfilled"
           >
             {fulfilling ? <Spinner size="sm" /> : <Check className="size-4" />}
@@ -536,7 +536,7 @@ function WishlistItemCard({
           <button
             type="button"
             onClick={onRemove}
-            className="rounded-md p-1.5 text-muted-foreground transition-colors hover:bg-red-50 hover:text-red-600"
+            className="rounded-md p-1.5 text-muted-foreground transition-colors hover:bg-destructive-soft hover:text-destructive-strong"
             title="Remove item"
           >
             <Trash2 className="size-4" />
@@ -625,7 +625,7 @@ function AddCustomItemDialog({
     >
       <DialogContent className="max-w-md rounded-xl bg-background" onClose={() => onOpenChange(false)}>
         <DialogHeader>
-          <DialogTitle className="text-base">Add custom item</DialogTitle>
+          <DialogTitle className="text-body-lg">Add custom item</DialogTitle>
           <DialogDescription>
             Add an item with your own details. Senders will see your bank details to transfer directly.
           </DialogDescription>
@@ -633,7 +633,7 @@ function AddCustomItemDialog({
 
         <div className="mt-4 space-y-4">
           <div className="space-y-1.5">
-            <label htmlFor="item-name" className="text-sm font-medium text-foreground">Name *</label>
+            <label htmlFor="item-name" className="text-body font-medium text-foreground">Name *</label>
             <input
               id="item-name"
               type="text"
@@ -646,7 +646,7 @@ function AddCustomItemDialog({
           </div>
 
           <div className="space-y-1.5">
-            <label htmlFor="item-desc" className="text-sm font-medium text-foreground">Description</label>
+            <label htmlFor="item-desc" className="text-body font-medium text-foreground">Description</label>
             <Textarea
               id="item-desc"
               value={description}
@@ -659,7 +659,7 @@ function AddCustomItemDialog({
           </div>
 
           <div className="space-y-1.5">
-            <label htmlFor="item-price" className="text-sm font-medium text-foreground">Price (NGN) *</label>
+            <label htmlFor="item-price" className="text-body font-medium text-foreground">Price (NGN) *</label>
             <input
               id="item-price"
               type="text"
@@ -675,7 +675,7 @@ function AddCustomItemDialog({
           </div>
 
           <div className="space-y-1.5">
-            <label className="text-sm font-medium text-foreground">Image</label>
+            <label className="text-body font-medium text-foreground">Image</label>
             {imageUrl ? (
               <div className="relative inline-block">
                 <img src={imageUrl} alt="" className="size-20 rounded-lg object-cover" />
@@ -707,7 +707,7 @@ function AddCustomItemDialog({
           </div>
         </div>
 
-        {error && <p className="mt-2 text-xs text-destructive">{error}</p>}
+        {error && <p className="mt-2 text-caption text-destructive">{error}</p>}
 
         <DialogFooter className="mt-4">
           <Button variant="outline" size="sm" onClick={() => onOpenChange(false)}>
@@ -771,7 +771,7 @@ function BankDetailsDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-sm rounded-xl bg-background" onClose={() => onOpenChange(false)}>
         <DialogHeader>
-          <DialogTitle className="text-base">Bank details</DialogTitle>
+          <DialogTitle className="text-body-lg">Bank details</DialogTitle>
           <DialogDescription>
             Required for custom wishlist items. Senders will see these details to transfer directly.
           </DialogDescription>
@@ -779,7 +779,7 @@ function BankDetailsDialog({
 
         <div className="mt-4 space-y-4">
           <div className="space-y-1.5">
-            <label htmlFor="bank-name" className="text-sm font-medium text-foreground">Bank name</label>
+            <label htmlFor="bank-name" className="text-body font-medium text-foreground">Bank name</label>
             <input
               id="bank-name"
               type="text"
@@ -791,7 +791,7 @@ function BankDetailsDialog({
             />
           </div>
           <div className="space-y-1.5">
-            <label htmlFor="acct-number" className="text-sm font-medium text-foreground">Account number</label>
+            <label htmlFor="acct-number" className="text-body font-medium text-foreground">Account number</label>
             <input
               id="acct-number"
               type="text"
@@ -804,7 +804,7 @@ function BankDetailsDialog({
             />
           </div>
           <div className="space-y-1.5">
-            <label htmlFor="acct-name" className="text-sm font-medium text-foreground">Account name</label>
+            <label htmlFor="acct-name" className="text-body font-medium text-foreground">Account name</label>
             <input
               id="acct-name"
               type="text"
@@ -817,7 +817,7 @@ function BankDetailsDialog({
           </div>
         </div>
 
-        {error && <p className="mt-2 text-xs text-destructive">{error}</p>}
+        {error && <p className="mt-2 text-caption text-destructive">{error}</p>}
 
         <DialogFooter className="mt-4">
           <Button variant="outline" size="sm" onClick={() => onOpenChange(false)}>
@@ -883,7 +883,7 @@ function ShippingAddressDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-sm rounded-xl bg-background" onClose={() => onOpenChange(false)}>
         <DialogHeader>
-          <DialogTitle className="text-base">Shipping address</DialogTitle>
+          <DialogTitle className="text-body-lg">Shipping address</DialogTitle>
           <DialogDescription>
             Required so store items can be shipped to you.
           </DialogDescription>
@@ -891,22 +891,22 @@ function ShippingAddressDialog({
 
         <div className="mt-4 space-y-3">
           <div className="space-y-1.5">
-            <label htmlFor="addr-street" className="text-sm font-medium text-foreground">Address</label>
+            <label htmlFor="addr-street" className="text-body font-medium text-foreground">Address</label>
             <input id="addr-street" type="text" value={street} onChange={(e) => setStreet(e.target.value)} maxLength={500} className={inputClass} />
           </div>
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-1.5">
-              <label htmlFor="addr-state" className="text-sm font-medium text-foreground">State</label>
+              <label htmlFor="addr-state" className="text-body font-medium text-foreground">State</label>
               <input id="addr-state" type="text" value={state} onChange={(e) => setState(e.target.value)} maxLength={100} className={inputClass} />
             </div>
             <div className="space-y-1.5">
-              <label htmlFor="addr-country" className="text-sm font-medium text-foreground">Country</label>
+              <label htmlFor="addr-country" className="text-body font-medium text-foreground">Country</label>
               <input id="addr-country" type="text" value={country} onChange={(e) => setCountry(e.target.value)} maxLength={100} className={inputClass} />
             </div>
           </div>
         </div>
 
-        {error && <p className="mt-2 text-xs text-destructive">{error}</p>}
+        {error && <p className="mt-2 text-caption text-destructive">{error}</p>}
 
         <DialogFooter className="mt-4">
           <Button variant="outline" size="sm" onClick={() => onOpenChange(false)}>

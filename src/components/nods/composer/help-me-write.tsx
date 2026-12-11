@@ -63,7 +63,7 @@ export function HelpMeWrite({
     <div className="space-y-4">
       <div>
         <div className="flex items-center justify-between">
-          <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+          <p className="text-eyebrow uppercase text-muted-foreground">
             Rewrite what I have
           </p>
           {canUndo && (
@@ -73,7 +73,7 @@ export function HelpMeWrite({
                 onMessageChange(previous.before)
                 setPrevious(null)
               }}
-              className="flex items-center gap-1 text-xs font-medium text-brand hover:underline"
+              className="flex items-center gap-1 text-caption font-medium text-brand-strong hover:underline"
             >
               <Undo2 className="size-3.5" />
               Undo
@@ -88,7 +88,7 @@ export function HelpMeWrite({
               disabled={isEmpty || loadingTone !== null}
               onClick={() => rewrite(tone.value)}
               className={cn(
-                'flex h-9 items-center justify-center gap-1.5 rounded-full border border-border bg-white text-sm text-foreground transition-colors',
+                'flex h-9 items-center justify-center gap-1.5 rounded-full border border-border bg-white text-body text-foreground transition-colors',
                 isEmpty || loadingTone !== null
                   ? 'cursor-not-allowed opacity-50'
                   : 'hover:border-brand/40 hover:bg-brand/5',
@@ -99,13 +99,13 @@ export function HelpMeWrite({
             </button>
           ))}
         </div>
-        {isEmpty && <p className="mt-2 text-xs text-muted-foreground">Write something first, then pick a tone.</p>}
-        {error && <p role="alert" className="mt-2 text-xs text-destructive">{error}</p>}
+        {isEmpty && <p className="mt-2 text-caption text-muted-foreground">Write something first, then pick a tone.</p>}
+        {error && <p role="alert" className="mt-2 text-caption text-destructive">{error}</p>}
       </div>
 
       {onAsk && (
         <form onSubmit={ask}>
-          <label htmlFor="help-me-write-ask" className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+          <label htmlFor="help-me-write-ask" className="text-eyebrow uppercase text-muted-foreground">
             Or ask for help
           </label>
           <div className="mt-2 flex items-center gap-2">
@@ -115,7 +115,7 @@ export function HelpMeWrite({
               onChange={(e) => setQuestion(e.target.value)}
               maxLength={500}
               placeholder="e.g. Make it about their kindness"
-              className="h-10 min-w-0 flex-1 rounded-full border border-border bg-white px-4 text-sm text-foreground placeholder:text-muted-foreground/60 focus:outline-none focus:ring-1 focus:ring-brand/40"
+              className="h-10 min-w-0 flex-1 rounded-full border border-border bg-white px-4 text-body text-foreground placeholder:text-muted-foreground/60 focus:outline-none focus:ring-1 focus:ring-brand/40"
             />
             <button
               type="submit"

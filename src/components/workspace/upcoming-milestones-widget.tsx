@@ -9,7 +9,7 @@ type MilestoneEvent = Awaited<ReturnType<typeof getUpcomingMilestones>>[number]
 
 const TYPE_CONFIG: Record<string, { icon: typeof Cake; color: string; label: string }> = {
   birthday: { icon: Cake, color: 'text-pink-500', label: 'Birthday' },
-  work_anniversary: { icon: Trophy, color: 'text-blue-500', label: 'Anniversary' },
+  work_anniversary: { icon: Trophy, color: 'text-info-strong', label: 'Anniversary' },
 }
 
 function daysFromNow(dateStr: string): number {
@@ -48,17 +48,17 @@ export function UpcomingMilestonesWidget({
         <div className="mb-3 flex items-center justify-between">
           <div className="flex items-center gap-2">
             <CalendarHeart className="size-4 text-brand" />
-            <h3 className="text-xs font-semibold text-foreground">Upcoming Milestones</h3>
+            <h3 className="text-caption font-semibold text-foreground">Upcoming Milestones</h3>
           </div>
           <Link
             to="/workspace/$slug/celebrations"
             params={{ slug }}
-            className="text-[10px] font-medium text-brand hover:underline"
+            className="text-micro font-medium text-brand-strong hover:underline"
           >
             View all
           </Link>
         </div>
-        <p className="text-xs text-muted-foreground">
+        <p className="text-caption text-muted-foreground">
           No upcoming milestones in the next 14 days.
         </p>
       </div>
@@ -70,12 +70,12 @@ export function UpcomingMilestonesWidget({
       <div className="mb-3 flex items-center justify-between">
         <div className="flex items-center gap-2">
           <CalendarHeart className="size-4 text-brand" />
-          <h3 className="text-xs font-semibold text-foreground">Upcoming Milestones</h3>
+          <h3 className="text-caption font-semibold text-foreground">Upcoming Milestones</h3>
         </div>
         <Link
           to="/workspace/$slug/celebrations"
           params={{ slug }}
-          className="text-[10px] font-medium text-brand hover:underline"
+          className="text-micro font-medium text-brand-strong hover:underline"
         >
           View all
         </Link>
@@ -88,7 +88,7 @@ export function UpcomingMilestonesWidget({
           {events.slice(0, 8).map((e) => {
             const config = TYPE_CONFIG[e.event.type] ?? {
               icon: Sparkles,
-              color: 'text-purple-500',
+              color: 'text-contributor-strong',
               label: 'Milestone',
             }
             const Icon = config.icon
@@ -99,9 +99,9 @@ export function UpcomingMilestonesWidget({
               <div key={e.event.id} className="flex items-center gap-2">
                 <Icon className={`size-3.5 shrink-0 ${config.color}`} />
                 <div className="min-w-0 flex-1">
-                  <span className="truncate text-xs text-foreground">{name}</span>
+                  <span className="truncate text-caption text-foreground">{name}</span>
                 </div>
-                <span className="shrink-0 rounded-full bg-muted px-2 py-0.5 text-[10px] font-medium text-muted-foreground">
+                <span className="shrink-0 rounded-full bg-muted px-2 py-0.5 text-micro font-medium text-muted-foreground">
                   {daysLabel(days)}
                 </span>
               </div>
@@ -143,7 +143,7 @@ function BirthdayOptOutToggle({
     <div className="mt-3 flex items-center justify-between border-t border-border pt-3">
       <div className="flex items-center gap-1.5">
         <EyeOff className="size-3 text-muted-foreground" />
-        <span className="text-[11px] text-muted-foreground">Hide my birthday</span>
+        <span className="text-micro text-muted-foreground">Hide my birthday</span>
       </div>
       <Switch
         checked={optOut}

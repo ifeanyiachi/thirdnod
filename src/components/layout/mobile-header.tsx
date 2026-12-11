@@ -15,7 +15,7 @@ export function MobileHeader({
     <header className="fixed top-0 left-0 right-0 z-40 flex h-14 items-center justify-between border-b border-border bg-background px-4 md:hidden">
       <Link
         to="/nods"
-        className="font-heading text-[19px] font-bold tracking-tight text-foreground"
+        className="text-title-sm font-bold text-foreground"
       >
         thirdnod
       </Link>

@@ -8,7 +8,7 @@ import {
   Legend,
 } from 'recharts'
 import { Card } from '@/components/ui/card'
-import { CHART_COLORS, CHART_DEFAULTS } from '@/components/ui/chart-config'
+import { CHART_COLORS, CHART_DEFAULTS, CHART_TEXT } from '@/components/ui/chart-config'
 
 type TenureBucket = {
   bucket: string
@@ -22,11 +22,11 @@ export function TenureRiskChart({ data }: { data: TenureBucket[] }) {
   if (data.length === 0) {
     return (
       <Card className="p-5">
-        <h3 className="mb-4 text-sm font-semibold text-foreground">
+        <h3 className="mb-4 text-body font-semibold text-foreground">
           Tenure Risk Analysis
         </h3>
         <div className="flex items-center justify-center rounded-lg bg-muted/30 px-4 py-8">
-          <p className="text-xs text-muted-foreground">No tenure data</p>
+          <p className="text-caption text-muted-foreground">No tenure data</p>
         </div>
       </Card>
     )
@@ -42,19 +42,19 @@ export function TenureRiskChart({ data }: { data: TenureBucket[] }) {
 
   return (
     <Card className="p-5">
-      <h3 className="mb-4 text-sm font-semibold text-foreground">
+      <h3 className="mb-4 text-body font-semibold text-foreground">
         Tenure Risk Analysis
       </h3>
       <ResponsiveContainer width="100%" height={220}>
         <BarChart data={chartData} margin={{ top: 8, right: 4, bottom: 0, left: -20 }}>
           <XAxis
             dataKey="name"
-            tick={{ fontSize: 10, fill: 'var(--color-muted-foreground)' }}
+            tick={CHART_TEXT.axisTick}
             axisLine={false}
             tickLine={false}
           />
           <YAxis
-            tick={{ fontSize: 10, fill: 'var(--color-muted-foreground)' }}
+            tick={CHART_TEXT.axisTick}
             axisLine={false}
             tickLine={false}
           />
@@ -62,7 +62,7 @@ export function TenureRiskChart({ data }: { data: TenureBucket[] }) {
             contentStyle={CHART_DEFAULTS.tooltipStyle}
             cursor={{ fill: 'rgba(0,0,0,0.04)' }}
           />
-          <Legend wrapperStyle={{ fontSize: '11px', paddingTop: '8px' }} />
+          <Legend wrapperStyle={{ ...CHART_TEXT.legend, paddingTop: '8px' }} />
           <Bar
             dataKey="Turnover %"
             fill={CHART_COLORS.brand}

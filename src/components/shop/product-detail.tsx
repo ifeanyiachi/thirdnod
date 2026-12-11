@@ -105,7 +105,7 @@ export function ProductDetail({
         >
           <ArrowLeft className="size-5" />
         </button>
-        <h2 className="truncate text-sm font-medium">{product.name}</h2>
+        <h2 className="truncate text-body font-medium">{product.name}</h2>
       </div>
 
       <div className={cn('grid gap-8 p-6', !stacked && 'md:grid-cols-2')}>
@@ -113,7 +113,7 @@ export function ProductDetail({
 
         <div className="flex flex-col gap-5">
           <div>
-            <h1 className="text-2xl font-bold tracking-tight">{product.name}</h1>
+            <h1 className="text-title-lg font-bold">{product.name}</h1>
             {product.categoryNames.length > 0 && (
               <div className="mt-2 flex flex-wrap gap-1.5">
                 {product.categoryNames.map((name) => (
@@ -137,17 +137,17 @@ export function ProductDetail({
               {hasDiscount ? (
                 <>
                   <span
-                    className="text-2xl font-bold"
+                    className="text-title-lg font-bold"
                     style={{ color: 'var(--brand)' }}
                   >
                     {formatPrice(product.salePrice!, product.currencyCode)}
                   </span>
-                  <span className="text-base text-muted-foreground line-through">
+                  <span className="text-body-lg text-muted-foreground line-through">
                     {formatPrice(product.basePrice, product.currencyCode)}
                   </span>
                 </>
               ) : (
-                <span className="text-2xl font-bold">
+                <span className="text-title-lg font-bold">
                   {formatPrice(finalPrice, product.currencyCode)}
                 </span>
               )}
@@ -155,7 +155,7 @@ export function ProductDetail({
           )}
 
           {product.description && (
-            <p className="text-sm leading-relaxed text-muted-foreground">
+            <p className="text-body leading-relaxed text-muted-foreground">
               {product.description}
             </p>
           )}
@@ -177,7 +177,7 @@ export function ProductDetail({
                       disabled={outOfStock}
                       onClick={() => setSelectedVariant(v.id)}
                       className={cn(
-                        'flex flex-col rounded-lg border px-3 py-2 text-left text-sm transition-colors',
+                        'flex flex-col rounded-lg border px-3 py-2 text-left text-body transition-colors',
                         isSelected
                           ? 'border-foreground bg-foreground/5 font-medium'
                           : 'border-border hover:border-foreground/30',
@@ -186,7 +186,7 @@ export function ProductDetail({
                     >
                       <span>{v.name}</span>
                       {Number(v.priceAdjustment) !== 0 && (
-                        <span className="text-xs text-muted-foreground">
+                        <span className="text-caption text-muted-foreground">
                           {formatPrice(variantPrice.toString(), product.currencyCode)}
                         </span>
                       )}
@@ -198,25 +198,25 @@ export function ProductDetail({
           )}
 
           {isStoreCredit ? (
-            <div className="flex items-center gap-2 text-sm">
+            <div className="flex items-center gap-2 text-body">
               <CreditCard className="size-4 text-brand" />
               <span className="text-muted-foreground">
                 Digital delivery — no shipping required
               </span>
             </div>
           ) : (
-            <div className="flex items-center gap-2 text-sm">
+            <div className="flex items-center gap-2 text-body">
               {isLowStock ? (
                 <>
-                  <AlertTriangle className="size-4 text-amber-500" />
-                  <span className="text-amber-600">
+                  <AlertTriangle className="size-4 text-warning-strong" />
+                  <span className="text-warning-strong">
                     Low stock — {product.stockQuantity} left
                   </span>
                 </>
               ) : (
                 <>
-                  <Check className="size-4 text-emerald-500" />
-                  <span className="text-emerald-700">In stock</span>
+                  <Check className="size-4 text-success-strong" />
+                  <span className="text-success-strong">In stock</span>
                 </>
               )}
             </div>

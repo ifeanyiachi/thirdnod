@@ -57,11 +57,11 @@ export function JoinLinkSection({ workspace }: { workspace: WorkspaceCtx }) {
     <div className="rounded-xl border border-border bg-card p-6">
       <div className="flex items-center justify-between">
         <div>
-          <h2 className="flex items-center gap-2 text-sm font-semibold text-foreground">
+          <h2 className="flex items-center gap-2 text-body font-semibold text-foreground">
             <Link2 className="size-4" />
             Join Link
           </h2>
-          <p className="mt-1 text-xs text-muted-foreground">
+          <p className="mt-1 text-caption text-muted-foreground">
             Share a link so anyone can join this workspace.
           </p>
         </div>
@@ -79,7 +79,7 @@ export function JoinLinkSection({ workspace }: { workspace: WorkspaceCtx }) {
               type="text"
               value={joinUrl}
               readOnly
-              className={cn(inputClass, 'flex-1 text-xs')}
+              className={cn(inputClass, 'flex-1 text-caption')}
             />
             <Button
               size="sm"
@@ -108,7 +108,7 @@ export function JoinLinkSection({ workspace }: { workspace: WorkspaceCtx }) {
               />
               {regenerating ? 'Regenerating...' : 'Regenerate Link'}
             </Button>
-            <p className="text-[10px] text-muted-foreground">
+            <p className="text-micro text-muted-foreground">
               New members join as{' '}
               <strong>
                 {(workspace.defaultJoinRole ?? 'member').replace('_', ' ')}

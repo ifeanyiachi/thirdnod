@@ -26,7 +26,7 @@ export function ChatToolResult({
 }) {
   if (state !== 'output-available') {
     return (
-      <div className="flex items-center gap-2 text-xs text-muted-foreground py-1">
+      <div className="flex items-center gap-2 text-caption text-muted-foreground py-1">
         <span className="animate-pulse">Searching...</span>
       </div>
     )
@@ -35,7 +35,7 @@ export function ChatToolResult({
   if (toolName === 'searchProducts') {
     const data = output as { products: ProductResult[] }
     if (!data?.products?.length) {
-      return <p className="text-xs text-muted-foreground py-1">No products found.</p>
+      return <p className="text-caption text-muted-foreground py-1">No products found.</p>
     }
     return (
       <div className="flex gap-2 overflow-x-auto py-2 -mx-1 px-1">
@@ -49,7 +49,7 @@ export function ChatToolResult({
   if (toolName === 'addGiftToNod') {
     const data = output as { productName?: string }
     return (
-      <div className="inline-flex items-center gap-1.5 rounded-full bg-green-50 px-3 py-1 text-xs font-medium text-green-700">
+      <div className="inline-flex items-center gap-1.5 rounded-full bg-success-soft px-3 py-1 text-caption font-medium text-success-strong">
         <Package className="size-3" />
         Added {data?.productName ?? 'gift'} to your nod
       </div>
@@ -95,10 +95,10 @@ function ProductMiniCard({
           </div>
         )}
       </div>
-      <p className="text-xs font-semibold leading-tight text-foreground line-clamp-2 mb-1">
+      <p className="text-caption font-semibold leading-tight text-foreground line-clamp-2 mb-1">
         {product.name}
       </p>
-      <p className="text-xs font-medium text-brand">
+      <p className="text-caption font-medium text-brand-strong">
         {formatPrice(displayPrice, product.currencyCode)}
       </p>
       {onAdd && (
@@ -106,10 +106,10 @@ function ProductMiniCard({
           type="button"
           onClick={handleAdd}
           disabled={added}
-          className={`mt-1.5 flex w-full items-center justify-center gap-1 rounded-md px-2 py-1 text-xs font-medium transition-colors ${
+          className={`mt-1.5 flex w-full items-center justify-center gap-1 rounded-md px-2 py-1 text-caption font-medium transition-colors ${
             added
-              ? 'bg-green-50 text-green-700'
-              : 'bg-brand/10 text-brand hover:bg-brand/20'
+              ? 'bg-success-soft text-success-strong'
+              : 'bg-brand/10 text-brand-strong hover:bg-brand/20'
           }`}
         >
           {added ? (

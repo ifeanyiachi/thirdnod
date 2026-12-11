@@ -59,19 +59,19 @@ export function CelebrationsSection({ workspace }: { workspace: WorkspaceCtx }) 
 
   return (
     <div className="mt-10 rounded-xl border border-border bg-card p-6">
-      <h2 className="flex items-center gap-2 text-sm font-semibold text-foreground">
+      <h2 className="flex items-center gap-2 text-body font-semibold text-foreground">
         <Cake className="size-4" />
         Celebrations
       </h2>
-      <p className="mt-1 text-xs text-muted-foreground">
+      <p className="mt-1 text-caption text-muted-foreground">
         Automatically celebrate member birthdays and work anniversaries.
       </p>
 
       <div className="mt-5 space-y-4">
         <div className="flex items-center justify-between">
           <div>
-            <p className="text-sm font-medium text-foreground">Birthdays</p>
-            <p className="text-xs text-muted-foreground">
+            <p className="text-body font-medium text-foreground">Birthdays</p>
+            <p className="text-caption text-muted-foreground">
               Celebrate members on their birthday
             </p>
           </div>
@@ -84,8 +84,8 @@ export function CelebrationsSection({ workspace }: { workspace: WorkspaceCtx }) 
 
         <div className="flex items-center justify-between">
           <div>
-            <p className="text-sm font-medium text-foreground">Work Anniversaries</p>
-            <p className="text-xs text-muted-foreground">
+            <p className="text-body font-medium text-foreground">Work Anniversaries</p>
+            <p className="text-caption text-muted-foreground">
               Celebrate each year of service
             </p>
           </div>
@@ -98,19 +98,19 @@ export function CelebrationsSection({ workspace }: { workspace: WorkspaceCtx }) 
 
         {(bdayEnabled || annivEnabled) && (
           <div>
-            <label className="mb-1.5 block text-xs font-medium text-foreground">
+            <label className="mb-1.5 block text-caption font-medium text-foreground">
               Celebration Mode
             </label>
             <select aria-label="Celebration mode"
               value={mode}
               onChange={(e) => handleModeChange(e.target.value)}
               disabled={savingMode}
-              className="w-full rounded-lg border border-border bg-transparent px-3 py-2 text-sm text-foreground focus:outline-none focus:ring-1 focus:ring-border"
+              className="w-full rounded-lg border border-border bg-transparent px-3 py-2 text-body text-foreground focus:outline-none focus:ring-1 focus:ring-border"
             >
               <option value="notify">Notify admins (manual post)</option>
               <option value="auto_post">Auto-post to wall</option>
             </select>
-            <p className="mt-1 text-[11px] text-muted-foreground">
+            <p className="mt-1 text-micro text-muted-foreground">
               {mode === 'auto_post'
                 ? 'A recognition nod will be automatically posted on the day.'
                 : 'Admins will be notified of upcoming milestones to recognize manually.'}

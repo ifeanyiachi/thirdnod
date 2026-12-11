@@ -101,7 +101,7 @@ export function EngagementBar({
   return (
     <div
       className={cn(
-        'flex items-center gap-1 text-xs text-muted-foreground',
+        'flex items-center gap-1 text-caption text-muted-foreground',
         className,
       )}
     >
@@ -138,7 +138,7 @@ export function EngagementBar({
                 key={emoji}
                 type="button"
                 onClick={() => handleToggleReaction(emoji)}
-                className="rounded-sm text-[11px] transition-transform hover:scale-110"
+                className="rounded-sm text-micro transition-transform hover:scale-110"
               >
                 {emoji}
               </button>
@@ -150,7 +150,7 @@ export function EngagementBar({
         <button
           type="button"
           onClick={() => setShowReactionPicker(!showReactionPicker)}
-          className="inline-flex items-center rounded-md px-1 py-1.5 text-[10px] transition-colors hover:bg-muted/60"
+          className="inline-flex items-center rounded-md px-1 py-1.5 text-micro transition-colors hover:bg-muted/60"
         >
           +
         </button>
@@ -225,8 +225,8 @@ export function EngagementBar({
       >
         {copied ? (
           <>
-            <Check className="size-3.5 text-green-600" />
-            <span className="text-green-600">Copied</span>
+            <Check className="size-3.5 text-success-strong" />
+            <span className="text-success-strong">Copied</span>
           </>
         ) : (
           <Link2 className="size-3.5" />

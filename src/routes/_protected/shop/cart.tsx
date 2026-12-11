@@ -134,10 +134,10 @@ function CartPage() {
               <ArrowLeft className="size-4" />
             </Link>
             <div>
-              <h1 className="font-heading text-xl font-normal tracking-tight text-foreground md:hidden">
+              <h1 className="text-title text-foreground md:hidden">
                 Your Cart
               </h1>
-              <p className="mt-0.5 text-sm text-muted-foreground md:hidden">
+              <p className="mt-0.5 text-body text-muted-foreground md:hidden">
                 {items.length === 0
                   ? 'Your cart is empty'
                   : `${cartItemCount} item${cartItemCount !== 1 ? 's' : ''} in your cart`}
@@ -195,12 +195,12 @@ function CartPage() {
                         <Link
                           to="/shop/$slug"
                           params={{ slug: item.productSlug }}
-                          className="text-sm font-medium text-foreground hover:underline"
+                          className="text-body font-medium text-foreground hover:underline"
                         >
                           {item.productName}
                         </Link>
                         {item.variantName && (
-                          <p className="mt-0.5 text-xs text-muted-foreground">
+                          <p className="mt-0.5 text-caption text-muted-foreground">
                             {item.variantName}
                           </p>
                         )}
@@ -217,7 +217,7 @@ function CartPage() {
                           >
                             <Minus className="size-3" />
                           </button>
-                          <span className="min-w-[28px] text-center text-xs font-medium text-foreground">
+                          <span className="min-w-[28px] text-center text-caption font-medium text-foreground">
                             {item.quantity}
                           </span>
                           <button
@@ -235,7 +235,7 @@ function CartPage() {
                           type="button"
                           disabled={isUpdating}
                           onClick={() => handleRemove(item.id)}
-                          className="flex items-center gap-1 text-xs text-muted-foreground transition-colors hover:text-destructive disabled:opacity-40"
+                          className="flex items-center gap-1 text-caption text-muted-foreground transition-colors hover:text-destructive disabled:opacity-40"
                         >
                           <Trash2 className="size-3" />
                           Remove
@@ -245,16 +245,16 @@ function CartPage() {
 
                     {/* Price */}
                     <div className="shrink-0 text-right">
-                      <p className="text-sm font-semibold text-foreground">
+                      <p className="text-body font-semibold text-foreground">
                         {formatPrice(lineTotal, item.currencyCode)}
                       </p>
                       {item.quantity > 1 && (
-                        <p className="mt-0.5 text-[11px] text-muted-foreground">
+                        <p className="mt-0.5 text-micro text-muted-foreground">
                           {formatPrice(item.unitPrice, item.currencyCode)} each
                         </p>
                       )}
                       {item.originalPrice && (
-                        <p className="mt-0.5 text-[11px] text-muted-foreground line-through">
+                        <p className="mt-0.5 text-micro text-muted-foreground line-through">
                           {formatPrice(item.originalPrice, item.currencyCode)}
                         </p>
                       )}
@@ -265,10 +265,10 @@ function CartPage() {
 
               {/* Subtotal */}
               <div className="flex items-center justify-between rounded-xl border border-border bg-card px-4 py-3">
-                <span className="text-sm font-medium text-muted-foreground">
+                <span className="text-body font-medium text-muted-foreground">
                   Subtotal
                 </span>
-                <span className="text-base font-semibold text-foreground">
+                <span className="text-body-lg font-semibold text-foreground">
                   {formatPrice(subtotal, currencyCode)}
                 </span>
               </div>
@@ -288,10 +288,10 @@ function CartPage() {
                   <ShoppingBag className="size-4 text-white" />
                 </div>
                 <div>
-                  <p className="text-sm font-medium text-foreground">
+                  <p className="text-body font-medium text-foreground">
                     {formatPrice(subtotal, currencyCode)}
                   </p>
-                  <p className="text-[11px] text-muted-foreground">
+                  <p className="text-micro text-muted-foreground">
                     {cartItemCount} item{cartItemCount !== 1 ? 's' : ''}
                   </p>
                 </div>

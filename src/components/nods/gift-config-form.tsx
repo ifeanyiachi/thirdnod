@@ -54,7 +54,7 @@ type CustomItem = {
 const SHOP_PREVIEW_COUNT = 6
 
 const inputClass =
-  'w-full rounded-xl border border-[var(--gather-seat-dim)] bg-[var(--gather-card)] px-3.5 py-2.5 text-sm text-[var(--gather-ink)] placeholder:text-[var(--gather-ink-soft)]/60 focus:outline-none focus:ring-2 focus:ring-[var(--gather-accent)]/40'
+  'w-full rounded-xl border border-gather-seat-dim bg-gather-card px-3.5 py-2.5 text-body text-gather-ink placeholder:text-gather-ink-soft/60 focus:outline-none focus:ring-2 focus:ring-gather-accent/40'
 
 export const GIFT_MODE_LABELS: Record<GiftMode, string> = {
   none: 'No gift',
@@ -77,7 +77,7 @@ export function GiftModeToggle({
     <div
       role="radiogroup"
       aria-labelledby={labelledBy}
-      className="grid grid-cols-3 gap-1 rounded-2xl border border-[var(--gather-seat-dim)] bg-[var(--gather-card)]/50 p-1"
+      className="grid grid-cols-3 gap-1 rounded-2xl border border-gather-seat-dim bg-gather-card/50 p-1"
     >
       {modes.map((mode) => {
         const active = value === mode
@@ -89,10 +89,10 @@ export function GiftModeToggle({
             aria-checked={active}
             onClick={() => onChange(mode)}
             className={cn(
-              'rounded-xl px-2 py-2.5 text-xs font-medium leading-tight transition-all sm:text-sm',
+              'rounded-xl px-2 py-2.5 text-caption font-medium leading-tight transition-all sm:text-body',
               active
-                ? 'bg-[var(--gather-card)] text-[var(--gather-ink)] shadow-[0_2px_10px_rgba(30,26,23,0.08)] ring-1 ring-[var(--gather-accent)]/40'
-                : 'text-[var(--gather-ink-soft)] hover:text-[var(--gather-ink)]',
+                ? 'bg-gather-card text-gather-ink shadow-[0_2px_10px_rgba(30,26,23,0.08)] ring-1 ring-gather-accent/40'
+                : 'text-gather-ink-soft hover:text-gather-ink',
             )}
           >
             {GIFT_MODE_LABELS[mode]}
@@ -268,16 +268,16 @@ export function GiftConfigForm({
   return (
     <div className="space-y-5">
       {error && (
-        <p className="rounded-xl border border-destructive/20 bg-destructive/5 px-3 py-2 text-xs text-destructive">
+        <p className="rounded-xl border border-destructive/20 bg-destructive/5 px-3 py-2 text-caption text-destructive">
           {error}
         </p>
       )}
 
       {mode === 'individual' && (
-        <div className="rounded-2xl border border-[var(--gather-seat-dim)] bg-[var(--gather-card)]/60 p-5">
-          <HandCoins className="size-5 text-[var(--gather-accent)]" />
-          <p className="mt-2 text-sm font-medium text-[var(--gather-ink)]">Each person brings their own</p>
-          <p className="mt-1 text-sm text-[var(--gather-ink-soft)]">
+        <div className="rounded-2xl border border-gather-seat-dim bg-gather-card/60 p-5">
+          <HandCoins className="size-5 text-gather-accent" />
+          <p className="mt-2 text-body font-medium text-gather-ink">Each person brings their own</p>
+          <p className="mt-1 text-body text-gather-ink-soft">
             When people sign the card, they can attach a gift of their own. There&rsquo;s nothing to set up
             and no budget to agree on.
           </p>
@@ -286,7 +286,7 @@ export function GiftConfigForm({
 
       {mode === 'collective' && (
         <div className="space-y-5">
-          <div role="tablist" aria-label="Gift source" className="flex gap-1 border-b border-[var(--gather-seat-dim)]">
+          <div role="tablist" aria-label="Gift source" className="flex gap-1 border-b border-gather-seat-dim">
             {(
               [
                 ['shop', 'From the shop'],
@@ -302,10 +302,10 @@ export function GiftConfigForm({
                 aria-controls={`${ids}-panel-${key}`}
                 onClick={() => setSource(key)}
                 className={cn(
-                  '-mb-px border-b-2 px-3 pb-2.5 pt-1 text-sm font-medium transition-colors',
+                  '-mb-px border-b-2 px-3 pb-2.5 pt-1 text-body font-medium transition-colors',
                   source === key
-                    ? 'border-[var(--gather-accent)] text-[var(--gather-ink)]'
-                    : 'border-transparent text-[var(--gather-ink-soft)] hover:text-[var(--gather-ink)]',
+                    ? 'border-gather-accent text-gather-ink'
+                    : 'border-transparent text-gather-ink-soft hover:text-gather-ink',
                 )}
               >
                 {label}
@@ -320,7 +320,7 @@ export function GiftConfigForm({
                   <Spinner className="size-5" />
                 </div>
               ) : visibleProducts.length === 0 && !pickedMissing ? (
-                <p className="rounded-xl border border-dashed border-[var(--gather-seat-dim)] py-6 text-center text-sm text-[var(--gather-ink-soft)]">
+                <p className="rounded-xl border border-dashed border-gather-seat-dim py-6 text-center text-body text-gather-ink-soft">
                   No gifts in the shop right now. Try your own idea instead.
                 </p>
               ) : (
@@ -360,7 +360,7 @@ export function GiftConfigForm({
                 <button
                   type="button"
                   onClick={seeAll}
-                  className="w-full rounded-full border border-[var(--gather-seat-dim)] py-2 text-sm font-medium text-[var(--gather-ink)] transition-colors hover:border-[var(--gather-accent)]/60"
+                  className="w-full rounded-full border border-gather-seat-dim py-2 text-body font-medium text-gather-ink transition-colors hover:border-gather-accent/60"
                 >
                   See all gifts
                 </button>
@@ -373,11 +373,11 @@ export function GiftConfigForm({
               {customItems.map((item, index) => (
                 <div
                   key={item.id}
-                  className="space-y-3 rounded-2xl border border-[var(--gather-seat-dim)] bg-[var(--gather-card)]/60 p-4"
+                  className="space-y-3 rounded-2xl border border-gather-seat-dim bg-gather-card/60 p-4"
                 >
                   <div className="flex items-start gap-2">
                     <div className="flex-1">
-                      <label htmlFor={`${ids}-name-${index}`} className="text-sm font-medium text-[var(--gather-ink)]">
+                      <label htmlFor={`${ids}-name-${index}`} className="text-body font-medium text-gather-ink">
                         What is it?
                       </label>
                       <input
@@ -395,15 +395,15 @@ export function GiftConfigForm({
                         type="button"
                         onClick={() => removeCustomItem(item.id)}
                         aria-label={`Remove ${item.name || 'item'}`}
-                        className="mt-7 rounded-full p-1.5 text-[var(--gather-ink-soft)] hover:bg-[var(--gather-ink)]/8 hover:text-destructive"
+                        className="mt-7 rounded-full p-1.5 text-gather-ink-soft hover:bg-gather-ink/8 hover:text-destructive"
                       >
                         <X className="size-4" />
                       </button>
                     )}
                   </div>
                   <div>
-                    <label htmlFor={`${ids}-note-${index}`} className="text-sm font-medium text-[var(--gather-ink)]">
-                      A note <span className="font-normal text-[var(--gather-ink-soft)]">(optional)</span>
+                    <label htmlFor={`${ids}-note-${index}`} className="text-body font-medium text-gather-ink">
+                      A note <span className="font-normal text-gather-ink-soft">(optional)</span>
                     </label>
                     <Textarea
                       id={`${ids}-note-${index}`}
@@ -412,16 +412,16 @@ export function GiftConfigForm({
                       placeholder="Why this, or where it's from"
                       maxLength={1000}
                       rows={2}
-                      className="mt-2 resize-none rounded-xl border-[var(--gather-seat-dim)] bg-[var(--gather-card)] text-sm text-[var(--gather-ink)]"
+                      className="mt-2 resize-none rounded-xl border-gather-seat-dim bg-gather-card text-body text-gather-ink"
                     />
                   </div>
                   <div className="flex items-end gap-2">
                     <div className="flex-1">
-                      <label htmlFor={`${ids}-price-${index}`} className="text-sm font-medium text-[var(--gather-ink)]">
+                      <label htmlFor={`${ids}-price-${index}`} className="text-body font-medium text-gather-ink">
                         Roughly how much?
                       </label>
                       <div className="relative mt-2">
-                        <span className="pointer-events-none absolute inset-y-0 left-3.5 flex items-center text-xs text-[var(--gather-ink-soft)]">
+                        <span className="pointer-events-none absolute inset-y-0 left-3.5 flex items-center text-caption text-gather-ink-soft">
                           NGN
                         </span>
                         <input
@@ -443,13 +443,13 @@ export function GiftConfigForm({
                           type="button"
                           onClick={() => updateCustomItem(item.id, { imageUrl: null })}
                           aria-label="Remove photo"
-                          className="absolute -right-1.5 -top-1.5 flex size-5 items-center justify-center rounded-full bg-[var(--gather-ink)] text-[var(--gather-surface)]"
+                          className="absolute -right-1.5 -top-1.5 flex size-5 items-center justify-center rounded-full bg-gather-ink text-gather-surface"
                         >
                           <X className="size-3" />
                         </button>
                       </div>
                     ) : (
-                      <label className="flex size-11 cursor-pointer items-center justify-center rounded-xl border border-dashed border-[var(--gather-seat-dim)] text-[var(--gather-ink-soft)] transition-colors hover:border-[var(--gather-accent)] hover:text-[var(--gather-accent)]">
+                      <label className="flex size-11 cursor-pointer items-center justify-center rounded-xl border border-dashed border-gather-seat-dim text-gather-ink-soft transition-colors hover:border-gather-accent hover:text-gather-accent">
                         {item.uploading ? <Spinner size="sm" /> : <ImagePlus className="size-4" />}
                         <span className="sr-only">Add a photo</span>
                         <input
@@ -469,7 +469,7 @@ export function GiftConfigForm({
                 <button
                   type="button"
                   onClick={addCustomItem}
-                  className="flex w-full items-center justify-center gap-1.5 rounded-full border border-dashed border-[var(--gather-seat-dim)] py-2 text-sm text-[var(--gather-ink-soft)] transition-colors hover:border-[var(--gather-accent)] hover:text-[var(--gather-accent)]"
+                  className="flex w-full items-center justify-center gap-1.5 rounded-full border border-dashed border-gather-seat-dim py-2 text-body text-gather-ink-soft transition-colors hover:border-gather-accent hover:text-gather-accent"
                 >
                   <Plus className="size-4" />
                   Add item
@@ -478,13 +478,13 @@ export function GiftConfigForm({
             </div>
           )}
 
-          <div className="space-y-4 border-t border-[var(--gather-seat-dim)] pt-5">
+          <div className="space-y-4 border-t border-gather-seat-dim pt-5">
             <div>
-              <label htmlFor={`${ids}-goal`} className="text-sm font-medium text-[var(--gather-ink)]">
+              <label htmlFor={`${ids}-goal`} className="text-body font-medium text-gather-ink">
                 Pledge goal
               </label>
               <div className="relative mt-2">
-                <span className="pointer-events-none absolute inset-y-0 left-3.5 flex items-center text-xs text-[var(--gather-ink-soft)]">
+                <span className="pointer-events-none absolute inset-y-0 left-3.5 flex items-center text-caption text-gather-ink-soft">
                   NGN
                 </span>
                 <input
@@ -502,7 +502,7 @@ export function GiftConfigForm({
                   className={cn(inputClass, 'pl-12')}
                 />
               </div>
-              <p className="mt-1.5 flex items-center gap-1.5 text-xs text-[var(--gather-ink-soft)]">
+              <p className="mt-1.5 flex items-center gap-1.5 text-caption text-gather-ink-soft">
                 <HandCoins className="size-3.5 shrink-0" />
                 {!goalTouched && suggestion != null
                   ? 'Filled in from the price. Pledges, not payments.'
@@ -511,9 +511,9 @@ export function GiftConfigForm({
             </div>
 
             <div>
-              <label htmlFor={`${ids}-account`} className="text-sm font-medium text-[var(--gather-ink)]">
+              <label htmlFor={`${ids}-account`} className="text-body font-medium text-gather-ink">
                 Where people send their pledge{' '}
-                <span className="font-normal text-[var(--gather-ink-soft)]">(optional)</span>
+                <span className="font-normal text-gather-ink-soft">(optional)</span>
               </label>
               <Textarea
                 id={`${ids}-account`}
@@ -522,7 +522,7 @@ export function GiftConfigForm({
                 placeholder="Bank name, account number and account name, or a payment link."
                 maxLength={1000}
                 rows={3}
-                className="mt-2 resize-none rounded-xl border-[var(--gather-seat-dim)] bg-[var(--gather-card)] py-2.5 text-sm text-[var(--gather-ink)]"
+                className="mt-2 resize-none rounded-xl border-gather-seat-dim bg-gather-card py-2.5 text-body text-gather-ink"
               />
             </div>
           </div>
@@ -530,7 +530,7 @@ export function GiftConfigForm({
       )}
 
       {wouldClearPledges && confirmClear && (
-        <p className="rounded-xl border border-[var(--status-warning)]/30 bg-[var(--status-warning-bg)] px-3 py-2 text-xs text-[var(--gather-ink)]">
+        <p className="rounded-xl border border-warning/30 bg-warning-soft px-3 py-2 text-caption text-gather-ink">
           Changing the gift will clear the {formatPrice(String(existingPledgeTotal), 'NGN')} already pledged.
           Save again to confirm.
         </p>
@@ -540,7 +540,7 @@ export function GiftConfigForm({
         <Button
           onClick={handleSubmit}
           disabled={saving || !ready || uploading}
-          className="h-12 w-full rounded-full bg-[var(--gather-accent)] text-sm font-medium text-white hover:bg-[var(--gather-accent)]/90"
+          className="h-12 w-full rounded-full bg-gather-accent text-body font-medium text-white hover:bg-gather-accent/90"
         >
           {saving ? (
             <>
@@ -554,7 +554,7 @@ export function GiftConfigForm({
           )}
         </Button>
         {!ready && (
-          <p className="text-center text-xs text-[var(--gather-ink-soft)]">
+          <p className="text-center text-caption text-gather-ink-soft">
             {source === 'shop' ? 'Pick a gift to chip in on.' : 'Say what it is and roughly how much.'}
           </p>
         )}
@@ -584,21 +584,21 @@ function ProductTile({
       className={cn(
         'relative flex flex-col gap-1.5 rounded-2xl border p-2 text-left transition-all',
         selected
-          ? 'border-[var(--gather-accent)] bg-[var(--gather-card)] ring-1 ring-[var(--gather-accent)]/40'
-          : 'border-[var(--gather-seat-dim)] bg-[var(--gather-card)]/60 hover:border-[var(--gather-accent)]/50',
+          ? 'border-gather-accent bg-gather-card ring-1 ring-gather-accent/40'
+          : 'border-gather-seat-dim bg-gather-card/60 hover:border-gather-accent/50',
       )}
     >
       {imageUrl ? (
         <img src={imageUrl} alt="" className="aspect-square w-full rounded-xl object-cover" />
       ) : (
-        <div className="flex aspect-square w-full items-center justify-center rounded-xl bg-[var(--gather-ink)]/5">
-          <Gift className="size-5 text-[var(--gather-ink-soft)]" />
+        <div className="flex aspect-square w-full items-center justify-center rounded-xl bg-gather-ink/5">
+          <Gift className="size-5 text-gather-ink-soft" />
         </div>
       )}
-      <span className="line-clamp-2 px-0.5 text-xs font-medium text-[var(--gather-ink)]">{name}</span>
-      <span className="px-0.5 text-xs text-[var(--gather-ink-soft)]">{price}</span>
+      <span className="line-clamp-2 px-0.5 text-caption font-medium text-gather-ink">{name}</span>
+      <span className="px-0.5 text-caption text-gather-ink-soft">{price}</span>
       {selected && (
-        <span className="absolute right-3 top-3 flex size-6 items-center justify-center rounded-full bg-[var(--gather-accent)] text-white shadow">
+        <span className="absolute right-3 top-3 flex size-6 items-center justify-center rounded-full bg-gather-accent text-white shadow">
           <Check className="size-3.5" />
         </span>
       )}

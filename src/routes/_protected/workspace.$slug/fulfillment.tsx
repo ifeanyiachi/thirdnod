@@ -54,11 +54,11 @@ export const Route = createFileRoute(
 })
 
 const STATUS_STYLES: Record<string, { label: string; className: string }> = {
-  pending_approval: { label: 'Pending', className: 'bg-amber-100 text-amber-700' },
-  approved: { label: 'Approved', className: 'bg-blue-100 text-blue-700' },
-  fulfilled: { label: 'Fulfilled', className: 'bg-emerald-100 text-emerald-700' },
-  rejected: { label: 'Rejected', className: 'bg-red-100 text-red-700' },
-  cancelled: { label: 'Cancelled', className: 'bg-gray-100 text-gray-500' },
+  pending_approval: { label: 'Pending', className: 'bg-warning-soft text-warning-strong' },
+  approved: { label: 'Approved', className: 'bg-info-soft text-info-strong' },
+  fulfilled: { label: 'Fulfilled', className: 'bg-success-soft text-success-strong' },
+  rejected: { label: 'Rejected', className: 'bg-destructive-soft text-destructive-strong' },
+  cancelled: { label: 'Cancelled', className: 'bg-muted text-muted-foreground' },
 }
 
 const FILTER_OPTIONS: { value: FilterStatus; label: string }[] = [
@@ -82,7 +82,7 @@ function FulfillmentPage() {
   if (!isAdmin) {
     return (
       <div className="flex flex-1 items-center justify-center">
-        <p className="text-sm text-muted-foreground">
+        <p className="text-body text-muted-foreground">
           Only workspace admins can access the fulfillment queue.
         </p>
       </div>
@@ -128,9 +128,9 @@ function FulfillmentPage() {
           />
         ) : (
           <div className="overflow-hidden rounded-xl border border-border bg-card">
-            <table className="w-full text-left text-sm">
+            <table className="w-full text-left text-body">
               <thead>
-                <tr className="border-b border-border bg-muted/50 text-xs font-medium text-muted-foreground">
+                <tr className="border-b border-border bg-muted/50 text-caption font-medium text-muted-foreground">
                   <th className="px-4 py-3">Member</th>
                   <th className="px-4 py-3">Product</th>
                   <th className="px-4 py-3 text-right">Points</th>
@@ -199,7 +199,7 @@ function QueueRow({
       <tr className="border-b border-border last:border-0 hover:bg-muted/30">
         <td className="px-4 py-3">
           <p className="font-medium text-foreground">{item.memberName}</p>
-          <p className="text-xs text-muted-foreground">{item.memberEmail}</p>
+          <p className="text-caption text-muted-foreground">{item.memberEmail}</p>
         </td>
         <td className="px-4 py-3">
           <div className="flex items-center gap-2">
@@ -222,7 +222,7 @@ function QueueRow({
         <td className="px-4 py-3 text-right font-medium tabular-nums text-foreground">
           {item.pointsSpent}
         </td>
-        <td className="px-4 py-3 text-xs tabular-nums text-muted-foreground">
+        <td className="px-4 py-3 text-caption tabular-nums text-muted-foreground">
           {item.createdAt
             ? new Date(item.createdAt).toLocaleDateString('en-US', {
                 month: 'short',
@@ -235,7 +235,7 @@ function QueueRow({
         <td className="px-4 py-3">
           <span
             className={cn(
-              'rounded-full px-2.5 py-0.5 text-[11px] font-medium',
+              'rounded-full px-2.5 py-0.5 text-micro font-medium',
               statusStyle.className,
             )}
           >
@@ -251,7 +251,7 @@ function QueueRow({
                   variant="outline"
                   onClick={() => handleAction('approve')}
                   disabled={!!actionLoading}
-                  className="text-blue-700 hover:bg-blue-50"
+                  className="text-info-strong hover:bg-info-soft"
                 >
                   <Check className="size-3" />
                   Approve
@@ -263,7 +263,7 @@ function QueueRow({
                   variant="outline"
                   onClick={() => handleAction('fulfill')}
                   disabled={!!actionLoading}
-                  className="text-emerald-700 hover:bg-emerald-50"
+                  className="text-success-strong hover:bg-success-soft"
                 >
                   <Check className="size-3" />
                   Fulfill
@@ -284,10 +284,10 @@ function QueueRow({
       </tr>
       {showReject && (
         <tr>
-          <td colSpan={6} className="border-b border-border bg-red-50/30 px-4 py-3">
+          <td colSpan={6} className="border-b border-border bg-destructive-soft/30 px-4 py-3">
             <div className="flex items-end gap-3">
               <div className="flex-1">
-                <label className="text-xs font-medium text-muted-foreground">
+                <label className="text-caption font-medium text-muted-foreground">
                   Rejection reason (optional)
                 </label>
                 <input
@@ -296,7 +296,7 @@ function QueueRow({
                   onChange={(e) => setRejectNote(e.target.value)}
                   placeholder="e.g. Item no longer available"
                   maxLength={500}
-                  className="mt-1 h-9 w-full rounded-md border border-border bg-white px-3 text-sm text-foreground placeholder:text-muted-foreground/50 focus:border-ring focus:outline-none focus:ring-1 focus:ring-ring/50"
+                  className="mt-1 h-9 w-full rounded-md border border-border bg-white px-3 text-body text-foreground placeholder:text-muted-foreground/50 focus:border-ring focus:outline-none focus:ring-1 focus:ring-ring/50"
                 />
               </div>
               <Button
@@ -304,7 +304,7 @@ function QueueRow({
                 variant="destructive"
                 onClick={() => handleAction('reject')}
                 disabled={!!actionLoading}
-                className="bg-red-600 text-white hover:bg-red-700"
+                className="bg-destructive-strong text-white hover:bg-destructive-strong"
               >
                 {actionLoading === 'reject' ? 'Rejecting...' : 'Confirm Reject'}
               </Button>
@@ -316,7 +316,7 @@ function QueueRow({
                 Cancel
               </Button>
             </div>
-            <p className="mt-1.5 text-[11px] text-muted-foreground">
+            <p className="mt-1.5 text-micro text-muted-foreground">
               Rejecting will refund {item.pointsSpent} points to the member and restore stock.
             </p>
           </td>

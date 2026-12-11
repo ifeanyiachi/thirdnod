@@ -46,7 +46,7 @@ export function DashboardSidebar({
     <aside className="flex w-64 shrink-0 flex-col bg-sidebar px-4 py-7">
       <Link
         to="/nods"
-                className="mb-6 px-2 font-heading text-[19px] text-sidebar-primary"
+                className="mb-6 px-2 text-title-sm text-sidebar-primary"
       >
         thirdnod
       </Link>
@@ -55,7 +55,7 @@ export function DashboardSidebar({
         <Link
           to="/nods"
                     className={cn(
-            'mb-1 flex items-center gap-2 rounded-md px-2 py-2 text-sm transition-colors hover:bg-sidebar-accent hover:text-sidebar-primary',
+            'mb-1 flex items-center gap-2 rounded-md px-2 py-2 text-body transition-colors hover:bg-sidebar-accent hover:text-sidebar-primary',
             activePage === 'nods'
               ? 'bg-sidebar-accent font-medium text-sidebar-primary'
               : 'text-sidebar-foreground',
@@ -68,7 +68,7 @@ export function DashboardSidebar({
         <Link
           to="/shop"
           className={cn(
-            'flex items-center gap-2 rounded-md px-2 py-2 text-sm transition-colors hover:bg-sidebar-accent hover:text-sidebar-primary',
+            'flex items-center gap-2 rounded-md px-2 py-2 text-body transition-colors hover:bg-sidebar-accent hover:text-sidebar-primary',
             activePage === 'shop'
               ? 'bg-sidebar-accent font-medium text-sidebar-primary'
               : 'text-sidebar-foreground',
@@ -77,7 +77,7 @@ export function DashboardSidebar({
           <ShoppingBag className="size-4" />
           <span className="font-medium">Shop</span>
           {(cartItemCount ?? 0) > 0 && (
-            <span className="ml-auto flex size-5 items-center justify-center rounded-full text-[10px] font-bold text-white" style={{ backgroundColor: 'var(--brand)' }}>
+            <span className="ml-auto flex size-5 items-center justify-center rounded-full text-micro font-bold text-white" style={{ backgroundColor: 'var(--brand)' }}>
               {cartItemCount}
             </span>
           )}
@@ -87,7 +87,7 @@ export function DashboardSidebar({
         <Link
           to="/contacts"
           className={cn(
-            'flex items-center gap-2 rounded-md px-2 py-2 text-sm transition-colors hover:bg-sidebar-accent hover:text-sidebar-primary',
+            'flex items-center gap-2 rounded-md px-2 py-2 text-body transition-colors hover:bg-sidebar-accent hover:text-sidebar-primary',
             activePage === 'contacts'
               ? 'bg-sidebar-accent font-medium text-sidebar-primary'
               : 'text-sidebar-foreground',
@@ -100,7 +100,7 @@ export function DashboardSidebar({
         <Link
           to="/groups"
           className={cn(
-            'flex items-center gap-2 rounded-md px-2 py-2 text-sm transition-colors hover:bg-sidebar-accent hover:text-sidebar-primary',
+            'flex items-center gap-2 rounded-md px-2 py-2 text-body transition-colors hover:bg-sidebar-accent hover:text-sidebar-primary',
             activePage === 'groups'
               ? 'bg-sidebar-accent font-medium text-sidebar-primary'
               : 'text-sidebar-foreground',
@@ -114,7 +114,7 @@ export function DashboardSidebar({
           <Link
             to="/wishlist"
             className={cn(
-              'flex items-center gap-2 rounded-md px-2 py-2 text-sm transition-colors hover:bg-sidebar-accent hover:text-sidebar-primary',
+              'flex items-center gap-2 rounded-md px-2 py-2 text-body transition-colors hover:bg-sidebar-accent hover:text-sidebar-primary',
               activePage === 'wishlist'
                 ? 'bg-sidebar-accent font-medium text-sidebar-primary'
                 : 'text-sidebar-foreground',
@@ -127,7 +127,7 @@ export function DashboardSidebar({
 
         <Link
           to="/wall"
-          className="flex items-center gap-2 rounded-md px-2 py-2 text-sm text-sidebar-foreground transition-colors hover:bg-sidebar-accent hover:text-sidebar-primary"
+          className="flex items-center gap-2 rounded-md px-2 py-2 text-body text-sidebar-foreground transition-colors hover:bg-sidebar-accent hover:text-sidebar-primary"
         >
           <Globe className="size-4" />
           <span className="font-medium">Public wall</span>
@@ -137,21 +137,21 @@ export function DashboardSidebar({
       <div className="mt-auto space-y-4">
         {workspaces && <WorkspaceSwitcher workspaces={workspaces} />}
 
-        <div className="rounded-xl border border-sidebar-border bg-[var(--sidebar-card-bg)] p-3">
+        <div className="rounded-xl border border-sidebar-border bg-sidebar-card p-3">
           <div className="mb-2 flex items-center gap-2 overflow-hidden rounded-md border border-sidebar-border bg-[rgba(255,255,255,0.05)] px-2.5 py-1.5">
-            <span className="flex-1 truncate text-[11px] text-sidebar-foreground">
+            <span className="flex-1 truncate text-micro text-sidebar-foreground">
               {origin}{profileUrl}
             </span>
           </div>
           <Button
             variant="brand"
-            className="h-8 w-full gap-1.5 text-xs font-medium"
+            className="h-8 w-full gap-1.5 text-caption font-medium"
             onClick={handleCopy}
           >
             {copied ? <Check className="size-3" /> : <Copy className="size-3" />}
             {copied ? 'Link copied!' : 'Copy profile link'}
           </Button>
-          <p className="mt-2 text-[11px] leading-snug text-sidebar-foreground">
+          <p className="mt-2 text-micro leading-snug text-sidebar-foreground">
             Share this link so others can thank you for your deeds
           </p>
         </div>

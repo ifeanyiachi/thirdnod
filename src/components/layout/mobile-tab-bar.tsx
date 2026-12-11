@@ -54,7 +54,7 @@ export function MobileTabBar({
               />
               <span
                 className={cn(
-                  'text-[10px]',
+                  'text-micro',
                   isActive
                     ? 'font-semibold text-brand'
                     : 'text-muted-foreground',
@@ -63,7 +63,7 @@ export function MobileTabBar({
                 {tab.label}
               </span>
               {tab.key === 'shop' && (cartItemCount ?? 0) > 0 && (
-                <span className="absolute -top-0.5 right-0 flex size-4 items-center justify-center rounded-full bg-brand text-[9px] font-bold text-white">
+                <span className="absolute -top-0.5 right-0 flex size-4 items-center justify-center rounded-full bg-brand text-micro font-bold text-white">
                   {cartItemCount}
                 </span>
               )}

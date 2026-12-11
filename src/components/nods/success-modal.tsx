@@ -47,15 +47,15 @@ export function SuccessModal({
       <DialogContent className="bg-white p-8 text-center">
         <HuggingHeartIllustration />
 
-        <h2 className="mt-5 text-xl font-semibold tracking-tight text-foreground">
+        <h2 className="mt-5 text-title font-semibold text-foreground">
           {heading}
         </h2>
-        <p className="mt-2 text-sm text-muted-foreground">
+        <p className="mt-2 text-body text-muted-foreground">
           {recipientName} will receive your nod shortly. We wish you a wonderful day.
         </p>
 
         {(channels.length > 0 || contactSaved) && (
-          <ul className="mt-4 space-y-1.5 text-left text-sm text-foreground">
+          <ul className="mt-4 space-y-1.5 text-left text-body text-foreground">
             {channels.map((channel) => (
               <li key={channel} className="flex items-start gap-2">
                 <Check className="mt-0.5 size-4 shrink-0 text-brand" />
@@ -72,13 +72,13 @@ export function SuccessModal({
         )}
 
         <div className="mt-6 flex items-center gap-2 rounded-full border border-border bg-muted/40 px-4 py-2.5">
-          <span className="flex-1 truncate text-left text-sm text-muted-foreground">
+          <span className="flex-1 truncate text-left text-body text-muted-foreground">
             {noteUrl}
           </span>
           <button
             type="button"
             onClick={onCopyLink}
-            className="flex shrink-0 items-center gap-1.5 text-sm font-medium text-foreground transition-colors hover:text-brand"
+            className="flex shrink-0 items-center gap-1.5 text-body font-medium text-foreground transition-colors hover:text-brand-strong"
           >
             {linkCopied ? (
               <><Check className="size-3.5" /> Copied!</>

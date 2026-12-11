@@ -151,13 +151,13 @@ export function BonusModal({
       <Dialog open onOpenChange={() => onClose()}>
         <DialogContent onClose={onClose} className="max-w-sm text-center">
           <div className="flex flex-col items-center gap-3 py-6">
-            <div className="flex size-14 items-center justify-center rounded-full bg-emerald-50">
-              <Zap className="size-7 text-emerald-600" />
+            <div className="flex size-14 items-center justify-center rounded-full bg-success-soft">
+              <Zap className="size-7 text-success-strong" />
             </div>
-            <p className="text-lg font-semibold text-foreground">
+            <p className="text-title-sm font-semibold text-foreground">
               {successCount > 1 ? `${successCount} Bonuses Sent!` : 'Bonus Sent!'}
             </p>
-            <p className="text-sm text-muted-foreground">
+            <p className="text-body text-muted-foreground">
               {successCount > 1
                 ? `${successCount} people received `
                 : `${recipient?.userName} received `}
@@ -188,7 +188,7 @@ export function BonusModal({
       <DialogContent onClose={onClose} className="max-w-md">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
-            <Zap className="size-5 text-amber-500" />
+            <Zap className="size-5 text-warning-strong" />
             Give Bonus
           </DialogTitle>
         </DialogHeader>
@@ -198,16 +198,16 @@ export function BonusModal({
           {budgetLoading ? (
             <div className="h-8 animate-pulse rounded-lg bg-muted" />
           ) : budget ? (
-            <div className="flex items-center justify-between rounded-lg bg-amber-50 px-3 py-2">
-              <span className="text-xs text-amber-700">
+            <div className="flex items-center justify-between rounded-lg bg-warning-soft px-3 py-2">
+              <span className="text-caption text-warning-strong">
                 Budget {periodLabel}
               </span>
-              <span className="text-sm font-semibold text-amber-800">
+              <span className="text-body font-semibold text-warning-strong">
                 {budget.remaining} / {budget.allocated} pts remaining
               </span>
             </div>
           ) : (
-            <div className="rounded-lg bg-red-50 px-3 py-2 text-xs text-red-700">
+            <div className="rounded-lg bg-destructive-soft px-3 py-2 text-caption text-destructive-strong">
               Bonuses are not enabled for this workspace.
             </div>
           )}
@@ -217,9 +217,9 @@ export function BonusModal({
             <button
               type="button"
               onClick={() => setBatchMode(false)}
-              className={`flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium transition-colors ${
+              className={`flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-caption font-medium transition-colors ${
                 !batchMode
-                  ? 'bg-brand/10 text-brand'
+                  ? 'bg-brand/10 text-brand-strong'
                   : 'text-muted-foreground hover:bg-muted'
               }`}
             >
@@ -229,9 +229,9 @@ export function BonusModal({
             <button
               type="button"
               onClick={() => setBatchMode(true)}
-              className={`flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium transition-colors ${
+              className={`flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-caption font-medium transition-colors ${
                 batchMode
-                  ? 'bg-brand/10 text-brand'
+                  ? 'bg-brand/10 text-brand-strong'
                   : 'text-muted-foreground hover:bg-muted'
               }`}
             >
@@ -242,7 +242,7 @@ export function BonusModal({
 
           {/* Recipient picker */}
           <div>
-            <label className="mb-1.5 block text-sm font-medium text-foreground">
+            <label className="mb-1.5 block text-body font-medium text-foreground">
               {batchMode ? 'Recipients' : 'Recipient'}
             </label>
             {batchMode ? (
@@ -261,7 +261,7 @@ export function BonusModal({
               />
             )}
             {batchMode && batchRecipients.length > 0 && budget && (
-              <p className="mt-1 text-[11px] text-muted-foreground">
+              <p className="mt-1 text-micro text-muted-foreground">
                 Total cost: {points * batchRecipients.length} pts ({batchRecipients.length} people × {points} pts)
               </p>
             )}
@@ -270,7 +270,7 @@ export function BonusModal({
           {/* Template picker */}
           {templates.length > 0 && (
             <div>
-              <label className="mb-1.5 block text-sm font-medium text-foreground">
+              <label className="mb-1.5 block text-body font-medium text-foreground">
                 Quick Template
               </label>
               <div className="flex flex-wrap gap-1.5">
@@ -282,7 +282,7 @@ export function BonusModal({
                       setReason(t.reason)
                       if (t.suggestedPoints) setPoints(t.suggestedPoints)
                     }}
-                    className="rounded-full border border-border px-2.5 py-1 text-xs text-muted-foreground transition-colors hover:border-brand hover:text-brand"
+                    className="rounded-full border border-border px-2.5 py-1 text-caption text-muted-foreground transition-colors hover:border-brand hover:text-brand-strong"
                   >
                     {t.label}
                   </button>
@@ -293,7 +293,7 @@ export function BonusModal({
 
           {/* Points input */}
           <div>
-            <label className="mb-1.5 block text-sm font-medium text-foreground">
+            <label className="mb-1.5 block text-body font-medium text-foreground">
               Points
             </label>
             <div className="flex items-center gap-3">
@@ -306,12 +306,12 @@ export function BonusModal({
                     setPoints((p) => Math.max(10, p - 5))
                   }
                   disabled={!budget || points <= 10}
-                  className="flex w-9 items-center justify-center bg-muted/40 text-lg leading-none text-foreground transition-colors hover:bg-muted disabled:opacity-40"
+                  className="flex w-9 items-center justify-center bg-muted/40 text-title-sm leading-none text-foreground transition-colors hover:bg-muted disabled:opacity-40 font-normal"
                 >
                   −
                 </button>
                 <div className="flex items-center gap-1.5 px-3">
-                  <Coins className="size-4 text-amber-500" />
+                  <Coins className="size-4 text-warning-strong" />
                   <input
                     type="number"
                     min={10}
@@ -329,10 +329,10 @@ export function BonusModal({
                         ),
                       )
                     }
-                    className="w-12 border-0 bg-transparent text-center text-base font-semibold text-foreground outline-none [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none"
+                    className="w-12 border-0 bg-transparent text-center text-body-lg font-semibold text-foreground outline-none [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none"
                     disabled={!budget}
                   />
-                  <span className="text-xs text-muted-foreground">pts</span>
+                  <span className="text-caption text-muted-foreground">pts</span>
                 </div>
                 <button
                   type="button"
@@ -350,12 +350,12 @@ export function BonusModal({
                     !budget ||
                     points >= (budget?.remaining ? Math.min(200, budget.remaining) : 200)
                   }
-                  className="flex w-9 items-center justify-center bg-muted/40 text-lg leading-none text-foreground transition-colors hover:bg-muted disabled:opacity-40"
+                  className="flex w-9 items-center justify-center bg-muted/40 text-title-sm leading-none text-foreground transition-colors hover:bg-muted disabled:opacity-40 font-normal"
                 >
                   +
                 </button>
               </div>
-              <span className="text-xs text-muted-foreground">
+              <span className="text-caption text-muted-foreground">
                 Between 10 and{' '}
                 {budget?.remaining ? Math.min(200, budget.remaining) : 200} per bonus
               </span>
@@ -364,7 +364,7 @@ export function BonusModal({
 
           {/* Reason */}
           <div>
-            <label className="mb-1.5 block text-sm font-medium text-foreground">
+            <label className="mb-1.5 block text-body font-medium text-foreground">
               Reason
             </label>
             <Textarea
@@ -375,13 +375,13 @@ export function BonusModal({
               maxLength={1000}
               className="resize-none bg-white"
             />
-            <p className="mt-0.5 text-right text-[11px] text-muted-foreground">
+            <p className="mt-0.5 text-right text-micro text-muted-foreground">
               {reason.length}/1000
             </p>
           </div>
 
           {error && (
-            <p className="rounded-lg bg-red-50 px-3 py-2 text-xs text-red-700">
+            <p className="rounded-lg bg-destructive-soft px-3 py-2 text-caption text-destructive-strong">
               {error}
             </p>
           )}
@@ -455,7 +455,7 @@ function BatchMemberPicker({
           {selected.map((m) => (
             <span
               key={m.userId}
-              className="inline-flex items-center gap-1 rounded-full bg-muted px-2.5 py-0.5 text-xs font-medium text-foreground"
+              className="inline-flex items-center gap-1 rounded-full bg-muted px-2.5 py-0.5 text-caption font-medium text-foreground"
             >
               {m.userName || m.userEmail}
               <button
@@ -480,7 +480,7 @@ function BatchMemberPicker({
           }}
           onFocus={() => setOpen(true)}
           placeholder={selected.length > 0 ? 'Add more...' : 'Search members...'}
-          className="w-full rounded-lg border border-border bg-white px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand"
+          className="w-full rounded-lg border border-border bg-white px-3 py-2 text-body text-foreground placeholder:text-muted-foreground focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand"
         />
 
         {open && filtered.length > 0 && (
@@ -490,11 +490,11 @@ function BatchMemberPicker({
                 key={m.userId}
                 type="button"
                 onClick={() => addMember(m)}
-                className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm hover:bg-muted"
+                className="flex w-full items-center gap-2 px-3 py-2 text-left text-body hover:bg-muted"
               >
                 <span className="font-medium text-foreground">{m.userName || m.userEmail}</span>
                 {m.department && (
-                  <span className="text-xs text-muted-foreground">{m.department}</span>
+                  <span className="text-caption text-muted-foreground">{m.department}</span>
                 )}
               </button>
             ))}

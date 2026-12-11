@@ -109,10 +109,10 @@ function WalletPage() {
                   <Label variant="overline">
                     Wallet balance
                   </Label>
-                  <p className="mt-1 text-3xl font-bold text-foreground md:text-4xl">
+                  <p className="mt-1 text-headline font-bold text-foreground md:text-display">
                     {formatPrice(balance, 'NGN')}
                   </p>
-                  <p className="mt-1.5 hidden text-[13px] text-muted-foreground md:block">
+                  <p className="mt-1.5 hidden text-body-sm text-muted-foreground md:block">
                     Use it at checkout in the Shop
                   </p>
                 </div>
@@ -123,7 +123,7 @@ function WalletPage() {
                 </div>
                 <Button
                   variant={depositOpen ? 'outline' : 'brand'}
-                  className="h-11 gap-1.5 rounded-full px-3.5 text-sm font-semibold md:hidden"
+                  className="h-11 gap-1.5 rounded-full px-3.5 text-body font-semibold md:hidden"
                   aria-expanded={depositOpen}
                   onClick={() => setDepositOpen((v) => !v)}
                 >
@@ -146,7 +146,7 @@ function WalletPage() {
                 <TabsTrigger value="gifts">
                   Sent Gifts
                   {linksData.total > 0 && (
-                    <span className="ml-1.5 text-xs text-muted-foreground">
+                    <span className="ml-1.5 text-caption text-muted-foreground">
                       ({linksData.total})
                     </span>
                   )}
@@ -183,11 +183,11 @@ function WalletPage() {
           >
             <h2
               id="deposit-panel-title"
-              className="font-heading text-[22px] font-normal text-foreground"
+              className="text-title-lg text-foreground"
             >
               Add money
             </h2>
-            <p className="mb-3.5 mt-0.5 text-[13px] text-muted-foreground">
+            <p className="mb-3.5 mt-0.5 text-body-sm text-muted-foreground">
               Pick an amount or type your own.
             </p>
             <DepositPanel products={depositProducts} balance={balance} />

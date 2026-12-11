@@ -34,7 +34,7 @@ export function ToolbarButton({
             <span className="flex size-6 shrink-0 items-center justify-center overflow-hidden rounded-full ring-1 ring-foreground/15">
               {icon}
             </span>
-            <span className="text-[11px] font-medium text-foreground/70">{label}</span>
+            <span className="text-micro font-medium text-foreground/70">{label}</span>
             <ChevronDown className={cn('size-3 text-foreground/40 transition-transform', open && 'rotate-180')} />
           </button>
         }

@@ -80,11 +80,11 @@ function CardPage() {
 
   if (!card) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-stone-50">
+      <div className="flex min-h-screen items-center justify-center bg-muted">
         <div className="text-center">
           <Sparkles className="mx-auto size-10 text-muted-foreground/40" />
-          <h1 className="mt-4 font-heading text-lg text-foreground">Card Not Found</h1>
-          <p className="mt-2 text-sm text-muted-foreground">
+          <h1 className="mt-4 text-title-sm text-foreground">Card Not Found</h1>
+          <p className="mt-2 text-body text-muted-foreground">
             This card link is invalid or has expired.
           </p>
         </div>
@@ -141,7 +141,7 @@ function CardPage() {
           footer={
             <div className="flex items-center justify-center gap-2">
               <OccasionIcon className="size-3.5 text-muted-foreground" />
-              <p className="text-xs text-muted-foreground">
+              <p className="text-caption text-muted-foreground">
                 Made with love by the {card.workspace?.name ?? 'team'}
               </p>
             </div>

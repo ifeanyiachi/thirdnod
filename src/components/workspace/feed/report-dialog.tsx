@@ -54,7 +54,7 @@ export function ReportDialog({
         <div className="mb-4 flex items-center justify-between">
           <div className="flex items-center gap-2">
             <Flag className="size-4 text-muted-foreground" />
-            <h3 className="text-sm font-semibold text-foreground">
+            <h3 className="text-body font-semibold text-foreground">
               Report Post
             </h3>
           </div>
@@ -69,23 +69,23 @@ export function ReportDialog({
 
         {submitted ? (
           <div className="py-4 text-center">
-            <p className="text-sm font-medium text-foreground">
+            <p className="text-body font-medium text-foreground">
               Report submitted
             </p>
-            <p className="mt-1 text-xs text-muted-foreground">
+            <p className="mt-1 text-caption text-muted-foreground">
               Thank you. A workspace admin will review this post.
             </p>
             <button
               type="button"
               onClick={onClose}
-              className="mt-4 rounded-md bg-brand px-4 py-1.5 text-xs font-medium text-white transition-colors hover:bg-brand/90"
+              className="mt-4 rounded-md bg-brand px-4 py-1.5 text-caption font-medium text-white transition-colors hover:bg-brand/90"
             >
               Close
             </button>
           </div>
         ) : (
           <>
-            <p className="mb-3 text-xs text-muted-foreground">
+            <p className="mb-3 text-caption text-muted-foreground">
               Why are you reporting this post?
             </p>
 
@@ -93,7 +93,7 @@ export function ReportDialog({
               {REASONS.map((r) => (
                 <label
                   key={r.value}
-                  className="flex cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-xs text-foreground transition-colors hover:bg-muted/60"
+                  className="flex cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-caption text-foreground transition-colors hover:bg-muted/60"
                 >
                   <input
                     type="radio"
@@ -114,18 +114,18 @@ export function ReportDialog({
               placeholder="Additional details (optional)"
               maxLength={500}
               rows={2}
-              className="mb-3 min-h-0 resize-none text-xs"
+              className="mb-3 min-h-0 resize-none text-caption"
             />
 
             {error && (
-              <p className="mb-2 text-[11px] text-destructive">{error}</p>
+              <p className="mb-2 text-micro text-destructive">{error}</p>
             )}
 
             <div className="flex justify-end gap-2">
               <button
                 type="button"
                 onClick={onClose}
-                className="rounded-md border border-border px-3 py-1.5 text-xs font-medium text-foreground transition-colors hover:bg-muted/60"
+                className="rounded-md border border-border px-3 py-1.5 text-caption font-medium text-foreground transition-colors hover:bg-muted/60"
               >
                 Cancel
               </button>
@@ -133,7 +133,7 @@ export function ReportDialog({
                 type="button"
                 onClick={handleSubmit}
                 disabled={!reason || loading}
-                className="rounded-md bg-brand px-3 py-1.5 text-xs font-medium text-white transition-colors hover:bg-brand/90 disabled:opacity-50"
+                className="rounded-md bg-brand px-3 py-1.5 text-caption font-medium text-white transition-colors hover:bg-brand/90 disabled:opacity-50"
               >
                 {loading ? (
                   <Loader2 className="size-3 animate-spin" />

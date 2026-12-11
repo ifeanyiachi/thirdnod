@@ -5,7 +5,7 @@ import { PhoneWithCountryCode } from '@/components/ui/phone-input'
 import type { RecipientDetails, DeliveryAddress, PhysicalDeliveryType } from '@/lib/recipient.types'
 
 const inputClass =
-  'h-10 w-full rounded-lg border border-border bg-white px-3 text-sm text-foreground placeholder:text-muted-foreground/60 focus:outline-none focus:ring-1 focus:ring-brand/40'
+  'h-10 w-full rounded-lg border border-border bg-white px-3 text-body text-foreground placeholder:text-muted-foreground/60 focus:outline-none focus:ring-1 focus:ring-brand/40'
 
 const PHYSICAL_TYPES: { value: PhysicalDeliveryType; label: string; icon: typeof Printer }[] = [
   { value: 'printed', label: 'Printed', icon: Printer },
@@ -46,7 +46,7 @@ export function DeliveryFields({
   return (
     <div className="space-y-4">
       <div>
-        <label className="text-sm font-medium text-foreground">WhatsApp number</label>
+        <label className="text-body font-medium text-foreground">WhatsApp number</label>
         <PhoneWithCountryCode
           value={recipient.phoneNumber}
           onChange={(fullNumber) => onChange({ phoneNumber: fullNumber, isWhatsApp: !!fullNumber })}
@@ -57,7 +57,7 @@ export function DeliveryFields({
       </div>
 
       <div>
-        <label htmlFor="delivery-email" className="text-sm font-medium text-foreground">
+        <label htmlFor="delivery-email" className="text-body font-medium text-foreground">
           Email <span className="font-normal text-muted-foreground">(optional)</span>
         </label>
         <input
@@ -72,14 +72,14 @@ export function DeliveryFields({
           className={cn(inputClass, 'mt-1.5', emailInvalid && 'border-destructive')}
         />
         {emailInvalid && (
-          <p id="delivery-email-error" className="mt-1 text-xs text-destructive">Check the email address.</p>
+          <p id="delivery-email-error" className="mt-1 text-caption text-destructive">Check the email address.</p>
         )}
       </div>
 
       <div className="rounded-xl border border-border bg-white p-3">
         <label className="flex cursor-pointer items-center justify-between gap-3">
-          <span className="text-sm font-medium text-foreground">
-            Send a physical copy <span className="ml-1 rounded-full bg-brand/10 px-2 py-0.5 text-[11px] font-semibold text-[#a8432b]">Free</span>
+          <span className="text-body font-medium text-foreground">
+            Send a physical copy <span className="ml-1 rounded-full bg-brand/10 px-2 py-0.5 text-micro font-semibold text-brand-strong">Free</span>
           </span>
           <input
             type="checkbox"
@@ -115,7 +115,7 @@ export function DeliveryFields({
                   aria-checked={recipient.physicalType === value}
                   onClick={() => onChange({ physicalType: value })}
                   className={cn(
-                    'flex h-8 flex-1 items-center justify-center gap-1.5 rounded-full text-xs font-medium transition-colors',
+                    'flex h-8 flex-1 items-center justify-center gap-1.5 rounded-full text-caption font-medium transition-colors',
                     recipient.physicalType === value
                       ? 'bg-white text-foreground shadow-sm'
                       : 'text-muted-foreground hover:text-foreground',

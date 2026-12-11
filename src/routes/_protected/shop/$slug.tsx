@@ -159,7 +159,7 @@ function CartFooter({
           <div className="flex size-9 items-center justify-center rounded-full" style={{ backgroundColor: 'var(--brand)' }}>
             <ShoppingBag className="size-4 text-white" />
           </div>
-          <p className="text-sm font-medium text-foreground">
+          <p className="text-body font-medium text-foreground">
             {cartItemCount} item{cartItemCount !== 1 ? 's' : ''} in cart
           </p>
         </div>
@@ -190,7 +190,7 @@ function CartFooter({
           {showCart && (
             <div className="absolute bottom-full right-0 mb-2 hidden w-96 overflow-hidden rounded-xl border border-border bg-white shadow-xl md:block">
               <div className="flex items-center justify-between border-b border-border px-4 py-3">
-                <h3 className="text-sm font-semibold text-foreground">Your Cart</h3>
+                <h3 className="text-body font-semibold text-foreground">Your Cart</h3>
                 <button type="button" onClick={() => setShowCart(false)} className="rounded-md p-1 text-muted-foreground hover:bg-muted hover:text-foreground">
                   <X className="size-4" />
                 </button>
@@ -202,7 +202,7 @@ function CartFooter({
                     <Spinner className="text-muted-foreground" />
                   </div>
                 ) : items.length === 0 ? (
-                  <p className="py-8 text-center text-sm text-muted-foreground">Cart is empty</p>
+                  <p className="py-8 text-center text-body text-muted-foreground">Cart is empty</p>
                 ) : (
                   <div className="divide-y divide-border">
                     {items.map((item) => (
@@ -217,9 +217,9 @@ function CartFooter({
                               )}
                             </div>
                             <div className="min-w-0">
-                              <p className="truncate text-sm font-medium text-foreground">{item.productName}</p>
+                              <p className="truncate text-body font-medium text-foreground">{item.productName}</p>
                               {item.variantName && (
-                                <p className="text-xs text-muted-foreground">{item.variantName}</p>
+                                <p className="text-caption text-muted-foreground">{item.variantName}</p>
                               )}
                             </div>
                           </div>
@@ -241,7 +241,7 @@ function CartFooter({
                             >
                               <Minus className="size-3" />
                             </button>
-                            <span className="min-w-[24px] text-center text-xs font-medium">{item.quantity}</span>
+                            <span className="min-w-[24px] text-center text-caption font-medium">{item.quantity}</span>
                             <button
                               type="button"
                               onClick={() => handleUpdateQty(item.id, 1)}
@@ -250,7 +250,7 @@ function CartFooter({
                               <Plus className="size-3" />
                             </button>
                           </div>
-                          <p className="text-sm font-medium text-foreground">
+                          <p className="text-body font-medium text-foreground">
                             {formatPrice(Number(item.unitPrice) * item.quantity, currency)}
                           </p>
                         </div>
@@ -263,8 +263,8 @@ function CartFooter({
               {items.length > 0 && (
                 <div className="border-t border-border px-4 py-3">
                   <div className="flex items-center justify-between">
-                    <span className="text-sm text-muted-foreground">Subtotal</span>
-                    <span className="text-sm font-semibold text-foreground">{formatPrice(subtotal, currency)}</span>
+                    <span className="text-body text-muted-foreground">Subtotal</span>
+                    <span className="text-body font-semibold text-foreground">{formatPrice(subtotal, currency)}</span>
                   </div>
                 </div>
               )}

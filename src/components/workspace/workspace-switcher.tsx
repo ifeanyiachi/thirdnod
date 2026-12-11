@@ -49,7 +49,7 @@ export function WorkspaceSwitcher({
   return (
     <div className="space-y-2">
       <DropdownMenu>
-        <DropdownMenuTrigger className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-sm text-sidebar-foreground transition-colors hover:bg-sidebar-accent hover:text-sidebar-primary">
+        <DropdownMenuTrigger className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-body text-sidebar-foreground transition-colors hover:bg-sidebar-accent hover:text-sidebar-primary">
           <Building2 className="size-4 shrink-0" />
           <span className="flex-1 text-left">Workspaces</span>
           {workspaces.length > 0 && (
@@ -78,7 +78,7 @@ export function WorkspaceSwitcher({
                   className="size-5 shrink-0 rounded object-cover"
                 />
               ) : (
-                <span className="flex size-5 shrink-0 items-center justify-center rounded bg-brand/10 text-[10px] font-bold text-brand">
+                <span className="flex size-5 shrink-0 items-center justify-center rounded bg-brand/10 text-micro font-bold text-brand-strong">
                   {ws.name.charAt(0).toUpperCase()}
                 </span>
               )}
@@ -86,7 +86,7 @@ export function WorkspaceSwitcher({
             </DropdownMenuItem>
           ))}
           {workspaces.length === 0 && (
-            <p className="px-2 py-1.5 text-xs text-muted-foreground">
+            <p className="px-2 py-1.5 text-caption text-muted-foreground">
               No workspaces yet
             </p>
           )}
@@ -107,7 +107,7 @@ export function WorkspaceSwitcher({
             value={newName}
             onChange={(e) => setNewName(e.target.value)}
             placeholder="Workspace name"
-            className="w-full rounded-md border border-border bg-transparent px-2.5 py-1.5 text-sm text-foreground placeholder:text-muted-foreground/50 focus:outline-none focus:ring-1 focus:ring-border"
+            className="w-full rounded-md border border-border bg-transparent px-2.5 py-1.5 text-body text-foreground placeholder:text-muted-foreground/50 focus:outline-none focus:ring-1 focus:ring-border"
             onKeyDown={(e) => {
               if (e.key === 'Enter') handleCreate()
               if (e.key === 'Escape') {
@@ -121,7 +121,7 @@ export function WorkspaceSwitcher({
             <button
               onClick={handleCreate}
               disabled={creating || !newName.trim()}
-              className="rounded-md bg-brand px-3 py-1 text-xs font-medium text-white transition-colors hover:bg-brand/90 disabled:opacity-50"
+              className="rounded-md bg-brand px-3 py-1 text-caption font-medium text-white transition-colors hover:bg-brand/90 disabled:opacity-50"
             >
               {creating ? 'Creating…' : 'Create'}
             </button>
@@ -130,7 +130,7 @@ export function WorkspaceSwitcher({
                 setShowCreate(false)
                 setNewName('')
               }}
-              className="rounded-md px-3 py-1 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground"
+              className="rounded-md px-3 py-1 text-caption font-medium text-muted-foreground transition-colors hover:text-foreground"
             >
               Cancel
             </button>

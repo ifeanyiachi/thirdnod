@@ -52,14 +52,14 @@ function GuestComposePage() {
   if (!groupData) {
     return (
       <div className="flex min-h-screen flex-col items-center justify-center bg-background px-4">
-        <h1 className="font-heading text-2xl font-normal text-foreground">Unable to sign</h1>
-        <p className="mt-2 text-center text-sm text-muted-foreground">
+        <h1 className="text-title-lg text-foreground">Unable to sign</h1>
+        <p className="mt-2 text-center text-body text-muted-foreground">
           This card may have been deleted or already sent, or you&rsquo;ve already signed it.
         </p>
         <Link
           to="/group/$inviteCode"
           params={{ inviteCode }}
-          className="mt-6 rounded-full bg-foreground px-6 py-2 text-sm font-medium text-background hover:opacity-90"
+          className="mt-6 rounded-full bg-foreground px-6 py-2 text-body font-medium text-background hover:opacity-90"
         >
           Go back
         </Link>
@@ -111,13 +111,13 @@ function GuestComposePage() {
         <>
           {editLink ? (
             // Their personal link is the key to their card (decision 7).
-            <a href={editLink} className="text-sm font-medium text-[var(--gather-ink)] underline-offset-4 hover:underline">
+            <a href={editLink} className="text-body font-medium text-gather-ink underline-offset-4 hover:underline">
               Edit my card
             </a>
           ) : groupData.isAuthenticated ? (
             <a
               href={`/groups/${group.id}/contribute?rewrite=true`}
-              className="text-sm font-medium text-[var(--gather-ink)] underline-offset-4 hover:underline"
+              className="text-body font-medium text-gather-ink underline-offset-4 hover:underline"
             >
               Edit my card
             </a>
@@ -125,7 +125,7 @@ function GuestComposePage() {
             // Shared link: signing in with the email they gave finds their card.
             <a
               href={`/login?redirect=${encodeURIComponent(`/groups/${group.id}/contribute?rewrite=true`)}`}
-              className="text-sm text-[var(--gather-ink-soft)] underline-offset-4 hover:text-[var(--gather-ink)] hover:underline"
+              className="text-body text-gather-ink-soft underline-offset-4 hover:text-gather-ink hover:underline"
             >
               Sign in as {email} to edit your card later
             </a>
@@ -133,7 +133,7 @@ function GuestComposePage() {
           {!groupData.isAuthenticated && (
             <a
               href={`/signup?redirect=${encodeURIComponent(`/group/${inviteCode}`)}`}
-              className="text-xs text-[var(--gather-ink-soft)] underline-offset-4 hover:underline"
+              className="text-caption text-gather-ink-soft underline-offset-4 hover:underline"
             >
               Create a free account to hear when {groupData.recipientName ?? 'they'} reacts
             </a>

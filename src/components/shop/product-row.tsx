@@ -69,11 +69,11 @@ export const ProductRow = memo(function ProductRow({
         aria-label={`View ${name}`}
         className="min-w-0 flex-1 text-left"
       >
-        <span className="block text-[15px] font-medium leading-snug text-foreground">{name}</span>
+        <span className="block text-body-lg font-medium leading-snug text-foreground">{name}</span>
         {description && (
-          <span className="mt-1 line-clamp-2 text-xs leading-relaxed text-muted-foreground">{description}</span>
+          <span className="mt-1 line-clamp-2 text-caption leading-relaxed text-muted-foreground">{description}</span>
         )}
-        <span className="mt-1.5 block text-sm font-semibold text-foreground">{price}</span>
+        <span className="mt-1.5 block text-body font-semibold text-foreground">{price}</span>
       </button>
 
       <div className="relative size-[92px] shrink-0">

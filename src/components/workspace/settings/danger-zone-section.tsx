@@ -33,10 +33,10 @@ export function DangerZoneSection({
 
   return (
     <div className="rounded-xl border border-destructive/30 bg-destructive/5 p-6">
-      <h2 className="text-sm font-semibold text-destructive">
+      <h2 className="text-body font-semibold text-destructive">
         Danger Zone
       </h2>
-      <p className="mt-1 text-xs text-muted-foreground">
+      <p className="mt-1 text-caption text-muted-foreground">
         Deleting this workspace will permanently remove all members and
         invitations. This action cannot be undone.
       </p>
@@ -53,7 +53,7 @@ export function DangerZoneSection({
         </Button>
       ) : (
         <div className="mt-4 space-y-3">
-          <p className="text-xs font-medium text-foreground">
+          <p className="text-caption font-medium text-foreground">
             Type <span className="font-mono font-bold">DELETE</span> to
             confirm:
           </p>

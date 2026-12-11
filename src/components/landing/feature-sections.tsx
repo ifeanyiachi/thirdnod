@@ -12,7 +12,7 @@ const AVATARS = ['#c2553a', '#6b5cc7', '#2d8a5e', '#b58a2e']
 
 function Eyebrow({ children, className }: { children: React.ReactNode; className?: string }) {
   return (
-    <p className={cn('text-xs font-bold uppercase tracking-[0.14em] text-[#a8432b]', className)}>
+    <p className={cn('text-eyebrow uppercase text-brand-strong', className)}>
       {children}
     </p>
   )
@@ -20,7 +20,7 @@ function Eyebrow({ children, className }: { children: React.ReactNode; className
 
 function Heading({ children }: { children: React.ReactNode }) {
   return (
-    <h2 className="mt-3 text-balance font-heading text-[clamp(32px,4vw,48px)] font-normal leading-[1.08] text-foreground">
+    <h2 className="mt-3 text-balance text-display text-foreground">
       {children}
     </h2>
   )
@@ -58,7 +58,7 @@ function SplitSection({
             y={12}
             duration={0.5}
             delay={0.14}
-            className="mt-4 max-w-[46ch] space-y-4 text-base leading-relaxed text-[#4a423c]"
+            className="mt-4 max-w-[46ch] space-y-4 text-body-lg leading-relaxed text-ink-soft"
           >
             {children}
           </Reveal>
@@ -85,10 +85,10 @@ function FormatCard({
   children: React.ReactNode
 }) {
   return (
-    <div className="flex h-full flex-col gap-3.5 rounded-[22px] border border-border bg-[#faf7f4] p-6">
+    <div className="flex h-full flex-col gap-3.5 rounded-[22px] border border-border bg-background p-6">
       {preview}
-      <h3 className="text-[19px] font-semibold text-foreground">{title}</h3>
-      <p className="text-[#4a423c]">{children}</p>
+      <h3 className="text-title-sm font-semibold text-foreground">{title}</h3>
+      <p className="text-body-lg text-ink-soft">{children}</p>
     </div>
   )
 }
@@ -100,7 +100,7 @@ function FormatsSection() {
         <Reveal className="max-w-[640px]">
           <Eyebrow>Nod by text, voice or video</Eyebrow>
           <Heading>Say it however it comes out.</Heading>
-          <p className="mt-3 max-w-[52ch] text-[#4a423c]">
+          <p className="mt-3 max-w-[52ch] text-body-lg text-ink-soft">
             Some people write beautifully. Some people ramble into their phone. Both count.
           </p>
         </Reveal>
@@ -110,11 +110,11 @@ function FormatsSection() {
             <FormatCard
               title="Text"
               preview={
-                <div className="flex h-[132px] flex-col gap-2 rounded-2xl bg-[#fbe8e2] p-[18px]">
-                  <p className="font-heading text-[19px] leading-[1.2] text-foreground">
+                <div className="flex h-[132px] flex-col gap-2 rounded-2xl bg-brand-soft p-[18px]">
+                  <p className="text-title-sm text-foreground">
                     Seyi, you fixed my CV for free and I got the job.
                   </p>
-                  <span className="text-xs font-semibold text-[#a8432b]">Written nod</span>
+                  <span className="text-caption font-semibold text-brand-strong">Written nod</span>
                 </div>
               }
             >
@@ -131,7 +131,7 @@ function FormatsSection() {
                   aria-hidden="true"
                   className="flex h-[132px] flex-col justify-between rounded-2xl bg-brand p-[18px] text-white"
                 >
-                  <span className="flex items-center gap-2 text-[13px] font-semibold">
+                  <span className="flex items-center gap-2 text-body-sm font-semibold">
                     <span className="flex size-[30px] items-center justify-center rounded-full bg-white">
                       <Play className="ml-0.5 size-2.5 fill-brand text-brand" />
                     </span>
@@ -165,7 +165,7 @@ function FormatsSection() {
                   >
                     <Play className="ml-0.5 size-4 fill-foreground text-foreground" />
                   </span>
-                  <span className="absolute right-2.5 top-2.5 rounded-full bg-foreground px-2.5 py-[3px] text-[11px] font-bold text-white">
+                  <span className="absolute right-2.5 top-2.5 rounded-full bg-foreground px-2.5 py-[3px] text-micro font-bold text-white">
                     Coming soon
                   </span>
                 </div>
@@ -201,9 +201,9 @@ function GiftVisual() {
           </g>
         </svg>
         <div className="absolute bottom-5 right-5 flex w-[190px] rotate-[4deg] flex-col gap-3 rounded-[22px] bg-[linear-gradient(135deg,#c2553a,#8f3420)] p-[18px] text-white shadow-[0_30px_60px_-30px_rgba(143,52,32,0.7)] sm:w-[220px]">
-          <span className="text-[11px] font-bold uppercase tracking-[0.12em] opacity-85">Gift card</span>
-          <span className="font-heading text-[32px] leading-none sm:text-[38px]">₦10,000</span>
-          <span className="text-[13px] opacity-90">Inside your nod for Kunle</span>
+          <span className="text-eyebrow uppercase opacity-85">Gift card</span>
+          <span className="text-headline leading-none sm:text-display">₦10,000</span>
+          <span className="text-body-sm opacity-90">Inside your nod for Kunle</span>
         </div>
       </ArtSlideshow>
     </div>
@@ -218,10 +218,10 @@ function GroupVisual() {
       aria-hidden="true"
       className="mx-auto flex w-full max-w-[460px] flex-col gap-3.5 rounded-3xl bg-white p-[26px] shadow-[0_24px_50px_-30px_rgba(75,63,153,0.45)]"
     >
-      <span className="self-start rounded-full bg-[#f0ecfe] px-3 py-1 text-xs font-bold text-[#4b3f99]">
+      <span className="self-start rounded-full bg-contributor-soft px-3 py-1 text-caption font-bold text-contributor-strong">
         Group nod
       </span>
-      <p className="font-heading text-[26px] leading-[1.15] text-foreground">
+      <p className="text-title-lg text-foreground">
         Farewell from all of us, Mr. Bello.
       </p>
       <div className="flex items-center">
@@ -232,15 +232,15 @@ function GroupVisual() {
             style={{ backgroundColor: c }}
           />
         ))}
-        <span className="ml-2.5 text-sm text-[#4a423c]">23 people signed</span>
+        <span className="ml-2.5 text-body text-ink-soft">23 people signed</span>
       </div>
-      <div className="flex justify-between text-sm font-semibold text-foreground">
+      <div className="flex justify-between text-body font-semibold text-foreground">
         <span>Group gift</span>
         <span className="text-muted-foreground">₦184,000 of ₦200,000</span>
       </div>
-      <div className="h-2.5 overflow-hidden rounded-full bg-[#ece7f8]">
+      <div className="h-2.5 overflow-hidden rounded-full bg-contributor-soft">
         <motion.div
-          className="h-full rounded-full bg-[#6b5cc7]"
+          className="h-full rounded-full bg-contributor"
           initial={{ width: '0%' }}
           whileInView={{ width: '92%' }}
           viewport={{ once: true }}
@@ -265,18 +265,18 @@ function WishlistVisual() {
       className="mx-auto flex w-full max-w-[440px] flex-col gap-3 rounded-3xl border border-border bg-white p-6"
     >
       <div className="flex items-center gap-3">
-        <span className="flex size-11 items-center justify-center rounded-full bg-brand font-bold text-white">
+        <span className="flex size-11 items-center justify-center rounded-full bg-brand text-body-lg font-bold text-white">
           ZA
         </span>
-        <div className="flex flex-col leading-[1.3]">
-          <strong className="text-[15px] text-foreground">Zainab&apos;s wishlist</strong>
-          <span className="text-[13px] text-muted-foreground">thirdnod.com/u/zainab</span>
+        <div className="flex flex-col">
+          <strong className="text-body-lg text-foreground">Zainab&apos;s wishlist</strong>
+          <span className="text-body-sm text-muted-foreground">thirdnod.com/u/zainab</span>
         </div>
       </div>
       {items.map((it) => (
         <div
           key={it.name}
-          className="flex justify-between gap-3 rounded-[14px] bg-[#faf7f4] px-3.5 py-3 text-sm text-foreground"
+          className="flex justify-between gap-3 rounded-[14px] bg-background px-3.5 py-3 text-body text-foreground"
         >
           <span>{it.name}</span>
           <strong className="shrink-0">{it.price}</strong>
@@ -294,7 +294,7 @@ function WishlistActions() {
       <Link
         to="/nods/new"
         search={{ draftId: undefined, fromCart: undefined, recipientName: undefined, recipientEmail: undefined }}
-        className="inline-flex h-12 items-center rounded-full bg-brand px-6 text-[15px] font-semibold text-white transition-colors hover:bg-[#a8432b] focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-brand/45 focus-visible:ring-offset-2"
+        className="inline-flex h-12 items-center rounded-full bg-brand px-6 text-body-lg font-semibold text-white transition-colors hover:bg-brand-strong focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-brand/45 focus-visible:ring-offset-2"
       >
         Send a nod
       </Link>
@@ -312,7 +312,7 @@ function WishlistActions() {
 }
 
 const SECONDARY_BUTTON =
-  'inline-flex h-12 items-center rounded-full border border-foreground bg-white px-6 text-[15px] font-semibold text-foreground transition-colors hover:bg-foreground hover:text-white focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-brand/45 focus-visible:ring-offset-2'
+  'inline-flex h-12 items-center rounded-full border border-foreground bg-white px-6 text-body-lg font-semibold text-foreground transition-colors hover:bg-foreground hover:text-white focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-brand/45 focus-visible:ring-offset-2'
 
 /* ─── Exported composition ──────────────────────────────────────────────── */
 
@@ -337,10 +337,10 @@ export function FeatureSections() {
       <SplitSection
         id="group"
         eyebrow="Group nods"
-        eyebrowClassName="text-[#4b3f99]"
+        eyebrowClassName="text-contributor-strong"
         title="When a whole group owes someone a thank-you."
         visual={<GroupVisual />}
-        className="bg-[#f0ecfe]"
+        className="bg-contributor-soft"
         visualFirst
       >
         <p>

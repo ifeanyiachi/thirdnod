@@ -184,10 +184,10 @@ export function FeedComposer({
           name={currentUser.name}
           size="md"
         />
-        <span className="flex-1 text-sm text-muted-foreground">
+        <span className="flex-1 text-body text-muted-foreground">
           Recognize someone...
         </span>
-        <span className="rounded-lg bg-brand px-3 py-1.5 text-xs font-semibold text-white">
+        <span className="rounded-lg bg-brand px-3 py-1.5 text-caption font-semibold text-white">
           <Send className="size-3" />
         </span>
       </button>
@@ -204,7 +204,7 @@ export function FeedComposer({
             name={currentUser.name}
             size="md"
           />
-          <span className="text-sm font-medium text-foreground">
+          <span className="text-body font-medium text-foreground">
             {currentUser.name ?? 'You'}
           </span>
         </div>
@@ -220,7 +220,7 @@ export function FeedComposer({
       <div className="space-y-3 px-4 py-3">
         {/* Recipient picker */}
         <div>
-          <label className="mb-1.5 block text-xs font-medium text-muted-foreground">
+          <label className="mb-1.5 block text-caption font-medium text-muted-foreground">
             Recognize
           </label>
           <MemberPicker
@@ -233,7 +233,7 @@ export function FeedComposer({
 
         {/* Message */}
         <div>
-          <label className="mb-1.5 block text-xs font-medium text-muted-foreground">
+          <label className="mb-1.5 block text-caption font-medium text-muted-foreground">
             Message
           </label>
           <Textarea
@@ -244,7 +244,7 @@ export function FeedComposer({
             maxLength={5000}
             className="resize-none py-2.5"
           />
-          <div className="mt-1 text-right text-[11px] tabular-nums text-muted-foreground">
+          <div className="mt-1 text-right text-micro tabular-nums text-muted-foreground">
             {message.length.toLocaleString()}/5,000
           </div>
           {/* Media preview */}
@@ -317,7 +317,7 @@ export function FeedComposer({
                 <button
                   type="button"
                   onClick={() => setShowValuePicker((v) => !v)}
-                  className="inline-flex items-center gap-1 rounded-full border border-dashed border-border px-2.5 py-1 text-xs text-muted-foreground transition-colors hover:border-foreground/30 hover:text-foreground"
+                  className="inline-flex items-center gap-1 rounded-full border border-dashed border-border px-2.5 py-1 text-caption text-muted-foreground transition-colors hover:border-foreground/30 hover:text-foreground"
                 >
                   <Plus className="size-3" />
                   Add value
@@ -340,9 +340,9 @@ export function FeedComposer({
         <div className="flex flex-wrap items-center gap-3">
           {showPoints && (
             <div className="flex items-center gap-2">
-              <label className="text-xs text-muted-foreground">Points:</label>
+              <label className="text-caption text-muted-foreground">Points:</label>
               {pointsReq === 'required' && points.allowanceRemaining <= 0 ? (
-                <span className="text-xs text-destructive">
+                <span className="text-caption text-destructive">
                   Your points allowance has been used. You cannot post until it resets.
                 </span>
               ) : (
@@ -358,9 +358,9 @@ export function FeedComposer({
                         Math.min(Math.max(minVal, Number(e.target.value) || 0), maxPoints),
                       )
                     }}
-                    className="w-16 rounded-md border border-border px-2 py-1 text-center text-xs tabular-nums text-foreground focus:outline-none focus:ring-1 focus:ring-border"
+                    className="w-16 rounded-md border border-border px-2 py-1 text-center text-caption tabular-nums text-foreground focus:outline-none focus:ring-1 focus:ring-border"
                   />
-                  <span className="text-[11px] text-muted-foreground">
+                  <span className="text-micro text-muted-foreground">
                     {pointsReq === 'required'
                       ? 'Points are required'
                       : `of ${points.allowanceRemaining} remaining`}
@@ -373,7 +373,7 @@ export function FeedComposer({
 
         {/* Error */}
         {error && (
-          <p className="text-xs text-destructive">{error}</p>
+          <p className="text-caption text-destructive">{error}</p>
         )}
       </div>
 
@@ -392,7 +392,7 @@ export function FeedComposer({
           type="button"
           onClick={() => gifInputRef.current?.click()}
           disabled={!!mediaPreview || mediaUploading || sending}
-          className="rounded-md px-1.5 py-1 text-xs font-bold text-muted-foreground transition-colors hover:bg-muted hover:text-foreground disabled:opacity-40 disabled:cursor-not-allowed"
+          className="rounded-md px-1.5 py-1 text-caption font-bold text-muted-foreground transition-colors hover:bg-muted hover:text-foreground disabled:opacity-40 disabled:cursor-not-allowed"
           title="Add GIF"
         >
           GIF
@@ -453,9 +453,9 @@ function ValuePickerDropdown({
               type="button"
               onClick={() => onToggle(v.id)}
               className={cn(
-                'flex w-full items-center gap-2 px-3 py-2 text-left text-xs transition-colors',
+                'flex w-full items-center gap-2 px-3 py-2 text-left text-caption transition-colors',
                 selected
-                  ? 'bg-brand/5 font-medium text-brand'
+                  ? 'bg-brand/5 font-medium text-brand-strong'
                   : 'text-foreground hover:bg-muted/60',
               )}
             >

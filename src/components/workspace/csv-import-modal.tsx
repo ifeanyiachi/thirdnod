@@ -176,7 +176,7 @@ export function CsvImportModal({
         <div className="flex shrink-0 items-center justify-between border-b border-border px-6 py-4">
           <div className="flex items-center gap-2">
             <FileSpreadsheet className="size-4 text-muted-foreground" />
-            <h2 className="text-lg font-bold text-foreground">
+            <h2 className="text-title-sm font-bold text-foreground">
               {step === 'upload' && 'Import Members'}
               {step === 'preview' && 'Preview Import'}
               {step === 'result' && 'Import Results'}
@@ -193,7 +193,7 @@ export function CsvImportModal({
                   type="button"
                   onClick={() => setMode('invite')}
                   className={cn(
-                    'flex-1 rounded-md px-3 py-1.5 text-xs font-medium transition-colors',
+                    'flex-1 rounded-md px-3 py-1.5 text-caption font-medium transition-colors',
                     mode === 'invite'
                       ? 'bg-background text-foreground shadow-sm'
                       : 'text-muted-foreground hover:text-foreground',
@@ -205,7 +205,7 @@ export function CsvImportModal({
                   type="button"
                   onClick={() => setMode('provision')}
                   className={cn(
-                    'flex-1 rounded-md px-3 py-1.5 text-xs font-medium transition-colors',
+                    'flex-1 rounded-md px-3 py-1.5 text-caption font-medium transition-colors',
                     mode === 'provision'
                       ? 'bg-background text-foreground shadow-sm'
                       : 'text-muted-foreground hover:text-foreground',
@@ -215,7 +215,7 @@ export function CsvImportModal({
                 </button>
               </div>
 
-              <p className="text-sm text-muted-foreground">
+              <p className="text-body text-muted-foreground">
                 {mode === 'invite'
                   ? 'Upload a CSV file or paste CSV data. New users will receive an invitation email.'
                   : 'Upload a CSV file or paste CSV data. Accounts will be created and users will receive a setup email to set their password.'}
@@ -240,7 +240,7 @@ export function CsvImportModal({
                 <button
                   type="button"
                   onClick={() => fileRef.current?.click()}
-                  className="flex flex-1 items-center justify-center gap-2 rounded-xl border-2 border-dashed border-border py-10 text-sm text-muted-foreground transition-colors hover:border-brand/40 hover:text-foreground"
+                  className="flex flex-1 items-center justify-center gap-2 rounded-xl border-2 border-dashed border-border py-10 text-body text-muted-foreground transition-colors hover:border-brand/40 hover:text-foreground"
                 >
                   <Upload className="size-5" />
                   Choose CSV file
@@ -258,7 +258,7 @@ export function CsvImportModal({
                     a.click()
                     URL.revokeObjectURL(url)
                   }}
-                  className="flex flex-col items-center justify-center gap-1.5 rounded-xl border border-border px-4 text-xs text-muted-foreground transition-colors hover:border-brand/40 hover:text-foreground"
+                  className="flex flex-col items-center justify-center gap-1.5 rounded-xl border border-border px-4 text-caption text-muted-foreground transition-colors hover:border-brand/40 hover:text-foreground"
                 >
                   <Download className="size-4" />
                   Template
@@ -267,7 +267,7 @@ export function CsvImportModal({
 
               <div className="flex items-center gap-3">
                 <div className="h-px flex-1 bg-border" />
-                <span className="text-xs text-muted-foreground">or paste CSV</span>
+                <span className="text-caption text-muted-foreground">or paste CSV</span>
                 <div className="h-px flex-1 bg-border" />
               </div>
 
@@ -276,14 +276,14 @@ export function CsvImportModal({
                 onChange={(e) => setPasteValue(e.target.value)}
                 placeholder="email,name,role,department,jobTitle,managerEmail,dateOfBirth,employmentStartDate"
                 rows={6}
-                className="p-3 font-mono text-xs"
+                className="p-3 font-mono text-caption"
               />
 
               <button
                 type="button"
                 onClick={handlePaste}
                 disabled={!pasteValue.trim()}
-                className="rounded-lg bg-foreground px-4 py-2 text-sm font-medium text-background transition-opacity hover:opacity-90 disabled:opacity-40"
+                className="rounded-lg bg-foreground px-4 py-2 text-body font-medium text-background transition-opacity hover:opacity-90 disabled:opacity-40"
               >
                 Parse
               </button>
@@ -292,19 +292,19 @@ export function CsvImportModal({
 
           {step === 'preview' && (
             <div className="space-y-4">
-              <div className="flex items-center gap-3 text-sm">
+              <div className="flex items-center gap-3 text-body">
                 <span className="text-foreground">
                   <span className="font-semibold">{validCount}</span> valid
                 </span>
                 {errorCount > 0 && (
-                  <span className="text-red-600">
+                  <span className="text-destructive-strong">
                     <span className="font-semibold">{errorCount}</span> with errors
                   </span>
                 )}
               </div>
 
               <div className="max-h-80 overflow-auto rounded-lg border border-border">
-                <table className="w-full text-left text-xs">
+                <table className="w-full text-left text-caption">
                   <thead className="sticky top-0 bg-muted/80 backdrop-blur-sm">
                     <tr className="text-muted-foreground">
                       <th className="px-3 py-2">Status</th>
@@ -320,22 +320,22 @@ export function CsvImportModal({
                         key={i}
                         className={cn(
                           'border-t border-border',
-                          row.error && 'bg-red-50',
+                          row.error && 'bg-destructive-soft',
                         )}
                       >
                         <td className="px-3 py-2">
                           {row.error ? (
-                            <span className="flex items-center gap-1 text-red-600" title={row.error}>
+                            <span className="flex items-center gap-1 text-destructive-strong" title={row.error}>
                               <AlertCircle className="size-3.5" />
                             </span>
                           ) : (
-                            <CheckCircle2 className="size-3.5 text-emerald-600" />
+                            <CheckCircle2 className="size-3.5 text-success-strong" />
                           )}
                         </td>
                         <td className="px-3 py-2 font-medium text-foreground">
                           {row.email}
                           {row.error && (
-                            <p className="font-normal text-red-500">{row.error}</p>
+                            <p className="font-normal text-destructive-strong">{row.error}</p>
                           )}
                         </td>
                         <td className="px-3 py-2 text-muted-foreground">
@@ -357,7 +357,7 @@ export function CsvImportModal({
 
           {step === 'result' && (
             <div className="space-y-4">
-              <div className="flex flex-wrap gap-3 text-sm">
+              <div className="flex flex-wrap gap-3 text-body">
                 {summary.added > 0 && (
                   <Badge variant="success" shape="pill">
                     {summary.added} added
@@ -391,7 +391,7 @@ export function CsvImportModal({
               </div>
 
               <div className="max-h-72 overflow-auto rounded-lg border border-border">
-                <table className="w-full text-left text-xs">
+                <table className="w-full text-left text-caption">
                   <thead className="sticky top-0 bg-muted/80 backdrop-blur-sm">
                     <tr className="text-muted-foreground">
                       <th className="px-3 py-2">Email</th>
@@ -437,7 +437,7 @@ export function CsvImportModal({
             <button
               type="button"
               onClick={() => { setStep('upload'); setRows([]) }}
-              className="text-xs text-muted-foreground hover:text-foreground"
+              className="text-caption text-muted-foreground hover:text-foreground"
             >
               Back
             </button>
@@ -449,7 +449,7 @@ export function CsvImportModal({
               <button
                 type="button"
                 onClick={() => { onComplete(); onClose() }}
-                className="rounded-lg bg-foreground px-4 py-2 text-sm font-medium text-background transition-opacity hover:opacity-90"
+                className="rounded-lg bg-foreground px-4 py-2 text-body font-medium text-background transition-opacity hover:opacity-90"
               >
                 Done
               </button>
@@ -458,7 +458,7 @@ export function CsvImportModal({
                 type="button"
                 onClick={handleImport}
                 disabled={importing || validCount === 0}
-                className="rounded-lg bg-brand px-4 py-2 text-sm font-medium text-white transition-opacity hover:opacity-90 disabled:opacity-40"
+                className="rounded-lg bg-brand px-4 py-2 text-body font-medium text-white transition-opacity hover:opacity-90 disabled:opacity-40"
               >
                 {importing ? 'Importing…' : `Import ${validCount} members`}
               </button>
@@ -466,7 +466,7 @@ export function CsvImportModal({
               <button
                 type="button"
                 onClick={onClose}
-                className="rounded-lg border border-border px-4 py-2 text-sm font-medium text-foreground hover:bg-muted"
+                className="rounded-lg border border-border px-4 py-2 text-body font-medium text-foreground hover:bg-muted"
               >
                 Cancel
               </button>

@@ -3,9 +3,9 @@ import { cn } from '@/lib/utils'
 import { DIALING_CODES, countryFlag, findDialCodeForValue } from '@/lib/dialing-codes'
 
 const selectClass =
-  'rounded-l-lg border border-r-0 border-border bg-transparent px-2 py-2 text-sm text-foreground focus:outline-none focus:ring-1 focus:ring-border'
+  'rounded-l-lg border border-r-0 border-border bg-transparent px-2 py-2 text-body text-foreground focus:outline-none focus:ring-1 focus:ring-border'
 const inputClass =
-  'w-full rounded-r-lg border border-border bg-transparent px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground/50 focus:outline-none focus:ring-1 focus:ring-border'
+  'w-full rounded-r-lg border border-border bg-transparent px-3 py-2 text-body text-foreground placeholder:text-muted-foreground/50 focus:outline-none focus:ring-1 focus:ring-border'
 
 export function PhoneWithCountryCode({
   value,

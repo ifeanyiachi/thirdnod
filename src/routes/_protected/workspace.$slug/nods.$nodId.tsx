@@ -51,7 +51,7 @@ function WorkspaceNoteDetailPage() {
         <Link
           to="/workspace/$slug/feed"
           params={{ slug }}
-          className="mb-6 inline-flex items-center gap-1.5 text-sm text-muted-foreground transition-colors hover:text-foreground"
+          className="mb-6 inline-flex items-center gap-1.5 text-body text-muted-foreground transition-colors hover:text-foreground"
         >
           <ArrowLeft className="size-4" />
           Back to Feed
@@ -64,7 +64,7 @@ function WorkspaceNoteDetailPage() {
         >
           <div className="flex flex-col items-center px-6 pb-10 pt-8">
             {nod.recipientName && (
-              <p className="mb-6 text-sm text-foreground/70">
+              <p className="mb-6 text-body text-foreground/70">
                 For{' '}
                 <span className="font-semibold text-foreground">
                   {nod.recipientName}
@@ -74,11 +74,11 @@ function WorkspaceNoteDetailPage() {
 
             <div className="w-full max-w-sm rounded-2xl bg-white/90 p-8 shadow-md backdrop-blur-sm">
               {nod.summary && (
-                <p className="mb-3 text-lg font-bold leading-tight text-foreground">
+                <p className="mb-3 text-title-sm font-bold leading-tight text-foreground">
                   {nod.summary}
                 </p>
               )}
-              <p className="whitespace-pre-wrap break-words text-sm leading-relaxed text-foreground">
+              <p className="whitespace-pre-wrap break-words text-body leading-relaxed text-foreground">
                 {nod.messageBody}
               </p>
             </div>
@@ -97,12 +97,12 @@ function WorkspaceNoteDetailPage() {
               <Avatar src={nod.senderImage} name={nod.senderName} size="md" />
               <div>
                 {nod.senderName && (
-                  <p className="text-sm font-medium text-foreground">
+                  <p className="text-body font-medium text-foreground">
                     {nod.senderName}
                   </p>
                 )}
                 {nod.publishedAt && (
-                  <p className="text-xs text-muted-foreground">
+                  <p className="text-caption text-muted-foreground">
                     {new Date(nod.publishedAt).toLocaleDateString('en-US', {
                       month: 'long',
                       day: 'numeric',
@@ -210,7 +210,7 @@ function NodInteractions({ nodId }: { nodId: string }) {
                   : 'Sign in to react'
               }
               className={cn(
-                'flex items-center gap-1 rounded-full border px-3 py-1.5 text-sm transition-all',
+                'flex items-center gap-1 rounded-full border px-3 py-1.5 text-body transition-all',
                 active
                   ? 'border-brand/40 bg-brand/10'
                   : 'border-border bg-white hover:border-brand/30 hover:bg-brand/5',
@@ -219,7 +219,7 @@ function NodInteractions({ nodId }: { nodId: string }) {
             >
               <span>{emoji}</span>
               {count > 0 && (
-                <span className="text-xs tabular-nums text-muted-foreground">
+                <span className="text-caption tabular-nums text-muted-foreground">
                   {count}
                 </span>
               )}
@@ -231,7 +231,7 @@ function NodInteractions({ nodId }: { nodId: string }) {
       {/* Responses */}
       {responses.length > 0 && (
         <div className="w-full space-y-3">
-          <p className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
+          <p className="flex items-center gap-1.5 text-caption font-medium text-muted-foreground">
             <MessageCircle className="size-3.5" />
             {responses.length}{' '}
             {responses.length === 1 ? 'response' : 'responses'}
@@ -242,12 +242,12 @@ function NodInteractions({ nodId }: { nodId: string }) {
               className="rounded-xl border border-border bg-white px-4 py-3"
             >
               <div className="flex items-center justify-between">
-                <span className="text-xs font-medium text-foreground">
+                <span className="text-caption font-medium text-foreground">
                   {resp.userName ?? 'Someone'}
                 </span>
                 <div className="flex items-center gap-2">
                   {resp.createdAt && (
-                    <span className="text-[10px] text-muted-foreground">
+                    <span className="text-micro text-muted-foreground">
                       {new Date(resp.createdAt).toLocaleDateString()}
                     </span>
                   )}
@@ -259,7 +259,7 @@ function NodInteractions({ nodId }: { nodId: string }) {
                   )}
                 </div>
               </div>
-              <p className="mt-1.5 whitespace-pre-wrap text-sm text-foreground/80">
+              <p className="mt-1.5 whitespace-pre-wrap text-body text-foreground/80">
                 {resp.responseBody}
               </p>
             </div>
@@ -377,10 +377,10 @@ function NoteAudioPlayer({
           />
         </div>
         <div className="flex justify-between">
-          <span className="text-[10px] tabular-nums text-foreground/60">
+          <span className="text-micro tabular-nums text-foreground/60">
             {fmt(currentTime)}
           </span>
-          <span className="text-[10px] tabular-nums text-foreground/60">
+          <span className="text-micro tabular-nums text-foreground/60">
             {fmt(durationSecs)}
           </span>
         </div>

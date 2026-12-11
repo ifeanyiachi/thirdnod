@@ -121,14 +121,14 @@ export function WorkspaceSidebar({
           />
         ) : (
           <span
-            className="flex size-7 shrink-0 items-center justify-center rounded-md text-xs font-bold text-white"
+            className="flex size-7 shrink-0 items-center justify-center rounded-md text-caption font-bold text-white"
             style={{ background: workspace.brandColor ?? 'var(--brand)' }}
           >
             {initial}
           </span>
         )}
         <div className="min-w-0">
-          <p className="truncate text-[15px] font-bold tracking-tight text-sidebar-primary">
+          <p className="truncate text-body-lg font-bold text-sidebar-primary">
             {workspace.name}
           </p>
         </div>
@@ -140,7 +140,7 @@ export function WorkspaceSidebar({
           if (visibleItems.length === 0) return null
           return (
             <div key={group.label} className="mb-4">
-              <p className="mb-1 px-2 text-[10px] font-semibold uppercase tracking-wider text-sidebar-foreground/60">
+              <p className="mb-1 px-2 text-eyebrow uppercase text-sidebar-foreground/80">
                 {group.label}
               </p>
               {visibleItems.map((item) => (
@@ -154,7 +154,7 @@ export function WorkspaceSidebar({
                     className:
                       'text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-primary',
                   }}
-                  className="flex items-center gap-2.5 rounded-md px-2 py-1.5 text-sm transition-colors"
+                  className="flex items-center gap-2.5 rounded-md px-2 py-1.5 text-body transition-colors"
                 >
                   <item.icon className="size-4 shrink-0" />
                   {item.label}
@@ -166,7 +166,7 @@ export function WorkspaceSidebar({
 
         {memberTeams && memberTeams.length > 0 && (
           <div className="mb-4">
-            <p className="mb-1 px-2 text-[10px] font-semibold uppercase tracking-wider text-sidebar-foreground/60">
+            <p className="mb-1 px-2 text-eyebrow uppercase text-sidebar-foreground/80">
               My Teams
             </p>
             {memberTeams.map((team) => {
@@ -175,12 +175,12 @@ export function WorkspaceSidebar({
                 <Link
                   key={team.teamId}
                   to={teamLink}
-                  className="flex items-center gap-2.5 rounded-md px-2 py-1.5 text-sm text-sidebar-foreground transition-colors hover:bg-sidebar-accent hover:text-sidebar-primary"
+                  className="flex items-center gap-2.5 rounded-md px-2 py-1.5 text-body text-sidebar-foreground transition-colors hover:bg-sidebar-accent hover:text-sidebar-primary"
                 >
                   <Users2 className="size-4 shrink-0" />
                   <span className="truncate">{team.teamName}</span>
                   {team.role === 'lead' && (
-                    <span className="ml-auto rounded-full bg-brand/10 px-1.5 py-0.5 text-[9px] font-medium text-brand">
+                    <span className="ml-auto rounded-full bg-brand/10 px-1.5 py-0.5 text-micro font-medium text-brand-strong">
                       Lead
                     </span>
                   )}
@@ -194,7 +194,7 @@ export function WorkspaceSidebar({
       <div className="shrink-0 border-t border-sidebar-border px-4 py-3">
         <Link
           to="/nods"
-          className="flex items-center gap-2 rounded-md px-2 py-1.5 text-xs text-sidebar-foreground transition-colors hover:bg-sidebar-accent hover:text-sidebar-primary"
+          className="flex items-center gap-2 rounded-md px-2 py-1.5 text-caption text-sidebar-foreground transition-colors hover:bg-sidebar-accent hover:text-sidebar-primary"
         >
           <ArrowLeft className="size-3.5" />
           Back to personal

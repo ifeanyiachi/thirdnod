@@ -216,7 +216,7 @@ export function NodCheckout({
     }
   }
 
-  const inputCls = 'w-full rounded-lg border border-border bg-background px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground/50 focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand'
+  const inputCls = 'w-full rounded-lg border border-border bg-background px-3 py-2 text-body text-foreground placeholder:text-muted-foreground/50 focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand'
   const currencyCode = giftItems[0]?.currencyCode ?? 'NGN'
 
   return (
@@ -230,8 +230,8 @@ export function NodCheckout({
           <ArrowLeft className="size-4" />
         </button>
         <div>
-          <h2 className="text-lg font-semibold text-foreground">Checkout</h2>
-          <p className="text-xs text-muted-foreground">
+          <h2 className="text-title-sm font-semibold text-foreground">Checkout</h2>
+          <p className="text-caption text-muted-foreground">
             Complete your purchase to send your nod with gifts
           </p>
         </div>
@@ -240,12 +240,12 @@ export function NodCheckout({
       <div className="flex-1 space-y-5 overflow-y-auto pb-4">
         {/* Shipping address */}
         <section className="rounded-xl border border-border bg-card p-4">
-          <div className="flex items-center gap-2 text-sm font-semibold text-foreground">
+          <div className="flex items-center gap-2 text-body font-semibold text-foreground">
             <MapPin className="size-4" />
             Shipping Address
           </div>
           {sameAsPhysical && physicalAddress ? (
-            <div className="mt-3 flex items-start justify-between gap-3 text-sm">
+            <div className="mt-3 flex items-start justify-between gap-3 text-body">
               <div className="min-w-0">
                 <p className="font-medium text-foreground">Same address as the physical copy</p>
                 <p className="mt-0.5 truncate text-muted-foreground">
@@ -255,7 +255,7 @@ export function NodCheckout({
               <button
                 type="button"
                 onClick={() => setSameAsPhysical(false)}
-                className="shrink-0 text-sm font-medium text-brand hover:underline"
+                className="shrink-0 text-body font-medium text-brand-strong hover:underline"
               >
                 Change
               </button>
@@ -263,7 +263,7 @@ export function NodCheckout({
           ) : (
           <div className="mt-3 space-y-3">
             <div>
-              <label className="mb-1 block text-xs font-medium text-muted-foreground">Country</label>
+              <label className="mb-1 block text-caption font-medium text-muted-foreground">Country</label>
               <select aria-label="Country"
                 value={shippingAddress.country}
                 onChange={(e) => handleCountryChange(e.target.value)}
@@ -276,7 +276,7 @@ export function NodCheckout({
               </select>
             </div>
             <div>
-              <label className="mb-1 block text-xs font-medium text-muted-foreground">State / Region</label>
+              <label className="mb-1 block text-caption font-medium text-muted-foreground">State / Region</label>
               {states.length > 0 ? (
                 <select aria-label="State"
                   value={shippingAddress.state}
@@ -299,7 +299,7 @@ export function NodCheckout({
               )}
             </div>
             <div>
-              <label className="mb-1 block text-xs font-medium text-muted-foreground">Address</label>
+              <label className="mb-1 block text-caption font-medium text-muted-foreground">Address</label>
               <input
                 type="text"
                 value={shippingAddress.address}
@@ -312,17 +312,17 @@ export function NodCheckout({
           )}
 
           {shippingLoading && (
-            <div className="mt-3 flex items-center gap-2 text-xs text-muted-foreground">
+            <div className="mt-3 flex items-center gap-2 text-caption text-muted-foreground">
               <Spinner size="sm" />
               Calculating shipping...
             </div>
           )}
           {shippingResult && !shippingResult.available && (
-            <p className="mt-3 text-xs text-amber-600">{shippingResult.message}</p>
+            <p className="mt-3 text-caption text-warning-strong">{shippingResult.message}</p>
           )}
           {shippingResult?.available && shippingResult.rates.length > 0 && (
             <div className="mt-3 space-y-2">
-              <p className="text-xs font-medium text-muted-foreground">Shipping options</p>
+              <p className="text-caption font-medium text-muted-foreground">Shipping options</p>
               {shippingResult.rates.map((rate) => (
                 <label
                   key={rate.id}
@@ -342,9 +342,9 @@ export function NodCheckout({
                       className="accent-brand"
                     />
                     <div>
-                      <p className="text-sm font-medium text-foreground">{rate.name}</p>
+                      <p className="text-body font-medium text-foreground">{rate.name}</p>
                       {rate.estimatedDaysMin != null && (
-                        <p className="text-xs text-muted-foreground">
+                        <p className="text-caption text-muted-foreground">
                           {rate.estimatedDaysMin}
                           {rate.estimatedDaysMax && rate.estimatedDaysMax !== rate.estimatedDaysMin
                             ? `–${rate.estimatedDaysMax}`
@@ -354,7 +354,7 @@ export function NodCheckout({
                       )}
                     </div>
                   </div>
-                  <span className="text-sm font-semibold text-foreground">
+                  <span className="text-body font-semibold text-foreground">
                     {formatPrice(rate.price, rate.currencyCode)}
                   </span>
                 </label>
@@ -365,17 +365,17 @@ export function NodCheckout({
 
         {/* Discount code */}
         <section className="rounded-xl border border-border bg-card p-4">
-          <div className="flex items-center gap-2 text-sm font-semibold text-foreground">
+          <div className="flex items-center gap-2 text-body font-semibold text-foreground">
             <Tag className="size-4" />
             Discount Code
           </div>
           {appliedCode ? (
-            <div className="mt-3 flex items-center justify-between rounded-lg border border-green-200 bg-green-50 px-3 py-2">
+            <div className="mt-3 flex items-center justify-between rounded-lg border border-success/30 bg-success-soft px-3 py-2">
               <div className="flex items-center gap-2">
-                <Check className="size-4 text-green-600" />
-                <span className="text-sm font-medium text-green-700">{appliedCode}</span>
+                <Check className="size-4 text-success-strong" />
+                <span className="text-body font-medium text-success-strong">{appliedCode}</span>
                 {discountResult?.valid && (
-                  <span className="text-xs text-green-600">
+                  <span className="text-caption text-success-strong">
                     (-{formatPrice(discountResult.discountAmount, currencyCode)})
                   </span>
                 )}
@@ -394,7 +394,7 @@ export function NodCheckout({
                   if (discountResult && !discountResult.valid) setDiscountResult(null)
                 }}
                 placeholder="Enter code"
-                className="flex-1 rounded-lg border border-border bg-background px-3 py-2 text-sm uppercase text-foreground placeholder:normal-case placeholder:text-muted-foreground/50 focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand"
+                className="flex-1 rounded-lg border border-border bg-background px-3 py-2 text-body uppercase text-foreground placeholder:normal-case placeholder:text-muted-foreground/50 focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand"
                 onKeyDown={(e) => { if (e.key === 'Enter') handleApplyDiscount() }}
               />
               <Button variant="outline" size="sm" onClick={handleApplyDiscount} disabled={discountLoading || !discountInput.trim()} className="h-auto px-4">
@@ -403,12 +403,12 @@ export function NodCheckout({
             </div>
           )}
           {discountResult && !discountResult.valid && (
-            <p className="mt-2 text-xs text-destructive">{discountResult.message}</p>
+            <p className="mt-2 text-caption text-destructive">{discountResult.message}</p>
           )}
         </section>
 
         {error && (
-          <p className="text-xs text-destructive">{error}</p>
+          <p className="text-caption text-destructive">{error}</p>
         )}
 
         <Button
@@ -449,7 +449,7 @@ export function CheckoutSummary({
 
   return (
     <div className="flex h-full w-full max-w-md flex-col p-6">
-      <div className="flex items-center gap-2 text-sm font-semibold text-foreground">
+      <div className="flex items-center gap-2 text-body font-semibold text-foreground">
         <Package className="size-4" />
         Order Summary
       </div>
@@ -470,13 +470,13 @@ export function CheckoutSummary({
               </div>
               <div className="flex flex-1 justify-between">
                 <div>
-                  <p className="text-sm font-medium text-foreground">{item.productName}</p>
+                  <p className="text-body font-medium text-foreground">{item.productName}</p>
                   {item.variantName && (
-                    <p className="text-xs text-muted-foreground">{item.variantName}</p>
+                    <p className="text-caption text-muted-foreground">{item.variantName}</p>
                   )}
-                  <p className="text-xs text-muted-foreground">Qty: {item.quantity}</p>
+                  <p className="text-caption text-muted-foreground">Qty: {item.quantity}</p>
                 </div>
-                <p className="text-sm font-semibold text-foreground">
+                <p className="text-body font-semibold text-foreground">
                   {formatPrice(lineTotal, item.currencyCode)}
                 </p>
               </div>
@@ -485,7 +485,7 @@ export function CheckoutSummary({
         })}
       </div>
 
-      <div className="mt-4 space-y-2 border-t border-border pt-4 text-sm">
+      <div className="mt-4 space-y-2 border-t border-border pt-4 text-body">
         <div className="flex justify-between text-muted-foreground">
           <span>Subtotal</span>
           <span>{formatPrice(subtotal, currencyCode)}</span>
@@ -497,12 +497,12 @@ export function CheckoutSummary({
           </div>
         )}
         {discountAmount > 0 && (
-          <div className="flex justify-between text-green-600">
+          <div className="flex justify-between text-success-strong">
             <span>Discount</span>
             <span>-{formatPrice(discountAmount, currencyCode)}</span>
           </div>
         )}
-        <div className="flex justify-between border-t border-border pt-2 text-base font-semibold text-foreground">
+        <div className="flex justify-between border-t border-border pt-2 text-body-lg font-semibold text-foreground">
           <span>Total</span>
           <span>{formatPrice(total, currencyCode)}</span>
         </div>

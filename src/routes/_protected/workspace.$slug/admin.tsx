@@ -42,7 +42,7 @@ function AdminLayout() {
   return (
     <div className="flex flex-1 overflow-hidden">
       <aside className="w-52 shrink-0 overflow-y-auto border-r border-border bg-card/50 px-3 py-6">
-        <p className="mb-3 px-3 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground/60">
+        <p className="mb-3 px-3 text-eyebrow uppercase text-muted-foreground">
           Admin
         </p>
         <nav className="space-y-0.5">
@@ -56,20 +56,20 @@ function AdminLayout() {
                 activeOptions={{ exact: true }}
                 activeProps={{
                   className: cn(
-                    'bg-sidebar-accent font-medium',
-                    isDanger ? 'text-destructive' : 'text-sidebar-primary',
+                    'bg-muted font-medium',
+                    isDanger ? 'text-destructive-strong' : 'text-foreground',
                   ),
                 }}
                 inactiveProps={{
                   className: cn(
-                    'hover:bg-sidebar-accent',
+                    'hover:bg-muted',
                     isDanger
-                      ? 'text-destructive/70 hover:text-destructive'
-                      : 'text-muted-foreground hover:text-sidebar-primary',
+                      ? 'text-destructive-strong'
+                      : 'text-muted-foreground hover:text-foreground',
                   ),
                 }}
                 className={cn(
-                  'flex items-center gap-2.5 rounded-md px-3 py-1.5 text-sm transition-colors',
+                  'flex items-center gap-2.5 rounded-md px-3 py-1.5 text-body transition-colors',
                   isDanger && 'mt-4',
                 )}
               >

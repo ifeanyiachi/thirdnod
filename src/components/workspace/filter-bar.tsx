@@ -96,7 +96,7 @@ export function FilterBar<T extends string>({
             <span
               key={opt.value}
               className={cn(
-                'px-3 py-1.5 text-xs font-medium',
+                'px-3 py-1.5 text-caption font-medium',
                 isPill ? 'rounded-full border px-4' : 'rounded-md',
               )}
             >
@@ -113,7 +113,7 @@ export function FilterBar<T extends string>({
           aria-pressed={value === opt.value}
           onClick={() => onChange(opt.value)}
           className={cn(
-            'text-xs font-medium transition-colors',
+            'text-caption font-medium transition-colors',
             isPill
               ? cn(
                   'shrink-0 rounded-full border px-4 py-1',
@@ -139,7 +139,7 @@ export function FilterBar<T extends string>({
             type="button"
             onClick={() => setShowMore((v) => !v)}
             className={cn(
-              'flex items-center gap-1 text-xs font-medium transition-colors',
+              'flex items-center gap-1 text-caption font-medium transition-colors',
               isPill
                 ? cn(
                     'rounded-full border px-4 py-1',
@@ -169,7 +169,7 @@ export function FilterBar<T extends string>({
                     setShowMore(false)
                   }}
                   className={cn(
-                    'w-full px-3 py-1.5 text-left text-xs transition-colors',
+                    'w-full px-3 py-1.5 text-left text-caption transition-colors',
                     value === opt.value
                       ? 'bg-muted font-medium text-foreground'
                       : 'text-muted-foreground hover:bg-muted/50 hover:text-foreground',

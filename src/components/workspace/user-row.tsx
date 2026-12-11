@@ -33,11 +33,11 @@ export function UserRow({
     <div className={cn('flex min-w-0 items-center gap-2.5', className)}>
       <Avatar src={src} name={name} size={size} />
       <div className="min-w-0 flex-1">
-        <p className={cn('truncate text-sm font-medium text-foreground', nameClassName)}>
+        <p className={cn('truncate text-body font-medium text-foreground', nameClassName)}>
           {name}
         </p>
         {subtitle != null && subtitle !== '' && (
-          <p className="truncate text-xs text-muted-foreground">{subtitle}</p>
+          <p className="truncate text-caption text-muted-foreground">{subtitle}</p>
         )}
       </div>
       {trailing}

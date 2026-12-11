@@ -14,7 +14,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 
 const selectClass =
-  'w-full rounded-lg border border-border bg-transparent px-3 py-2 text-sm text-foreground focus:outline-none focus:ring-1 focus:ring-border'
+  'w-full rounded-lg border border-border bg-transparent px-3 py-2 text-body text-foreground focus:outline-none focus:ring-1 focus:ring-border'
 
 type Settings = {
   enabled: boolean
@@ -171,11 +171,11 @@ export function BonusSection({ slug }: { slug: string }) {
   if (!loaded) {
     return (
       <div className="rounded-xl border border-border bg-card p-6">
-        <h2 className="flex items-center gap-2 text-sm font-semibold text-foreground">
+        <h2 className="flex items-center gap-2 text-body font-semibold text-foreground">
           <Zap className="size-4" />
           Bonuses
         </h2>
-        <p className="mt-2 text-xs text-muted-foreground">Loading…</p>
+        <p className="mt-2 text-caption text-muted-foreground">Loading…</p>
       </div>
     )
   }
@@ -184,19 +184,19 @@ export function BonusSection({ slug }: { slug: string }) {
     <div className="space-y-6">
       {/* Settings card */}
       <div className="rounded-xl border border-border bg-card p-6">
-        <h2 className="flex items-center gap-2 text-sm font-semibold text-foreground">
+        <h2 className="flex items-center gap-2 text-body font-semibold text-foreground">
           <Zap className="size-4" />
           Bonuses
         </h2>
-        <p className="mt-1 text-xs text-muted-foreground">
+        <p className="mt-1 text-caption text-muted-foreground">
           Allow managers to give instant point bonuses from their allocated budget.
         </p>
 
         <div className="mt-5 space-y-4">
           <div className="flex items-center justify-between">
             <div>
-              <p className="text-sm font-medium text-foreground">Enable Bonuses</p>
-              <p className="text-xs text-muted-foreground">
+              <p className="text-body font-medium text-foreground">Enable Bonuses</p>
+              <p className="text-caption text-muted-foreground">
                 Managers can give point bonuses to team members
               </p>
             </div>
@@ -207,7 +207,7 @@ export function BonusSection({ slug }: { slug: string }) {
             <>
               <div className="grid grid-cols-2 gap-4">
                 <div>
-                  <label className="mb-1 block text-xs font-medium text-muted-foreground">
+                  <label className="mb-1 block text-caption font-medium text-muted-foreground">
                     Default Manager Budget
                   </label>
                   <Input
@@ -216,13 +216,13 @@ export function BonusSection({ slug }: { slug: string }) {
                     value={defaultManagerBudget}
                     onChange={(e) => setDefaultManagerBudget(Number(e.target.value))}
                   />
-                  <p className="mt-0.5 text-[10px] text-muted-foreground">
+                  <p className="mt-0.5 text-micro text-muted-foreground">
                     Points per manager per period
                   </p>
                 </div>
 
                 <div>
-                  <label className="mb-1 block text-xs font-medium text-muted-foreground">
+                  <label className="mb-1 block text-caption font-medium text-muted-foreground">
                     Budget Period
                   </label>
                   <select aria-label="Budget period"
@@ -239,7 +239,7 @@ export function BonusSection({ slug }: { slug: string }) {
 
               <div className="grid grid-cols-2 gap-4">
                 <div>
-                  <label className="mb-1 block text-xs font-medium text-muted-foreground">
+                  <label className="mb-1 block text-caption font-medium text-muted-foreground">
                     Min Per Bonus
                   </label>
                   <Input
@@ -250,7 +250,7 @@ export function BonusSection({ slug }: { slug: string }) {
                   />
                 </div>
                 <div>
-                  <label className="mb-1 block text-xs font-medium text-muted-foreground">
+                  <label className="mb-1 block text-caption font-medium text-muted-foreground">
                     Max Per Bonus
                   </label>
                   <Input
@@ -263,7 +263,7 @@ export function BonusSection({ slug }: { slug: string }) {
               </div>
 
               <div>
-                <label className="mb-1 block text-xs font-medium text-muted-foreground">
+                <label className="mb-1 block text-caption font-medium text-muted-foreground">
                   Auto-Approve Threshold
                 </label>
                 <div className="flex items-center gap-3">
@@ -278,7 +278,7 @@ export function BonusSection({ slug }: { slug: string }) {
                     placeholder="All auto-approved"
                     className="max-w-[200px]"
                   />
-                  <p className="text-[10px] text-muted-foreground">
+                  <p className="text-micro text-muted-foreground">
                     Bonuses above this amount require admin approval. Leave empty to auto-approve all.
                   </p>
                 </div>
@@ -286,8 +286,8 @@ export function BonusSection({ slug }: { slug: string }) {
 
               <div className="flex items-center justify-between">
                 <div>
-                  <p className="text-sm font-medium text-foreground">Require Reason</p>
-                  <p className="text-xs text-muted-foreground">
+                  <p className="text-body font-medium text-foreground">Require Reason</p>
+                  <p className="text-caption text-muted-foreground">
                     Manager must explain why the bonus was given
                   </p>
                 </div>
@@ -296,8 +296,8 @@ export function BonusSection({ slug }: { slug: string }) {
 
               <div className="flex items-center justify-between">
                 <div>
-                  <p className="text-sm font-medium text-foreground">Show Amount in Feed</p>
-                  <p className="text-xs text-muted-foreground">
+                  <p className="text-body font-medium text-foreground">Show Amount in Feed</p>
+                  <p className="text-caption text-muted-foreground">
                     Display the points amount on the feed card
                   </p>
                 </div>
@@ -306,8 +306,8 @@ export function BonusSection({ slug }: { slug: string }) {
 
               <div className="flex items-center justify-between">
                 <div>
-                  <p className="text-sm font-medium text-foreground">Budget Rollover</p>
-                  <p className="text-xs text-muted-foreground">
+                  <p className="text-body font-medium text-foreground">Budget Rollover</p>
+                  <p className="text-caption text-muted-foreground">
                     Carry unused points to the next period
                   </p>
                 </div>
@@ -316,7 +316,7 @@ export function BonusSection({ slug }: { slug: string }) {
 
               {rolloverEnabled && (
                 <div>
-                  <label className="mb-1 block text-xs font-medium text-muted-foreground">
+                  <label className="mb-1 block text-caption font-medium text-muted-foreground">
                     Rollover Percentage
                   </label>
                   <div className="flex items-center gap-3">
@@ -328,7 +328,7 @@ export function BonusSection({ slug }: { slug: string }) {
                       onChange={(e) => setRolloverPercentage(Number(e.target.value))}
                       className="max-w-[100px]"
                     />
-                    <p className="text-[10px] text-muted-foreground">
+                    <p className="text-micro text-muted-foreground">
                       % of unused budget carries over to the next period
                     </p>
                   </div>
@@ -353,15 +353,15 @@ export function BonusSection({ slug }: { slug: string }) {
       {/* Manager budgets card */}
       {enabled && managers.length > 0 && (
         <div className="rounded-xl border border-border bg-card p-6">
-          <h3 className="text-sm font-semibold text-foreground">Manager Budgets</h3>
-          <p className="mt-1 text-xs text-muted-foreground">
+          <h3 className="text-body font-semibold text-foreground">Manager Budgets</h3>
+          <p className="mt-1 text-caption text-muted-foreground">
             Override individual budgets for this period. Changes take effect immediately.
           </p>
 
           <div className="mt-4 overflow-x-auto">
-            <table className="w-full text-sm">
+            <table className="w-full text-body">
               <thead>
-                <tr className="border-b border-border text-left text-xs text-muted-foreground">
+                <tr className="border-b border-border text-left text-caption text-muted-foreground">
                   <th className="pb-2 pr-4 font-medium">Manager</th>
                   <th className="pb-2 pr-4 font-medium">Allocated</th>
                   <th className="pb-2 pr-4 font-medium">Used</th>
@@ -392,7 +392,7 @@ export function BonusSection({ slug }: { slug: string }) {
                           })
                         }}
                         placeholder={String(m.allocated)}
-                        className="h-7 w-20 text-xs"
+                        className="h-7 w-20 text-caption"
                       />
                     </td>
                   </tr>
@@ -419,8 +419,8 @@ export function BonusSection({ slug }: { slug: string }) {
       {/* Templates card */}
       {enabled && (
         <div className="rounded-xl border border-border bg-card p-6">
-          <h3 className="text-sm font-semibold text-foreground">Bonus Templates</h3>
-          <p className="mt-1 text-xs text-muted-foreground">
+          <h3 className="text-body font-semibold text-foreground">Bonus Templates</h3>
+          <p className="mt-1 text-caption text-muted-foreground">
             Pre-built reasons managers can select when giving bonuses.
           </p>
 
@@ -436,7 +436,7 @@ export function BonusSection({ slug }: { slug: string }) {
                       setTemplates(next)
                     }}
                     placeholder="Label"
-                    className="text-xs"
+                    className="text-caption"
                   />
                   <Input
                     value={t.reason}
@@ -446,7 +446,7 @@ export function BonusSection({ slug }: { slug: string }) {
                       setTemplates(next)
                     }}
                     placeholder="Reason text"
-                    className="text-xs"
+                    className="text-caption"
                   />
                   <Input
                     type="number"
@@ -460,13 +460,13 @@ export function BonusSection({ slug }: { slug: string }) {
                       setTemplates(next)
                     }}
                     placeholder="Pts (optional)"
-                    className="text-xs"
+                    className="text-caption"
                   />
                 </div>
                 <button
                   type="button"
                   onClick={() => setTemplates(templates.filter((_, j) => j !== i))}
-                  className="mt-1.5 text-muted-foreground hover:text-red-600"
+                  className="mt-1.5 text-muted-foreground hover:text-destructive-strong"
                 >
                   <Trash2 className="size-4" />
                 </button>

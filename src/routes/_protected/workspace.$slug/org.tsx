@@ -34,7 +34,7 @@ function OrgLayout() {
                 className: 'border-transparent text-muted-foreground hover:text-foreground',
               }}
               className={cn(
-                'flex items-center gap-2 border-b-2 px-3 py-3.5 text-sm font-semibold transition-colors',
+                'flex items-center gap-2 border-b-2 px-3 py-3.5 text-body font-semibold transition-colors',
               )}
             >
               <tab.icon className="size-4" />

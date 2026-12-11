@@ -160,21 +160,21 @@ function MyTeamPage() {
         {nudge && !nudgeDismissed && (
           <div className={cn(
             'mb-6 flex items-center gap-2.5 rounded-lg px-4 py-3',
-            nudge.type === 'overdue' && 'border border-amber-200 bg-amber-50',
-            nudge.type === 'dropped' && 'border border-red-200 bg-red-50',
-            nudge.type === 'streak' && 'border border-emerald-200 bg-emerald-50',
+            nudge.type === 'overdue' && 'border border-warning/30 bg-warning-soft',
+            nudge.type === 'dropped' && 'border border-destructive/30 bg-destructive-soft',
+            nudge.type === 'streak' && 'border border-success/30 bg-success-soft',
           )}>
             <Lightbulb className={cn(
               'size-4 shrink-0',
-              nudge.type === 'overdue' && 'text-amber-600',
-              nudge.type === 'dropped' && 'text-red-600',
-              nudge.type === 'streak' && 'text-emerald-600',
+              nudge.type === 'overdue' && 'text-warning-strong',
+              nudge.type === 'dropped' && 'text-destructive-strong',
+              nudge.type === 'streak' && 'text-success-strong',
             )} />
             <p className={cn(
-              'flex-1 text-sm',
-              nudge.type === 'overdue' && 'text-amber-800',
-              nudge.type === 'dropped' && 'text-red-800',
-              nudge.type === 'streak' && 'text-emerald-800',
+              'flex-1 text-body',
+              nudge.type === 'overdue' && 'text-warning-strong',
+              nudge.type === 'dropped' && 'text-destructive-strong',
+              nudge.type === 'streak' && 'text-success-strong',
             )}>
               {nudge.message}
             </p>
@@ -192,9 +192,9 @@ function MyTeamPage() {
         </div>
 
         {stats.recognitionGaps > 0 && (
-          <div className="mb-6 flex items-center gap-2.5 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3">
-            <AlertTriangle className="size-4 shrink-0 text-amber-600" />
-            <p className="text-sm text-amber-800">
+          <div className="mb-6 flex items-center gap-2.5 rounded-lg border border-warning/30 bg-warning-soft px-4 py-3">
+            <AlertTriangle className="size-4 shrink-0 text-warning-strong" />
+            <p className="text-body text-warning-strong">
               <span className="font-semibold">{stats.recognitionGaps}</span>{' '}
               {stats.recognitionGaps === 1 ? "team member hasn't" : "team members haven't"}{' '}
               been recognized in the last 14 days.
@@ -211,9 +211,9 @@ function MyTeamPage() {
         ) : (
           <div className="overflow-hidden rounded-xl border border-border bg-card">
             <div className="overflow-x-auto">
-              <table className="w-full text-left text-sm">
+              <table className="w-full text-left text-body">
                 <thead>
-                  <tr className="border-b border-border bg-muted/50 text-xs font-medium text-muted-foreground">
+                  <tr className="border-b border-border bg-muted/50 text-caption font-medium text-muted-foreground">
                     <th className="px-4 py-3">Member</th>
                     <th className="px-4 py-3 text-center">Engagement</th>
                     <th className="px-4 py-3 text-center">Streak</th>
@@ -236,7 +236,7 @@ function MyTeamPage() {
 
         {orgTeams.length > 0 && (
           <div className="mt-10">
-            <h2 className="mb-4 text-lg font-semibold text-foreground">My Teams</h2>
+            <h2 className="mb-4 text-title-sm font-semibold text-foreground">My Teams</h2>
             <div className="space-y-4">
               {orgTeams.map((ot) => (
                 <OrgTeamCard key={ot.teamId} stats={ot.stats} detail={ot.detail} />
@@ -260,9 +260,9 @@ function TeamRow({ member: m, engagement: eng }: { member: TeamMember; engagemen
     : null
 
   const recencyColor =
-    daysSinceRecognized === null ? 'text-red-600'
-      : daysSinceRecognized <= 7 ? 'text-emerald-600'
-        : daysSinceRecognized <= 14 ? 'text-amber-600' : 'text-red-600'
+    daysSinceRecognized === null ? 'text-destructive-strong'
+      : daysSinceRecognized <= 7 ? 'text-success-strong'
+        : daysSinceRecognized <= 14 ? 'text-warning-strong' : 'text-destructive-strong'
 
   const recencyLabel =
     daysSinceRecognized === null ? 'Never'
@@ -271,8 +271,8 @@ function TeamRow({ member: m, engagement: eng }: { member: TeamMember; engagemen
 
   const scoreColor =
     !eng ? 'text-muted-foreground'
-      : eng.engagementScore >= 70 ? 'text-emerald-600'
-        : eng.engagementScore >= 40 ? 'text-amber-600' : 'text-red-600'
+      : eng.engagementScore >= 70 ? 'text-success-strong'
+        : eng.engagementScore >= 40 ? 'text-warning-strong' : 'text-destructive-strong'
 
   const TrendIcon = eng?.trend === 'up' ? TrendingUp : eng?.trend === 'down' ? TrendingDown : Minus
 
@@ -284,7 +284,7 @@ function TeamRow({ member: m, engagement: eng }: { member: TeamMember; engagemen
             <Avatar src={m.userImage} name={m.userName} size="md" />
             <div className="min-w-0">
               <p className="truncate font-medium text-foreground">{m.userName ?? 'Unknown'}</p>
-              <p className="truncate text-xs text-muted-foreground">
+              <p className="truncate text-caption text-muted-foreground">
                 {m.department ?? m.userEmail}
                 {m.jobTitle && ` · ${m.jobTitle}`}
               </p>
@@ -299,8 +299,8 @@ function TeamRow({ member: m, engagement: eng }: { member: TeamMember; engagemen
             {eng && (
               <TrendIcon className={cn(
                 'size-3.5',
-                eng.trend === 'up' && 'text-emerald-500',
-                eng.trend === 'down' && 'text-red-500',
+                eng.trend === 'up' && 'text-success-strong',
+                eng.trend === 'down' && 'text-destructive-strong',
                 eng.trend === 'flat' && 'text-muted-foreground',
               )} />
             )}
@@ -309,7 +309,7 @@ function TeamRow({ member: m, engagement: eng }: { member: TeamMember; engagemen
         <td className="px-4 py-3 text-center">
           {eng && eng.streak > 0 ? (
             <div className="flex items-center justify-center gap-1">
-              <Flame className={cn('size-3.5', eng.streak >= 4 ? 'text-orange-500' : 'text-amber-400')} />
+              <Flame className={cn('size-3.5', eng.streak >= 4 ? 'text-orange-500' : 'text-warning')} />
               <span className="tabular-nums font-medium text-foreground">{eng.streak}</span>
             </div>
           ) : (
@@ -322,7 +322,7 @@ function TeamRow({ member: m, engagement: eng }: { member: TeamMember; engagemen
         <td className="px-4 py-3 text-center tabular-nums font-medium text-foreground">
           {m.nodsReceivedThisMonth}
         </td>
-        <td className={cn('px-4 py-3 text-center text-xs font-medium', recencyColor)}>
+        <td className={cn('px-4 py-3 text-center text-caption font-medium', recencyColor)}>
           {recencyLabel}
         </td>
         <td className="px-4 py-3 text-right tabular-nums font-medium text-foreground">
@@ -334,7 +334,7 @@ function TeamRow({ member: m, engagement: eng }: { member: TeamMember; engagemen
             onClick={() => setShowPrep(!showPrep)}
             className={cn(
               'rounded-md p-1.5 transition-colors',
-              showPrep ? 'bg-brand/10 text-brand' : 'text-muted-foreground hover:bg-muted hover:text-foreground',
+              showPrep ? 'bg-brand/10 text-brand-strong' : 'text-muted-foreground hover:bg-muted hover:text-foreground',
             )}
             title="1:1 Prep"
           >
@@ -404,11 +404,11 @@ function OneOnOnePrepCard({
   return (
     <div className="px-6 py-4 space-y-4">
       <div className="flex items-center justify-between">
-        <h4 className="text-sm font-semibold text-foreground">1:1 Prep — {userName}</h4>
+        <h4 className="text-body font-semibold text-foreground">1:1 Prep — {userName}</h4>
         <button
           type="button"
           onClick={() => openSendNod({ recipientUserId: userId })}
-          className="flex items-center gap-1.5 rounded-md bg-brand px-3 py-1.5 text-xs font-medium text-white transition-colors hover:bg-brand/90"
+          className="flex items-center gap-1.5 rounded-md bg-brand px-3 py-1.5 text-caption font-medium text-white transition-colors hover:bg-brand/90"
         >
           <Send className="size-3" />
           Send Nod to {userName}
@@ -418,8 +418,8 @@ function OneOnOnePrepCard({
       {coachingPrompts.length > 0 && (
         <div className="space-y-1.5">
           {coachingPrompts.map((prompt, i) => (
-            <div key={i} className="flex items-start gap-2 rounded-md bg-amber-50 px-3 py-2 text-xs text-amber-800">
-              <Lightbulb className="size-3.5 shrink-0 mt-0.5 text-amber-600" />
+            <div key={i} className="flex items-start gap-2 rounded-md bg-warning-soft px-3 py-2 text-caption text-warning-strong">
+              <Lightbulb className="size-3.5 shrink-0 mt-0.5 text-warning-strong" />
               {prompt}
             </div>
           ))}
@@ -429,10 +429,10 @@ function OneOnOnePrepCard({
       <div className="grid gap-4 sm:grid-cols-2">
         {eng && eng.topValuesGiven.length > 0 && (
           <div>
-            <p className="mb-1.5 text-xs font-medium text-muted-foreground">Top Values Given</p>
+            <p className="mb-1.5 text-caption font-medium text-muted-foreground">Top Values Given</p>
             <div className="flex flex-wrap gap-1.5">
               {eng.topValuesGiven.map((v) => (
-                <span key={v.name} className="rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-medium text-emerald-700">
+                <span key={v.name} className="rounded-full bg-success-soft px-2.5 py-1 text-caption font-medium text-success-strong">
                   {v.emoji && `${v.emoji} `}{v.name} ({v.count})
                 </span>
               ))}
@@ -441,10 +441,10 @@ function OneOnOnePrepCard({
         )}
         {eng && eng.topValuesReceived.length > 0 && (
           <div>
-            <p className="mb-1.5 text-xs font-medium text-muted-foreground">Top Values Received</p>
+            <p className="mb-1.5 text-caption font-medium text-muted-foreground">Top Values Received</p>
             <div className="flex flex-wrap gap-1.5">
               {eng.topValuesReceived.map((v) => (
-                <span key={v.name} className="rounded-full bg-blue-50 px-2.5 py-1 text-xs font-medium text-blue-700">
+                <span key={v.name} className="rounded-full bg-info-soft px-2.5 py-1 text-caption font-medium text-info-strong">
                   {v.emoji && `${v.emoji} `}{v.name} ({v.count})
                 </span>
               ))}
@@ -453,39 +453,39 @@ function OneOnOnePrepCard({
         )}
       </div>
 
-      {loading && <p className="text-xs text-muted-foreground">Loading recent activity...</p>}
+      {loading && <p className="text-caption text-muted-foreground">Loading recent activity...</p>}
 
       {prepData && (
         <div className="grid gap-4 sm:grid-cols-2">
           <div>
-            <p className="mb-2 text-xs font-medium text-muted-foreground">Recent Nods Sent</p>
+            <p className="mb-2 text-caption font-medium text-muted-foreground">Recent Nods Sent</p>
             {prepData.recentSent.length === 0 ? (
-              <p className="text-xs text-muted-foreground italic">No recent nods sent.</p>
+              <p className="text-caption text-muted-foreground italic">No recent nods sent.</p>
             ) : (
               <div className="space-y-2">
                 {prepData.recentSent.map((n) => (
                   <div key={n.id} className="rounded-md border border-border bg-background px-3 py-2">
-                    <p className="text-xs text-muted-foreground">
+                    <p className="text-caption text-muted-foreground">
                       To {n.recipientName} · {n.publishedAt ? new Date(n.publishedAt).toLocaleDateString() : ''}
                     </p>
-                    <p className="mt-0.5 text-xs text-foreground line-clamp-2">{n.messageBody}</p>
+                    <p className="mt-0.5 text-caption text-foreground line-clamp-2">{n.messageBody}</p>
                   </div>
                 ))}
               </div>
             )}
           </div>
           <div>
-            <p className="mb-2 text-xs font-medium text-muted-foreground">Recent Nods Received</p>
+            <p className="mb-2 text-caption font-medium text-muted-foreground">Recent Nods Received</p>
             {prepData.recentReceived.length === 0 ? (
-              <p className="text-xs text-muted-foreground italic">No recent nods received.</p>
+              <p className="text-caption text-muted-foreground italic">No recent nods received.</p>
             ) : (
               <div className="space-y-2">
                 {prepData.recentReceived.map((n) => (
                   <div key={n.id} className="rounded-md border border-border bg-background px-3 py-2">
-                    <p className="text-xs text-muted-foreground">
+                    <p className="text-caption text-muted-foreground">
                       From {n.senderName} · {n.publishedAt ? new Date(n.publishedAt).toLocaleDateString() : ''}
                     </p>
-                    <p className="mt-0.5 text-xs text-foreground line-clamp-2">{n.messageBody}</p>
+                    <p className="mt-0.5 text-caption text-foreground line-clamp-2">{n.messageBody}</p>
                   </div>
                 ))}
               </div>
@@ -519,25 +519,25 @@ function OrgTeamCard({
           <Users2 className="size-5 text-muted-foreground" />
           <div>
             <p className="font-semibold text-foreground">{stats.teamName}</p>
-            <p className="text-xs text-muted-foreground">
+            <p className="text-caption text-muted-foreground">
               {stats.totalMembers} {stats.totalMembers === 1 ? 'member' : 'members'}
             </p>
           </div>
         </div>
         <div className="flex items-center gap-6">
-          <div className="hidden sm:flex items-center gap-6 text-sm">
+          <div className="hidden sm:flex items-center gap-6 text-body">
             <div className="text-center">
               <p className="tabular-nums font-medium text-foreground">{stats.nodsSentThisMonth}</p>
-              <p className="text-[10px] text-muted-foreground">Sent</p>
+              <p className="text-micro text-muted-foreground">Sent</p>
             </div>
             <div className="text-center">
               <p className="tabular-nums font-medium text-foreground">{stats.nodsReceivedThisMonth}</p>
-              <p className="text-[10px] text-muted-foreground">Received</p>
+              <p className="text-micro text-muted-foreground">Received</p>
             </div>
             {stats.recognitionGaps > 0 && (
               <div className="text-center">
-                <p className="tabular-nums font-medium text-amber-600">{stats.recognitionGaps}</p>
-                <p className="text-[10px] text-muted-foreground">Gaps</p>
+                <p className="tabular-nums font-medium text-warning-strong">{stats.recognitionGaps}</p>
+                <p className="text-micro text-muted-foreground">Gaps</p>
               </div>
             )}
           </div>
@@ -557,12 +557,12 @@ function OrgTeamCard({
             <StatCard label="Gaps" value={stats.recognitionGaps} dotColor="red" />
           </div>
           {detail.members.length === 0 ? (
-            <p className="px-5 py-4 text-sm text-muted-foreground">No members in this team.</p>
+            <p className="px-5 py-4 text-body text-muted-foreground">No members in this team.</p>
           ) : (
             <div className="overflow-x-auto">
-              <table className="w-full text-left text-sm">
+              <table className="w-full text-left text-body">
                 <thead>
-                  <tr className="border-b border-border bg-muted/30 text-xs font-medium text-muted-foreground">
+                  <tr className="border-b border-border bg-muted/30 text-caption font-medium text-muted-foreground">
                     <th className="px-5 py-2.5">Member</th>
                     <th className="px-5 py-2.5">Department</th>
                     <th className="px-5 py-2.5 text-center">Last Recognized</th>
@@ -588,9 +588,9 @@ function OrgTeamMemberRow({ member: m }: { member: OrgTeamMember }) {
     : null
 
   const recencyColor =
-    daysSinceRecognized === null ? 'text-red-600'
-      : daysSinceRecognized <= 7 ? 'text-emerald-600'
-        : daysSinceRecognized <= 14 ? 'text-amber-600' : 'text-red-600'
+    daysSinceRecognized === null ? 'text-destructive-strong'
+      : daysSinceRecognized <= 7 ? 'text-success-strong'
+        : daysSinceRecognized <= 14 ? 'text-warning-strong' : 'text-destructive-strong'
 
   const recencyLabel =
     daysSinceRecognized === null ? 'Never'
@@ -603,23 +603,23 @@ function OrgTeamMemberRow({ member: m }: { member: OrgTeamMember }) {
         <div className="flex items-center gap-2.5">
           <Avatar src={m.userImage} name={m.userName} size="sm" />
           <div className="min-w-0">
-            <p className="truncate text-sm font-medium text-foreground">{m.userName ?? 'Unknown'}</p>
-            <p className="truncate text-xs text-muted-foreground">
+            <p className="truncate text-body font-medium text-foreground">{m.userName ?? 'Unknown'}</p>
+            <p className="truncate text-caption text-muted-foreground">
               {m.userEmail}
               {m.jobTitle && ` · ${m.jobTitle}`}
             </p>
           </div>
           {m.role === 'lead' && (
-            <span className="shrink-0 rounded-full bg-brand/10 px-1.5 py-0.5 text-[9px] font-medium text-brand">
+            <span className="shrink-0 rounded-full bg-brand/10 px-1.5 py-0.5 text-micro font-medium text-brand-strong">
               Lead
             </span>
           )}
         </div>
       </td>
-      <td className="px-5 py-2.5 text-sm text-muted-foreground">
+      <td className="px-5 py-2.5 text-body text-muted-foreground">
         {m.department ?? '—'}
       </td>
-      <td className={cn('px-5 py-2.5 text-center text-xs font-medium', recencyColor)}>
+      <td className={cn('px-5 py-2.5 text-center text-caption font-medium', recencyColor)}>
         {recencyLabel}
       </td>
     </tr>

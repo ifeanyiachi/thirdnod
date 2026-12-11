@@ -103,9 +103,9 @@ const MILESTONE = {
   work_anniversary: {
     icon: Trophy,
     label: 'Anniversary',
-    dot: 'bg-indigo-500',
-    chip: 'bg-indigo-50 text-indigo-700',
-    tile: 'bg-indigo-50 text-indigo-600',
+    dot: 'bg-contributor',
+    chip: 'bg-contributor-soft text-contributor-strong',
+    tile: 'bg-contributor-soft text-contributor-strong',
     band: 'from-indigo-400 to-violet-400',
   },
 } as const
@@ -115,20 +115,20 @@ function milestoneConfig(type: string) {
     icon: Sparkles,
     label: 'Milestone',
     dot: 'bg-brand',
-    chip: 'bg-accent text-brand',
-    tile: 'bg-accent text-brand',
+    chip: 'bg-accent text-brand-strong',
+    tile: 'bg-accent text-brand-strong',
     band: 'from-brand to-amber-400',
   }
 }
 
 // Occasion header gradients for greeting-card previews
 const OCCASION_HEADER: Record<string, { grad: string; text: string }> = {
-  welcome: { grad: 'from-emerald-50 to-green-100/70', text: 'text-emerald-700' },
-  farewell: { grad: 'from-amber-50 to-yellow-100/70', text: 'text-amber-700' },
-  get_well: { grad: 'from-sky-50 to-blue-100/70', text: 'text-sky-700' },
-  congratulations: { grad: 'from-violet-50 to-purple-100/70', text: 'text-violet-700' },
+  welcome: { grad: 'from-emerald-50 to-green-100/70', text: 'text-success-strong' },
+  farewell: { grad: 'from-amber-50 to-yellow-100/70', text: 'text-warning-strong' },
+  get_well: { grad: 'from-sky-50 to-blue-100/70', text: 'text-info-strong' },
+  congratulations: { grad: 'from-violet-50 to-purple-100/70', text: 'text-contributor-strong' },
   thank_you: { grad: 'from-rose-50 to-pink-100/70', text: 'text-rose-700' },
-  custom: { grad: 'from-stone-50 to-stone-100/70', text: 'text-stone-600' },
+  custom: { grad: 'from-stone-50 to-stone-100/70', text: 'text-muted-foreground' },
 }
 const OCCASION_LABEL: Record<string, string> = {
   welcome: 'Welcome',
@@ -154,8 +154,8 @@ function dayDiff(dateStr: string): number {
 
 function relTime(diff: number): { label: string; className: string } {
   if (diff === 0) return { label: 'Today', className: 'bg-brand text-white' }
-  if (diff === 1) return { label: 'Tomorrow', className: 'bg-emerald-100 text-emerald-700' }
-  if (diff > 1 && diff <= 7) return { label: `In ${diff} days`, className: 'bg-emerald-100 text-emerald-700' }
+  if (diff === 1) return { label: 'Tomorrow', className: 'bg-success-soft text-success-strong' }
+  if (diff > 1 && diff <= 7) return { label: `In ${diff} days`, className: 'bg-success-soft text-success-strong' }
   if (diff > 7) return { label: `In ${diff} days`, className: 'bg-muted text-muted-foreground' }
   if (diff === -1) return { label: 'Yesterday', className: 'bg-muted text-muted-foreground' }
   return { label: `${Math.abs(diff)} days ago`, className: 'bg-muted text-muted-foreground' }
@@ -449,7 +449,7 @@ function CelebrationsPage() {
         {/* ── Header ── */}
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div>
-            <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-brand">
+            <div className="flex items-center gap-2 text-eyebrow uppercase text-brand-strong">
               <button
                 type="button"
                 onClick={() => shiftMonth(-1)}
@@ -471,14 +471,14 @@ function CelebrationsPage() {
                 <button
                   type="button"
                   onClick={() => shiftMonth(now.getMonth() - month + (now.getFullYear() - year) * 12)}
-                  className="ml-1 rounded-full bg-muted px-2 py-0.5 text-[10px] font-medium normal-case tracking-normal text-muted-foreground hover:text-foreground"
+                  className="ml-1 rounded-full bg-muted px-2 py-0.5 text-micro font-medium normal-case tracking-normal text-muted-foreground hover:text-foreground"
                 >
                   Back to today
                 </button>
               )}
             </div>
-            <h1 className="mt-1.5 font-heading text-3xl text-foreground">Celebrations</h1>
-            <p className="mt-1 text-sm text-muted-foreground">
+            <h1 className="mt-1.5 text-headline text-foreground">Celebrations</h1>
+            <p className="mt-1 text-body text-muted-foreground">
               Birthdays, anniversaries, and cards for your team
             </p>
           </div>
@@ -532,12 +532,12 @@ function CelebrationsPage() {
             {/* ── Upcoming milestones (list ⇄ calendar) ── */}
             <section className="mt-9">
               <div className="mb-1 flex flex-wrap items-center justify-between gap-2">
-                <h2 className="flex items-center gap-2 text-base font-semibold text-foreground">
+                <h2 className="flex items-center gap-2 text-body-lg font-semibold text-foreground">
                   <Clock className="size-4 text-brand" />
                   {isInitialMonth ? 'Upcoming milestones' : `Milestones in ${monthLabel}`}
                 </h2>
                 <div className="flex flex-wrap items-center gap-2">
-                  <div className="flex gap-1 rounded-lg border border-border bg-white p-0.5 text-xs">
+                  <div className="flex gap-1 rounded-lg border border-border bg-white p-0.5 text-caption">
                     {filterOptions.map((opt) => (
                       <button
                         key={opt.value}
@@ -554,7 +554,7 @@ function CelebrationsPage() {
                       </button>
                     ))}
                   </div>
-                  <div className="flex gap-1 rounded-lg border border-border bg-white p-0.5 text-xs">
+                  <div className="flex gap-1 rounded-lg border border-border bg-white p-0.5 text-caption">
                     <button
                       type="button"
                       onClick={() => {
@@ -641,7 +641,7 @@ function CelebrationsPage() {
                   <TimelineGroup label="This week" items={groups.thisWeek} celebrateFor={celebrateFor} onAct={runAction} onSendNote={sendNote} loadingSigning={loadingSigning} />
                   <TimelineGroup label={isInitialMonth ? 'Later this month' : monthLabel} items={groups.later} celebrateFor={celebrateFor} onAct={runAction} onSendNote={sendNote} loadingSigning={loadingSigning} />
                   {!hasUpcoming && groups.passed.length > 0 && (
-                    <div className="mt-3 rounded-xl border border-dashed border-border bg-white/60 px-4 py-3 text-sm text-muted-foreground">
+                    <div className="mt-3 rounded-xl border border-dashed border-border bg-white/60 px-4 py-3 text-body text-muted-foreground">
                       No upcoming {filterNoun}
                       {typeFilter !== 'all' && (
                         <button
@@ -664,7 +664,7 @@ function CelebrationsPage() {
             {(signableCards.length > 0 || canCreate) && (
               <section className="mt-11">
                 <div className="mb-3 flex items-center gap-2">
-                  <h2 className="flex items-center gap-2 text-base font-semibold text-foreground">
+                  <h2 className="flex items-center gap-2 text-body-lg font-semibold text-foreground">
                     <PenLine className="size-4 text-brand" />
                     Cards to sign
                   </h2>
@@ -675,7 +675,7 @@ function CelebrationsPage() {
                   )}
                 </div>
                 {signableCards.length === 0 && (
-                  <p className="mb-3 text-sm text-muted-foreground">
+                  <p className="mb-3 text-body text-muted-foreground">
                     You&rsquo;re all caught up, no cards are waiting for your signature.
                   </p>
                 )}
@@ -699,11 +699,11 @@ function CelebrationsPage() {
                       }}
                       className="flex min-h-[150px] flex-col items-center justify-center gap-2 rounded-2xl border border-dashed border-border p-5 text-center text-muted-foreground transition-colors hover:border-brand hover:bg-white hover:text-brand"
                     >
-                      <span className="flex size-10 items-center justify-center rounded-xl bg-accent text-brand">
+                      <span className="flex size-10 items-center justify-center rounded-xl bg-accent text-brand-strong">
                         <Plus className="size-5" />
                       </span>
-                      <span className="text-sm font-semibold">Start a new card</span>
-                      <span className="text-xs">Rally the team around someone</span>
+                      <span className="text-body font-semibold">Start a new card</span>
+                      <span className="text-caption">Rally the team around someone</span>
                     </button>
                   )}
                 </div>
@@ -714,7 +714,7 @@ function CelebrationsPage() {
             {myCards.length > 0 && (
               <section className="mt-10">
                 <div className="mb-3 flex items-center gap-2">
-                  <h2 className="text-base font-semibold text-foreground">My created cards</h2>
+                  <h2 className="text-body-lg font-semibold text-foreground">My created cards</h2>
                   <Badge variant="count" shape="pill">
                     {myCards.length}
                   </Badge>
@@ -843,18 +843,18 @@ function FeaturedMoment({
       <div className="relative mt-7 overflow-hidden rounded-2xl px-7 py-6 text-white shadow-lg"
         style={{ background: 'linear-gradient(135deg, #c2553a 0%, #a8452e 52%, #7d3a5a 100%)' }}>
         <ConfettiDecor />
-        <div className="relative z-10 flex items-center gap-2 text-[11px] font-bold uppercase tracking-[0.14em] text-white/85">
+        <div className="relative z-10 flex items-center gap-2 text-eyebrow uppercase text-white/85">
           <Sparkles className="size-3.5" />
           Today's highlight
         </div>
         <div className="relative z-10 mt-4 flex flex-wrap items-end justify-between gap-5">
           <div className="flex items-center gap-4">
-            <Avatar src={image} name={name} className="size-16 border-[3px] border-white/40 text-xl" />
+            <Avatar src={image} name={name} className="size-16 border-[3px] border-white/40 text-title font-normal" />
             <div>
-              <h2 className="font-heading text-2xl leading-tight">
+              <h2 className="text-title-lg leading-tight">
                 {event.type === 'birthday' ? `Happy birthday, ${firstName}!` : `Cheers to ${firstName}!`}
               </h2>
-              <p className="mt-1 text-sm text-white/85">
+              <p className="mt-1 text-body text-white/85">
                 {anniversaryLabel(event)}
                 {event.departmentName ? ` · ${event.departmentName}` : ''}
                 {extra > 0 ? ` · +${extra} more today` : ''}
@@ -865,7 +865,7 @@ function FeaturedMoment({
             <button
               type="button"
               onClick={() => onSendNote(event.celebrantUserId)}
-              className="inline-flex items-center gap-2 rounded-xl border border-white/30 bg-white/15 px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-white/25"
+              className="inline-flex items-center gap-2 rounded-xl border border-white/30 bg-white/15 px-4 py-2.5 text-body font-semibold text-white transition-colors hover:bg-white/25"
             >
               <Heart className="size-4" />
               Send a note
@@ -875,7 +875,7 @@ function FeaturedMoment({
                 type="button"
                 onClick={() => onAct(action)}
                 disabled={isSigning}
-                className="inline-flex items-center gap-2 rounded-xl bg-white px-4 py-2.5 text-sm font-bold text-brand shadow-sm transition-transform hover:scale-[1.02] disabled:opacity-70"
+                className="inline-flex items-center gap-2 rounded-xl bg-white px-4 py-2.5 text-body font-bold text-brand-strong shadow-sm transition-transform hover:scale-[1.02] disabled:opacity-70"
               >
                 <PenLine className="size-4" />
                 {actionLabel}
@@ -890,12 +890,12 @@ function FeaturedMoment({
   // warm hero
   const rel = relTime(dayDiff(event.eventDate))
   return (
-    <div className="relative mt-7 overflow-hidden rounded-2xl border border-[#f0d9c9] px-6 py-5"
+    <div className="relative mt-7 overflow-hidden rounded-2xl border border-brand-edge px-6 py-5"
       style={{
         background:
           'radial-gradient(120% 140% at 88% -20%, rgba(194,85,58,.16), transparent 55%), radial-gradient(90% 120% at 5% 120%, rgba(214,83,127,.12), transparent 50%), linear-gradient(180deg,#fffaf6,#fdf3ec)',
       }}>
-      <div className="flex items-center gap-2 text-[11px] font-bold uppercase tracking-[0.12em] text-brand">
+      <div className="flex items-center gap-2 text-eyebrow uppercase text-brand-strong">
         <span className="relative flex size-2">
           <span className="absolute inline-flex size-full animate-ping rounded-full bg-brand/60" />
           <span className="relative inline-flex size-2 rounded-full bg-brand" />
@@ -904,17 +904,17 @@ function FeaturedMoment({
       </div>
       <div className="mt-4 flex flex-wrap items-center justify-between gap-4">
         <div className="flex items-center gap-4">
-          <Avatar src={image} name={name} className="size-14 text-lg" />
+          <Avatar src={image} name={name} className="size-14 text-title-sm font-normal" />
           <div>
-            <h2 className="font-heading text-xl text-foreground">
+            <h2 className="text-title text-foreground">
               {event.type === 'birthday' ? `${firstName} turns a year older` : `${firstName}'s ${anniversaryLabel(event).toLowerCase()}`}
             </h2>
             <div className="mt-1.5 flex flex-wrap items-center gap-2">
-              <span className={cn('inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-semibold', config.chip)}>
+              <span className={cn('inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-caption font-semibold', config.chip)}>
                 <span className={cn('size-1.5 rounded-full', config.dot)} />
                 {anniversaryLabel(event)}
               </span>
-              <span className="text-sm text-muted-foreground">
+              <span className="text-body text-muted-foreground">
                 {event.departmentName ? `${event.departmentName} · ` : ''}
                 {formatShortDate(event.eventDate)}
                 {' · '}{rel.label}
@@ -942,13 +942,13 @@ function FeaturedMoment({
 
       {alsoSoon.length > 0 && (
         <div className="mt-5 flex flex-wrap items-center gap-2.5 border-t border-border/80 pt-4">
-          <span className="text-xs font-semibold text-muted-foreground">Also soon</span>
+          <span className="text-caption font-semibold text-muted-foreground">Also soon</span>
           {alsoSoon.map((c) => {
             const nm = c.memberDisplayName ?? c.memberName ?? 'Team member'
             return (
               <span
                 key={`${c.celebrantUserId}-${c.type}-${c.eventDate}`}
-                className="inline-flex items-center gap-2 rounded-full border border-border bg-white py-1 pl-1 pr-3 text-xs shadow-sm"
+                className="inline-flex items-center gap-2 rounded-full border border-border bg-white py-1 pl-1 pr-3 text-caption shadow-sm"
               >
                 <Avatar src={userMeta[c.celebrantUserId]?.image ?? null} name={nm} size="xs" />
                 <span className="font-medium text-foreground">{nm.split(' ')[0]}</span>
@@ -1008,9 +1008,9 @@ function TimelineGroup({
   if (items.length === 0) return null
   return (
     <div>
-      <div className="mb-1 mt-5 flex items-baseline gap-2 px-1 text-[11px] font-bold uppercase tracking-[0.1em] text-muted-foreground first:mt-0">
+      <div className="mb-1 mt-5 flex items-baseline gap-2 px-1 text-eyebrow uppercase text-muted-foreground first:mt-0">
         {label}
-        {hint && <span className="text-[11px] font-medium normal-case tracking-normal text-muted-foreground/70">· {hint}</span>}
+        {hint && <span className="text-micro font-medium normal-case tracking-normal text-muted-foreground">· {hint}</span>}
       </div>
       <div className="divide-y divide-border/70">
         {items.map((c, i) => (
@@ -1054,24 +1054,24 @@ function TimelineRow({
   return (
     <div className="group flex items-center gap-4 rounded-xl px-3 py-3 transition-colors hover:bg-white">
       <div className="w-11 shrink-0 text-center">
-        <div className="font-heading text-xl leading-none text-foreground">{dayNum}</div>
-        <div className="mt-0.5 text-[10px] font-bold uppercase tracking-wide text-muted-foreground">{weekday}</div>
+        <div className="text-title leading-none text-foreground">{dayNum}</div>
+        <div className="mt-0.5 text-eyebrow uppercase text-muted-foreground">{weekday}</div>
       </div>
       <div className="min-w-0 flex-1">
-        <div className="truncate text-sm font-semibold text-foreground">{name}</div>
+        <div className="truncate text-body font-semibold text-foreground">{name}</div>
         <div className="mt-1 flex flex-wrap items-center gap-2">
-          <span className={cn('inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-[11px] font-semibold', config.chip)}>
+          <span className={cn('inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-micro font-semibold', config.chip)}>
             <span className={cn('size-1.5 rounded-full', config.dot)} />
             {anniversaryLabel(c)}
           </span>
-          {c.departmentName && <span className="text-xs text-muted-foreground">{c.departmentName}</span>}
+          {c.departmentName && <span className="text-caption text-muted-foreground">{c.departmentName}</span>}
         </div>
       </div>
       <div className="flex shrink-0 items-center gap-3 opacity-0 transition-opacity focus-within:opacity-100 group-hover:opacity-100">
         <button
           type="button"
           onClick={() => onSendNote(c.celebrantUserId)}
-          className="inline-flex items-center gap-1 text-xs font-semibold text-muted-foreground hover:text-brand"
+          className="inline-flex items-center gap-1 text-caption font-semibold text-muted-foreground hover:text-brand-strong"
         >
           <Heart className="size-3.5" />
           Send a note
@@ -1081,14 +1081,14 @@ function TimelineRow({
             type="button"
             onClick={() => onAct(action)}
             disabled={isSigning}
-            className="inline-flex items-center gap-1 text-xs font-semibold text-brand hover:underline disabled:opacity-50"
+            className="inline-flex items-center gap-1 text-caption font-semibold text-brand-strong hover:underline disabled:opacity-50"
           >
             {actionLabel}
             <ArrowRight className="size-3" />
           </button>
         )}
       </div>
-      <span className={cn('shrink-0 rounded-full px-2.5 py-1 text-xs font-semibold', rel.className)}>
+      <span className={cn('shrink-0 rounded-full px-2.5 py-1 text-caption font-semibold', rel.className)}>
         {rel.label}
       </span>
     </div>
@@ -1121,18 +1121,18 @@ function DayFilteredList({
   })
   return (
     <div className="mt-3">
-      <div className="mb-2 flex items-center justify-between rounded-lg bg-accent px-3 py-2 text-sm">
+      <div className="mb-2 flex items-center justify-between rounded-lg bg-accent px-3 py-2 text-body">
         <span className="font-medium text-brand">Celebrations on {label}</span>
         <button
           type="button"
           onClick={onClear}
-          className="text-xs font-semibold text-muted-foreground hover:text-foreground"
+          className="text-caption font-semibold text-muted-foreground hover:text-foreground"
         >
           Clear
         </button>
       </div>
       {items.length === 0 ? (
-        <p className="rounded-xl border border-dashed border-border bg-white/60 px-4 py-3 text-sm text-muted-foreground">
+        <p className="rounded-xl border border-dashed border-border bg-white/60 px-4 py-3 text-body text-muted-foreground">
           Nothing on this day.
         </p>
       ) : (
@@ -1157,11 +1157,11 @@ function DayFilteredList({
 
 const CAL_TYPE = {
   birthday: { dot: 'bg-pink-500', chip: 'bg-pink-50 text-pink-700' },
-  work_anniversary: { dot: 'bg-indigo-500', chip: 'bg-indigo-50 text-indigo-700' },
+  work_anniversary: { dot: 'bg-contributor', chip: 'bg-contributor-soft text-contributor-strong' },
 } as const
 
 function calType(type: string) {
-  return CAL_TYPE[type as keyof typeof CAL_TYPE] ?? { dot: 'bg-brand', chip: 'bg-accent text-brand' }
+  return CAL_TYPE[type as keyof typeof CAL_TYPE] ?? { dot: 'bg-brand', chip: 'bg-accent text-brand-strong' }
 }
 
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
@@ -1217,7 +1217,7 @@ function CelebrationCalendar({
     <div className="mt-3 rounded-2xl border border-border bg-white p-3 shadow-sm sm:p-4">
       {/* Sub-header: Month/Year switch + navigation */}
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-        <div className="flex gap-1 rounded-lg border border-border bg-white p-0.5 text-xs">
+        <div className="flex gap-1 rounded-lg border border-border bg-white p-0.5 text-caption">
           <button
             type="button"
             onClick={() => onModeChange('month')}
@@ -1241,7 +1241,7 @@ function CelebrationCalendar({
             Year
           </button>
         </div>
-        <div className="flex items-center gap-1 text-sm font-semibold text-foreground">
+        <div className="flex items-center gap-1 text-body font-semibold text-foreground">
           <button
             type="button"
             onClick={() => onShiftMonth(mode === 'year' ? -12 : -1)}
@@ -1328,7 +1328,7 @@ function MonthGrid({
 
   return (
     <div>
-      <div className="grid grid-cols-7 border-b border-border pb-2 text-center text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+      <div className="grid grid-cols-7 border-b border-border pb-2 text-center text-eyebrow uppercase text-muted-foreground">
         {WEEKDAYS.map((w) => (
           <div key={w}>{w}</div>
         ))}
@@ -1351,7 +1351,7 @@ function MonthGrid({
                 type="button"
                 onClick={() => onSelectDay(cell.dateStr!)}
                 className={cn(
-                  'mb-1 flex size-6 items-center justify-center rounded-full text-xs font-semibold transition-colors',
+                  'mb-1 flex size-6 items-center justify-center rounded-full text-caption font-semibold transition-colors',
                   isToday ? 'bg-brand text-white' : 'text-muted-foreground hover:bg-muted',
                 )}
                 aria-label={`Filter list to ${cell.dateStr}`}
@@ -1374,7 +1374,7 @@ function MonthGrid({
                   <button
                     type="button"
                     onClick={() => onSelectDay(cell.dateStr!)}
-                    className="w-full rounded px-1 text-left text-[10px] font-medium text-muted-foreground hover:text-brand"
+                    className="w-full rounded px-1 text-left text-micro font-medium text-muted-foreground hover:text-brand-strong"
                   >
                     +{extra} more
                   </button>
@@ -1416,11 +1416,11 @@ function DayChip({
     <DropdownMenu>
       <DropdownMenuTrigger
         className={cn(
-          'flex w-full items-center gap-1 rounded px-1 py-0.5 text-[11px] font-medium transition-opacity hover:opacity-90',
+          'flex w-full items-center gap-1 rounded px-1 py-0.5 text-micro font-medium transition-opacity hover:opacity-90',
           t.chip,
         )}
       >
-        <Avatar src={image} name={name} size="xs" className="size-3.5 shrink-0 text-[7px]" />
+        <Avatar src={image} name={name} size="xs" className="size-3.5 shrink-0 text-micro" />
         <span className="truncate">{firstName}</span>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="start" className="min-w-44">
@@ -1527,14 +1527,14 @@ function MiniMonth({
       )}
     >
       <div className="mb-2 flex items-center justify-between">
-        <span className="text-sm font-semibold text-foreground">{name}</span>
+        <span className="text-body font-semibold text-foreground">{name}</span>
         {data.count > 0 && (
-          <span className="rounded-full bg-accent px-1.5 py-0.5 text-[10px] font-bold text-brand">
+          <span className="rounded-full bg-accent px-1.5 py-0.5 text-micro font-bold text-brand-strong">
             {data.count}
           </span>
         )}
       </div>
-      <div className="grid grid-cols-7 gap-y-0.5 text-center text-[10px] text-muted-foreground">
+      <div className="grid grid-cols-7 gap-y-0.5 text-center text-micro text-muted-foreground">
         {cells.map((d, i) => {
           if (d === null) return <div key={`b-${i}`} />
           const types = data.days[d]
@@ -1560,9 +1560,9 @@ function MiniMonth({
 
 const STATUS_CONFIG: Record<string, { label: string; color: string; icon: typeof Clock }> = {
   draft: { label: 'Draft', color: 'bg-muted text-muted-foreground', icon: PenLine },
-  open: { label: 'Open', color: 'bg-green-100 text-green-700', icon: Clock },
-  closed: { label: 'Closed', color: 'bg-amber-100 text-amber-700', icon: Check },
-  delivered: { label: 'Delivered', color: 'bg-blue-100 text-blue-700', icon: Send },
+  open: { label: 'Open', color: 'bg-success-soft text-success-strong', icon: Clock },
+  closed: { label: 'Closed', color: 'bg-warning-soft text-warning-strong', icon: Check },
+  delivered: { label: 'Delivered', color: 'bg-info-soft text-info-strong', icon: Send },
 }
 
 function CardPreview({
@@ -1614,27 +1614,27 @@ function CardPreview({
       )}
     >
       <div className={cn('bg-gradient-to-br px-4 pb-4 pt-4', header.grad)}>
-        <div className={cn('flex items-center gap-1.5 text-[10.5px] font-bold uppercase tracking-wide', header.text)}>
+        <div className={cn('flex items-center gap-1.5 text-eyebrow uppercase', header.text)}>
           <OccasionIcon className="size-3.5" />
           {OCCASION_LABEL[card.occasionType] ?? 'Card'}
         </div>
-        <h3 className="mt-2 line-clamp-2 font-heading text-lg leading-snug text-foreground">{card.title}</h3>
-        <p className="mt-1 text-xs text-muted-foreground">For {recipientLabel}</p>
+        <h3 className="mt-2 line-clamp-2 text-title-sm leading-snug text-foreground">{card.title}</h3>
+        <p className="mt-1 text-caption text-muted-foreground">For {recipientLabel}</p>
       </div>
       <div className="flex flex-1 flex-col gap-3 px-4 pb-4 pt-3">
-        <div className="flex items-center gap-2 text-xs text-muted-foreground">
+        <div className="flex items-center gap-2 text-caption text-muted-foreground">
           <PenLine className="size-3.5" />
           <span className="font-medium text-foreground">{card.signatureCount}</span>
           {card.signatureCount === 1 ? 'signature' : 'signatures'}
         </div>
         <div className="mt-auto flex items-center justify-between">
           {variant === 'created' ? (
-            <span className={cn('inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold', statusConfig.color)}>
+            <span className={cn('inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-micro font-semibold', statusConfig.color)}>
               <StatusIcon className="size-3" />
               {statusConfig.label}
             </span>
           ) : (
-            <span className={cn('flex items-center gap-1 text-[11px] font-medium', urgent ? 'text-red-600' : 'text-muted-foreground')}>
+            <span className={cn('flex items-center gap-1 text-micro font-medium', urgent ? 'text-destructive-strong' : 'text-muted-foreground')}>
               <Clock className="size-3" />
               {deadlineLabel ? (urgent ? 'Closes soon' : `Closes ${deadlineLabel}`) : 'Open'}
             </span>
@@ -1647,7 +1647,7 @@ function CardPreview({
                 onSign?.()
               }}
               disabled={loading}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-foreground px-3.5 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-foreground/90 disabled:opacity-60"
+              className="inline-flex items-center gap-1.5 rounded-lg bg-foreground px-3.5 py-1.5 text-caption font-semibold text-white transition-colors hover:bg-foreground/90 disabled:opacity-60"
             >
               <PenLine className="size-3" />
               {loading ? 'Loading…' : 'Sign'}
@@ -1708,7 +1708,7 @@ function CardDetailDrawer({
     <Sheet open={isOpen} onOpenChange={(o) => !o && handleClose()}>
       <SheetContent side="right" onClose={handleClose} className="w-[92vw] max-w-[460px] sm:w-[460px]">
         {loading || !card ? (
-          <div className="flex flex-1 items-center justify-center text-sm text-muted-foreground">
+          <div className="flex flex-1 items-center justify-center text-body text-muted-foreground">
             Loading…
           </div>
         ) : (
@@ -1814,13 +1814,13 @@ function CardDrawerBody({
     <>
       {/* Header */}
       <div className={cn('bg-gradient-to-br px-5 pb-4 pt-5', header.grad)}>
-        <div className={cn('flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wide', header.text)}>
+        <div className={cn('flex items-center gap-1.5 text-eyebrow uppercase', header.text)}>
           <OccasionIcon className="size-3.5" />
           {OCCASION_LABEL[card.occasionType] ?? 'Card'}
         </div>
-        <h2 className="mt-2 pr-6 font-heading text-xl leading-snug text-foreground">{card.title}</h2>
-        <p className="mt-1 text-xs text-muted-foreground">For {recipientLabel}</p>
-        <div className="mt-3 flex flex-wrap items-center gap-2 text-[11px]">
+        <h2 className="mt-2 pr-6 text-title leading-snug text-foreground">{card.title}</h2>
+        <p className="mt-1 text-caption text-muted-foreground">For {recipientLabel}</p>
+        <div className="mt-3 flex flex-wrap items-center gap-2 text-micro">
           <span className={cn('inline-flex items-center gap-1 rounded-full px-2 py-0.5 font-semibold', statusConfig.color)}>
             <StatusIcon className="size-3" />
             {statusConfig.label}
@@ -1844,7 +1844,7 @@ function CardDrawerBody({
             type="button"
             onClick={primary.run}
             disabled={busy !== null}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-brand px-3.5 py-2 text-sm font-semibold text-white shadow-sm transition-all hover:brightness-110 disabled:opacity-60"
+            className="inline-flex items-center gap-1.5 rounded-lg bg-brand px-3.5 py-2 text-body font-semibold text-white shadow-sm transition-all hover:brightness-110 disabled:opacity-60"
           >
             {primary.kind !== 'sign' && <PenLine className="size-4" />}
             {busyPrimary ? 'Working…' : primary.label}
@@ -1855,19 +1855,19 @@ function CardDrawerBody({
             href={publicHref}
             target="_blank"
             rel="noopener noreferrer"
-            className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-white px-3.5 py-2 text-sm font-semibold text-foreground transition-colors hover:bg-muted"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-white px-3.5 py-2 text-body font-semibold text-foreground transition-colors hover:bg-muted"
           >
             <ExternalLink className="size-4 text-muted-foreground" />
             View public
           </a>
         )}
         {!primary && !publicHref && (
-          <span className="text-xs text-muted-foreground">No actions available.</span>
+          <span className="text-caption text-muted-foreground">No actions available.</span>
         )}
       </div>
 
       {error && (
-        <p className="border-b border-border bg-red-50 px-5 py-2 text-xs font-medium text-red-600">
+        <p className="border-b border-border bg-destructive-soft px-5 py-2 text-caption font-medium text-destructive-strong">
           {error}
         </p>
       )}
@@ -1875,7 +1875,7 @@ function CardDrawerBody({
       {/* Signatures */}
       <div className="flex-1 overflow-y-auto px-5 py-4">
         <div className="mb-4">
-          <div className="mb-1.5 flex items-center justify-between text-xs">
+          <div className="mb-1.5 flex items-center justify-between text-caption">
             <span className="flex items-center gap-1.5 font-bold uppercase tracking-wide text-muted-foreground">
               <PenLine className="size-3.5" />
               Signatures
@@ -1896,7 +1896,7 @@ function CardDrawerBody({
           )}
         </div>
         {card.messages.length === 0 ? (
-          <p className="rounded-xl border border-dashed border-border bg-white/60 px-4 py-6 text-center text-sm text-muted-foreground">
+          <p className="rounded-xl border border-dashed border-border bg-white/60 px-4 py-6 text-center text-body text-muted-foreground">
             No signatures yet.
           </p>
         ) : (
@@ -1907,15 +1907,15 @@ function CardDrawerBody({
                 <div key={m.id} className="rounded-xl border border-border bg-white p-3 shadow-sm">
                   <div className="flex items-center gap-2">
                     <Avatar src={m.authorImage} name={authorName} size="xs" />
-                    <span className="text-xs font-semibold text-foreground">{authorName}</span>
-                    {m.emojiStamp && <span className="ml-auto text-base">{m.emojiStamp}</span>}
+                    <span className="text-caption font-semibold text-foreground">{authorName}</span>
+                    {m.emojiStamp && <span className="ml-auto text-body-lg">{m.emojiStamp}</span>}
                   </div>
-                  <p className="mt-2 whitespace-pre-wrap text-sm text-foreground/90">{m.messageBody}</p>
+                  <p className="mt-2 whitespace-pre-wrap text-body text-foreground/90">{m.messageBody}</p>
                   {m.gifUrl && (
                     <img src={m.gifUrl} alt="" className="mt-2 max-h-28 rounded-lg" loading="lazy" />
                   )}
                   {m.audioUrl && (
-                    <span className="mt-2 inline-flex items-center gap-1 rounded-full bg-muted px-2 py-0.5 text-[11px] font-medium text-muted-foreground">
+                    <span className="mt-2 inline-flex items-center gap-1 rounded-full bg-muted px-2 py-0.5 text-micro font-medium text-muted-foreground">
                       🎤 Voice note
                     </span>
                   )}
@@ -1935,7 +1935,7 @@ function CardDrawerBody({
               onRun('delete', () => deleteCard({ data: { slug, cardEventId: card.id } }), onDeleted)
             }
             disabled={busy !== null}
-            className="inline-flex items-center gap-1.5 text-xs font-semibold text-red-600 transition-colors hover:text-red-700 disabled:opacity-60"
+            className="inline-flex items-center gap-1.5 text-caption font-semibold text-destructive-strong transition-colors hover:text-destructive-strong disabled:opacity-60"
           >
             <Trash2 className="size-3.5" />
             {busy === 'delete' ? 'Deleting…' : 'Delete this card'}
@@ -1968,7 +1968,7 @@ function BirthdayOptOutToggle({ slug, initialOptOut }: { slug: string; initialOp
     <div className="mt-10 flex items-center justify-between rounded-xl border border-border bg-white p-4 shadow-sm">
       <div className="flex items-center gap-2">
         <EyeOff className="size-4 text-muted-foreground" />
-        <span className="text-sm text-muted-foreground">Hide my birthday from the team</span>
+        <span className="text-body text-muted-foreground">Hide my birthday from the team</span>
       </div>
       <Switch checked={optOut} onCheckedChange={handleToggle} disabled={saving} />
     </div>

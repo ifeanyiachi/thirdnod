@@ -34,7 +34,7 @@ function HighlightNewPage() {
 
   return (
     <div className="flex flex-1 flex-col overflow-y-auto px-6 py-8">
-      <h1 className="mb-6 font-heading text-xl font-normal text-foreground">
+      <h1 className="mb-6 text-title text-foreground">
         Create Highlight
       </h1>
       <HighlightComposer

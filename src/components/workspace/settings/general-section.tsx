@@ -74,7 +74,7 @@ export function GeneralSection({ workspace }: { workspace: WorkspaceCtx }) {
     <>
       {/* Logo */}
       <div className="mb-8">
-        <label className="mb-2 block text-sm font-medium text-foreground">
+        <label className="mb-2 block text-body font-medium text-foreground">
           Logo
         </label>
         <div className="flex items-center gap-4">
@@ -92,7 +92,7 @@ export function GeneralSection({ workspace }: { workspace: WorkspaceCtx }) {
               />
             ) : (
               <span
-                className="flex size-16 items-center justify-center rounded-xl text-xl font-bold text-white"
+                className="flex size-16 items-center justify-center rounded-xl text-title font-bold text-white"
                 style={{
                   background: brandColor || 'var(--brand)',
                 }}
@@ -104,7 +104,7 @@ export function GeneralSection({ workspace }: { workspace: WorkspaceCtx }) {
               <Camera className="size-5 text-white" />
             </span>
           </button>
-          <p className="text-xs text-muted-foreground">
+          <p className="text-caption text-muted-foreground">
             {uploading ? 'Uploading...' : 'Click to upload. Max 5MB, JPG/PNG/WebP.'}
           </p>
           <input
@@ -120,7 +120,7 @@ export function GeneralSection({ workspace }: { workspace: WorkspaceCtx }) {
       {/* General fields */}
       <div className="space-y-5">
         <div>
-          <label className="mb-1.5 block text-sm font-medium text-foreground">
+          <label className="mb-1.5 block text-body font-medium text-foreground">
             Workspace Name
           </label>
           <Input
@@ -132,7 +132,7 @@ export function GeneralSection({ workspace }: { workspace: WorkspaceCtx }) {
         </div>
 
         <div>
-          <label className="mb-1.5 block text-sm font-medium text-foreground">
+          <label className="mb-1.5 block text-body font-medium text-foreground">
             Description
           </label>
           <Textarea
@@ -146,7 +146,7 @@ export function GeneralSection({ workspace }: { workspace: WorkspaceCtx }) {
         </div>
 
         <div>
-          <label className="mb-1.5 block text-sm font-medium text-foreground">
+          <label className="mb-1.5 block text-body font-medium text-foreground">
             Brand Color
           </label>
           <div className="flex items-center gap-3">
@@ -168,7 +168,7 @@ export function GeneralSection({ workspace }: { workspace: WorkspaceCtx }) {
         </div>
 
         <div>
-          <label htmlFor="ws-slug" className="mb-1.5 block text-sm font-medium text-foreground">
+          <label htmlFor="ws-slug" className="mb-1.5 block text-body font-medium text-foreground">
             Slug
           </label>
           <input
@@ -178,13 +178,13 @@ export function GeneralSection({ workspace }: { workspace: WorkspaceCtx }) {
             disabled
             className={cn(inputClass, 'cursor-not-allowed opacity-60')}
           />
-          <p className="mt-1 text-xs text-muted-foreground">
+          <p className="mt-1 text-caption text-muted-foreground">
             URL: /workspace/{workspace.slug}
           </p>
         </div>
 
         <div>
-          <label className="mb-1.5 block text-sm font-medium text-foreground">
+          <label className="mb-1.5 block text-body font-medium text-foreground">
             Plan
           </label>
           <Badge variant="secondary" shape="pill" className="capitalize">
@@ -202,7 +202,7 @@ export function GeneralSection({ workspace }: { workspace: WorkspaceCtx }) {
           {saving ? 'Saving...' : saved ? 'Saved!' : 'Save Changes'}
         </Button>
         {saved && (
-          <span className="text-xs text-emerald-600">
+          <span className="text-caption text-success-strong">
             Changes saved successfully.
           </span>
         )}

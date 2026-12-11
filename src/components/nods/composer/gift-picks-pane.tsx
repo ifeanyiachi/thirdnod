@@ -54,9 +54,9 @@ export function GiftPicksPane({
               aria-controls={`${idPrefix}-content`}
               onClick={() => onTabChange(tab)}
               className={cn(
-                'border-b-2 px-3 py-3 text-sm font-medium transition-colors',
+                'border-b-2 px-3 py-3 text-body font-medium transition-colors',
                 activeTab === tab
-                  ? 'border-brand text-brand'
+                  ? 'border-brand text-brand-strong'
                   : 'border-transparent text-muted-foreground hover:text-foreground',
               )}
             >
@@ -74,8 +74,8 @@ export function GiftPicksPane({
         {activeTab === 'cart' && items.length > 0 ? (
           <div className="flex flex-col gap-5 px-5 py-6">
             <div>
-              <h2 className="font-heading text-[22px] font-normal text-foreground">Your gifts</h2>
-              <p className="mt-1 text-[13px] text-muted-foreground">
+              <h2 className="text-title-lg text-foreground">Your gifts</h2>
+              <p className="mt-1 text-body-sm text-muted-foreground">
                 {itemCount} item{itemCount !== 1 ? 's' : ''} to send with your nod
               </p>
             </div>
@@ -92,16 +92,16 @@ export function GiftPicksPane({
                     )}
                   </span>
                   <span className="min-w-0 flex-1">
-                    <span className="line-clamp-2 block text-sm font-medium leading-snug text-foreground">{item.productName}</span>
-                    {item.variantName && <span className="block text-xs text-muted-foreground">{item.variantName}</span>}
-                    <span className="mt-1 block text-[13px] font-semibold text-foreground">
+                    <span className="line-clamp-2 block text-body font-medium leading-snug text-foreground">{item.productName}</span>
+                    {item.variantName && <span className="block text-caption text-muted-foreground">{item.variantName}</span>}
+                    <span className="mt-1 block text-body-sm font-semibold text-foreground">
                       {formatPrice(item.unitPrice, item.currencyCode)}{item.quantity > 1 && ` × ${item.quantity}`}
                     </span>
                     <button
                       type="button"
                       onClick={() => onRemoveItem(item.id)}
                       aria-label={`Remove ${item.productName}`}
-                      className="mt-1 text-xs font-medium text-muted-foreground hover:text-brand"
+                      className="mt-1 text-caption font-medium text-muted-foreground hover:text-brand-strong"
                     >
                       Remove
                     </button>
@@ -112,7 +112,7 @@ export function GiftPicksPane({
             <button
               type="button"
               onClick={onBrowse}
-              className="h-11 rounded-full border border-border bg-white px-5 text-sm font-medium text-foreground transition-colors hover:border-brand/40"
+              className="h-11 rounded-full border border-border bg-white px-5 text-body font-medium text-foreground transition-colors hover:border-brand/40"
             >
               Browse more gifts
             </button>
@@ -123,10 +123,10 @@ export function GiftPicksPane({
             <span className="flex size-14 items-center justify-center rounded-full bg-brand/10">
               <Gift className="size-6 text-brand" />
             </span>
-            <h2 className="font-heading text-[22px] font-normal text-foreground">
+            <h2 className="text-title-lg text-foreground">
               A gift{recipientFirstName ? ` for ${recipientFirstName}` : ''}?
             </h2>
-            <p className="max-w-[280px] text-[13px] leading-relaxed text-muted-foreground">
+            <p className="max-w-[280px] text-body-sm leading-relaxed text-muted-foreground">
               {hasMessage
                 ? 'Suggestions change as your message does.'
                 : 'Write your note and a few gifts to suit it will show here.'}
@@ -156,8 +156,8 @@ export function GiftPicksPane({
                       )}
                     </span>
                     <span className="min-w-0 flex-1">
-                      <span className="line-clamp-2 block text-sm leading-snug text-foreground">{gift.name}</span>
-                      <span className="mt-0.5 block text-[13px] font-semibold text-foreground">{price}</span>
+                      <span className="line-clamp-2 block text-body leading-snug text-foreground">{gift.name}</span>
+                      <span className="mt-0.5 block text-body-sm font-semibold text-foreground">{price}</span>
                     </span>
                     <button
                       type="button"
@@ -170,7 +170,7 @@ export function GiftPicksPane({
                             : `Add ${gift.name}, ${price}`
                       }
                       className={cn(
-                        'h-11 min-w-[72px] shrink-0 rounded-full px-3.5 text-[13px] font-semibold transition-colors',
+                        'h-11 min-w-[72px] shrink-0 rounded-full px-3.5 text-body-sm font-semibold transition-colors',
                         added
                           ? 'bg-brand text-white hover:bg-brand/90'
                           : 'border border-border bg-white text-foreground hover:border-brand/40',
@@ -188,11 +188,11 @@ export function GiftPicksPane({
             <button
               type="button"
               onClick={onBrowse}
-              className="h-11 rounded-full border border-border bg-white px-5 text-sm font-medium text-foreground transition-colors hover:border-brand/40"
+              className="h-11 rounded-full border border-border bg-white px-5 text-body font-medium text-foreground transition-colors hover:border-brand/40"
             >
               Browse all gifts
             </button>
-            <span className="text-xs text-muted-foreground">Or send it without one.</span>
+            <span className="text-caption text-muted-foreground">Or send it without one.</span>
           </div>
         </div>
         )}

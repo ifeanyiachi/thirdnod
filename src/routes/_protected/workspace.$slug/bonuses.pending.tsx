@@ -97,11 +97,11 @@ function BonusApprovalCard({
       <div className="flex items-start justify-between">
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-2">
-            <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-700">
+            <span className="inline-flex items-center gap-1 rounded-full bg-warning-soft px-2 py-0.5 text-caption font-semibold text-warning-strong">
               <Zap className="size-3 fill-current" />
               {bonus.points} pts
             </span>
-            <span className="text-xs text-muted-foreground">
+            <span className="text-caption text-muted-foreground">
               <Clock className="mr-0.5 inline size-3" />
               {bonus.createdAt
                 ? new Date(bonus.createdAt).toLocaleDateString('en-US', {
@@ -114,14 +114,14 @@ function BonusApprovalCard({
             </span>
           </div>
 
-          <div className="mt-2 flex items-center gap-1 text-sm">
+          <div className="mt-2 flex items-center gap-1 text-body">
             <span className="font-medium text-foreground">{bonus.senderName}</span>
             <span className="text-muted-foreground">→</span>
             <span className="font-medium text-foreground">{bonus.recipientName}</span>
           </div>
 
           {bonus.reason && (
-            <p className="mt-1.5 text-sm leading-relaxed text-foreground/80">
+            <p className="mt-1.5 text-body leading-relaxed text-foreground/80">
               {bonus.reason}
             </p>
           )}
@@ -129,7 +129,7 @@ function BonusApprovalCard({
       </div>
 
       {error && (
-        <p className="mt-3 rounded bg-destructive/10 px-2 py-1.5 text-xs text-destructive">
+        <p className="mt-3 rounded bg-destructive/10 px-2 py-1.5 text-caption text-destructive">
           {error}
         </p>
       )}

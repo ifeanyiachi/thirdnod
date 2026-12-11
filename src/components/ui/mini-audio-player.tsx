@@ -64,7 +64,7 @@ export function MiniAudioPlayer({
           style={{ width: `${progress}%` }}
         />
       </div>
-      <span className="text-[10px] text-muted-foreground">{formatDuration(duration)}</span>
+      <span className="text-micro text-muted-foreground">{formatDuration(duration)}</span>
     </div>
   )
 }

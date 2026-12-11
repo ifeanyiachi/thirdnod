@@ -40,7 +40,7 @@ export function CustomizationToolbar({
   if (themeLocked) {
     return (
       <div className="flex items-center gap-1.5 p-3">
-        <div className="flex items-center gap-1.5 rounded-full border border-white/40 bg-white/80 px-3 py-1.5 text-xs font-medium text-foreground/60 shadow-sm backdrop-blur-sm">
+        <div className="flex items-center gap-1.5 rounded-full border border-white/40 bg-white/80 px-3 py-1.5 text-caption font-medium text-foreground/60 shadow-sm backdrop-blur-sm">
           <Lock className="size-3" />
           Theme set by organizer
         </div>

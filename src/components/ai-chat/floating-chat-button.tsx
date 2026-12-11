@@ -86,7 +86,7 @@ export function FloatingChatButton({
         <button
           type="button"
           onClick={() => setOpen(true)}
-          className="fixed bottom-6 right-6 z-[9998] flex size-14 items-center justify-center rounded-full bg-[#c2553a] text-white shadow-lg transition-transform hover:scale-105 active:scale-95 animate-in fade-in zoom-in duration-300"
+          className="fixed bottom-6 right-6 z-[9998] flex size-14 items-center justify-center rounded-full bg-brand text-white shadow-lg transition-transform hover:scale-105 active:scale-95 animate-in fade-in zoom-in duration-300"
           aria-label="Open chat assistant"
         >
           {chatIconUrl ? (

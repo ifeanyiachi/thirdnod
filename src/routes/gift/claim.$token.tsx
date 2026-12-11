@@ -55,13 +55,13 @@ function GiftClaimPage() {
     return (
       <CenteredCard>
         <X className="mx-auto size-10 text-muted-foreground/40" />
-        <h1 className="mt-4 font-heading text-lg font-normal text-foreground">
+        <h1 className="mt-4 text-title-sm text-foreground">
           Gift Not Found
         </h1>
-        <p className="mt-2 text-sm text-muted-foreground">
+        <p className="mt-2 text-body text-muted-foreground">
           This gift link is invalid or has been removed.
         </p>
-        <Link to="/" className="mt-6 inline-block text-sm text-brand hover:underline">
+        <Link to="/" className="mt-6 inline-block text-body text-brand-strong hover:underline">
           Go home
         </Link>
       </CenteredCard>
@@ -71,14 +71,14 @@ function GiftClaimPage() {
   if (link.status === 'claimed') {
     return (
       <CenteredCard>
-        <Check className="mx-auto size-10 text-emerald-500" />
-        <h1 className="mt-4 font-heading text-lg font-normal text-foreground">
+        <Check className="mx-auto size-10 text-success-strong" />
+        <h1 className="mt-4 text-title-sm text-foreground">
           Already Claimed
         </h1>
-        <p className="mt-2 text-sm text-muted-foreground">
+        <p className="mt-2 text-body text-muted-foreground">
           This gift has already been claimed.
         </p>
-        <Link to="/" className="mt-6 inline-block text-sm text-brand hover:underline">
+        <Link to="/" className="mt-6 inline-block text-body text-brand-strong hover:underline">
           Go home
         </Link>
       </CenteredCard>
@@ -88,14 +88,14 @@ function GiftClaimPage() {
   if (link.status === 'expired' || link.expiresAt < new Date()) {
     return (
       <CenteredCard>
-        <AlertTriangle className="mx-auto size-10 text-amber-500" />
-        <h1 className="mt-4 font-heading text-lg font-normal text-foreground">
+        <AlertTriangle className="mx-auto size-10 text-warning-strong" />
+        <h1 className="mt-4 text-title-sm text-foreground">
           Gift Expired
         </h1>
-        <p className="mt-2 text-sm text-muted-foreground">
+        <p className="mt-2 text-body text-muted-foreground">
           This gift link has expired and can no longer be claimed.
         </p>
-        <Link to="/" className="mt-6 inline-block text-sm text-brand hover:underline">
+        <Link to="/" className="mt-6 inline-block text-body text-brand-strong hover:underline">
           Go home
         </Link>
       </CenteredCard>
@@ -106,13 +106,13 @@ function GiftClaimPage() {
     return (
       <CenteredCard>
         <X className="mx-auto size-10 text-muted-foreground/40" />
-        <h1 className="mt-4 font-heading text-lg font-normal text-foreground">
+        <h1 className="mt-4 text-title-sm text-foreground">
           Gift Cancelled
         </h1>
-        <p className="mt-2 text-sm text-muted-foreground">
+        <p className="mt-2 text-body text-muted-foreground">
           This gift has been cancelled by the sender.
         </p>
-        <Link to="/" className="mt-6 inline-block text-sm text-brand hover:underline">
+        <Link to="/" className="mt-6 inline-block text-body text-brand-strong hover:underline">
           Go home
         </Link>
       </CenteredCard>
@@ -122,18 +122,18 @@ function GiftClaimPage() {
   if (claimed) {
     return (
       <CenteredCard>
-        <div className="mx-auto flex size-12 items-center justify-center rounded-full bg-emerald-100">
-          <Check className="size-6 text-emerald-600" />
+        <div className="mx-auto flex size-12 items-center justify-center rounded-full bg-success-soft">
+          <Check className="size-6 text-success-strong" />
         </div>
-        <h1 className="mt-4 font-heading text-lg font-normal text-foreground">
+        <h1 className="mt-4 text-title-sm text-foreground">
           Gift Claimed!
         </h1>
-        <p className="mt-2 text-sm text-muted-foreground">
+        <p className="mt-2 text-body text-muted-foreground">
           The gift has been added to your account.
         </p>
         <Link
           to="/"
-          className="mt-6 inline-block text-sm text-brand hover:underline"
+          className="mt-6 inline-block text-body text-brand-strong hover:underline"
         >
           Go to dashboard
         </Link>
@@ -197,7 +197,7 @@ function GiftClaimPage() {
   )
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-gradient-to-b from-[#fef0ec] to-[#faf7f4] px-4 py-12">
+    <div className="flex min-h-screen items-center justify-center bg-gradient-to-b from-accent to-background px-4 py-12">
       <div className="w-full max-w-md">
         <div className="overflow-hidden rounded-2xl border border-border bg-background shadow-lg">
           {/* Header */}
@@ -208,10 +208,10 @@ function GiftClaimPage() {
             <div className="flex size-14 items-center justify-center rounded-full bg-background shadow-sm">
               <Gift className="size-7 text-brand" />
             </div>
-            <h1 className="font-heading text-xl font-normal text-foreground">
+            <h1 className="text-title text-foreground">
               You&apos;ve received a gift!
             </h1>
-            <p className="text-sm text-muted-foreground">
+            <p className="text-body text-muted-foreground">
               From {link.sender.name}
             </p>
           </div>
@@ -226,12 +226,12 @@ function GiftClaimPage() {
                 <div className="flex items-center gap-3 rounded-lg border border-border p-3">
                   <CreditCard className="size-5 shrink-0 text-brand" />
                   <div className="min-w-0 flex-1">
-                    <p className="text-sm font-medium">Store Credit</p>
-                    <p className="text-xs text-muted-foreground">
+                    <p className="text-body font-medium">Store Credit</p>
+                    <p className="text-caption text-muted-foreground">
                       Digital delivery
                     </p>
                   </div>
-                  <span className="text-sm font-bold text-brand">
+                  <span className="text-body font-bold text-brand-strong">
                     {formatPrice(totalCredit.toString(), link.currencyCode)}
                   </span>
                 </div>
@@ -251,16 +251,16 @@ function GiftClaimPage() {
                     <Package className="size-5 shrink-0 text-muted-foreground" />
                   )}
                   <div className="min-w-0 flex-1">
-                    <p className="truncate text-sm font-medium">
+                    <p className="truncate text-body font-medium">
                       {item.productName}
                     </p>
                     {item.quantity > 1 && (
-                      <p className="text-xs text-muted-foreground">
+                      <p className="text-caption text-muted-foreground">
                         Qty: {item.quantity}
                       </p>
                     )}
                   </div>
-                  <span className="text-sm font-medium">
+                  <span className="text-body font-medium">
                     {formatPrice(item.totalPrice, link.currencyCode)}
                   </span>
                 </div>
@@ -270,7 +270,7 @@ function GiftClaimPage() {
             {/* Password gate */}
             {needsPassword && (
               <div className="flex flex-col gap-3">
-                <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                <div className="flex items-center gap-2 text-body text-muted-foreground">
                   <Lock className="size-4" />
                   <span>This gift is password-protected</span>
                 </div>
@@ -298,7 +298,7 @@ function GiftClaimPage() {
                   </Button>
                 </div>
                 {passwordError && (
-                  <p className="text-xs text-red-500">{passwordError}</p>
+                  <p className="text-caption text-destructive-strong">{passwordError}</p>
                 )}
               </div>
             )}
@@ -306,7 +306,7 @@ function GiftClaimPage() {
             {/* Auth gate */}
             {!needsPassword && needsAuth && (
               <div className="flex flex-col items-center gap-3 rounded-lg border border-border bg-muted/30 p-4">
-                <p className="text-sm text-muted-foreground">
+                <p className="text-body text-muted-foreground">
                   Sign in or create an account to claim this gift
                 </p>
                 <div className="flex gap-3">
@@ -369,7 +369,7 @@ function GiftClaimPage() {
             {!needsPassword && !needsAuth && (
               <>
                 {claimError && (
-                  <p className="text-sm text-red-500">{claimError}</p>
+                  <p className="text-body text-destructive-strong">{claimError}</p>
                 )}
                 <Button
                   variant="brand"
@@ -400,7 +400,7 @@ function GiftClaimPage() {
             )}
 
             {/* Expiry notice */}
-            <p className="text-center text-xs text-muted-foreground">
+            <p className="text-center text-caption text-muted-foreground">
               Expires{' '}
               {new Date(link.expiresAt).toLocaleDateString('en-US', {
                 month: 'long',
@@ -417,7 +417,7 @@ function GiftClaimPage() {
 
 function CenteredCard({ children }: { children: React.ReactNode }) {
   return (
-    <div className="flex min-h-screen items-center justify-center bg-gradient-to-b from-[#fef0ec] to-[#faf7f4] px-4 py-12">
+    <div className="flex min-h-screen items-center justify-center bg-gradient-to-b from-accent to-background px-4 py-12">
       <div className="w-full max-w-sm text-center">
         <div className="rounded-2xl border border-border bg-background p-8 shadow-lg">
           {children}

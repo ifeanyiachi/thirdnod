@@ -32,7 +32,7 @@ export function VoiceNotePanel({
 
   return (
     <div className="space-y-4">
-      <p className="text-sm text-muted-foreground">
+      <p className="text-body text-muted-foreground">
         Up to a minute. It plays when {recipientFirstName ? `${recipientFirstName} opens` : 'they open'} your nod.
       </p>
 

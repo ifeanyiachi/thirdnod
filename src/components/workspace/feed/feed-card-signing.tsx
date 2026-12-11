@@ -43,7 +43,7 @@ export function FeedCardSigning({
       {/* Card signing badge */}
       <div className="-mx-4 -mt-3 mb-3 border-l-4 border-l-brand/40 px-4 pt-3 sm:-mx-5 sm:px-5">
         <div className="mb-2 flex items-center gap-1.5">
-          <span className="inline-flex items-center gap-1 rounded-full bg-brand/10 px-2.5 py-1 text-xs font-semibold uppercase tracking-wide text-brand">
+          <span className="inline-flex items-center gap-1 rounded-full bg-brand/10 px-2.5 py-1 text-eyebrow uppercase text-brand-strong">
             <OccasionIcon className="size-3" />
             Card
           </span>
@@ -56,7 +56,7 @@ export function FeedCardSigning({
           <div className={cn('mx-auto mb-2 flex size-8 items-center justify-center rounded-full', theme.iconBg)}>
             <OccasionIcon className="size-4" />
           </div>
-          <p className={cn('font-heading text-sm font-semibold text-foreground', theme.fontClass)}>
+          <p className="text-body font-semibold text-foreground">
             {meta.title ?? post.messageBody}
           </p>
         </div>
@@ -68,15 +68,15 @@ export function FeedCardSigning({
               <Avatar key={r.id} src={r.avatarUrl} name={r.name} size="xs" />
             ))}
             {extraRecipients > 0 && (
-              <span className="flex size-6 items-center justify-center rounded-full bg-muted text-[10px] font-medium text-muted-foreground">
+              <span className="flex size-6 items-center justify-center rounded-full bg-muted text-micro font-medium text-muted-foreground">
                 +{extraRecipients}
               </span>
             )}
           </div>
-          <p className="mt-1 text-center text-[11px] text-muted-foreground">
+          <p className="mt-1 text-center text-micro text-muted-foreground">
             For {recipientLabel}
           </p>
-          <p className="mt-1 text-center text-[11px] text-muted-foreground">
+          <p className="mt-1 text-center text-micro text-muted-foreground">
             <PenLine className="mr-0.5 inline size-3" />
             {sigCount} {sigCount === 1 ? 'signature' : 'signatures'}
           </p>
@@ -89,7 +89,7 @@ export function FeedCardSigning({
           <Button
             variant="outline"
             size="sm"
-            className="gap-1.5 text-xs"
+            className="gap-1.5 text-caption"
             onClick={(e) => {
               e.preventDefault()
               e.stopPropagation()

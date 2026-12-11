@@ -49,16 +49,16 @@ function RowItems({ offset }: { offset: number }) {
         <div
           className={cn(
             'flex min-h-[220px] w-[300px] flex-col justify-between gap-[18px] rounded-[22px] p-6 sm:w-[360px]',
-            (i + offset) % 3 === 1 ? 'bg-[#fbe8e2] text-foreground' : 'bg-[#2a2521]',
+            (i + offset) % 3 === 1 ? 'bg-brand-soft text-foreground' : 'bg-inverse-surface',
           )}
         >
-          <span className="flex justify-between gap-3 text-xs font-bold uppercase tracking-[0.06em]">
-            <span className={(i + offset) % 3 === 1 ? 'text-[#a8432b]' : 'text-[#f2b8a6]'}>
+          <span className="flex justify-between gap-3 text-eyebrow uppercase">
+            <span className={(i + offset) % 3 === 1 ? 'text-brand-strong' : 'text-brand-inverse'}>
               To {n.to}
             </span>
-            <span className="shrink-0 text-[#9c9087]">{n.later}</span>
+            <span className={cn('shrink-0', (i + offset) % 3 === 1 ? 'text-muted-foreground' : 'text-inverse-muted')}>{n.later}</span>
           </span>
-          <span className="font-heading text-[22px] leading-[1.22] sm:text-[25px]">{n.message}</span>
+          <span className="text-title-lg">{n.message}</span>
         </div>
         {i % 2 === 1 && (
           <Art tone={TONES[(i + offset) % TONES.length]} className="h-[220px] w-[240px] rounded-[22px] sm:w-[280px]" />
@@ -88,18 +88,18 @@ export function NeverTooLate() {
   return (
     <section
       id="never-too-late"
-      className="overflow-hidden bg-foreground py-16 text-[#f5efe8] sm:py-24 lg:py-[116px]"
+      className="overflow-hidden bg-foreground py-16 text-inverse sm:py-24 lg:py-[116px]"
     >
       <Reveal className="mx-auto mb-11 max-w-[1100px] px-4 text-center sm:px-10">
-        <p className="text-xs font-bold uppercase tracking-[0.14em] text-[#f2b8a6]">
+        <p className="text-eyebrow uppercase text-brand-inverse">
           It&apos;s never too late
         </p>
-        <h2 className="mx-auto mt-3 max-w-[12em] text-balance font-heading text-[clamp(34px,5.2vw,64px)] font-normal leading-[1.04]">
+        <h2 className="mx-auto mt-3 max-w-[12em] text-balance text-display">
           Give people their flowers now, not later.
         </h2>
         <Link
           to="/wall"
-          className="mt-5 inline-block font-semibold text-[#f2b8a6] underline underline-offset-4 hover:text-white"
+          className="mt-5 inline-block text-body-lg font-semibold text-brand-inverse underline underline-offset-4 hover:text-white"
         >
           Read the wall of nods →
         </Link>

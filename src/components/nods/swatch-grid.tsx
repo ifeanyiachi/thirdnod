@@ -13,7 +13,7 @@ export function SwatchGrid({
 }) {
   return (
     <div className="p-4">
-      <p className="mb-3 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground/60">
+      <p className="mb-3 text-eyebrow uppercase text-muted-foreground">
         Paper design
       </p>
       <div className="grid grid-cols-3 gap-2.5">
@@ -43,7 +43,7 @@ export function SwatchGrid({
         ))}
       </div>
       {swatches.length === 0 && (
-        <p className="py-8 text-center text-xs text-muted-foreground/50">
+        <p className="py-8 text-center text-caption text-muted-foreground/50">
           No paper designs available
         </p>
       )}

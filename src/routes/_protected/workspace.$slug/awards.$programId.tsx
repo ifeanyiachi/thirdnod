@@ -83,10 +83,10 @@ const CYCLE_STATUS_LABELS: Record<string, string> = {
 }
 
 const CYCLE_STATUS_STYLES: Record<string, string> = {
-  nominations_open: 'bg-blue-100 text-blue-700',
-  voting_open: 'bg-violet-100 text-violet-700',
-  judging: 'bg-amber-100 text-amber-700',
-  completed: 'bg-emerald-100 text-emerald-700',
+  nominations_open: 'bg-info-soft text-info-strong',
+  voting_open: 'bg-contributor-soft text-contributor-strong',
+  judging: 'bg-warning-soft text-warning-strong',
+  completed: 'bg-success-soft text-success-strong',
 }
 
 const RECURRENCE_LABELS: Record<string, string> = {
@@ -221,7 +221,7 @@ function ProgramDetailPage() {
         <Link
           to="/workspace/$slug/awards"
           params={{ slug }}
-          className="mb-4 inline-flex items-center gap-1.5 text-sm text-muted-foreground transition-colors hover:text-foreground"
+          className="mb-4 inline-flex items-center gap-1.5 text-body text-muted-foreground transition-colors hover:text-foreground"
         >
           <ArrowLeft className="size-3.5" />
           Back to Awards
@@ -240,8 +240,8 @@ function ProgramDetailPage() {
               </span>
             )}
             <div>
-              <h1 className="text-xl font-semibold text-foreground">{program.name}</h1>
-              <p className="mt-0.5 text-sm text-muted-foreground">
+              <h1 className="text-title font-semibold text-foreground">{program.name}</h1>
+              <p className="mt-0.5 text-body text-muted-foreground">
                 {RECURRENCE_LABELS[program.recurrence ?? 'one_time']} &middot;{' '}
                 {program.selectionMode === 'judge_panel' ? 'Judge Panel' : 'Open Vote'}
               </p>
@@ -257,11 +257,11 @@ function ProgramDetailPage() {
         </div>
 
         {program.description && (
-          <p className="mt-4 text-sm text-muted-foreground">{program.description}</p>
+          <p className="mt-4 text-body text-muted-foreground">{program.description}</p>
         )}
 
         {((program.pointsForWinner ?? 0) > 0 || (program.pointsForNominees ?? 0) > 0) && (
-          <div className="mt-4 flex items-center gap-4 text-sm text-muted-foreground">
+          <div className="mt-4 flex items-center gap-4 text-body text-muted-foreground">
             {(program.pointsForWinner ?? 0) > 0 && (
               <span className="flex items-center gap-1">
                 <Trophy className="size-4 text-brand" />
@@ -280,14 +280,14 @@ function ProgramDetailPage() {
         {/* Current Cycle Section */}
         <section className="mt-8">
           <div className="flex items-center justify-between">
-            <h2 className="text-lg font-semibold text-foreground">
+            <h2 className="text-title-sm font-semibold text-foreground">
               {currentCycle ? `Cycle ${currentCycle.cycleNumber}` : 'No Active Cycle'}
             </h2>
             {currentCycle && (
               <span
                 className={cn(
-                  'rounded-full px-2.5 py-0.5 text-[11px] font-medium',
-                  CYCLE_STATUS_STYLES[currentCycle.status ?? ''] ?? 'bg-gray-100 text-gray-600',
+                  'rounded-full px-2.5 py-0.5 text-micro font-medium',
+                  CYCLE_STATUS_STYLES[currentCycle.status ?? ''] ?? 'bg-muted text-muted-foreground',
                 )}
               >
                 {CYCLE_STATUS_LABELS[currentCycle.status ?? ''] ?? currentCycle.status}
@@ -297,7 +297,7 @@ function ProgramDetailPage() {
 
           {currentCycle ? (
             <div className="mt-3 rounded-xl border border-border bg-card p-4">
-              <div className="flex flex-wrap items-center gap-x-6 gap-y-2 text-sm text-muted-foreground">
+              <div className="flex flex-wrap items-center gap-x-6 gap-y-2 text-body text-muted-foreground">
                 <span className="flex items-center gap-1.5">
                   <Calendar className="size-3.5" />
                   Nominations: {formatDate(currentCycle.nominationStartDate)} – {formatDate(currentCycle.nominationEndDate)}
@@ -312,7 +312,7 @@ function ProgramDetailPage() {
 
               {/* Voting deadline countdown */}
               {isVotingOpen && currentCycle.votingEndDate && (
-                <div className="mt-2 text-xs text-violet-600">
+                <div className="mt-2 text-caption text-contributor-strong">
                   <Clock className="mr-1 inline-block size-3" />
                   Voting ends {formatDate(currentCycle.votingEndDate)}
                 </div>
@@ -378,7 +378,7 @@ function ProgramDetailPage() {
               {/* Already announced */}
               {isCompleted && currentCycle?.winnerAnnouncedAt && (
                 <div className="mt-3 flex items-center justify-between border-t border-border pt-3">
-                  <p className="text-xs text-emerald-600">
+                  <p className="text-caption text-success-strong">
                     <CheckCircle2 className="mr-1 inline-block size-3" />
                     Winner announced on {formatDate(currentCycle.winnerAnnouncedAt)}
                   </p>
@@ -403,7 +403,7 @@ function ProgramDetailPage() {
                   Start New Cycle
                 </Button>
               ) : (
-                <p className="text-sm text-muted-foreground">
+                <p className="text-body text-muted-foreground">
                   No active cycle. The admin will start one soon.
                 </p>
               )}
@@ -420,7 +420,7 @@ function ProgramDetailPage() {
               className="mb-4"
             />
             {isVotingOpen && !isAdmin && (
-              <p className="mb-4 text-sm text-muted-foreground">
+              <p className="mb-4 text-body text-muted-foreground">
                 Click the vote button next to a nominee to cast your vote. You can vote for multiple nominees.
               </p>
             )}
@@ -491,11 +491,11 @@ function ProgramDetailPage() {
                     className="flex items-center gap-2 rounded-lg border border-border bg-card px-3 py-2"
                   >
                     <Avatar src={judge.memberAvatar} name={judge.memberName} size="sm" />
-                    <span className="text-sm font-medium text-foreground">{judge.memberName}</span>
+                    <span className="text-body font-medium text-foreground">{judge.memberName}</span>
                     {isAdmin && currentCycle && currentCycle.status !== 'completed' && (
                       <button
                         onClick={() => handleRemoveJudge(judge.memberId)}
-                        className="ml-1 text-muted-foreground hover:text-red-500"
+                        className="ml-1 text-muted-foreground hover:text-destructive-strong"
                         title="Remove judge"
                       >
                         <UserMinus className="size-3.5" />
@@ -505,7 +505,7 @@ function ProgramDetailPage() {
                 ))}
               </div>
             ) : (
-              <p className="text-sm text-muted-foreground">No judges assigned yet.</p>
+              <p className="text-body text-muted-foreground">No judges assigned yet.</p>
             )}
           </section>
         )}
@@ -515,9 +515,9 @@ function ProgramDetailPage() {
           <section className="mt-8">
             <PageHeader title="Past Cycles" count={pastCycles.length} className="mb-4" />
             <div className="overflow-x-auto rounded-xl border border-border bg-card">
-              <table className="w-full text-left text-sm">
+              <table className="w-full text-left text-body">
                 <thead>
-                  <tr className="border-b border-border bg-muted/50 text-xs font-medium text-muted-foreground">
+                  <tr className="border-b border-border bg-muted/50 text-caption font-medium text-muted-foreground">
                     <th className="px-4 py-3">Cycle</th>
                     <th className="px-4 py-3">Nominations</th>
                     <th className="px-4 py-3">Voting</th>
@@ -537,7 +537,7 @@ function ProgramDetailPage() {
                         {c.votingStartDate ? `${formatDate(c.votingStartDate)} – ${formatDate(c.votingEndDate)}` : '—'}
                       </td>
                       <td className="px-4 py-3">
-                        <span className="rounded-full bg-emerald-100 px-2.5 py-0.5 text-[11px] font-medium text-emerald-700">
+                        <span className="rounded-full bg-success-soft px-2.5 py-0.5 text-micro font-medium text-success-strong">
                           Completed
                         </span>
                       </td>
@@ -630,10 +630,10 @@ function NomineeCard({
 }) {
   const [acting, setActing] = useState(false)
   const statusStyles: Record<string, { label: string; className: string }> = {
-    pending: { label: 'Pending', className: 'bg-gray-100 text-gray-600' },
-    shortlisted: { label: 'Shortlisted', className: 'bg-blue-100 text-blue-700' },
-    winner: { label: 'Winner', className: 'bg-amber-100 text-amber-700' },
-    rejected: { label: 'Rejected', className: 'bg-red-100 text-red-500' },
+    pending: { label: 'Pending', className: 'bg-muted text-muted-foreground' },
+    shortlisted: { label: 'Shortlisted', className: 'bg-info-soft text-info-strong' },
+    winner: { label: 'Winner', className: 'bg-warning-soft text-warning-strong' },
+    rejected: { label: 'Rejected', className: 'bg-destructive-soft text-destructive-strong' },
   }
   const status = statusStyles[nomination.status ?? 'pending']
 
@@ -651,7 +651,7 @@ function NomineeCard({
   return (
     <div className={cn(
       'rounded-xl border bg-card p-4',
-      isWinner ? 'border-amber-300 bg-amber-50/30' : 'border-border',
+      isWinner ? 'border-warning/30 bg-warning-soft/30' : 'border-border',
     )}>
       <div className="flex items-start justify-between gap-3">
         <div className="flex items-center gap-3">
@@ -659,9 +659,9 @@ function NomineeCard({
           <div>
             <p className="font-medium text-foreground">
               {nomination.nomineeName}
-              {isWinner && <Crown className="ml-1 inline-block size-4 text-amber-500" />}
+              {isWinner && <Crown className="ml-1 inline-block size-4 text-warning-strong" />}
             </p>
-            <p className="text-xs text-muted-foreground">
+            <p className="text-caption text-muted-foreground">
               {nomination.nomineeJobTitle}
               {nomination.nomineeJobTitle && nomination.nomineeDepartment && ' · '}
               {nomination.nomineeDepartment}
@@ -670,33 +670,33 @@ function NomineeCard({
         </div>
         <div className="flex items-center gap-2">
           {nomination.nominationCount > 1 && (
-            <span className="text-xs text-muted-foreground">
+            <span className="text-caption text-muted-foreground">
               {nomination.nominationCount} nominations
             </span>
           )}
           {nomination.voteCount > 0 && (isAdmin || cycleStatus === 'completed') && (
-            <span className="flex items-center gap-1 text-xs text-muted-foreground">
+            <span className="flex items-center gap-1 text-caption text-muted-foreground">
               <Trophy className="size-3" />
               {nomination.voteCount} vote{nomination.voteCount !== 1 ? 's' : ''}
             </span>
           )}
-          <span className={cn('rounded-full px-2.5 py-0.5 text-[11px] font-medium', status?.className)}>
+          <span className={cn('rounded-full px-2.5 py-0.5 text-micro font-medium', status?.className)}>
             {status?.label}
           </span>
         </div>
       </div>
 
-      <p className="mt-3 text-sm text-muted-foreground whitespace-pre-line">
+      <p className="mt-3 text-body text-muted-foreground whitespace-pre-line">
         {nomination.reason.split('\n---\n')[0]}
       </p>
 
-      <p className="mt-2 text-xs text-muted-foreground">
+      <p className="mt-2 text-caption text-muted-foreground">
         Nominated by {nomination.nominatorName}
         {nomination.createdAt && (
           <> · {formatShortDate(nomination.createdAt)}</>
         )}
         {nomination.feedbackShared && (
-          <span className="ml-2 inline-flex items-center gap-0.5 text-emerald-600" title="Feedback shared with nominee">
+          <span className="ml-2 inline-flex items-center gap-0.5 text-success-strong" title="Feedback shared with nominee">
             <Mail className="inline-block size-3" /> Shared
           </span>
         )}
@@ -711,7 +711,7 @@ function NomineeCard({
               variant="outline"
               onClick={() => handleAction(onUnvote)}
               disabled={acting}
-              className="text-violet-600 border-violet-200 bg-violet-50"
+              className="text-contributor-strong border-contributor/30 bg-contributor-soft"
             >
               <ThumbsUp className="size-3 fill-current" />
               Voted
@@ -736,7 +736,7 @@ function NomineeCard({
                 _onTieBreak()
               })}
               disabled={acting}
-              className="text-xs text-muted-foreground"
+              className="text-caption text-muted-foreground"
             >
               <Crown className="size-3" />
               Pick as Winner
@@ -754,7 +754,7 @@ function NomineeCard({
             variant="outline"
             onClick={() => handleAction(() => onShortlist(!isShortlisted))}
             disabled={acting}
-            className={isShortlisted ? 'text-blue-600 border-blue-200 bg-blue-50' : ''}
+            className={isShortlisted ? 'text-info-strong border-info/30 bg-info-soft' : ''}
           >
             {isShortlisted ? (
               <><CheckCircle2 className="size-3" /> Shortlisted</>
@@ -768,7 +768,7 @@ function NomineeCard({
               variant="outline"
               onClick={() => handleAction(() => onSelectWinner())}
               disabled={acting}
-              className="text-amber-600 border-amber-200"
+              className="text-warning-strong border-warning/30"
             >
               <Crown className="size-3" />
               Select as Winner
@@ -841,11 +841,11 @@ function NominateDialog({
       <DialogContent onClose={onClose} className="max-h-[90vh] max-w-md overflow-y-auto">
         {success ? (
           <div className="py-6 text-center">
-            <div className="mx-auto flex size-12 items-center justify-center rounded-full bg-emerald-100">
-              <Trophy className="size-6 text-emerald-600" />
+            <div className="mx-auto flex size-12 items-center justify-center rounded-full bg-success-soft">
+              <Trophy className="size-6 text-success-strong" />
             </div>
             <p className="mt-3 font-semibold text-foreground">Nomination Submitted!</p>
-            <p className="mt-1 text-sm text-muted-foreground">
+            <p className="mt-1 text-body text-muted-foreground">
               Your nomination has been recorded.
             </p>
           </div>
@@ -857,22 +857,22 @@ function NominateDialog({
 
             <form onSubmit={handleSubmit} className="mt-4 space-y-4">
               <div>
-                <label className="mb-1.5 block text-xs font-medium text-muted-foreground">
-                  Nominee <span className="text-red-500">*</span>
+                <label className="mb-1.5 block text-caption font-medium text-muted-foreground">
+                  Nominee <span className="text-destructive-strong">*</span>
                 </label>
                 {selectedMember ? (
                   <div className="flex items-center justify-between rounded-lg border border-brand bg-brand/5 p-2.5">
                     <div className="flex items-center gap-2">
                       <Avatar src={selectedMember.userImage} name={selectedMember.userName} size="sm" />
                       <div>
-                        <p className="text-sm font-medium text-foreground">{selectedMember.userName}</p>
-                        <p className="text-xs text-muted-foreground">{selectedMember.jobTitle}</p>
+                        <p className="text-body font-medium text-foreground">{selectedMember.userName}</p>
+                        <p className="text-caption text-muted-foreground">{selectedMember.jobTitle}</p>
                       </div>
                     </div>
                     <button
                       type="button"
                       onClick={() => setNomineeMemberId('')}
-                      className="text-xs text-muted-foreground hover:text-foreground"
+                      className="text-caption text-muted-foreground hover:text-foreground"
                     >
                       Change
                     </button>
@@ -887,19 +887,19 @@ function NominateDialog({
                     />
                     <div className="max-h-40 overflow-y-auto rounded-lg border border-border">
                       {eligibleMembers.length === 0 ? (
-                        <p className="px-3 py-2 text-xs text-muted-foreground">No members found</p>
+                        <p className="px-3 py-2 text-caption text-muted-foreground">No members found</p>
                       ) : (
                         eligibleMembers.slice(0, 20).map((m) => (
                           <button
                             key={m.id}
                             type="button"
                             onClick={() => { setNomineeMemberId(m.id); setSearch('') }}
-                            className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm transition-colors hover:bg-muted/50"
+                            className="flex w-full items-center gap-2 px-3 py-2 text-left text-body transition-colors hover:bg-muted/50"
                           >
                             <Avatar src={m.userImage} name={m.userName} size="sm" />
                             <div>
                               <p className="font-medium text-foreground">{m.userName}</p>
-                              {m.jobTitle && <p className="text-xs text-muted-foreground">{m.jobTitle}</p>}
+                              {m.jobTitle && <p className="text-caption text-muted-foreground">{m.jobTitle}</p>}
                             </div>
                           </button>
                         ))
@@ -910,8 +910,8 @@ function NominateDialog({
               </div>
 
               <div>
-                <label className="mb-1.5 block text-xs font-medium text-muted-foreground">
-                  Reason <span className="text-red-500">*</span>
+                <label className="mb-1.5 block text-caption font-medium text-muted-foreground">
+                  Reason <span className="text-destructive-strong">*</span>
                 </label>
                 <Textarea
                   value={reason}
@@ -920,12 +920,12 @@ function NominateDialog({
                   maxLength={2000}
                   rows={4}
                 />
-                <p className="mt-1 text-right text-xs text-muted-foreground">
+                <p className="mt-1 text-right text-caption text-muted-foreground">
                   {reason.length}/2000
                 </p>
               </div>
 
-              {error && <p className="text-sm text-red-600">{error}</p>}
+              {error && <p className="text-body text-destructive-strong">{error}</p>}
 
               <DialogFooter>
                 <Button type="button" variant="outline" onClick={onClose}>Cancel</Button>
@@ -1004,11 +1004,11 @@ function StartCycleDialog({
         <form onSubmit={handleSubmit} className="mt-4 space-y-4">
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="mb-1.5 block text-xs font-medium text-muted-foreground">Nominations Start</label>
+              <label className="mb-1.5 block text-caption font-medium text-muted-foreground">Nominations Start</label>
               <Input type="date" value={nomStart} onChange={(e) => setNomStart(e.target.value)} required />
             </div>
             <div>
-              <label className="mb-1.5 block text-xs font-medium text-muted-foreground">Nominations End</label>
+              <label className="mb-1.5 block text-caption font-medium text-muted-foreground">Nominations End</label>
               <Input type="date" value={nomEnd} onChange={(e) => setNomEnd(e.target.value)} required />
             </div>
           </div>
@@ -1016,17 +1016,17 @@ function StartCycleDialog({
           {selectionMode === 'open_vote' && (
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <label className="mb-1.5 block text-xs font-medium text-muted-foreground">Voting Start</label>
+                <label className="mb-1.5 block text-caption font-medium text-muted-foreground">Voting Start</label>
                 <Input type="date" value={voteStart} onChange={(e) => setVoteStart(e.target.value)} required />
               </div>
               <div>
-                <label className="mb-1.5 block text-xs font-medium text-muted-foreground">Voting End</label>
+                <label className="mb-1.5 block text-caption font-medium text-muted-foreground">Voting End</label>
                 <Input type="date" value={voteEnd} onChange={(e) => setVoteEnd(e.target.value)} required />
               </div>
             </div>
           )}
 
-          {error && <p className="text-sm text-red-600">{error}</p>}
+          {error && <p className="text-body text-destructive-strong">{error}</p>}
 
           <DialogFooter>
             <Button type="button" variant="outline" onClick={onClose}>Cancel</Button>
@@ -1086,19 +1086,19 @@ function AnnounceWinnerDialog({
         </DialogHeader>
 
         <div className="mt-4 space-y-4">
-          <div className="rounded-lg border border-amber-200 bg-amber-50 p-3">
-            <p className="text-sm text-foreground">
-              <Crown className="mr-1 inline-block size-4 text-amber-500" />
+          <div className="rounded-lg border border-warning/30 bg-warning-soft p-3">
+            <p className="text-body text-foreground">
+              <Crown className="mr-1 inline-block size-4 text-warning-strong" />
               <strong>{winnerName}</strong> will be announced as the winner of{' '}
               <strong>{programName}</strong>.
             </p>
-            <p className="mt-1 text-xs text-muted-foreground">
+            <p className="mt-1 text-caption text-muted-foreground">
               This will create a feed post, award points, and notify all workspace members.
             </p>
           </div>
 
           <div>
-            <label className="mb-1.5 block text-xs font-medium text-muted-foreground">
+            <label className="mb-1.5 block text-caption font-medium text-muted-foreground">
               Custom Message (optional)
             </label>
             <Textarea
@@ -1110,7 +1110,7 @@ function AnnounceWinnerDialog({
             />
           </div>
 
-          {error && <p className="text-sm text-red-600">{error}</p>}
+          {error && <p className="text-body text-destructive-strong">{error}</p>}
 
           <DialogFooter>
             <Button type="button" variant="outline" onClick={onClose}>Cancel</Button>
@@ -1183,22 +1183,22 @@ function AddJudgeDialog({
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search members..."
           />
-          {error && <p className="text-sm text-red-600">{error}</p>}
+          {error && <p className="text-body text-destructive-strong">{error}</p>}
           <div className="max-h-60 overflow-y-auto rounded-lg border border-border">
             {eligible.length === 0 ? (
-              <p className="px-3 py-4 text-center text-xs text-muted-foreground">No eligible members</p>
+              <p className="px-3 py-4 text-center text-caption text-muted-foreground">No eligible members</p>
             ) : (
               eligible.slice(0, 20).map((m) => (
                 <button
                   key={m.id}
                   onClick={() => handleAdd(m.id)}
                   disabled={saving}
-                  className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm transition-colors hover:bg-muted/50 disabled:opacity-50"
+                  className="flex w-full items-center gap-2 px-3 py-2 text-left text-body transition-colors hover:bg-muted/50 disabled:opacity-50"
                 >
                   <Avatar src={m.userImage} name={m.userName} size="sm" />
                   <div>
                     <p className="font-medium text-foreground">{m.userName}</p>
-                    {m.jobTitle && <p className="text-xs text-muted-foreground">{m.jobTitle}</p>}
+                    {m.jobTitle && <p className="text-caption text-muted-foreground">{m.jobTitle}</p>}
                   </div>
                 </button>
               ))

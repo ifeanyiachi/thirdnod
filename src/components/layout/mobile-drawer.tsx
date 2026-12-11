@@ -58,7 +58,7 @@ export function MobileDrawer({
                 <User className="size-5 text-muted-foreground" />
               </div>
             )}
-            <span className="text-sm font-semibold text-foreground">
+            <span className="text-body font-semibold text-foreground">
               {userName}
             </span>
           </div>
@@ -67,19 +67,19 @@ export function MobileDrawer({
         <div className="flex flex-1 flex-col overflow-y-auto px-5 pt-4">
           <div className="rounded-xl border border-border bg-card p-3">
             <div className="mb-2 flex items-center gap-2 overflow-hidden rounded-md border border-border bg-background px-2.5 py-1.5">
-              <span className="flex-1 truncate text-[11px] text-muted-foreground">
+              <span className="flex-1 truncate text-micro text-muted-foreground">
                 {origin}{profileUrl}
               </span>
             </div>
             <Button
               variant="brand"
-              className="h-8 w-full gap-1.5 text-xs font-medium"
+              className="h-8 w-full gap-1.5 text-caption font-medium"
               onClick={handleCopy}
             >
               {copied ? <Check className="size-3" /> : <Copy className="size-3" />}
               {copied ? 'Link copied!' : 'Copy profile link'}
             </Button>
-            <p className="mt-2 text-[11px] leading-snug text-muted-foreground">
+            <p className="mt-2 text-micro leading-snug text-muted-foreground">
               Share this link so others can thank you
             </p>
           </div>
@@ -95,7 +95,7 @@ export function MobileDrawer({
               <Link
                 to="/wishlist"
                 onClick={() => onOpenChange(false)}
-                className="flex items-center gap-3 rounded-md px-2 py-2.5 text-sm text-foreground transition-colors hover:bg-muted"
+                className="flex items-center gap-3 rounded-md px-2 py-2.5 text-body text-foreground transition-colors hover:bg-muted"
               >
                 <Heart className="size-4" />
                 Wishlist
@@ -104,7 +104,7 @@ export function MobileDrawer({
             <Link
               to="/wall"
               onClick={() => onOpenChange(false)}
-              className="flex items-center gap-3 rounded-md px-2 py-2.5 text-sm text-foreground transition-colors hover:bg-muted"
+              className="flex items-center gap-3 rounded-md px-2 py-2.5 text-body text-foreground transition-colors hover:bg-muted"
             >
               <Globe className="size-4" />
               Public wall
@@ -113,7 +113,7 @@ export function MobileDrawer({
               to="/settings"
               search={{ tab: 'profile' }}
               onClick={() => onOpenChange(false)}
-              className="flex items-center gap-3 rounded-md px-2 py-2.5 text-sm text-foreground transition-colors hover:bg-muted"
+              className="flex items-center gap-3 rounded-md px-2 py-2.5 text-body text-foreground transition-colors hover:bg-muted"
             >
               <Settings className="size-4" />
               Settings
@@ -122,7 +122,7 @@ export function MobileDrawer({
               to="/settings"
               search={{ tab: 'notifications' }}
               onClick={() => onOpenChange(false)}
-              className="flex items-center gap-3 rounded-md px-2 py-2.5 text-sm text-foreground transition-colors hover:bg-muted"
+              className="flex items-center gap-3 rounded-md px-2 py-2.5 text-body text-foreground transition-colors hover:bg-muted"
             >
               <Bell className="size-4" />
               Notifications
@@ -137,7 +137,7 @@ export function MobileDrawer({
                   window.location.href = '/login'
                 })
               }}
-              className="flex w-full items-center gap-3 rounded-md px-2 py-2.5 text-sm text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+              className="flex w-full items-center gap-3 rounded-md px-2 py-2.5 text-body text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
             >
               <LogOut className="size-4" />
               Log out

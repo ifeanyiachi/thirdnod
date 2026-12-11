@@ -60,10 +60,10 @@ type MyNominations = Awaited<ReturnType<typeof getMyNominations>>
 type TabValue = 'all' | 'active' | 'completed' | 'draft' | 'archived' | 'my_nominations'
 
 const STATUS_STYLES: Record<string, { label: string; className: string }> = {
-  draft: { label: 'Draft', className: 'bg-gray-100 text-gray-600' },
-  active: { label: 'Active', className: 'bg-emerald-100 text-emerald-700' },
-  paused: { label: 'Paused', className: 'bg-amber-100 text-amber-700' },
-  archived: { label: 'Archived', className: 'bg-gray-100 text-gray-500' },
+  draft: { label: 'Draft', className: 'bg-muted text-muted-foreground' },
+  active: { label: 'Active', className: 'bg-success-soft text-success-strong' },
+  paused: { label: 'Paused', className: 'bg-warning-soft text-warning-strong' },
+  archived: { label: 'Archived', className: 'bg-muted text-muted-foreground' },
 }
 
 const CYCLE_STATUS_LABELS: Record<string, string> = {
@@ -116,7 +116,7 @@ function AwardsPage() {
               <Link
                 to="/workspace/$slug/awards/hall-of-fame"
                 params={{ slug }}
-                className="inline-flex items-center gap-1.5 rounded-md border border-border px-3 py-1.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+                className="inline-flex items-center gap-1.5 rounded-md border border-border px-3 py-1.5 text-caption font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
               >
                 <Crown className="size-3.5" />
                 Hall of Fame
@@ -219,7 +219,7 @@ function ProgramCard({
           )}
           <div className="min-w-0">
             <h3 className="font-semibold text-foreground">{program.name}</h3>
-            <p className="text-xs text-muted-foreground">
+            <p className="text-caption text-muted-foreground">
               {RECURRENCE_LABELS[program.recurrence ?? 'one_time']} &middot;{' '}
               {program.selectionMode === 'judge_panel' ? 'Judge Panel' : 'Open Vote'}
             </p>
@@ -227,7 +227,7 @@ function ProgramCard({
         </div>
         <span
           className={cn(
-            'shrink-0 rounded-full px-2.5 py-0.5 text-[11px] font-medium',
+            'shrink-0 rounded-full px-2.5 py-0.5 text-micro font-medium',
             statusStyle?.className,
           )}
         >
@@ -236,11 +236,11 @@ function ProgramCard({
       </div>
 
       {program.description && (
-        <p className="mt-3 line-clamp-2 text-sm text-muted-foreground">{program.description}</p>
+        <p className="mt-3 line-clamp-2 text-body text-muted-foreground">{program.description}</p>
       )}
 
       {program.currentCycle && (
-        <div className="mt-3 flex items-center gap-4 text-xs text-muted-foreground">
+        <div className="mt-3 flex items-center gap-4 text-caption text-muted-foreground">
           <span className="flex items-center gap-1">
             <Calendar className="size-3.5" />
             {CYCLE_STATUS_LABELS[program.currentCycle.status ?? ''] ?? program.currentCycle.status}
@@ -253,7 +253,7 @@ function ProgramCard({
       )}
 
       {(program.pointsForWinner ?? 0) > 0 && (
-        <div className="mt-2 flex items-center gap-1 text-xs text-muted-foreground">
+        <div className="mt-2 flex items-center gap-1 text-caption text-muted-foreground">
           <Trophy className="size-3.5 text-brand" />
           <span>{program.pointsForWinner} pts for winner</span>
         </div>
@@ -384,14 +384,14 @@ function CreateProgramDialog({ slug, onClose }: { slug: string; onClose: () => v
 
         <form onSubmit={handleSubmit} className="mt-4 space-y-4">
           <div>
-            <label className="mb-1.5 block text-xs font-medium text-muted-foreground">
-              Name <span className="text-red-500">*</span>
+            <label className="mb-1.5 block text-caption font-medium text-muted-foreground">
+              Name <span className="text-destructive-strong">*</span>
             </label>
             <Input value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Employee of the Month" maxLength={255} required />
           </div>
 
           <div>
-            <label className="mb-1.5 block text-xs font-medium text-muted-foreground">Description</label>
+            <label className="mb-1.5 block text-caption font-medium text-muted-foreground">Description</label>
             <Textarea
               value={description}
               onChange={(e) => setDescription(e.target.value)}
@@ -402,7 +402,7 @@ function CreateProgramDialog({ slug, onClose }: { slug: string; onClose: () => v
           </div>
 
           <div>
-            <label className="mb-1.5 block text-xs font-medium text-muted-foreground">Award Image</label>
+            <label className="mb-1.5 block text-caption font-medium text-muted-foreground">Award Image</label>
             <div className="flex items-center gap-3">
               {imageUrl ? (
                 <div className="relative">
@@ -426,13 +426,13 @@ function CreateProgramDialog({ slug, onClose }: { slug: string; onClose: () => v
                 </button>
               )}
               <input ref={fileInputRef} type="file" accept="image/*" onChange={handleImageUpload} className="hidden" />
-              <p className="text-[10px] text-muted-foreground">Upload a custom image for this award (optional)</p>
+              <p className="text-micro text-muted-foreground">Upload a custom image for this award (optional)</p>
             </div>
           </div>
 
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="mb-1.5 block text-xs font-medium text-muted-foreground">Theme Color</label>
+              <label className="mb-1.5 block text-caption font-medium text-muted-foreground">Theme Color</label>
               <div className="flex items-center gap-2">
                 <input
                   type="color"
@@ -450,11 +450,11 @@ function CreateProgramDialog({ slug, onClose }: { slug: string; onClose: () => v
               </div>
             </div>
             <div>
-              <label className="mb-1.5 block text-xs font-medium text-muted-foreground">Company Value</label>
+              <label className="mb-1.5 block text-caption font-medium text-muted-foreground">Company Value</label>
               <select aria-label="Company value"
                 value={valueId ?? ''}
                 onChange={(e) => setValueId(e.target.value || null)}
-                className="w-full rounded-lg border-[1.5px] border-border bg-transparent px-3 py-2 text-sm text-foreground focus-visible:border-brand focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-brand/20"
+                className="w-full rounded-lg border-[1.5px] border-border bg-transparent px-3 py-2 text-body text-foreground focus-visible:border-brand focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-brand/20"
               >
                 <option value="">None</option>
                 {values.map((v) => (
@@ -465,7 +465,7 @@ function CreateProgramDialog({ slug, onClose }: { slug: string; onClose: () => v
           </div>
 
           <div>
-            <label className="mb-1.5 block text-xs font-medium text-muted-foreground">Selection Mode</label>
+            <label className="mb-1.5 block text-caption font-medium text-muted-foreground">Selection Mode</label>
             <div className="flex gap-2">
               {(['open_vote', 'judge_panel'] as const).map((mode) => (
                 <button
@@ -473,9 +473,9 @@ function CreateProgramDialog({ slug, onClose }: { slug: string; onClose: () => v
                   type="button"
                   onClick={() => setSelectionMode(mode)}
                   className={cn(
-                    'flex-1 rounded-lg border px-3 py-2 text-xs font-medium transition-colors',
+                    'flex-1 rounded-lg border px-3 py-2 text-caption font-medium transition-colors',
                     selectionMode === mode
-                      ? 'border-brand bg-brand/5 text-brand'
+                      ? 'border-brand bg-brand/5 text-brand-strong'
                       : 'border-border text-muted-foreground hover:border-foreground/30',
                   )}
                 >
@@ -486,7 +486,7 @@ function CreateProgramDialog({ slug, onClose }: { slug: string; onClose: () => v
           </div>
 
           <div>
-            <label className="mb-1.5 block text-xs font-medium text-muted-foreground">Recurrence</label>
+            <label className="mb-1.5 block text-caption font-medium text-muted-foreground">Recurrence</label>
             <div className="flex flex-wrap gap-2">
               {(['one_time', 'monthly', 'quarterly', 'annual'] as const).map((r) => (
                 <button
@@ -494,9 +494,9 @@ function CreateProgramDialog({ slug, onClose }: { slug: string; onClose: () => v
                   type="button"
                   onClick={() => setRecurrence(r)}
                   className={cn(
-                    'rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors',
+                    'rounded-lg border px-3 py-1.5 text-caption font-medium transition-colors',
                     recurrence === r
-                      ? 'border-brand bg-brand/5 text-brand'
+                      ? 'border-brand bg-brand/5 text-brand-strong'
                       : 'border-border text-muted-foreground hover:border-foreground/30',
                   )}
                 >
@@ -508,11 +508,11 @@ function CreateProgramDialog({ slug, onClose }: { slug: string; onClose: () => v
 
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="mb-1.5 block text-xs font-medium text-muted-foreground">Max Nominations</label>
+              <label className="mb-1.5 block text-caption font-medium text-muted-foreground">Max Nominations</label>
               <Input type="number" value={maxNoms} onChange={(e) => setMaxNoms(e.target.value)} min={1} max={20} />
             </div>
             <div className="flex items-end pb-0.5">
-              <label className="flex cursor-pointer items-center gap-2 text-xs text-muted-foreground">
+              <label className="flex cursor-pointer items-center gap-2 text-caption text-muted-foreground">
                 <input type="checkbox" checked={selfNomination} onChange={(e) => setSelfNomination(e.target.checked)} className="rounded" />
                 Allow self-nomination
               </label>
@@ -521,20 +521,20 @@ function CreateProgramDialog({ slug, onClose }: { slug: string; onClose: () => v
 
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="mb-1.5 block text-xs font-medium text-muted-foreground">Points for Winner</label>
+              <label className="mb-1.5 block text-caption font-medium text-muted-foreground">Points for Winner</label>
               <Input type="number" value={pointsWinner} onChange={(e) => setPointsWinner(e.target.value)} min={0} max={100000} />
             </div>
             <div>
-              <label className="mb-1.5 block text-xs font-medium text-muted-foreground">Points for Nominees</label>
+              <label className="mb-1.5 block text-caption font-medium text-muted-foreground">Points for Nominees</label>
               <Input type="number" value={pointsNominees} onChange={(e) => setPointsNominees(e.target.value)} min={0} max={100000} />
             </div>
           </div>
 
           {/* Feedback Sharing */}
           <div className="space-y-3 rounded-lg border border-border bg-muted/20 p-3">
-            <p className="text-xs font-semibold text-foreground">Nominee Feedback Sharing</p>
+            <p className="text-caption font-semibold text-foreground">Nominee Feedback Sharing</p>
             <div>
-              <label className="mb-1.5 block text-xs font-medium text-muted-foreground">
+              <label className="mb-1.5 block text-caption font-medium text-muted-foreground">
                 When to share feedback
               </label>
               <div className="flex flex-wrap gap-2">
@@ -548,9 +548,9 @@ function CreateProgramDialog({ slug, onClose }: { slug: string; onClose: () => v
                     type="button"
                     onClick={() => setFeedbackShareMode(opt.value)}
                     className={cn(
-                      'rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors',
+                      'rounded-lg border px-3 py-1.5 text-caption font-medium transition-colors',
                       feedbackShareMode === opt.value
-                        ? 'border-brand bg-brand/5 text-brand'
+                        ? 'border-brand bg-brand/5 text-brand-strong'
                         : 'border-border text-muted-foreground hover:border-foreground/30',
                     )}
                   >
@@ -558,7 +558,7 @@ function CreateProgramDialog({ slug, onClose }: { slug: string; onClose: () => v
                   </button>
                 ))}
               </div>
-              <p className="mt-1 text-[10px] text-muted-foreground">
+              <p className="mt-1 text-micro text-muted-foreground">
                 {feedbackShareMode === 'manual' && 'Admin manually shares feedback after each cycle.'}
                 {feedbackShareMode === 'auto_on_announce' && 'Feedback is automatically shared when the winner is announced.'}
                 {feedbackShareMode === 'disabled' && 'Feedback sharing is turned off for this program.'}
@@ -566,7 +566,7 @@ function CreateProgramDialog({ slug, onClose }: { slug: string; onClose: () => v
             </div>
             {feedbackShareMode !== 'disabled' && (
               <div>
-                <label className="mb-1.5 block text-xs font-medium text-muted-foreground">
+                <label className="mb-1.5 block text-caption font-medium text-muted-foreground">
                   Default attribution
                 </label>
                 <div className="flex gap-2">
@@ -576,9 +576,9 @@ function CreateProgramDialog({ slug, onClose }: { slug: string; onClose: () => v
                       type="button"
                       onClick={() => setFeedbackDefaultAttribution(mode)}
                       className={cn(
-                        'rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors',
+                        'rounded-lg border px-3 py-1.5 text-caption font-medium transition-colors',
                         feedbackDefaultAttribution === mode
-                          ? 'border-brand bg-brand/5 text-brand'
+                          ? 'border-brand bg-brand/5 text-brand-strong'
                           : 'border-border text-muted-foreground hover:border-foreground/30',
                       )}
                     >
@@ -586,7 +586,7 @@ function CreateProgramDialog({ slug, onClose }: { slug: string; onClose: () => v
                     </button>
                   ))}
                 </div>
-                <p className="mt-1 text-[10px] text-muted-foreground">
+                <p className="mt-1 text-micro text-muted-foreground">
                   {feedbackDefaultAttribution === 'attributed'
                     ? 'Nominator names are included in the feedback notification.'
                     : 'Nominator names are hidden — feedback is shared anonymously.'}
@@ -595,7 +595,7 @@ function CreateProgramDialog({ slug, onClose }: { slug: string; onClose: () => v
             )}
           </div>
 
-          {error && <p className="text-sm text-red-600">{error}</p>}
+          {error && <p className="text-body text-destructive-strong">{error}</p>}
 
           <DialogFooter>
             <Button type="button" variant="outline" onClick={onClose}>Cancel</Button>
@@ -625,9 +625,9 @@ function MyNominationsSection({
         <button
           onClick={() => setView('received')}
           className={cn(
-            'flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors',
+            'flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-caption font-medium transition-colors',
             view === 'received'
-              ? 'border-brand bg-brand/5 text-brand'
+              ? 'border-brand bg-brand/5 text-brand-strong'
               : 'border-border text-muted-foreground hover:border-foreground/30',
           )}
         >
@@ -637,9 +637,9 @@ function MyNominationsSection({
         <button
           onClick={() => setView('given')}
           className={cn(
-            'flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors',
+            'flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-caption font-medium transition-colors',
             view === 'given'
-              ? 'border-brand bg-brand/5 text-brand'
+              ? 'border-brand bg-brand/5 text-brand-strong'
               : 'border-border text-muted-foreground hover:border-foreground/30',
           )}
         >
@@ -693,28 +693,28 @@ function NominationItem({
           {item.programImageUrl ? (
             <img src={item.programImageUrl} alt={item.programName} className="size-7 rounded object-cover" />
           ) : (
-            <Trophy className="size-5 text-amber-600" />
+            <Trophy className="size-5 text-warning-strong" />
           )}
           <div>
-            <p className="text-sm font-medium text-foreground">{item.programName}</p>
-            <p className="text-xs text-muted-foreground">
+            <p className="text-body font-medium text-foreground">{item.programName}</p>
+            <p className="text-caption text-muted-foreground">
               Cycle {item.cycleNumber} · {CYCLE_STATUS_LABELS[item.cycleStatus ?? ''] ?? item.cycleStatus}
             </p>
           </div>
         </div>
         <div className="flex items-center gap-2">
           {item.feedbackShared && (
-            <span className="inline-flex items-center gap-0.5 rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-medium text-emerald-700" title="Your nominator's feedback was shared with you">
+            <span className="inline-flex items-center gap-0.5 rounded-full bg-success-soft px-2 py-0.5 text-micro font-medium text-success-strong" title="Your nominator's feedback was shared with you">
               <Mail className="size-2.5" /> Feedback shared
             </span>
           )}
           <NominationStatusBadge status={item.status} />
         </div>
       </div>
-      <p className="mt-2 text-sm text-muted-foreground">{personLabel}</p>
-      <p className="mt-1 line-clamp-2 text-sm text-muted-foreground">{item.reason}</p>
+      <p className="mt-2 text-body text-muted-foreground">{personLabel}</p>
+      <p className="mt-1 line-clamp-2 text-body text-muted-foreground">{item.reason}</p>
       {item.createdAt && (
-        <p className="mt-2 text-xs text-muted-foreground">
+        <p className="mt-2 text-caption text-muted-foreground">
           {new Date(item.createdAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}
         </p>
       )}
@@ -724,14 +724,14 @@ function NominationItem({
 
 function NominationStatusBadge({ status }: { status: string | null }) {
   const styles: Record<string, { label: string; className: string }> = {
-    pending: { label: 'Pending', className: 'bg-gray-100 text-gray-600' },
-    shortlisted: { label: 'Shortlisted', className: 'bg-blue-100 text-blue-700' },
-    winner: { label: 'Winner', className: 'bg-amber-100 text-amber-700' },
-    rejected: { label: 'Rejected', className: 'bg-red-100 text-red-500' },
+    pending: { label: 'Pending', className: 'bg-muted text-muted-foreground' },
+    shortlisted: { label: 'Shortlisted', className: 'bg-info-soft text-info-strong' },
+    winner: { label: 'Winner', className: 'bg-warning-soft text-warning-strong' },
+    rejected: { label: 'Rejected', className: 'bg-destructive-soft text-destructive-strong' },
   }
   const s = styles[status ?? 'pending']
   return (
-    <span className={cn('rounded-full px-2.5 py-0.5 text-[11px] font-medium', s?.className)}>
+    <span className={cn('rounded-full px-2.5 py-0.5 text-micro font-medium', s?.className)}>
       {s?.label ?? status}
     </span>
   )

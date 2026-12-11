@@ -47,7 +47,7 @@ export function BonusDetailModal({
     <Dialog open onOpenChange={() => onClose()}>
       <DialogContent onClose={onClose} className="max-w-md">
         {error ? (
-          <div className="py-8 text-center text-sm text-red-600">{error}</div>
+          <div className="py-8 text-center text-body text-destructive-strong">{error}</div>
         ) : !data ? (
           <div className="flex flex-col items-center gap-3 py-10">
             <div className="size-20 animate-pulse rounded-full bg-muted" />
@@ -63,18 +63,18 @@ export function BonusDetailModal({
                 size="xl"
                 className="mx-auto"
               />
-              <DialogTitle className="mt-3 font-heading text-xl font-normal">
+              <DialogTitle className="mt-3 text-title">
                 {recipientName}
               </DialogTitle>
               {subtitle && (
-                <p className="mt-0.5 text-xs text-muted-foreground">{subtitle}</p>
+                <p className="mt-0.5 text-caption text-muted-foreground">{subtitle}</p>
               )}
               <div className="mx-auto mt-4 max-w-xs rounded-xl border border-border bg-card p-4">
-                <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-200 bg-amber-50 px-3.5 py-1 font-heading text-lg text-amber-700">
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-warning/30 bg-warning-soft px-3.5 py-1 text-title-sm text-warning-strong">
                   <Coins className="size-4" />
                   {data.points} pts
                 </span>
-                <p className="mt-2.5 text-sm text-foreground">
+                <p className="mt-2.5 text-body text-foreground">
                   received from{' '}
                   <span className="font-semibold">{senderName}</span>
                 </p>
@@ -82,12 +82,12 @@ export function BonusDetailModal({
             </div>
 
             {data.reason && (
-              <blockquote className="mt-5 rounded-r-lg border-l-[3px] border-amber-500 bg-muted/40 px-4 py-3 text-sm leading-relaxed text-foreground">
+              <blockquote className="mt-5 rounded-r-lg border-l-[3px] border-warning bg-muted/40 px-4 py-3 text-body leading-relaxed text-foreground">
                 “{data.reason}”
               </blockquote>
             )}
 
-            <div className="mt-4 flex items-center justify-between text-xs text-muted-foreground">
+            <div className="mt-4 flex items-center justify-between text-caption text-muted-foreground">
               <span>
                 {data.createdAt
                   ? new Date(data.createdAt).toLocaleDateString('en-US', {
@@ -101,7 +101,7 @@ export function BonusDetailModal({
                 <Link
                   to="/workspace/$slug/feed/$postId"
                   params={{ slug, postId: data.nodId }}
-                  className="font-medium text-brand hover:underline"
+                  className="font-medium text-brand-strong hover:underline"
                 >
                   View in feed →
                 </Link>

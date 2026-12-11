@@ -9,7 +9,7 @@ const MONTH_NAMES = [
 
 const DOT_COLORS: Record<string, string> = {
   birthday: 'bg-pink-400',
-  work_anniversary: 'bg-blue-400',
+  work_anniversary: 'bg-info',
 }
 
 export function MonthCalendarGrid({
@@ -46,7 +46,7 @@ export function MonthCalendarGrid({
         >
           <ChevronLeft className="size-4" />
         </button>
-        <h3 className="text-sm font-semibold text-foreground">
+        <h3 className="text-body font-semibold text-foreground">
           {MONTH_NAMES[month - 1]} {year}
         </h3>
         <button
@@ -60,7 +60,7 @@ export function MonthCalendarGrid({
 
       <div className="grid grid-cols-7 gap-px">
         {WEEKDAYS.map((d) => (
-          <div key={d} className="py-1.5 text-center text-[10px] font-medium uppercase tracking-wider text-muted-foreground">
+          <div key={d} className="py-1.5 text-center text-eyebrow uppercase text-muted-foreground">
             {d}
           </div>
         ))}
@@ -82,11 +82,11 @@ export function MonthCalendarGrid({
               type="button"
               onClick={() => onDayClick(day)}
               className={cn(
-                'relative flex flex-col items-center gap-0.5 rounded-md py-1.5 text-xs transition-colors',
+                'relative flex flex-col items-center gap-0.5 rounded-md py-1.5 text-caption transition-colors',
                 isSelected
                   ? 'bg-foreground text-background'
                   : isToday
-                    ? 'bg-brand/10 font-semibold text-brand'
+                    ? 'bg-brand/10 font-semibold text-brand-strong'
                     : types.length > 0
                       ? 'font-medium text-foreground hover:bg-muted'
                       : 'text-muted-foreground hover:bg-muted/50',
@@ -100,7 +100,7 @@ export function MonthCalendarGrid({
                       key={t}
                       className={cn(
                         'size-1 rounded-full',
-                        isSelected ? 'bg-background' : (DOT_COLORS[t] ?? 'bg-purple-400'),
+                        isSelected ? 'bg-background' : (DOT_COLORS[t] ?? 'bg-contributor'),
                       )}
                     />
                   ))}

@@ -17,7 +17,7 @@ export function PageHeader({
   return (
     <div className={cn('flex items-start justify-between', className)}>
       <div>
-        <h1 className="flex items-center gap-2.5 text-xl font-semibold text-foreground">
+        <h1 className="flex items-center gap-2.5 text-title font-semibold text-foreground">
           {title}
           {count !== undefined && (
             <Badge variant="count" shape="pill" className="tabular-nums">
@@ -26,7 +26,7 @@ export function PageHeader({
           )}
         </h1>
         {subtitle && (
-          <p className="mt-1 text-sm text-muted-foreground">{subtitle}</p>
+          <p className="mt-1 text-body text-muted-foreground">{subtitle}</p>
         )}
       </div>
       {action && <div className="shrink-0">{action}</div>}

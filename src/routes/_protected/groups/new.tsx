@@ -48,7 +48,7 @@ const GIFT_MODE_HINTS: Record<GiftMode, string> = {
 }
 
 const inputClass =
-  'mt-2 w-full rounded-xl border border-[var(--gather-seat-dim)] bg-[var(--gather-card)] px-3.5 py-2.5 text-sm text-[var(--gather-ink)] placeholder:text-[var(--gather-ink-soft)]/60 focus:outline-none focus:ring-2 focus:ring-[var(--gather-accent)]/40'
+  'mt-2 w-full rounded-xl border border-gather-seat-dim bg-gather-card px-3.5 py-2.5 text-body text-gather-ink placeholder:text-gather-ink-soft/60 focus:outline-none focus:ring-2 focus:ring-gather-accent/40'
 
 function CreateGroupNotePage() {
   const navigate = useNavigate()
@@ -166,12 +166,12 @@ function CreateGroupNotePage() {
       data-occasion={occasion ?? undefined}
       style={{ backgroundImage: 'linear-gradient(to bottom, var(--gather-surface), var(--gather-surface-2))' }}
     >
-      <header className="sticky top-0 z-10 flex h-14 items-center gap-3 border-b border-[var(--gather-seat-dim)] bg-[var(--gather-surface)]/85 px-4 backdrop-blur md:px-6">
+      <header className="sticky top-0 z-10 flex h-14 items-center gap-3 border-b border-gather-seat-dim bg-gather-surface/85 px-4 backdrop-blur md:px-6">
         {step === 'details' ? (
           <Link
             to="/groups"
             aria-label="Go back"
-            className={cn(buttonVariants({ variant: 'outline', size: 'sm' }), 'h-8 gap-1.5 rounded-full border-[var(--gather-seat-dim)] bg-transparent px-3.5 text-xs font-medium text-[var(--gather-ink)]')}
+            className={cn(buttonVariants({ variant: 'outline', size: 'sm' }), 'h-8 gap-1.5 rounded-full border-gather-seat-dim bg-transparent px-3.5 text-caption font-medium text-gather-ink')}
           >
             <ArrowLeft className="size-3.5" />
             <span className="hidden sm:inline">Go back</span>
@@ -182,15 +182,15 @@ function CreateGroupNotePage() {
             size="sm"
             onClick={() => goToStep('details')}
             aria-label={step === 'cover' ? 'Done' : 'Back to details'}
-            className="h-8 gap-1.5 rounded-full border-[var(--gather-seat-dim)] bg-transparent px-3.5 text-xs font-medium text-[var(--gather-ink)]"
+            className="h-8 gap-1.5 rounded-full border-gather-seat-dim bg-transparent px-3.5 text-caption font-medium text-gather-ink"
           >
             <ArrowLeft className="size-3.5" />
             <span className="hidden sm:inline">{step === 'cover' ? 'Done' : 'Back to details'}</span>
           </Button>
         )}
-        <p className="text-sm font-medium text-[var(--gather-ink-soft)]">
+        <p className="text-body font-medium text-gather-ink-soft">
           Group card
-          <span className="ml-2 tabular-nums text-[var(--gather-ink-soft)]/70">
+          <span className="ml-2 tabular-nums text-gather-ink-soft/70">
             {step === 'cover'
               ? 'Cover'
               : step === 'details'
@@ -205,7 +205,7 @@ function CreateGroupNotePage() {
       {error && (
         <div
           role="alert"
-          className="border-b border-destructive/20 bg-destructive/5 px-4 py-2 text-center text-xs text-destructive"
+          className="border-b border-destructive/20 bg-destructive/5 px-4 py-2 text-center text-caption text-destructive"
         >
           {error}
         </div>
@@ -216,14 +216,14 @@ function CreateGroupNotePage() {
         <div className="order-2 lg:order-1">
           <div hidden={step !== 'details'} className="space-y-8">
             <div>
-              <h1 className="font-heading text-3xl tracking-tight text-[var(--gather-ink)]">Create a group card</h1>
-              <p className="mt-1.5 text-sm text-[var(--gather-ink-soft)]">
+              <h1 className="text-headline text-gather-ink">Create a group card</h1>
+              <p className="mt-1.5 text-body text-gather-ink-soft">
                 Everyone signs one card for {name || 'them'}. You send it when it&rsquo;s ready.
               </p>
             </div>
 
             <div>
-              <label htmlFor="recipient-name" className="text-sm font-medium text-[var(--gather-ink)]">
+              <label htmlFor="recipient-name" className="text-body font-medium text-gather-ink">
                 Who&rsquo;s it for? <span className="text-destructive">*</span>
               </label>
               <input
@@ -234,12 +234,12 @@ function CreateGroupNotePage() {
                 onBlur={handleRecipientBlur}
                 placeholder="Their name"
                 maxLength={255}
-                className={cn(inputClass, 'py-3 text-base')}
+                className={cn(inputClass, 'py-3 text-body-lg')}
               />
             </div>
 
             <fieldset>
-              <legend className="text-sm font-medium text-[var(--gather-ink)]">Occasion</legend>
+              <legend className="text-body font-medium text-gather-ink">Occasion</legend>
               <div className="mt-2 flex flex-wrap gap-2">
                 {OCCASIONS.map((occ) => (
                   <button
@@ -248,10 +248,10 @@ function CreateGroupNotePage() {
                     aria-pressed={occasion === occ.key}
                     onClick={() => handleOccasionSelect(occ.key)}
                     className={cn(
-                      'flex items-center gap-1.5 rounded-full border px-3.5 py-2 text-sm transition-all',
+                      'flex items-center gap-1.5 rounded-full border px-3.5 py-2 text-body transition-all',
                       occasion === occ.key
-                        ? 'border-[var(--gather-accent)] bg-[var(--gather-card)] font-medium text-[var(--gather-ink)] ring-1 ring-[var(--gather-accent)]/40'
-                        : 'border-[var(--gather-seat-dim)] bg-[var(--gather-card)]/50 text-[var(--gather-ink-soft)] hover:border-[var(--gather-accent)]/50',
+                        ? 'border-gather-accent bg-gather-card font-medium text-gather-ink ring-1 ring-gather-accent/40'
+                        : 'border-gather-seat-dim bg-gather-card/50 text-gather-ink-soft hover:border-gather-accent/50',
                     )}
                   >
                     <span aria-hidden="true">{occ.emoji}</span>
@@ -262,7 +262,7 @@ function CreateGroupNotePage() {
             </fieldset>
 
             <div>
-              <label htmlFor="card-title" className="text-sm font-medium text-[var(--gather-ink)]">
+              <label htmlFor="card-title" className="text-body font-medium text-gather-ink">
                 Headline
               </label>
               <input
@@ -278,15 +278,15 @@ function CreateGroupNotePage() {
 
             <div>
               <div className="flex items-baseline justify-between">
-                <label htmlFor="card-line" className="text-sm font-medium text-[var(--gather-ink)]">
-                  A line for the card <span className="font-normal text-[var(--gather-ink-soft)]">(optional)</span>
+                <label htmlFor="card-line" className="text-body font-medium text-gather-ink">
+                  A line for the card <span className="font-normal text-gather-ink-soft">(optional)</span>
                 </label>
                 <span
                   className={cn(
-                    'text-xs tabular-nums',
+                    'text-caption tabular-nums',
                     description.length >= DESCRIPTION_MAX
-                      ? 'text-[var(--gather-accent)]'
-                      : 'text-[var(--gather-ink-soft)]',
+                      ? 'text-gather-accent'
+                      : 'text-gather-ink-soft',
                   )}
                 >
                   {description.length}/{DESCRIPTION_MAX}
@@ -299,25 +299,25 @@ function CreateGroupNotePage() {
                 maxLength={DESCRIPTION_MAX}
                 placeholder={`A warm one-liner ${name || 'they'}'ll read under the headline`}
                 rows={2}
-                className="mt-2 resize-none rounded-xl border-[var(--gather-seat-dim)] bg-[var(--gather-card)] text-sm text-[var(--gather-ink)]"
+                className="mt-2 resize-none rounded-xl border-gather-seat-dim bg-gather-card text-body text-gather-ink"
               />
             </div>
 
             <div>
-              <p id="gift-mode-label" className="text-sm font-medium text-[var(--gather-ink)]">
+              <p id="gift-mode-label" className="text-body font-medium text-gather-ink">
                 Add a gift?
               </p>
               <div className="mt-2">
                 <GiftModeToggle value={giftMode} onChange={setGiftMode} labelledBy="gift-mode-label" />
               </div>
-              <p className="mt-2 text-xs text-[var(--gather-ink-soft)]">{GIFT_MODE_HINTS[giftMode]}</p>
+              <p className="mt-2 text-caption text-gather-ink-soft">{GIFT_MODE_HINTS[giftMode]}</p>
             </div>
 
-            <div className="space-y-2 border-t border-[var(--gather-seat-dim)] pt-6">
+            <div className="space-y-2 border-t border-gather-seat-dim pt-6">
               <Button
                 onClick={handleDetailsContinue}
                 disabled={!canCreate || submitting}
-                className="h-12 w-full rounded-full bg-[var(--gather-accent)] text-sm font-medium text-white hover:bg-[var(--gather-accent)]/90"
+                className="h-12 w-full rounded-full bg-gather-accent text-body font-medium text-white hover:bg-gather-accent/90"
               >
                 {submitting ? (
                   <>
@@ -331,7 +331,7 @@ function CreateGroupNotePage() {
                 )}
               </Button>
               {!canCreate && (
-                <p className="text-center text-xs text-[var(--gather-ink-soft)]">Add their name to get started.</p>
+                <p className="text-center text-caption text-gather-ink-soft">Add their name to get started.</p>
               )}
             </div>
           </div>
@@ -339,11 +339,11 @@ function CreateGroupNotePage() {
           {step === 'cover' && (
             <div className="space-y-6">
               <div className="flex items-baseline justify-between gap-3">
-                <h1 className="font-heading text-3xl tracking-tight text-[var(--gather-ink)]">Customize cover</h1>
+                <h1 className="text-headline text-gather-ink">Customize cover</h1>
                 <button
                   type="button"
                   onClick={() => goToStep('details')}
-                  className="text-sm font-medium text-[var(--gather-accent)] underline-offset-4 hover:underline"
+                  className="text-body font-medium text-gather-accent underline-offset-4 hover:underline"
                 >
                   Done
                 </button>
@@ -357,7 +357,7 @@ function CreateGroupNotePage() {
               />
               <Button
                 onClick={() => goToStep('details')}
-                className="h-12 w-full rounded-full bg-[var(--gather-accent)] text-sm font-medium text-white hover:bg-[var(--gather-accent)]/90"
+                className="h-12 w-full rounded-full bg-gather-accent text-body font-medium text-white hover:bg-gather-accent/90"
               >
                 Use this cover
               </Button>
@@ -368,18 +368,18 @@ function CreateGroupNotePage() {
           <div hidden={step !== 'gift'} className="space-y-6">
             <div>
               <div className="flex items-baseline gap-3">
-                <h1 className="font-heading text-3xl tracking-tight text-[var(--gather-ink)]">
+                <h1 className="text-headline text-gather-ink">
                   {GIFT_MODE_LABELS[giftMode]}
                 </h1>
                 <button
                   type="button"
                   onClick={() => goToStep('details')}
-                  className="text-sm font-medium text-[var(--gather-accent)] underline-offset-4 hover:underline"
+                  className="text-body font-medium text-gather-accent underline-offset-4 hover:underline"
                 >
                   Change
                 </button>
               </div>
-              <p className="mt-1.5 text-sm text-[var(--gather-ink-soft)]">
+              <p className="mt-1.5 text-body text-gather-ink-soft">
                 {giftMode === 'collective'
                   ? `Pick one gift everyone pledges toward for ${name}.`
                   : `For ${name}'s card.`}
@@ -449,7 +449,7 @@ function DestinationPreview({
 }) {
   return (
     <div className="space-y-2">
-      <p className="text-xs font-medium uppercase tracking-wide text-[var(--gather-ink-soft)]">
+      <p className="text-eyebrow uppercase text-gather-ink-soft">
         What {recipientName || 'they'}&rsquo;ll open
       </p>
       <GroupCover
@@ -459,7 +459,7 @@ function DestinationPreview({
         title={title}
         line={description}
         footer={
-          <span className="mt-4 rounded-full bg-[var(--gather-ink)]/8 px-3 py-1 text-[11px] font-medium text-[var(--gather-ink-soft)] backdrop-blur-sm">
+          <span className="mt-4 rounded-full bg-gather-ink/8 px-3 py-1 text-micro font-medium text-gather-ink-soft backdrop-blur-sm">
             Sealed until you send it
           </span>
         }
@@ -482,7 +482,7 @@ function PreviewStrip({
 }) {
   const occ = getOccasion(occasion)
   return (
-    <div className="flex items-center gap-3 rounded-2xl border border-[var(--gather-seat-dim)] bg-[var(--gather-card)]/70 px-4 py-3 lg:hidden">
+    <div className="flex items-center gap-3 rounded-2xl border border-gather-seat-dim bg-gather-card/70 px-4 py-3 lg:hidden">
       <span
         className="relative isolate size-10 shrink-0 overflow-hidden rounded-xl"
         style={cover.accent ? ({ '--cover-accent': cover.accent } as React.CSSProperties) : undefined}
@@ -490,11 +490,11 @@ function PreviewStrip({
         <CoverBackground cover={cover} />
       </span>
       <div className="min-w-0">
-        <p className="truncate text-sm font-medium text-[var(--gather-ink)]">
+        <p className="truncate text-body font-medium text-gather-ink">
           {occ ? `${occ.emoji} ` : ''}
           {recipientName || 'Someone special'}
         </p>
-        {title && <p className="truncate text-xs text-[var(--gather-ink-soft)]">{title}</p>}
+        {title && <p className="truncate text-caption text-gather-ink-soft">{title}</p>}
       </div>
     </div>
   )

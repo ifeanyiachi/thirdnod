@@ -1,8 +1,8 @@
-import { useEffect } from 'react'
+import { fontStack, useLoadFont } from '@/lib/hooks/use-load-fonts'
 import { Gift, Heart } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { getOccasion } from '@/lib/occasions'
-import { COVER_FONT_NAMES, fontSource, hasCover, type CoverFont, type GroupCoverData } from '@/lib/group-cover'
+import { COVER_FONT_NAMES, hasCover, type CoverFont, type GroupCoverData } from '@/lib/group-cover'
 
 /**
  * The one renderer for a group card's cover, wherever a cover appears (create
@@ -40,7 +40,7 @@ export function GroupCover({
   return (
     <div
       className={cn(
-        'relative isolate overflow-hidden rounded-2xl border border-[var(--gather-seat-dim)] px-6 py-8 text-center',
+        'relative isolate overflow-hidden rounded-2xl border border-gather-seat-dim px-6 py-8 text-center',
         className,
       )}
       style={accent ? ({ '--cover-accent': accent } as React.CSSProperties) : undefined}
@@ -53,19 +53,19 @@ export function GroupCover({
         <span
           className={cn(
             'flex size-11 items-center justify-center rounded-full',
-            onPhoto ? 'bg-white/20 backdrop-blur-sm' : 'bg-[var(--gather-accent)]/12',
+            onPhoto ? 'bg-white/20 backdrop-blur-sm' : 'bg-gather-accent/12',
           )}
           style={!onPhoto && accent ? { backgroundColor: `color-mix(in srgb, ${accent} 14%, transparent)` } : undefined}
         >
           <Heart
-            className={cn('size-5', onPhoto ? 'fill-white text-white' : 'fill-[var(--gather-accent)] text-[var(--gather-accent)]')}
+            className={cn('size-5', onPhoto ? 'fill-white text-white' : 'fill-gather-accent text-gather-accent')}
             style={!onPhoto && accent ? { fill: accent, color: accent } : undefined}
           />
         </span>
         <p
           className={cn(
-            'mt-3 text-[11px] font-medium uppercase tracking-wide',
-            onPhoto ? 'text-white/90' : 'text-[var(--gather-accent)]',
+            'mt-3 text-eyebrow uppercase',
+            onPhoto ? 'text-white/90' : 'text-gather-accent',
           )}
           // Some accents are too light for small text; mixing in ink keeps every one at AA.
           style={!onPhoto && accent ? { color: `color-mix(in srgb, ${accent} 55%, var(--foreground))` } : undefined}
@@ -74,31 +74,32 @@ export function GroupCover({
         </p>
         <p
           className={cn(
-            'mt-1 tracking-tight',
+            'mt-1',
             // Handwriting faces run small; give them more room.
-            cover?.font?.familyName === COVER_FONT_NAMES.handwritten ? 'text-[2rem] leading-tight' : 'text-2xl',
-            !cover?.font && 'font-heading',
-            onPhoto ? 'text-white' : 'text-[var(--gather-ink)]',
+            cover?.font?.familyName === COVER_FONT_NAMES.handwritten ? 'text-headline leading-tight' : 'text-title-lg',
+            // The default name style is the brand face at the role's bold; a user-picked face stays regular.
+            cover?.font && 'font-normal',
+            onPhoto ? 'text-white' : 'text-gather-ink',
           )}
-          style={cover?.font ? { fontFamily: `'${cover.font.familyName}', var(--font-heading, serif)` } : undefined}
+          style={cover?.font ? { fontFamily: fontStack(cover.font) } : undefined}
         >
           {recipientName || 'Someone special'}
         </p>
         {title && (
-          <p className={cn('mt-1 line-clamp-1 text-sm', onPhoto ? 'text-white/90' : 'text-[var(--gather-ink-soft)]')}>
+          <p className={cn('mt-1 line-clamp-1 text-body', onPhoto ? 'text-white/90' : 'text-gather-ink-soft')}>
             {title}
           </p>
         )}
         {line && (
-          <p className={cn('mt-2 line-clamp-2 text-sm', onPhoto ? 'text-white' : 'text-[var(--gather-ink)]/80')}>
+          <p className={cn('mt-2 line-clamp-2 text-body', onPhoto ? 'text-white' : 'text-gather-ink/80')}>
             {line}
           </p>
         )}
         {giftTag && (
           <span
             className={cn(
-              'mt-3 inline-flex max-w-full items-center gap-1.5 rounded-full px-3 py-1 text-xs font-medium',
-              onPhoto ? 'bg-white/20 text-white backdrop-blur-sm' : 'bg-[var(--gather-card)]/80 text-[var(--gather-ink)]',
+              'mt-3 inline-flex max-w-full items-center gap-1.5 rounded-full px-3 py-1 text-caption font-medium',
+              onPhoto ? 'bg-white/20 text-white backdrop-blur-sm' : 'bg-gather-card/80 text-gather-ink',
             )}
           >
             <Gift className="size-3.5 shrink-0" />
@@ -134,7 +135,7 @@ export function CoverBackground({ cover, veil = false }: { cover: GroupCoverData
     return (
       <>
         <img src={cover.imageUrl} alt="" className="absolute inset-0 -z-10 size-full object-cover" />
-        <div aria-hidden="true" className="absolute inset-0 -z-10 bg-[var(--gather-card)]/55" />
+        <div aria-hidden="true" className="absolute inset-0 -z-10 bg-gather-card/55" />
       </>
     )
   }
@@ -156,22 +157,5 @@ export function CoverBackground({ cover, veil = false }: { cover: GroupCoverData
 
 /** Loads a cover font once per page. */
 export function useCoverFont(font: CoverFont | null) {
-  useEffect(() => {
-    if (!font) return
-    const id = `cover-font-${font.id}`
-    if (document.getElementById(id)) return
-    const source = fontSource(font)
-    if (source.kind === 'stylesheet') {
-      const link = document.createElement('link')
-      link.id = id
-      link.rel = 'stylesheet'
-      link.href = source.value
-      document.head.appendChild(link)
-    } else {
-      const style = document.createElement('style')
-      style.id = id
-      style.textContent = `@font-face { font-family: '${font.familyName.replace(/'/g, '')}'; src: url('${source.value.replace(/'/g, '')}'); font-display: swap; }`
-      document.head.appendChild(style)
-    }
-  }, [font])
+  useLoadFont(font)
 }

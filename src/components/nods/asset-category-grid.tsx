@@ -23,7 +23,7 @@ export function AssetCategoryGrid({
 
   return (
     <div className="p-4">
-      <p className="mb-2.5 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground/60">
+      <p className="mb-2.5 text-eyebrow uppercase text-muted-foreground">
         Choose a vibe
       </p>
       <div className="mb-3.5 flex items-center gap-1">
@@ -33,9 +33,9 @@ export function AssetCategoryGrid({
             type="button"
             onClick={() => onCategoryChange(cat.value)}
             className={cn(
-              'whitespace-nowrap rounded-full px-3 py-1.5 text-[11px] font-medium transition-all',
+              'whitespace-nowrap rounded-full px-3 py-1.5 text-micro font-medium transition-all',
               category === cat.value
-                ? 'bg-brand/10 text-brand ring-1 ring-brand/20'
+                ? 'bg-brand/10 text-brand-strong ring-1 ring-brand/20'
                 : 'text-foreground/60 hover:bg-muted hover:text-foreground',
             )}
           >
@@ -83,7 +83,7 @@ export function AssetCategoryGrid({
       </div>
 
       {items.length === 0 && (
-        <p className="py-8 text-center text-xs text-muted-foreground/50">
+        <p className="py-8 text-center text-caption text-muted-foreground/50">
           Nothing here yet
         </p>
       )}

@@ -12,14 +12,14 @@ const LINKS: { label: string; to: string }[] = [
 
 export function LandingFooter() {
   return (
-    <footer className="bg-foreground px-4 py-10 text-[#bdb2a6] sm:px-10">
-      <div className="mx-auto flex max-w-[1100px] flex-wrap items-center justify-between gap-5 text-sm">
+    <footer className="bg-foreground px-4 py-10 text-inverse-muted sm:px-10">
+      <div className="mx-auto flex max-w-[1100px] flex-wrap items-center justify-between gap-5 text-body">
         <span>
-          <strong className="text-[#f5efe8]">thirdnod</strong> · © {new Date().getFullYear()}
+          <strong className="text-inverse">thirdnod</strong> · © {new Date().getFullYear()}
         </span>
         <nav aria-label="Footer" className="flex flex-wrap gap-5">
           {LINKS.map((l) => (
-            <Link key={l.to} to={l.to} className="transition-colors hover:text-[#f5efe8]">
+            <Link key={l.to} to={l.to} className="transition-colors hover:text-inverse">
               {l.label}
             </Link>
           ))}

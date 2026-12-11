@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { fontStack } from '@/lib/hooks/use-load-fonts'
 import { Eye, Heart } from 'lucide-react'
 import { getGroupNodPreview } from '@/lib/group-publish.functions'
 import { backdropTone, PANEL } from '@/lib/group-reveal'
@@ -58,16 +59,16 @@ export function GroupCardPreview({
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
-        className="max-h-[92dvh] max-w-5xl overflow-y-auto rounded-[28px] bg-[var(--gather-surface)] p-0"
+        className="max-h-[92dvh] max-w-5xl overflow-y-auto rounded-[28px] bg-gather-surface p-0"
         onClose={() => onOpenChange(false)}
       >
         <div className="gathering-surface min-h-full rounded-[28px] p-5 sm:p-8" data-occasion={data?.occasion ?? undefined}>
           <DialogHeader className="pr-8">
-            <DialogTitle className="flex items-center gap-2 text-[var(--gather-ink)]">
-              <Eye className="size-4 text-[var(--gather-accent)]" />
+            <DialogTitle className="flex items-center gap-2 text-gather-ink">
+              <Eye className="size-4 text-gather-accent" />
               Preview {name}’s card
             </DialogTitle>
-            <DialogDescription className="text-[var(--gather-ink-soft)]">
+            <DialogDescription className="text-gather-ink-soft">
               This is what the recipient will see when you send it. Only approved signed cards are included.
             </DialogDescription>
           </DialogHeader>
@@ -86,7 +87,7 @@ export function GroupCardPreview({
                   giftTag={data.collectiveGift?.name}
                   className="py-10 shadow-[0_18px_42px_rgba(60,20,10,0.14)]"
                 />
-                <p className="mt-3 text-center text-xs text-[var(--gather-ink-soft)]">
+                <p className="mt-3 text-center text-caption text-gather-ink-soft">
                   {data.cards.length === 0
                     ? 'No signed cards yet'
                     : `${data.cards.length} signed card${data.cards.length === 1 ? '' : 's'} ready to send`}
@@ -96,10 +97,10 @@ export function GroupCardPreview({
               {data.cards.length > 0 ? (
                 <section aria-labelledby="preview-cards-heading">
                   <div className="mb-3 flex items-center justify-between gap-3">
-                    <h2 id="preview-cards-heading" className="font-heading text-xl font-normal text-[var(--gather-ink)]">
+                    <h2 id="preview-cards-heading" className="text-title text-gather-ink">
                       The cards
                     </h2>
-                    <span className="rounded-full bg-[var(--gather-accent)]/10 px-3 py-1 text-[11px] font-medium text-[var(--gather-accent)]">
+                    <span className="rounded-full bg-gather-accent/10 px-3 py-1 text-micro font-medium text-gather-accent">
                       Draft preview
                     </span>
                   </div>
@@ -108,14 +109,14 @@ export function GroupCardPreview({
                   </div>
                 </section>
               ) : (
-                <div className="rounded-2xl border border-dashed border-[var(--gather-seat-dim)] bg-[var(--gather-card)]/60 px-6 py-10 text-center">
-                  <Heart className="mx-auto size-5 text-[var(--gather-accent)]" />
-                  <p className="mt-3 font-heading text-lg text-[var(--gather-ink)]">Your card is waiting for its first signature</p>
-                  <p className="mt-1 text-sm text-[var(--gather-ink-soft)]">Invite someone or sign it yourself to see the message here.</p>
+                <div className="rounded-2xl border border-dashed border-gather-seat-dim bg-gather-card/60 px-6 py-10 text-center">
+                  <Heart className="mx-auto size-5 text-gather-accent" />
+                  <p className="mt-3 text-title-sm text-gather-ink">Your card is waiting for its first signature</p>
+                  <p className="mt-1 text-body text-gather-ink-soft">Invite someone or sign it yourself to see the message here.</p>
                 </div>
               )}
 
-              <p className="text-center text-xs text-[var(--gather-ink-soft)]">
+              <p className="text-center text-caption text-gather-ink-soft">
                 Pending or unapproved cards will stay out of the sent card until they’re approved.
               </p>
             </div>
@@ -128,7 +129,7 @@ export function GroupCardPreview({
 
 function PreviewMessage({ children }: { children: React.ReactNode }) {
   return (
-    <div className="flex min-h-48 items-center justify-center px-6 text-center text-sm text-[var(--gather-ink-soft)]">
+    <div className="flex min-h-48 items-center justify-center px-6 text-center text-body text-gather-ink-soft">
       {children}
     </div>
   )
@@ -160,15 +161,15 @@ function PreviewCard({ card }: { card: PreviewCard }) {
             src={card.avatarUrl}
             name={card.contributorName || 'A friend'}
             size="md"
-            className="bg-[var(--gather-seat-dim)] [&_span]:text-[var(--gather-ink)]"
+            className="bg-gather-seat-dim [&_span]:text-gather-ink"
           />
-          <p className={cn('text-xs font-bold uppercase tracking-wider', tone === 'pale' && 'text-[var(--gather-accent)]')}>
+          <p className={cn('text-eyebrow uppercase ', tone === 'pale' && 'text-gather-accent')}>
             From {card.contributorName || 'a friend'}
           </p>
         </div>
         <p
-          className="mt-4 whitespace-pre-wrap break-words text-lg leading-relaxed"
-          style={card.font ? { fontFamily: `'${card.font.familyName}', var(--font-sans, sans-serif)` } : undefined}
+          className="mt-4 whitespace-pre-wrap break-words text-title-sm leading-relaxed font-normal"
+          style={card.font ? { fontFamily: fontStack(card.font) } : undefined}
         >
           {card.messageBody}
         </p>
@@ -176,8 +177,8 @@ function PreviewCard({ card }: { card: PreviewCard }) {
         {card.audioUrl && <audio controls src={card.audioUrl} className="mt-4 h-10 w-full" aria-label={`Voice note from ${card.contributorName || 'a friend'}`} />}
         {(card.gift || card.ownGiftNote) && (
           <div className="mt-4 flex flex-wrap gap-2">
-            {card.gift && <span className="inline-flex max-w-full items-center gap-2 rounded-full bg-current/10 px-3 py-1.5 text-xs font-medium">🎁 {card.gift.name}</span>}
-            {card.ownGiftNote && <span className="inline-flex max-w-full items-center rounded-full bg-current/10 px-3 py-1.5 text-xs font-medium">🎁 {card.ownGiftNote}</span>}
+            {card.gift && <span className="inline-flex max-w-full items-center gap-2 rounded-full bg-current/10 px-3 py-1.5 text-caption font-medium">🎁 {card.gift.name}</span>}
+            {card.ownGiftNote && <span className="inline-flex max-w-full items-center rounded-full bg-current/10 px-3 py-1.5 text-caption font-medium">🎁 {card.ownGiftNote}</span>}
           </div>
         )}
       </div>

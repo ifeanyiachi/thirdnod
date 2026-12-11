@@ -26,10 +26,10 @@ export function SendRow({
   return (
     <section aria-label="Suggested gifts" className="space-y-2">
       <div className="flex items-baseline justify-between gap-2">
-        <h3 className="text-xs font-medium text-foreground">
+        <h3 className="text-caption font-medium text-foreground">
           Add a gift{recipientFirstName ? ` for ${recipientFirstName}` : ''}?
         </h3>
-        <button type="button" onClick={onSeeAll} className="text-xs font-medium text-[#a8432b] hover:underline">
+        <button type="button" onClick={onSeeAll} className="text-caption font-medium text-brand-strong hover:underline">
           See all
         </button>
       </div>
@@ -57,8 +57,8 @@ export function SendRow({
                   </span>
                 </span>
                 <span className="block px-2 pb-2 pt-1.5">
-                  <span className="line-clamp-1 block text-[11px] leading-tight text-foreground">{gift.name}</span>
-                  <span className="mt-0.5 block text-[11px] font-semibold text-foreground">{price}</span>
+                  <span className="line-clamp-1 block text-micro leading-tight text-foreground">{gift.name}</span>
+                  <span className="mt-0.5 block text-micro font-semibold text-foreground">{price}</span>
                 </span>
               </button>
             </li>

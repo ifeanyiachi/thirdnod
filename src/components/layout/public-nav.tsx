@@ -25,7 +25,7 @@ export function PublicNav({ activePage }: PublicNavProps) {
         {/* Logo */}
         <Link
           to="/"
-          className="text-[17px] font-bold tracking-tight text-foreground"
+          className="text-title-sm font-bold text-foreground"
         >
           thirdnod
         </Link>
@@ -37,7 +37,7 @@ export function PublicNav({ activePage }: PublicNavProps) {
               key={link.key}
               to={link.href}
               className={cn(
-                'text-sm font-medium transition-colors hover:text-foreground',
+                'text-body font-medium transition-colors hover:text-foreground',
                 activePage === link.key
                   ? 'text-foreground'
                   : 'text-muted-foreground',
@@ -54,7 +54,7 @@ export function PublicNav({ activePage }: PublicNavProps) {
             <Link
               to="/nods"
               search={{ filter: undefined }}
-              className="inline-flex items-center rounded-full bg-foreground px-5 py-2.5 text-sm font-medium text-background transition-opacity hover:opacity-90"
+              className="inline-flex items-center rounded-full bg-foreground px-5 py-2.5 text-body font-medium text-background transition-opacity hover:opacity-90"
             >
               Go to Dashboard
             </Link>
@@ -62,14 +62,14 @@ export function PublicNav({ activePage }: PublicNavProps) {
             <div className="flex items-center gap-5">
               <Link
                 to="/login"
-                className="text-sm font-medium text-muted-foreground transition-colors hover:text-foreground"
+                className="text-body font-medium text-muted-foreground transition-colors hover:text-foreground"
               >
                 Log in
               </Link>
               <Link
                 to="/nods/new"
                 search={{ draftId: undefined, fromCart: undefined, recipientName: undefined, recipientEmail: undefined }}
-                className="inline-flex items-center rounded-full bg-foreground px-5 py-2.5 text-sm font-medium text-background transition-opacity hover:opacity-90"
+                className="inline-flex items-center rounded-full bg-foreground px-5 py-2.5 text-body font-medium text-background transition-opacity hover:opacity-90"
               >
                 Send a nod
               </Link>
@@ -98,7 +98,7 @@ export function PublicNav({ activePage }: PublicNavProps) {
                 to={link.href}
                 onClick={() => setMobileOpen(false)}
                 className={cn(
-                  'rounded-lg px-3 py-2 text-sm font-medium transition-colors hover:bg-muted',
+                  'rounded-lg px-3 py-2 text-body font-medium transition-colors hover:bg-muted',
                   activePage === link.key
                     ? 'text-foreground'
                     : 'text-muted-foreground',
@@ -114,7 +114,7 @@ export function PublicNav({ activePage }: PublicNavProps) {
                 to="/nods"
                 search={{ filter: undefined }}
                 onClick={() => setMobileOpen(false)}
-                className="inline-flex w-full items-center justify-center rounded-full bg-foreground px-5 py-2.5 text-sm font-medium text-background transition-opacity hover:opacity-90"
+                className="inline-flex w-full items-center justify-center rounded-full bg-foreground px-5 py-2.5 text-body font-medium text-background transition-opacity hover:opacity-90"
               >
                 Go to Dashboard
               </Link>
@@ -124,14 +124,14 @@ export function PublicNav({ activePage }: PublicNavProps) {
                   to="/nods/new"
                   search={{ draftId: undefined, fromCart: undefined, recipientName: undefined, recipientEmail: undefined }}
                   onClick={() => setMobileOpen(false)}
-                  className="inline-flex w-full items-center justify-center rounded-full bg-foreground px-5 py-2.5 text-sm font-medium text-background transition-opacity hover:opacity-90"
+                  className="inline-flex w-full items-center justify-center rounded-full bg-foreground px-5 py-2.5 text-body font-medium text-background transition-opacity hover:opacity-90"
                 >
                   Send a nod
                 </Link>
                 <Link
                   to="/login"
                   onClick={() => setMobileOpen(false)}
-                  className="inline-flex w-full items-center justify-center rounded-full border border-border px-5 py-2.5 text-sm font-medium text-foreground transition-colors hover:bg-muted"
+                  className="inline-flex w-full items-center justify-center rounded-full border border-border px-5 py-2.5 text-body font-medium text-foreground transition-colors hover:bg-muted"
                 >
                   Log in
                 </Link>

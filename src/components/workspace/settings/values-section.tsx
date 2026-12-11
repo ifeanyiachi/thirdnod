@@ -72,15 +72,15 @@ export function ValuesSection({ slug }: { slug: string }) {
 
   return (
     <div className="rounded-xl border border-border bg-card p-6">
-      <h2 className="text-sm font-semibold text-foreground">
+      <h2 className="text-body font-semibold text-foreground">
         Company Values
       </h2>
-      <p className="mt-1 text-xs text-muted-foreground">
+      <p className="mt-1 text-caption text-muted-foreground">
         Define values that members can tag when recognizing teammates.
       </p>
 
       {!loaded ? (
-        <p className="mt-4 text-xs text-muted-foreground">Loading...</p>
+        <p className="mt-4 text-caption text-muted-foreground">Loading...</p>
       ) : (
         <>
           {activeValues.length > 0 && (
@@ -92,9 +92,9 @@ export function ValuesSection({ slug }: { slug: string }) {
                 >
                   <div className="flex items-center gap-2">
                     {v.emoji && (
-                      <span className="text-base">{v.emoji}</span>
+                      <span className="text-body-lg">{v.emoji}</span>
                     )}
-                    <span className="text-sm font-medium text-foreground">
+                    <span className="text-body font-medium text-foreground">
                       {v.name}
                     </span>
                   </div>
@@ -112,7 +112,7 @@ export function ValuesSection({ slug }: { slug: string }) {
           )}
 
           {activeValues.length === 0 && (
-            <p className="mt-4 text-xs text-muted-foreground">
+            <p className="mt-4 text-caption text-muted-foreground">
               No values defined yet. Add your first company value below.
             </p>
           )}
@@ -154,14 +154,14 @@ export function ValuesSection({ slug }: { slug: string }) {
 
           {archivedValues.length > 0 && (
             <details className="mt-4">
-              <summary className="cursor-pointer text-xs text-muted-foreground hover:text-foreground">
+              <summary className="cursor-pointer text-caption text-muted-foreground hover:text-foreground">
                 {archivedValues.length} archived value{archivedValues.length > 1 ? 's' : ''}
               </summary>
               <div className="mt-2 space-y-1">
                 {archivedValues.map((v) => (
                   <div
                     key={v.id}
-                    className="flex items-center gap-2 rounded-lg px-3 py-1.5 text-xs text-muted-foreground"
+                    className="flex items-center gap-2 rounded-lg px-3 py-1.5 text-caption text-muted-foreground"
                   >
                     {v.emoji && <span>{v.emoji}</span>}
                     <span className="line-through">{v.name}</span>

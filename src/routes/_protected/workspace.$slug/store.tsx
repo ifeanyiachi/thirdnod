@@ -55,11 +55,11 @@ export const Route = createFileRoute(
 })
 
 const STATUS_STYLES: Record<string, { label: string; className: string }> = {
-  pending_approval: { label: 'Pending', className: 'bg-amber-100 text-amber-700' },
-  approved: { label: 'Approved', className: 'bg-blue-100 text-blue-700' },
-  fulfilled: { label: 'Fulfilled', className: 'bg-emerald-100 text-emerald-700' },
-  rejected: { label: 'Rejected', className: 'bg-red-100 text-red-700' },
-  cancelled: { label: 'Cancelled', className: 'bg-gray-100 text-gray-500' },
+  pending_approval: { label: 'Pending', className: 'bg-warning-soft text-warning-strong' },
+  approved: { label: 'Approved', className: 'bg-info-soft text-info-strong' },
+  fulfilled: { label: 'Fulfilled', className: 'bg-success-soft text-success-strong' },
+  rejected: { label: 'Rejected', className: 'bg-destructive-soft text-destructive-strong' },
+  cancelled: { label: 'Cancelled', className: 'bg-muted text-muted-foreground' },
 }
 
 type TabValue = 'store' | 'history' | 'manage'
@@ -98,9 +98,9 @@ function StorePage() {
                 </Button>
               )}
               <div className="rounded-lg border border-border bg-card px-4 py-2">
-                <span className="text-sm text-muted-foreground">Balance: </span>
-                <span className="text-lg font-bold text-foreground">{points.redeemableBalance}</span>
-                <span className="text-sm text-muted-foreground"> pts</span>
+                <span className="text-body text-muted-foreground">Balance: </span>
+                <span className="text-title-sm font-bold text-foreground">{points.redeemableBalance}</span>
+                <span className="text-body text-muted-foreground"> pts</span>
               </div>
             </div>
           }
@@ -241,7 +241,7 @@ function ProductCard({
         </div>
 
         {product.description && (
-          <p className="mt-1 line-clamp-2 text-sm text-muted-foreground">
+          <p className="mt-1 line-clamp-2 text-body text-muted-foreground">
             {product.description}
           </p>
         )}
@@ -249,20 +249,20 @@ function ProductCard({
         <div className="mt-3 flex items-center justify-between">
           <div className="flex items-center gap-1.5">
             <Star className="size-4 text-brand" />
-            <span className="text-lg font-bold text-foreground">
+            <span className="text-title-sm font-bold text-foreground">
               {product.pointsPrice}
             </span>
-            <span className="text-xs text-muted-foreground">pts</span>
+            <span className="text-caption text-muted-foreground">pts</span>
           </div>
 
           <span
             className={cn(
-              'text-xs font-medium',
+              'text-caption font-medium',
               !inStock
-                ? 'text-red-500'
+                ? 'text-destructive-strong'
                 : product.stockQuantity !== null && product.stockQuantity <= 5
-                  ? 'text-amber-600'
-                  : 'text-emerald-600',
+                  ? 'text-warning-strong'
+                  : 'text-success-strong',
             )}
           >
             {!inStock
@@ -326,11 +326,11 @@ function RedeemDialog({
       <DialogContent onClose={onClose} className="max-w-sm">
         {success ? (
           <div className="py-4 text-center">
-            <div className="mx-auto flex size-12 items-center justify-center rounded-full bg-emerald-100">
-              <Star className="size-6 text-emerald-600" />
+            <div className="mx-auto flex size-12 items-center justify-center rounded-full bg-success-soft">
+              <Star className="size-6 text-success-strong" />
             </div>
             <p className="mt-3 font-semibold text-foreground">Redeemed!</p>
-            <p className="mt-1 text-sm text-muted-foreground">
+            <p className="mt-1 text-body text-muted-foreground">
               {product.fulfillmentMode === 'auto'
                 ? 'Your reward has been fulfilled.'
                 : 'Your request is pending admin approval.'}
@@ -338,24 +338,24 @@ function RedeemDialog({
           </div>
         ) : (
           <>
-            <h3 className="text-lg font-bold text-foreground">Confirm Redemption</h3>
-            <p className="mt-1 text-sm text-muted-foreground">
+            <h3 className="text-title-sm font-bold text-foreground">Confirm Redemption</h3>
+            <p className="mt-1 text-body text-muted-foreground">
               Are you sure you want to redeem this item?
             </p>
 
             <div className="mt-4 rounded-lg border border-border bg-muted/30 p-3">
               <p className="font-medium text-foreground">{product.name}</p>
-              <div className="mt-2 flex items-center justify-between text-sm">
+              <div className="mt-2 flex items-center justify-between text-body">
                 <span className="text-muted-foreground">Cost</span>
                 <span className="font-semibold text-foreground">
                   {product.pointsPrice} pts
                 </span>
               </div>
-              <div className="mt-1 flex items-center justify-between text-sm">
+              <div className="mt-1 flex items-center justify-between text-body">
                 <span className="text-muted-foreground">Your balance</span>
                 <span className="font-semibold text-foreground">{balance} pts</span>
               </div>
-              <div className="mt-1 flex items-center justify-between border-t border-border pt-1 text-sm">
+              <div className="mt-1 flex items-center justify-between border-t border-border pt-1 text-body">
                 <span className="text-muted-foreground">After redemption</span>
                 <span className="font-semibold text-foreground">
                   {balance - product.pointsPrice} pts
@@ -364,7 +364,7 @@ function RedeemDialog({
             </div>
 
             {error && (
-              <p className="mt-3 text-sm text-red-600">{error}</p>
+              <p className="mt-3 text-body text-destructive-strong">{error}</p>
             )}
 
             <div className="mt-4 flex gap-2">
@@ -433,7 +433,7 @@ function RedemptionHistory({ items }: { items: RedemptionItem[] }) {
               <p className="truncate font-medium text-foreground">
                 {item.productName}
               </p>
-              <div className="mt-0.5 flex items-center gap-2 text-xs text-muted-foreground">
+              <div className="mt-0.5 flex items-center gap-2 text-caption text-muted-foreground">
                 <span>{item.pointsSpent} pts</span>
                 <span>&middot;</span>
                 <span>
@@ -449,7 +449,7 @@ function RedemptionHistory({ items }: { items: RedemptionItem[] }) {
 
             <span
               className={cn(
-                'shrink-0 rounded-full px-2.5 py-0.5 text-[11px] font-medium',
+                'shrink-0 rounded-full px-2.5 py-0.5 text-micro font-medium',
                 statusStyle.className,
               )}
             >
@@ -503,9 +503,9 @@ function ManageProducts({
   return (
     <>
       <div className="overflow-hidden rounded-xl border border-border bg-card">
-        <table className="w-full text-left text-sm">
+        <table className="w-full text-left text-body">
           <thead>
-            <tr className="border-b border-border bg-muted/50 text-xs font-medium text-muted-foreground">
+            <tr className="border-b border-border bg-muted/50 text-caption font-medium text-muted-foreground">
               <th className="px-4 py-3">Product</th>
               <th className="px-4 py-3">Category</th>
               <th className="px-4 py-3 text-right">Points</th>
@@ -549,17 +549,17 @@ function ManageProducts({
                   {product.stockQuantity === null ? 'Unlimited' : product.stockQuantity}
                 </td>
                 <td className="px-4 py-3">
-                  <span className="text-xs text-muted-foreground capitalize">
+                  <span className="text-caption text-muted-foreground capitalize">
                     {product.fulfillmentMode === 'auto' ? 'Auto' : 'Approval'}
                   </span>
                 </td>
                 <td className="px-4 py-3">
                   <span
                     className={cn(
-                      'rounded-full px-2.5 py-0.5 text-[11px] font-medium',
+                      'rounded-full px-2.5 py-0.5 text-micro font-medium',
                       product.isActive
-                        ? 'bg-emerald-100 text-emerald-700'
-                        : 'bg-gray-100 text-gray-500',
+                        ? 'bg-success-soft text-success-strong'
+                        : 'bg-muted text-muted-foreground',
                     )}
                   >
                     {product.isActive ? 'Active' : 'Inactive'}
@@ -575,9 +575,9 @@ function ManageProducts({
                       title={product.isActive ? 'Deactivate' : 'Activate'}
                     >
                       {product.isActive ? (
-                        <ToggleRight className="size-3.5 text-emerald-600" />
+                        <ToggleRight className="size-3.5 text-success-strong" />
                       ) : (
-                        <ToggleLeft className="size-3.5 text-gray-400" />
+                        <ToggleLeft className="size-3.5 text-muted-foreground" />
                       )}
                     </Button>
                     <Button
@@ -743,7 +743,7 @@ function ProductFormDialog({
         <form onSubmit={handleSubmit} className="mt-4 space-y-4">
           {/* Image upload */}
           <div>
-            <label className="mb-1.5 block text-xs font-medium text-muted-foreground">
+            <label className="mb-1.5 block text-caption font-medium text-muted-foreground">
               Image
             </label>
             {imagePreview ? (
@@ -786,8 +786,8 @@ function ProductFormDialog({
 
           {/* Name */}
           <div>
-            <label className="mb-1.5 block text-xs font-medium text-muted-foreground">
-              Name <span className="text-red-500">*</span>
+            <label className="mb-1.5 block text-caption font-medium text-muted-foreground">
+              Name <span className="text-destructive-strong">*</span>
             </label>
             <Input
               value={name}
@@ -800,7 +800,7 @@ function ProductFormDialog({
 
           {/* Description */}
           <div>
-            <label className="mb-1.5 block text-xs font-medium text-muted-foreground">
+            <label className="mb-1.5 block text-caption font-medium text-muted-foreground">
               Description
             </label>
             <Textarea
@@ -814,7 +814,7 @@ function ProductFormDialog({
 
           {/* Category */}
           <div>
-            <label className="mb-1.5 block text-xs font-medium text-muted-foreground">
+            <label className="mb-1.5 block text-caption font-medium text-muted-foreground">
               Category
             </label>
             <Input
@@ -827,8 +827,8 @@ function ProductFormDialog({
 
           {/* Points price */}
           <div>
-            <label className="mb-1.5 block text-xs font-medium text-muted-foreground">
-              Points Price <span className="text-red-500">*</span>
+            <label className="mb-1.5 block text-caption font-medium text-muted-foreground">
+              Points Price <span className="text-destructive-strong">*</span>
             </label>
             <Input
               type="number"
@@ -844,8 +844,8 @@ function ProductFormDialog({
           {/* Stock */}
           <div>
             <div className="mb-1.5 flex items-center gap-2">
-              <label className="text-xs font-medium text-muted-foreground">Stock</label>
-              <label className="flex cursor-pointer items-center gap-1.5 text-xs text-muted-foreground">
+              <label className="text-caption font-medium text-muted-foreground">Stock</label>
+              <label className="flex cursor-pointer items-center gap-1.5 text-caption text-muted-foreground">
                 <input
                   type="checkbox"
                   checked={unlimitedStock}
@@ -868,7 +868,7 @@ function ProductFormDialog({
 
           {/* Fulfillment mode */}
           <div>
-            <label className="mb-1.5 block text-xs font-medium text-muted-foreground">
+            <label className="mb-1.5 block text-caption font-medium text-muted-foreground">
               Fulfillment
             </label>
             <div className="flex gap-2">
@@ -876,9 +876,9 @@ function ProductFormDialog({
                 type="button"
                 onClick={() => setFulfillmentMode('approval')}
                 className={cn(
-                  'flex-1 rounded-lg border px-3 py-2 text-xs font-medium transition-colors',
+                  'flex-1 rounded-lg border px-3 py-2 text-caption font-medium transition-colors',
                   fulfillmentMode === 'approval'
-                    ? 'border-brand bg-brand/5 text-brand'
+                    ? 'border-brand bg-brand/5 text-brand-strong'
                     : 'border-border text-muted-foreground hover:border-foreground/30',
                 )}
               >
@@ -888,9 +888,9 @@ function ProductFormDialog({
                 type="button"
                 onClick={() => setFulfillmentMode('auto')}
                 className={cn(
-                  'flex-1 rounded-lg border px-3 py-2 text-xs font-medium transition-colors',
+                  'flex-1 rounded-lg border px-3 py-2 text-caption font-medium transition-colors',
                   fulfillmentMode === 'auto'
-                    ? 'border-brand bg-brand/5 text-brand'
+                    ? 'border-brand bg-brand/5 text-brand-strong'
                     : 'border-border text-muted-foreground hover:border-foreground/30',
                 )}
               >
@@ -900,7 +900,7 @@ function ProductFormDialog({
           </div>
 
           {error && (
-            <p className="text-sm text-red-600">{error}</p>
+            <p className="text-body text-destructive-strong">{error}</p>
           )}
 
           <DialogFooter>
@@ -953,12 +953,12 @@ function DeleteProductDialog({
           <DialogTitle>Delete Item</DialogTitle>
         </DialogHeader>
 
-        <p className="mt-2 text-sm text-muted-foreground">
+        <p className="mt-2 text-body text-muted-foreground">
           Are you sure you want to delete <strong className="text-foreground">{product.name}</strong>? This cannot be undone.
         </p>
 
         {error && (
-          <p className="mt-3 text-sm text-red-600">{error}</p>
+          <p className="mt-3 text-body text-destructive-strong">{error}</p>
         )}
 
         <DialogFooter className="mt-4">

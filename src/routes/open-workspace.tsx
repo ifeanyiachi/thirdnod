@@ -16,7 +16,7 @@ import { Separator } from '@/components/ui/separator'
 import { Textarea } from '@/components/ui/textarea'
 
 const inputClass =
-  'w-full rounded-lg border border-border bg-transparent px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground/50 focus:outline-none focus:ring-1 focus:ring-border'
+  'w-full rounded-lg border border-border bg-transparent px-3 py-2 text-body text-foreground placeholder:text-muted-foreground/50 focus:outline-none focus:ring-1 focus:ring-border'
 
 type Step = 'workspace' | 'account' | 'verify' | 'create'
 
@@ -88,8 +88,8 @@ function PageShell({ children }: { children: React.ReactNode }) {
     <div className="flex min-h-screen items-center justify-center bg-muted/30 px-4 py-12">
       <div className="w-full max-w-sm">
         <div className="mb-8 text-center">
-          <h1 className="font-heading text-lg font-normal tracking-tight">Thirdnod</h1>
-          <p className="mt-1 text-xs text-muted-foreground">
+          <h1 className="text-title-sm">Thirdnod</h1>
+          <p className="mt-1 text-caption text-muted-foreground">
             Open a workspace for your team
           </p>
         </div>
@@ -138,12 +138,12 @@ function LoggedInWorkspaceForm() {
       <CardContent>
         <form onSubmit={handleSubmit} className="grid gap-4">
           {error && (
-            <div className="rounded-sm bg-destructive/10 px-3 py-2 text-xs text-destructive">
+            <div className="rounded-sm bg-destructive/10 px-3 py-2 text-caption text-destructive">
               {error}
             </div>
           )}
           <div className="grid gap-1.5">
-            <label htmlFor="ws-name" className="text-sm font-medium text-foreground">
+            <label htmlFor="ws-name" className="text-body font-medium text-foreground">
               Company or team name
             </label>
             <input
@@ -157,7 +157,7 @@ function LoggedInWorkspaceForm() {
             />
           </div>
           <div className="grid gap-1.5">
-            <label htmlFor="ws-desc" className="text-sm font-medium text-foreground">
+            <label htmlFor="ws-desc" className="text-body font-medium text-foreground">
               Description{' '}
               <span className="font-normal text-muted-foreground">(optional)</span>
             </label>
@@ -257,7 +257,7 @@ function WorkspaceStep({
       <CardContent>
         <form onSubmit={handleSubmit} className="grid gap-4">
           <div className="grid gap-1.5">
-            <label htmlFor="ws-name" className="text-sm font-medium text-foreground">
+            <label htmlFor="ws-name" className="text-body font-medium text-foreground">
               Company or team name
             </label>
             <input
@@ -272,7 +272,7 @@ function WorkspaceStep({
             />
           </div>
           <div className="grid gap-1.5">
-            <label htmlFor="ws-desc" className="text-sm font-medium text-foreground">
+            <label htmlFor="ws-desc" className="text-body font-medium text-foreground">
               Description{' '}
               <span className="font-normal text-muted-foreground">(optional)</span>
             </label>
@@ -371,12 +371,12 @@ function AccountStep({
       <CardContent>
         <form onSubmit={handleSubmit} className="grid gap-4">
           {error && (
-            <div className="rounded-sm bg-destructive/10 px-3 py-2 text-xs text-destructive">
+            <div className="rounded-sm bg-destructive/10 px-3 py-2 text-caption text-destructive">
               {error}
             </div>
           )}
           <div className="grid gap-1.5">
-            <label htmlFor="name" className="text-sm font-medium text-foreground">
+            <label htmlFor="name" className="text-body font-medium text-foreground">
               Full name
             </label>
             <input
@@ -391,7 +391,7 @@ function AccountStep({
             />
           </div>
           <div className="grid gap-1.5">
-            <label htmlFor="email" className="text-sm font-medium text-foreground">
+            <label htmlFor="email" className="text-body font-medium text-foreground">
               Email
             </label>
             <input
@@ -406,7 +406,7 @@ function AccountStep({
             />
           </div>
           <div className="grid gap-1.5">
-            <label htmlFor="password" className="text-sm font-medium text-foreground">
+            <label htmlFor="password" className="text-body font-medium text-foreground">
               Password
             </label>
             <input
@@ -422,7 +422,7 @@ function AccountStep({
             />
           </div>
           <div className="grid gap-1.5">
-            <label htmlFor="confirmPassword" className="text-sm font-medium text-foreground">
+            <label htmlFor="confirmPassword" className="text-body font-medium text-foreground">
               Confirm password
             </label>
             <input
@@ -443,7 +443,7 @@ function AccountStep({
 
         <div className="relative my-4">
           <Separator />
-          <span className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 bg-card px-2 text-xs text-muted-foreground">
+          <span className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 bg-card px-2 text-caption text-muted-foreground">
             or
           </span>
         </div>
@@ -473,7 +473,7 @@ function AccountStep({
         <button
           type="button"
           onClick={onBack}
-          className="mt-4 w-full text-center text-xs text-muted-foreground hover:underline"
+          className="mt-4 w-full text-center text-caption text-muted-foreground hover:underline"
         >
           &larr; Back to workspace details
         </button>
@@ -536,18 +536,18 @@ function VerifyStep({
       </CardHeader>
       <CardContent className="grid gap-4">
         {sent ? (
-          <div className="rounded-sm bg-brand/10 px-3 py-2 text-center text-xs text-brand">
+          <div className="rounded-sm bg-brand/10 px-3 py-2 text-center text-caption text-brand-strong">
             Verification email sent! Check your inbox.
           </div>
         ) : (
           <form onSubmit={handleResend} className="grid gap-4">
             {error && (
-              <div className="rounded-sm bg-destructive/10 px-3 py-2 text-xs text-destructive">
+              <div className="rounded-sm bg-destructive/10 px-3 py-2 text-caption text-destructive">
                 {error}
               </div>
             )}
             <div className="grid gap-1.5">
-              <label htmlFor="resend-email" className="text-sm font-medium text-foreground">
+              <label htmlFor="resend-email" className="text-body font-medium text-foreground">
                 Email
               </label>
               <input
@@ -666,12 +666,12 @@ function CreatingErrorFallback({
       <CardContent>
         <form onSubmit={handleRetry} className="grid gap-4">
           {submitError && (
-            <div className="rounded-sm bg-destructive/10 px-3 py-2 text-xs text-destructive">
+            <div className="rounded-sm bg-destructive/10 px-3 py-2 text-caption text-destructive">
               {submitError}
             </div>
           )}
           <div className="grid gap-1.5">
-            <label htmlFor="retry-name" className="text-sm font-medium text-foreground">
+            <label htmlFor="retry-name" className="text-body font-medium text-foreground">
               Workspace name
             </label>
             <input

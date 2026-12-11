@@ -58,14 +58,14 @@ export function BoostPopover({
       <div className="absolute bottom-full right-0 z-20 mb-1.5 w-52 rounded-lg border border-border bg-white p-3 shadow-lg">
         {userHasBoosted ? (
           <div className="space-y-2">
-            <p className="text-xs text-muted-foreground">
+            <p className="text-caption text-muted-foreground">
               You've boosted this post.
             </p>
             <button
               type="button"
               onClick={handleUnboost}
               disabled={loading}
-              className="flex w-full items-center justify-center gap-1.5 rounded-md border border-border px-3 py-1.5 text-xs font-medium text-foreground transition-colors hover:bg-muted disabled:opacity-50"
+              className="flex w-full items-center justify-center gap-1.5 rounded-md border border-border px-3 py-1.5 text-caption font-medium text-foreground transition-colors hover:bg-muted disabled:opacity-50"
             >
               {loading ? (
                 <Loader2 className="size-3 animate-spin" />
@@ -78,12 +78,12 @@ export function BoostPopover({
           <div className="space-y-2.5">
             <div className="flex items-center gap-2">
               <Rocket className="size-4 text-brand" />
-              <span className="text-xs font-medium text-foreground">
+              <span className="text-caption font-medium text-foreground">
                 Boost this post
               </span>
             </div>
             <div className="flex items-center gap-2">
-              <label className="text-xs text-muted-foreground">Points:</label>
+              <label className="text-caption text-muted-foreground">Points:</label>
               <input
                 type="number"
                 min={1}
@@ -92,18 +92,18 @@ export function BoostPopover({
                 onChange={(e) =>
                   setPoints(Math.min(Math.max(1, Number(e.target.value) || 1), 100))
                 }
-                className="w-14 rounded-md border border-border px-2 py-1 text-center text-xs tabular-nums text-foreground focus:outline-none focus:ring-1 focus:ring-border"
+                className="w-14 rounded-md border border-border px-2 py-1 text-center text-caption tabular-nums text-foreground focus:outline-none focus:ring-1 focus:ring-border"
               />
             </div>
             {error && (
-              <p className="text-[11px] text-destructive">{error}</p>
+              <p className="text-micro text-destructive">{error}</p>
             )}
             <button
               type="button"
               onClick={handleBoost}
               disabled={loading}
               className={cn(
-                'flex w-full items-center justify-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium text-white transition-colors',
+                'flex w-full items-center justify-center gap-1.5 rounded-md px-3 py-1.5 text-caption font-medium text-white transition-colors',
                 loading ? 'bg-brand/60' : 'bg-brand hover:bg-brand/90',
               )}
             >

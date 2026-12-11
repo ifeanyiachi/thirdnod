@@ -62,30 +62,30 @@ function InviteStepPage() {
       data-occasion={occasion ?? undefined}
       style={{ backgroundImage: 'linear-gradient(to bottom, var(--gather-surface), var(--gather-surface-2))' }}
     >
-      <header className="sticky top-0 z-10 flex h-14 items-center gap-3 border-b border-[var(--gather-seat-dim)] bg-[var(--gather-surface)]/85 px-4 backdrop-blur md:px-6">
+      <header className="sticky top-0 z-10 flex h-14 items-center gap-3 border-b border-gather-seat-dim bg-gather-surface/85 px-4 backdrop-blur md:px-6">
         <Link
           to="/groups/$groupId"
           params={{ groupId }}
           aria-label="Go to the card"
-          className={cn(buttonVariants({ variant: 'outline', size: 'sm' }), 'h-8 gap-1.5 rounded-full border-[var(--gather-seat-dim)] bg-transparent px-3.5 text-xs font-medium text-[var(--gather-ink)]')}
+          className={cn(buttonVariants({ variant: 'outline', size: 'sm' }), 'h-8 gap-1.5 rounded-full border-gather-seat-dim bg-transparent px-3.5 text-caption font-medium text-gather-ink')}
         >
           <ArrowLeft className="size-3.5" />
           <span className="hidden sm:inline">Go to the card</span>
         </Link>
-        <p className="text-sm font-medium text-[var(--gather-ink-soft)]">Group card · Invite</p>
+        <p className="text-body font-medium text-gather-ink-soft">Group card · Invite</p>
       </header>
 
       <div className="mx-auto grid w-full max-w-5xl gap-8 px-4 pb-16 pt-6 md:pt-12 lg:grid-cols-[minmax(0,1fr)_360px]">
         {/* --- Left pane: share, then invite by name --- */}
         <div className="order-2 min-w-0 space-y-8 lg:order-1">
           <div>
-            <span className="flex size-10 items-center justify-center rounded-full bg-[var(--gather-accent)]/12 text-[var(--gather-accent)]">
+            <span className="flex size-10 items-center justify-center rounded-full bg-gather-accent/12 text-gather-accent">
               <Check className="size-5" />
             </span>
-            <h1 className="mt-4 font-heading text-3xl tracking-tight text-[var(--gather-ink)]">
+            <h1 className="mt-4 text-headline text-gather-ink">
               {name ? `${name}’s card is ready` : 'Your card is ready'}
             </h1>
-            <p className="mt-1.5 text-sm text-[var(--gather-ink-soft)]">
+            <p className="mt-1.5 text-body text-gather-ink-soft">
               Now invite the people who should sign it. Nothing goes to {name ?? 'them'} until you send it.
             </p>
           </div>
@@ -95,7 +95,7 @@ function InviteStepPage() {
               href={whatsappShareUrl(message)}
               target="_blank"
               rel="noopener noreferrer"
-              className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-[var(--gather-accent)] text-sm font-medium text-white transition-opacity hover:opacity-90"
+              className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-gather-accent text-body font-medium text-white transition-opacity hover:opacity-90"
             >
               <MessageSquare className="size-4" />
               Share on WhatsApp
@@ -103,14 +103,14 @@ function InviteStepPage() {
             <div className="flex items-center gap-2">
               <div
                 data-testid="invite-link"
-                className="min-w-0 flex-1 truncate rounded-xl border border-[var(--gather-seat-dim)] bg-[var(--gather-card)] px-3.5 py-2.5 text-sm text-[var(--gather-ink-soft)]"
+                className="min-w-0 flex-1 truncate rounded-xl border border-gather-seat-dim bg-gather-card px-3.5 py-2.5 text-body text-gather-ink-soft"
               >
                 {inviteUrl}
               </div>
               <Button
                 variant="outline"
                 onClick={handleCopy}
-                className="h-10 shrink-0 gap-1.5 rounded-full border-[var(--gather-seat-dim)] bg-[var(--gather-card)] px-4 text-sm font-medium text-[var(--gather-ink)]"
+                className="h-10 shrink-0 gap-1.5 rounded-full border-gather-seat-dim bg-gather-card px-4 text-body font-medium text-gather-ink"
               >
                 {copied ? <><Check className="size-4" />Copied</> : <><Copy className="size-4" />Copy link</>}
               </Button>
@@ -119,12 +119,12 @@ function InviteStepPage() {
 
           <section className="space-y-3">
             <div>
-              <h2 className="text-sm font-medium text-[var(--gather-ink)]">Invite by name</h2>
-              <p className="mt-0.5 text-xs text-[var(--gather-ink-soft)]">
+              <h2 className="text-body font-medium text-gather-ink">Invite by name</h2>
+              <p className="mt-0.5 text-caption text-gather-ink-soft">
                 Each person gets their own link, so you can see who has opened it and remind just them.
               </p>
             </div>
-            <div className="rounded-2xl border border-[var(--gather-seat-dim)] bg-[var(--gather-card)]/70 p-4">
+            <div className="rounded-2xl border border-gather-seat-dim bg-gather-card/70 p-4">
               <InvitePanel groupId={groupId} onInvited={(invited) => setInvitedCount((n) => n + invited.filter((r) => !r.alreadyInvited).length)} />
             </div>
           </section>
@@ -132,7 +132,7 @@ function InviteStepPage() {
           <button
             type="button"
             onClick={() => navigate({ to: '/groups/$groupId', params: { groupId } })}
-            className="w-full text-center text-sm font-medium text-[var(--gather-ink-soft)] underline-offset-4 hover:text-[var(--gather-ink)] hover:underline"
+            className="w-full text-center text-body font-medium text-gather-ink-soft underline-offset-4 hover:text-gather-ink hover:underline"
           >
             {invitedCount > 0 ? `Done, go to ${name ? `${name}’s` : 'the'} card` : 'I’ll do this later'}
           </button>

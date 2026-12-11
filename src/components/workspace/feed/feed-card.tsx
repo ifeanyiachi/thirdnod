@@ -187,7 +187,7 @@ export const FeedCard = memo(function FeedCard({
           size="lg"
         />
         <div className="min-w-0 flex-1">
-          <div className="flex items-center gap-1 text-sm">
+          <div className="flex items-center gap-1 text-body">
             <span className="font-semibold text-foreground">
               {post.sender.name}
             </span>
@@ -205,7 +205,7 @@ export const FeedCard = memo(function FeedCard({
               </>
             )}
           </div>
-          <div className="flex items-center gap-2 text-xs text-muted-foreground">
+          <div className="flex items-center gap-2 text-caption text-muted-foreground">
             {post.sender.jobTitle && <span>{post.sender.jobTitle}</span>}
             {post.sender.jobTitle && post.sender.department && <span>·</span>}
             {post.sender.department && <span>{post.sender.department}</span>}
@@ -217,7 +217,7 @@ export const FeedCard = memo(function FeedCard({
         </div>
         <div className="flex shrink-0 items-center gap-1.5">
           {pinState && (
-            <span className="inline-flex items-center gap-1 rounded-full bg-brand/10 px-2 py-0.5 text-[10px] font-medium text-brand">
+            <span className="inline-flex items-center gap-1 rounded-full bg-brand/10 px-2 py-0.5 text-micro font-medium text-brand-strong">
               <Pin className="size-2.5" />
               Pinned
             </span>

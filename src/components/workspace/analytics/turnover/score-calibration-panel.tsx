@@ -67,7 +67,7 @@ export function ScoreCalibrationPanel({
     return (
       <Card className="p-5">
         <div className="flex items-center justify-between">
-          <h3 className="flex items-center gap-2 text-sm font-semibold text-foreground">
+          <h3 className="flex items-center gap-2 text-body font-semibold text-foreground">
             <Settings className="size-4 text-muted-foreground" />
             Score Calibration
           </h3>
@@ -78,7 +78,7 @@ export function ScoreCalibrationPanel({
                 setDraft(weights)
                 setEditing(true)
               }}
-              className="rounded-md px-2.5 py-1 text-[11px] font-medium text-brand transition-colors hover:bg-brand/10"
+              className="rounded-md px-2.5 py-1 text-micro font-medium text-brand-strong transition-colors hover:bg-brand/10"
             >
               {isCustom ? 'Edit Weights' : 'Customize'}
             </button>
@@ -87,15 +87,15 @@ export function ScoreCalibrationPanel({
         <div className="mt-3 grid gap-2 sm:grid-cols-2">
           {(Object.keys(WEIGHT_LABELS) as (keyof EngagementWeights)[]).map((key) => (
             <div key={key} className="flex items-center justify-between rounded bg-muted/40 px-3 py-1.5">
-              <span className="text-[11px] text-muted-foreground">{WEIGHT_LABELS[key]}</span>
-              <span className="text-[11px] font-medium tabular-nums text-foreground">
+              <span className="text-micro text-muted-foreground">{WEIGHT_LABELS[key]}</span>
+              <span className="text-micro font-medium tabular-nums text-foreground">
                 {Math.round(weights[key] * 100)}%
               </span>
             </div>
           ))}
         </div>
         {isCustom && (
-          <p className="mt-2 text-[10px] text-muted-foreground">
+          <p className="mt-2 text-micro text-muted-foreground">
             Using custom weights. Scores will update on next weekly snapshot.
           </p>
         )}
@@ -106,7 +106,7 @@ export function ScoreCalibrationPanel({
   return (
     <Card className="p-5">
       <div className="flex items-center justify-between">
-        <h3 className="flex items-center gap-2 text-sm font-semibold text-foreground">
+        <h3 className="flex items-center gap-2 text-body font-semibold text-foreground">
           <Settings className="size-4 text-muted-foreground" />
           Calibrate Engagement Weights
         </h3>
@@ -116,7 +116,7 @@ export function ScoreCalibrationPanel({
               type="button"
               onClick={handleReset}
               disabled={saving}
-              className="flex items-center gap-1 rounded-md px-2 py-1 text-[11px] font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground disabled:opacity-50"
+              className="flex items-center gap-1 rounded-md px-2 py-1 text-micro font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground disabled:opacity-50"
             >
               <RotateCcw className="size-3" />
               Reset
@@ -125,7 +125,7 @@ export function ScoreCalibrationPanel({
           <button
             type="button"
             onClick={() => setEditing(false)}
-            className="rounded-md px-2 py-1 text-[11px] font-medium text-muted-foreground transition-colors hover:bg-muted"
+            className="rounded-md px-2 py-1 text-micro font-medium text-muted-foreground transition-colors hover:bg-muted"
           >
             Cancel
           </button>
@@ -133,14 +133,14 @@ export function ScoreCalibrationPanel({
             type="button"
             onClick={handleSave}
             disabled={saving || !isBalanced}
-            className="rounded-md bg-brand px-3 py-1 text-[11px] font-medium text-white transition-opacity hover:opacity-90 disabled:opacity-50"
+            className="rounded-md bg-brand px-3 py-1 text-micro font-medium text-white transition-opacity hover:opacity-90 disabled:opacity-50"
           >
             {saving ? 'Saving...' : 'Save'}
           </button>
         </div>
       </div>
 
-      <p className="mt-2 text-[11px] text-muted-foreground">
+      <p className="mt-2 text-micro text-muted-foreground">
         Adjust how each signal contributes to the engagement score. Weights must total 100%.
       </p>
 
@@ -149,7 +149,7 @@ export function ScoreCalibrationPanel({
           const pct = Math.round(draft[key] * 100)
           return (
             <div key={key} className="flex items-center gap-3">
-              <span className="w-40 shrink-0 text-xs text-foreground">{WEIGHT_LABELS[key]}</span>
+              <span className="w-40 shrink-0 text-caption text-foreground">{WEIGHT_LABELS[key]}</span>
               <input
                 type="range"
                 min={0}
@@ -160,7 +160,7 @@ export function ScoreCalibrationPanel({
                 }
                 className="h-1.5 flex-1 cursor-pointer appearance-none rounded-full bg-muted accent-brand"
               />
-              <span className="w-10 text-right text-xs font-medium tabular-nums text-foreground">
+              <span className="w-10 text-right text-caption font-medium tabular-nums text-foreground">
                 {pct}%
               </span>
             </div>
@@ -169,18 +169,18 @@ export function ScoreCalibrationPanel({
       </div>
 
       <div className="mt-3 flex items-center justify-between rounded bg-muted/40 px-3 py-2">
-        <span className="text-[11px] text-muted-foreground">Total</span>
+        <span className="text-micro text-muted-foreground">Total</span>
         <span
           className={cn(
-            'text-xs font-semibold tabular-nums',
-            isBalanced ? 'text-emerald-600' : 'text-red-600',
+            'text-caption font-semibold tabular-nums',
+            isBalanced ? 'text-success-strong' : 'text-destructive-strong',
           )}
         >
           {Math.round(totalWeight * 100)}%
         </span>
       </div>
       {!isBalanced && (
-        <p className="mt-1 text-[10px] text-red-600">
+        <p className="mt-1 text-micro text-destructive-strong">
           Weights must total 100%. Currently {Math.round(totalWeight * 100)}%.
         </p>
       )}

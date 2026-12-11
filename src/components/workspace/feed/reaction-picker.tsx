@@ -31,7 +31,7 @@ export function ReactionPicker({
               onClick={() => onToggle(r.emoji)}
               title={r.label}
               className={cn(
-                'flex size-8 items-center justify-center rounded-full text-base transition-transform hover:scale-125',
+                'flex size-8 items-center justify-center rounded-full text-body-lg transition-transform hover:scale-125',
                 active && 'bg-brand/10',
               )}
             >

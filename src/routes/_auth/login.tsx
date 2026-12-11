@@ -13,7 +13,7 @@ import {
 import { Separator } from '@/components/ui/separator'
 
 const inputClass =
-  'w-full rounded-lg border border-border bg-transparent px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground/50 focus:outline-none focus:ring-1 focus:ring-border'
+  'w-full rounded-lg border border-border bg-transparent px-3 py-2 text-body text-foreground placeholder:text-muted-foreground/50 focus:outline-none focus:ring-1 focus:ring-border'
 
 export const Route = createFileRoute('/_auth/login')({
   validateSearch: (search: Record<string, unknown>): { redirect?: string } => {
@@ -73,8 +73,8 @@ function LoginPage() {
   return (
     <>
       <div className="mb-8 text-center">
-        <h1 className="font-heading text-lg font-normal tracking-tight">Thirdnod</h1>
-        <p className="mt-1 text-xs text-muted-foreground">
+        <h1 className="text-title-sm">Thirdnod</h1>
+        <p className="mt-1 text-caption text-muted-foreground">
           Share appreciation with the world
         </p>
       </div>
@@ -89,12 +89,12 @@ function LoginPage() {
         <CardContent>
           <form onSubmit={handleSubmit} className="grid gap-4">
             {error && (
-              <div className="rounded-sm bg-destructive/10 px-3 py-2 text-xs text-destructive">
+              <div className="rounded-sm bg-destructive/10 px-3 py-2 text-caption text-destructive">
                 {error}
               </div>
             )}
             <div className="grid gap-1.5">
-              <label htmlFor="email" className="text-sm font-medium text-foreground">Email</label>
+              <label htmlFor="email" className="text-body font-medium text-foreground">Email</label>
               <input
                 id="email"
                 type="email"
@@ -108,10 +108,10 @@ function LoginPage() {
             </div>
             <div className="grid gap-1.5">
               <div className="flex items-center justify-between">
-                <label htmlFor="password" className="text-sm font-medium text-foreground">Password</label>
+                <label htmlFor="password" className="text-body font-medium text-foreground">Password</label>
                 <Link
                   to="/forgot-password"
-                  className="text-xs text-muted-foreground hover:text-foreground"
+                  className="text-caption text-muted-foreground hover:text-foreground"
                 >
                   Forgot password?
                 </Link>
@@ -133,7 +133,7 @@ function LoginPage() {
 
           <div className="relative my-4">
             <Separator />
-            <span className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 bg-card px-2 text-xs text-muted-foreground">
+            <span className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 bg-card px-2 text-caption text-muted-foreground">
               or
             </span>
           </div>
@@ -165,7 +165,7 @@ function LoginPage() {
           </Button>
         </CardContent>
         <CardFooter className="justify-center">
-          <p className="text-xs text-muted-foreground">
+          <p className="text-caption text-muted-foreground">
             Don&apos;t have an account?{' '}
             <Link
               to="/signup"

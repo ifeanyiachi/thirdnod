@@ -55,7 +55,7 @@ export function DeptFlowChart({
         <div className="mb-3 flex items-center justify-between">
           <IntraToggle includeIntra={includeIntra} onToggle={onToggleIntra} />
         </div>
-        <table className="w-full text-left text-xs">
+        <table className="w-full text-left text-caption">
           <thead>
             <tr className="border-b text-muted-foreground">
               <th className="pb-2 font-medium">From</th>
@@ -101,7 +101,7 @@ export function DeptFlowChart({
 
 function IntraToggle({ includeIntra, onToggle }: { includeIntra: boolean; onToggle: () => void }) {
   return (
-    <label className="flex cursor-pointer items-center gap-2 text-xs text-muted-foreground">
+    <label className="flex cursor-pointer items-center gap-2 text-caption text-muted-foreground">
       <input
         type="checkbox"
         checked={includeIntra}
@@ -180,7 +180,7 @@ function ChordDiagram({
                 y={ly}
                 textAnchor={isRight ? 'start' : 'end'}
                 dominantBaseline="central"
-                className="fill-foreground text-[9px] font-medium"
+                className="fill-foreground text-micro font-medium"
               >
                 {dept.name.length > 14 ? dept.name.slice(0, 12) + '…' : dept.name}
               </text>
@@ -242,10 +242,10 @@ function ChordDiagram({
 
       {hoveredFlow && (
         <div className="pointer-events-none absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 rounded-lg border bg-background px-3 py-2 text-center shadow-lg">
-          <p className="text-xs font-semibold text-foreground">
+          <p className="text-caption font-semibold text-foreground">
             {hoveredFlow.from} → {hoveredFlow.to}
           </p>
-          <p className="text-xs text-muted-foreground">
+          <p className="text-caption text-muted-foreground">
             {hoveredFlow.count} {hoveredFlow.count === 1 ? 'nod' : 'nods'}
           </p>
         </div>

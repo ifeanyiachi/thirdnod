@@ -66,14 +66,14 @@ type Settings = {
 }
 
 const selectClass =
-  'w-full rounded-lg border border-border bg-transparent px-3 py-2 text-sm text-foreground focus:outline-none focus:ring-1 focus:ring-border'
+  'w-full rounded-lg border border-border bg-transparent px-3 py-2 text-body text-foreground focus:outline-none focus:ring-1 focus:ring-border'
 
 const CARD_THEME_OPTIONS = [
   { value: 'classic', label: 'Classic', swatch: 'bg-pink-400' },
   { value: 'confetti', label: 'Confetti', swatch: 'bg-gradient-to-r from-yellow-400 via-pink-400 to-purple-400' },
-  { value: 'elegant', label: 'Elegant', swatch: 'bg-amber-400' },
+  { value: 'elegant', label: 'Elegant', swatch: 'bg-warning' },
   { value: 'modern', label: 'Modern', swatch: 'bg-gradient-to-r from-blue-400 to-indigo-500' },
-  { value: 'minimal', label: 'Minimal', swatch: 'bg-stone-400' },
+  { value: 'minimal', label: 'Minimal', swatch: 'bg-muted-foreground' },
 ]
 
 export function MilestonesSection({ workspace }: { workspace: WorkspaceCtx }) {
@@ -171,11 +171,11 @@ export function MilestonesSection({ workspace }: { workspace: WorkspaceCtx }) {
     <div className="rounded-xl border border-border bg-card p-6">
       <div className="flex items-center justify-between">
         <div>
-          <h2 className="flex items-center gap-2 text-sm font-semibold text-foreground">
+          <h2 className="flex items-center gap-2 text-body font-semibold text-foreground">
             <Cake className="size-4" />
             Milestones & Celebrations
           </h2>
-          <p className="mt-1 text-xs text-muted-foreground">
+          <p className="mt-1 text-caption text-muted-foreground">
             Automatically celebrate birthdays, work anniversaries, and custom milestones.
           </p>
         </div>
@@ -209,7 +209,7 @@ export function MilestonesSection({ workspace }: { workspace: WorkspaceCtx }) {
         {/* Anniversary toggle + config */}
         <MilestoneToggleRow
           icon={Trophy}
-          iconColor="text-blue-500"
+          iconColor="text-info-strong"
           label="Work Anniversaries"
           description="Celebrate each year of service"
           enabled={annivEnabled}
@@ -224,7 +224,7 @@ export function MilestonesSection({ workspace }: { workspace: WorkspaceCtx }) {
         {/* Custom milestones */}
         {settings?.customTypes && settings.customTypes.length > 0 && (
           <div className="border-t border-border pt-4">
-            <p className="mb-2 text-xs font-semibold text-muted-foreground uppercase tracking-wide">
+            <p className="mb-2 text-eyebrow text-muted-foreground uppercase ">
               Custom Milestones
             </p>
             <div className="space-y-3">
@@ -234,11 +234,11 @@ export function MilestonesSection({ workspace }: { workspace: WorkspaceCtx }) {
                   <div key={ct.id} className="rounded-lg border border-border p-3">
                     <div className="flex items-center justify-between">
                       <div className="flex items-center gap-2">
-                        <span className="text-base">{ct.icon ?? '🎯'}</span>
+                        <span className="text-body-lg">{ct.icon ?? '🎯'}</span>
                         <div>
-                          <p className="text-sm font-medium text-foreground">{ct.name}</p>
+                          <p className="text-body font-medium text-foreground">{ct.name}</p>
                           {ct.description && (
-                            <p className="text-[11px] text-muted-foreground">{ct.description}</p>
+                            <p className="text-micro text-muted-foreground">{ct.description}</p>
                           )}
                         </div>
                       </div>
@@ -262,13 +262,13 @@ export function MilestonesSection({ workspace }: { workspace: WorkspaceCtx }) {
                           variant="ghost"
                           size="sm"
                           onClick={() => handleDeleteCustomType(ct.id)}
-                          className="size-7 p-0 text-red-500 hover:text-red-600"
+                          className="size-7 p-0 text-destructive-strong hover:text-destructive-strong"
                         >
                           <Trash2 className="size-3" />
                         </Button>
                       </div>
                     </div>
-                    <div className="mt-1.5 flex gap-3 text-[10px] text-muted-foreground">
+                    <div className="mt-1.5 flex gap-3 text-micro text-muted-foreground">
                       <span>Trigger: {formatTriggerType(ct.triggerType, ct.triggerDays)}</span>
                       {cfg && <span>Mode: {formatMode(cfg.celebrationMode)}</span>}
                       {cfg?.pointsToAward ? <span>{cfg.pointsToAward} pts</span> : null}
@@ -400,8 +400,8 @@ function MilestoneToggleRow({
         <div className="flex items-center gap-2">
           <Icon className={`size-4 ${iconColor}`} />
           <div>
-            <p className="text-sm font-medium text-foreground">{label}</p>
-            <p className="text-xs text-muted-foreground">{description}</p>
+            <p className="text-body font-medium text-foreground">{label}</p>
+            <p className="text-caption text-muted-foreground">{description}</p>
           </div>
         </div>
         <div className="flex items-center gap-2">
@@ -422,7 +422,7 @@ function MilestoneToggleRow({
         <div className="mt-3 space-y-3 border-t border-border pt-3">
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="mb-1 block text-xs font-medium text-muted-foreground">
+              <label className="mb-1 block text-caption font-medium text-muted-foreground">
                 Celebration Mode
               </label>
               <select aria-label="Milestone mode"
@@ -437,7 +437,7 @@ function MilestoneToggleRow({
             </div>
 
             <div>
-              <label className="mb-1 block text-xs font-medium text-muted-foreground">
+              <label className="mb-1 block text-caption font-medium text-muted-foreground">
                 Advance Notice (days)
               </label>
               <Input
@@ -452,7 +452,7 @@ function MilestoneToggleRow({
 
           {localMode === 'auto_post' && (
             <div>
-              <label className="mb-1 block text-xs font-medium text-muted-foreground">
+              <label className="mb-1 block text-caption font-medium text-muted-foreground">
                 Publish Time (UTC)
               </label>
               <select aria-label="Publish time"
@@ -475,14 +475,14 @@ function MilestoneToggleRow({
                 <option value="17:00">5:00 PM</option>
                 <option value="18:00">6:00 PM</option>
               </select>
-              <p className="mt-0.5 text-[10px] text-muted-foreground">
+              <p className="mt-0.5 text-micro text-muted-foreground">
                 Schedule when the milestone post appears on the feed
               </p>
             </div>
           )}
 
           <div>
-            <label className="mb-1 block text-xs font-medium text-muted-foreground">
+            <label className="mb-1 block text-caption font-medium text-muted-foreground">
               Visibility
             </label>
             <select aria-label="Scope"
@@ -498,8 +498,8 @@ function MilestoneToggleRow({
 
           <div className="flex items-center justify-between">
             <div>
-              <p className="text-xs font-medium text-foreground">Team messages</p>
-              <p className="text-[11px] text-muted-foreground">
+              <p className="text-caption font-medium text-foreground">Team messages</p>
+              <p className="text-micro text-muted-foreground">
                 Let teammates add messages before the celebration
               </p>
             </div>
@@ -512,7 +512,7 @@ function MilestoneToggleRow({
           {localPileOn && (
             <>
               <div>
-                <label className="mb-1.5 block text-xs font-medium text-muted-foreground">
+                <label className="mb-1.5 block text-caption font-medium text-muted-foreground">
                   Celebration format
                 </label>
                 <div className="grid grid-cols-2 gap-2">
@@ -525,8 +525,8 @@ function MilestoneToggleRow({
                         : 'border-border hover:border-brand/30'
                     }`}
                   >
-                    <p className="text-xs font-medium text-foreground">Message board</p>
-                    <p className="mt-0.5 text-[10px] text-muted-foreground">
+                    <p className="text-caption font-medium text-foreground">Message board</p>
+                    <p className="mt-0.5 text-micro text-muted-foreground">
                       Team adds messages to a list, card generated at the end
                     </p>
                   </button>
@@ -539,8 +539,8 @@ function MilestoneToggleRow({
                         : 'border-border hover:border-brand/30'
                     }`}
                   >
-                    <p className="text-xs font-medium text-foreground">Card signing</p>
-                    <p className="mt-0.5 text-[10px] text-muted-foreground">
+                    <p className="text-caption font-medium text-foreground">Card signing</p>
+                    <p className="mt-0.5 text-micro text-muted-foreground">
                       Team signs a visual card together in real time
                     </p>
                   </button>
@@ -549,7 +549,7 @@ function MilestoneToggleRow({
 
               {localFormat === 'card_signing' && (
                 <div>
-                  <label className="mb-1.5 block text-xs font-medium text-muted-foreground">
+                  <label className="mb-1.5 block text-caption font-medium text-muted-foreground">
                     Card theme
                   </label>
                   <div className="flex flex-wrap gap-2">
@@ -558,9 +558,9 @@ function MilestoneToggleRow({
                         key={theme.value}
                         type="button"
                         onClick={() => setLocalCardTheme(theme.value)}
-                        className={`flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs transition-colors ${
+                        className={`flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-caption transition-colors ${
                           localCardTheme === theme.value
-                            ? 'border-brand bg-brand/5 font-medium text-brand'
+                            ? 'border-brand bg-brand/5 font-medium text-brand-strong'
                             : 'border-border text-muted-foreground hover:border-brand/30'
                         }`}
                       >
@@ -575,7 +575,7 @@ function MilestoneToggleRow({
               )}
 
               <div>
-                <label className="mb-1 block text-xs font-medium text-muted-foreground">
+                <label className="mb-1 block text-caption font-medium text-muted-foreground">
                   {localFormat === 'card_signing' ? 'Signing deadline (days)' : 'Pile-on deadline (days before event)'}
                 </label>
                 <Input
@@ -590,7 +590,7 @@ function MilestoneToggleRow({
           )}
 
           <div>
-            <label className="mb-1 block text-xs font-medium text-muted-foreground">
+            <label className="mb-1 block text-caption font-medium text-muted-foreground">
               Points to Award
             </label>
             <Input
@@ -603,7 +603,7 @@ function MilestoneToggleRow({
 
           {localMode === 'auto_post' && (
             <div>
-              <label className="mb-1 block text-xs font-medium text-muted-foreground">
+              <label className="mb-1 block text-caption font-medium text-muted-foreground">
                 Post Template (optional)
               </label>
               <Textarea
@@ -612,7 +612,7 @@ function MilestoneToggleRow({
                 placeholder="Happy {milestone}, {name}! 🎉"
                 rows={2}
               />
-              <p className="mt-0.5 text-[10px] text-muted-foreground">
+              <p className="mt-0.5 text-micro text-muted-foreground">
                 Use {'{name}'}, {'{milestone}'}, {'{years}'} as placeholders
               </p>
             </div>
@@ -710,7 +710,7 @@ function CustomMilestoneDialog({
 
         <div className="mt-4 space-y-4">
           <div>
-            <label className="mb-1 block text-xs font-medium text-muted-foreground">Name</label>
+            <label className="mb-1 block text-caption font-medium text-muted-foreground">Name</label>
             <Input
               value={name}
               onChange={(e) => setName(e.target.value)}
@@ -720,7 +720,7 @@ function CustomMilestoneDialog({
           </div>
 
           <div>
-            <label className="mb-1 block text-xs font-medium text-muted-foreground">Description</label>
+            <label className="mb-1 block text-caption font-medium text-muted-foreground">Description</label>
             <Input
               value={description}
               onChange={(e) => setDescription(e.target.value)}
@@ -731,7 +731,7 @@ function CustomMilestoneDialog({
 
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="mb-1 block text-xs font-medium text-muted-foreground">Icon (emoji)</label>
+              <label className="mb-1 block text-caption font-medium text-muted-foreground">Icon (emoji)</label>
               <Input
                 value={icon}
                 onChange={(e) => setIcon(e.target.value)}
@@ -740,7 +740,7 @@ function CustomMilestoneDialog({
               />
             </div>
             <div>
-              <label className="mb-1 block text-xs font-medium text-muted-foreground">Color</label>
+              <label className="mb-1 block text-caption font-medium text-muted-foreground">Color</label>
               <div className="flex items-center gap-2">
                 <input
                   type="color"
@@ -760,7 +760,7 @@ function CustomMilestoneDialog({
           </div>
 
           <div>
-            <label className="mb-1 block text-xs font-medium text-muted-foreground">Trigger Rule</label>
+            <label className="mb-1 block text-caption font-medium text-muted-foreground">Trigger Rule</label>
             <select aria-label="Trigger type"
               value={triggerType}
               onChange={(e) => setTriggerType(e.target.value)}
@@ -774,7 +774,7 @@ function CustomMilestoneDialog({
 
           {triggerType !== 'manual' && (
             <div>
-              <label className="mb-1 block text-xs font-medium text-muted-foreground">
+              <label className="mb-1 block text-caption font-medium text-muted-foreground">
                 {triggerType === 'days_after_employment_start' ? 'Days after start' : 'Specific year (days)'}
               </label>
               <Input

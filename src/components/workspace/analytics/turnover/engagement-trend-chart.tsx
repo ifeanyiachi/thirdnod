@@ -8,7 +8,7 @@ import {
   Legend,
 } from 'recharts'
 import { Card } from '@/components/ui/card'
-import { CHART_DEFAULTS } from '@/components/ui/chart-config'
+import { CHART_DEFAULTS, CHART_TEXT } from '@/components/ui/chart-config'
 
 const TIER_COLORS = {
   thriving: '#10b981',
@@ -56,11 +56,11 @@ export function EngagementTrendChart({
   if (trendData.length === 0) {
     return (
       <Card className="p-5">
-        <h3 className="mb-4 text-sm font-semibold text-foreground">
+        <h3 className="mb-4 text-body font-semibold text-foreground">
           Engagement Trend (12 Weeks)
         </h3>
         <div className="flex items-center justify-center rounded-lg bg-muted/30 px-4 py-8">
-          <p className="text-xs text-muted-foreground">No engagement data yet</p>
+          <p className="text-caption text-muted-foreground">No engagement data yet</p>
         </div>
       </Card>
     )
@@ -68,23 +68,23 @@ export function EngagementTrendChart({
 
   return (
     <Card className="p-5">
-      <h3 className="mb-4 text-sm font-semibold text-foreground">
+      <h3 className="mb-4 text-body font-semibold text-foreground">
         Engagement Trend (12 Weeks)
       </h3>
 
       <div className="mb-6">
-        <p className="mb-2 text-[11px] font-medium text-muted-foreground">Average Score</p>
+        <p className="mb-2 text-micro font-medium text-muted-foreground">Average Score</p>
         <ResponsiveContainer width="100%" height={140}>
           <AreaChart data={trendData} margin={{ top: 8, right: 4, bottom: 0, left: -20 }}>
             <XAxis
               dataKey="week"
-              tick={{ fontSize: 10, fill: 'var(--color-muted-foreground)' }}
+              tick={CHART_TEXT.axisTick}
               axisLine={false}
               tickLine={false}
             />
             <YAxis
               domain={[0, 100]}
-              tick={{ fontSize: 10, fill: 'var(--color-muted-foreground)' }}
+              tick={CHART_TEXT.axisTick}
               axisLine={false}
               tickLine={false}
             />
@@ -103,23 +103,23 @@ export function EngagementTrendChart({
 
       {tierData.length > 0 && (
         <div>
-          <p className="mb-2 text-[11px] font-medium text-muted-foreground">Tier Breakdown</p>
+          <p className="mb-2 text-micro font-medium text-muted-foreground">Tier Breakdown</p>
           <ResponsiveContainer width="100%" height={160}>
             <AreaChart data={tierData} margin={{ top: 8, right: 4, bottom: 0, left: -20 }}>
               <XAxis
                 dataKey="week"
-                tick={{ fontSize: 10, fill: 'var(--color-muted-foreground)' }}
+                tick={CHART_TEXT.axisTick}
                 axisLine={false}
                 tickLine={false}
               />
               <YAxis
                 allowDecimals={false}
-                tick={{ fontSize: 10, fill: 'var(--color-muted-foreground)' }}
+                tick={CHART_TEXT.axisTick}
                 axisLine={false}
                 tickLine={false}
               />
               <Tooltip contentStyle={CHART_DEFAULTS.tooltipStyle} />
-              <Legend wrapperStyle={{ fontSize: '11px', paddingTop: '8px' }} />
+              <Legend wrapperStyle={{ ...CHART_TEXT.legend, paddingTop: '8px' }} />
               <Area type="monotone" dataKey="Thriving" stackId="1" fill={TIER_COLORS.thriving} stroke={TIER_COLORS.thriving} fillOpacity={0.6} animationDuration={CHART_DEFAULTS.animationDuration} />
               <Area type="monotone" dataKey="Healthy" stackId="1" fill={TIER_COLORS.healthy} stroke={TIER_COLORS.healthy} fillOpacity={0.6} animationDuration={CHART_DEFAULTS.animationDuration} />
               <Area type="monotone" dataKey="Cooling" stackId="1" fill={TIER_COLORS.cooling} stroke={TIER_COLORS.cooling} fillOpacity={0.6} animationDuration={CHART_DEFAULTS.animationDuration} />

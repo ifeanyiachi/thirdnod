@@ -168,7 +168,7 @@ function SheetTitle({ className, ...props }: React.ComponentProps<'h3'>) {
     <h3
       id={titleId}
       data-slot="sheet-title"
-      className={cn('text-lg font-bold text-foreground', className)}
+      className={cn('text-title-sm font-bold text-foreground', className)}
       {...props}
     />
   )

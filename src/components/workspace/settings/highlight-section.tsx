@@ -70,22 +70,22 @@ export function HighlightSection({ slug }: { slug: string }) {
   if (!loaded) {
     return (
       <div className="rounded-xl border border-border bg-card p-6">
-        <h2 className="flex items-center gap-2 text-sm font-semibold text-foreground">
+        <h2 className="flex items-center gap-2 text-body font-semibold text-foreground">
           <Star className="size-4" />
           Highlights
         </h2>
-        <p className="mt-2 text-xs text-muted-foreground">Loading…</p>
+        <p className="mt-2 text-caption text-muted-foreground">Loading…</p>
       </div>
     )
   }
 
   return (
     <div className="rounded-xl border border-border bg-card p-6">
-      <h2 className="flex items-center gap-2 text-sm font-semibold text-foreground">
+      <h2 className="flex items-center gap-2 text-body font-semibold text-foreground">
         <Star className="size-4" />
         Highlights
       </h2>
-      <p className="mt-1 text-xs text-muted-foreground">
+      <p className="mt-1 text-caption text-muted-foreground">
         Configure highlight recognition settings for your workspace.
       </p>
 
@@ -93,10 +93,10 @@ export function HighlightSection({ slug }: { slug: string }) {
         {/* Managers can create */}
         <div className="flex items-center justify-between">
           <div>
-            <p className="text-sm font-medium text-foreground">
+            <p className="text-body font-medium text-foreground">
               Managers can create highlights
             </p>
-            <p className="text-xs text-muted-foreground">
+            <p className="text-caption text-muted-foreground">
               Allow managers to create highlights, not just admins
             </p>
           </div>
@@ -109,10 +109,10 @@ export function HighlightSection({ slug }: { slug: string }) {
         {/* Require approval */}
         <div className="flex items-center justify-between">
           <div>
-            <p className="text-sm font-medium text-foreground">
+            <p className="text-body font-medium text-foreground">
               Require admin approval
             </p>
-            <p className="text-xs text-muted-foreground">
+            <p className="text-caption text-muted-foreground">
               Manager-created highlights require admin approval before
               publishing
             </p>
@@ -125,7 +125,7 @@ export function HighlightSection({ slug }: { slug: string }) {
 
         {/* Default pin duration */}
         <div>
-          <label className="mb-1 block text-sm font-medium text-foreground">
+          <label className="mb-1 block text-body font-medium text-foreground">
             Default pin duration
           </label>
           <select aria-label="Default pin duration"
@@ -144,7 +144,7 @@ export function HighlightSection({ slug }: { slug: string }) {
 
         {/* Max points per highlight */}
         <div>
-          <label className="mb-1 block text-sm font-medium text-foreground">
+          <label className="mb-1 block text-body font-medium text-foreground">
             Max points per highlight
           </label>
           <input
@@ -161,7 +161,7 @@ export function HighlightSection({ slug }: { slug: string }) {
 
         {/* Monthly highlight budget */}
         <div>
-          <label className="mb-1 block text-sm font-medium text-foreground">
+          <label className="mb-1 block text-body font-medium text-foreground">
             Monthly highlight budget{' '}
             <span className="font-normal text-muted-foreground">
               (leave empty for unlimited)
@@ -183,7 +183,7 @@ export function HighlightSection({ slug }: { slug: string }) {
 
         {/* Default distribution mode */}
         <div>
-          <label className="mb-1 block text-sm font-medium text-foreground">
+          <label className="mb-1 block text-body font-medium text-foreground">
             Default point distribution
           </label>
           <select aria-label="Default distribution mode"

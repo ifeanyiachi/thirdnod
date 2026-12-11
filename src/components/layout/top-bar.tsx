@@ -28,11 +28,11 @@ export function TopBar({
     <header className="hidden min-h-14 shrink-0 items-center gap-4 border-b border-border bg-background px-6 py-2 md:flex">
       {pageTitle && (
         <div className="mr-auto min-w-0">
-          <h1 className="truncate font-heading text-2xl font-normal tracking-tight text-foreground">
+          <h1 className="truncate text-title-lg text-foreground">
             {pageTitle}
           </h1>
           {pageDescription && (
-            <p className="truncate text-xs text-muted-foreground">
+            <p className="truncate text-caption text-muted-foreground">
               {pageDescription}
             </p>
           )}
@@ -41,7 +41,7 @@ export function TopBar({
 
       <Link
         to="/wallet"
-        className="flex items-center gap-1.5 rounded-lg border border-border px-3 py-1.5 text-sm transition-colors hover:bg-muted"
+        className="flex items-center gap-1.5 rounded-lg border border-border px-3 py-1.5 text-body transition-colors hover:bg-muted"
       >
         <Wallet className="size-4 text-brand" />
         <span className="font-medium text-foreground">
@@ -54,7 +54,7 @@ export function TopBar({
       <DropdownMenu>
         <DropdownMenuTrigger className="flex items-center gap-2 rounded-md p-1 transition-colors hover:bg-muted">
           <Avatar src={userImage} name={userName} size="sm" ring />
-          <span className="text-sm font-medium text-foreground">{userName}</span>
+          <span className="text-body font-medium text-foreground">{userName}</span>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" side="bottom" className="w-44">
           <DropdownMenuItem

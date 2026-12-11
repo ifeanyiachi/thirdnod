@@ -26,13 +26,13 @@ const STATUS_CONFIG: Record<
 > = {
   pending: {
     label: 'Pending',
-    color: 'text-amber-600',
-    bgColor: 'bg-amber-50',
+    color: 'text-warning-strong',
+    bgColor: 'bg-warning-soft',
   },
   claimed: {
     label: 'Claimed',
-    color: 'text-emerald-600',
-    bgColor: 'bg-emerald-50',
+    color: 'text-success-strong',
+    bgColor: 'bg-success-soft',
   },
   expired: {
     label: 'Expired',
@@ -41,8 +41,8 @@ const STATUS_CONFIG: Record<
   },
   cancelled: {
     label: 'Cancelled',
-    color: 'text-red-600',
-    bgColor: 'bg-red-50',
+    color: 'text-destructive-strong',
+    bgColor: 'bg-destructive-soft',
   },
 }
 
@@ -84,7 +84,7 @@ export function GiftLinksList({
 
       {totalPages > 1 && (
         <div className="mt-3 flex items-center justify-between border-t border-border px-3 pt-3">
-          <p className="text-xs text-muted-foreground">
+          <p className="text-caption text-muted-foreground">
             Page {page} of {totalPages}
           </p>
           <div className="flex gap-1">
@@ -92,7 +92,7 @@ export function GiftLinksList({
               type="button"
               onClick={() => onPageChange(page - 1)}
               disabled={page <= 1}
-              className="rounded px-2.5 py-1 text-xs font-medium text-muted-foreground transition-colors hover:bg-muted disabled:opacity-40"
+              className="rounded px-2.5 py-1 text-caption font-medium text-muted-foreground transition-colors hover:bg-muted disabled:opacity-40"
             >
               Previous
             </button>
@@ -100,7 +100,7 @@ export function GiftLinksList({
               type="button"
               onClick={() => onPageChange(page + 1)}
               disabled={page >= totalPages}
-              className="rounded px-2.5 py-1 text-xs font-medium text-muted-foreground transition-colors hover:bg-muted disabled:opacity-40"
+              className="rounded px-2.5 py-1 text-caption font-medium text-muted-foreground transition-colors hover:bg-muted disabled:opacity-40"
             >
               Next
             </button>
@@ -124,18 +124,18 @@ function GiftLinkRow({ link }: { link: GiftLink }) {
 
   return (
     <div className="flex items-center gap-3 rounded-lg px-3 py-2.5 transition-colors hover:bg-muted/50">
-      <div className="flex size-8 shrink-0 items-center justify-center rounded-full bg-muted text-brand">
+      <div className="flex size-8 shrink-0 items-center justify-center rounded-full bg-muted text-brand-strong">
         <Gift className="size-3.5" />
       </div>
 
       <div className="min-w-0 flex-1">
         <div className="flex items-center gap-2">
-          <p className="text-sm font-medium text-foreground">
+          <p className="text-body font-medium text-foreground">
             {formatPrice(link.orderTotal, link.currencyCode)}
           </p>
           <span
             className={cn(
-              'inline-flex rounded-full px-1.5 py-0.5 text-[10px] font-medium',
+              'inline-flex rounded-full px-1.5 py-0.5 text-micro font-medium',
               status.bgColor,
               status.color,
             )}
@@ -143,7 +143,7 @@ function GiftLinkRow({ link }: { link: GiftLink }) {
             {status.label}
           </span>
         </div>
-        <p className="text-xs text-muted-foreground">
+        <p className="text-caption text-muted-foreground">
           {link.status === 'claimed' && link.claimedByName
             ? `Claimed by ${link.claimedByName}`
             : link.status === 'pending' && link.expiresAt
@@ -160,7 +160,7 @@ function GiftLinkRow({ link }: { link: GiftLink }) {
           title="Copy gift link"
         >
           {copied ? (
-            <Check className="size-3.5 text-emerald-500" />
+            <Check className="size-3.5 text-success-strong" />
           ) : (
             <Copy className="size-3.5" />
           )}

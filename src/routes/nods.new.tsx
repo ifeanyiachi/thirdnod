@@ -659,7 +659,7 @@ ${message.trim()}`
   const addedFromRow = sendRowAdded && giftItems.some((i) => i.id === sendRowAdded.id) ? sendRowAdded : null
   // Shown until a gift is in; after a one-tap add, an Undo takes its place.
   const sendRowBlock = addedFromRow ? (
-    <p role="status" className="flex items-center justify-between gap-2 rounded-xl bg-brand/5 px-3 py-2 text-xs text-foreground">
+    <p role="status" className="flex items-center justify-between gap-2 rounded-xl bg-brand/5 px-3 py-2 text-caption text-foreground">
       <span className="flex min-w-0 items-center gap-1.5">
         <Check className="size-3.5 shrink-0 text-brand" />
         <span className="truncate">Added {addedFromRow.name}</span>
@@ -670,7 +670,7 @@ ${message.trim()}`
           handleRemoveGiftItem(addedFromRow.id)
           setSendRowAdded(null)
         }}
-        className="shrink-0 font-medium text-[#a8432b] hover:underline"
+        className="shrink-0 font-medium text-brand-strong hover:underline"
       >
         Undo
       </button>
@@ -693,7 +693,7 @@ ${message.trim()}`
         requireAccount('send')
       }}
       disabled={!canSend || saving || publishing}
-      className="h-11 w-full rounded-full text-sm font-semibold"
+      className="h-11 w-full rounded-full text-body font-semibold"
     >
       {publishing ? (
         <><Spinner size="sm" className="mr-1.5" />Sending...</>
@@ -738,7 +738,7 @@ ${message.trim()}`
             <Button
               variant="outline"
               size="sm"
-              className="h-8 gap-1.5 rounded-full px-3.5 text-xs font-medium"
+              className="h-8 gap-1.5 rounded-full px-3.5 text-caption font-medium"
               aria-label="Go back"
             >
               <ArrowLeft className="size-3.5" />
@@ -746,7 +746,7 @@ ${message.trim()}`
             </Button>
           </Link>
 
-          <h1 className="truncate font-heading text-base font-normal tracking-tight text-foreground md:text-2xl">
+          <h1 className="truncate text-body-lg text-foreground md:text-title-lg">
             Send a nod
             {recipientName && (
               <span className="hidden text-muted-foreground md:inline"> to {recipientName}</span>
@@ -759,7 +759,7 @@ ${message.trim()}`
             <span
               role="status"
               className={cn(
-                'flex items-center gap-1 text-xs',
+                'flex items-center gap-1 text-caption',
                 saveStatus === 'error' ? 'text-destructive' : 'text-muted-foreground',
               )}
             >
@@ -773,7 +773,7 @@ ${message.trim()}`
               size="sm"
               onClick={() => requireAccount('draft')}
               disabled={saving || publishing}
-              className="h-8 rounded-full px-3 text-xs font-medium md:h-9 md:px-5 md:text-sm"
+              className="h-8 rounded-full px-3 text-caption font-medium md:h-9 md:px-5 md:text-body"
             >
               {saving ? (
                 <><Spinner size="sm" className="mr-1.5" />Saving...</>
@@ -788,12 +788,12 @@ ${message.trim()}`
       </div>
 
       {restoredNotice && (
-        <div className="flex shrink-0 items-center justify-between gap-3 border-b border-border bg-brand/5 px-4 py-2 text-sm text-foreground md:px-6">
+        <div className="flex shrink-0 items-center justify-between gap-3 border-b border-border bg-brand/5 px-4 py-2 text-body text-foreground md:px-6">
           <span>You're all set. Your nod is just as you left it, ready to send.</span>
           <button
             type="button"
             onClick={() => setRestoredNotice(false)}
-            className="text-xs font-medium text-muted-foreground hover:text-foreground"
+            className="text-caption font-medium text-muted-foreground hover:text-foreground"
           >
             Dismiss
           </button>
@@ -801,7 +801,7 @@ ${message.trim()}`
       )}
 
       {guestOffer && (
-        <div className="flex shrink-0 flex-wrap items-center justify-between gap-x-3 gap-y-1.5 border-b border-border bg-brand/5 px-4 py-2 text-sm text-foreground md:px-6">
+        <div className="flex shrink-0 flex-wrap items-center justify-between gap-x-3 gap-y-1.5 border-b border-border bg-brand/5 px-4 py-2 text-body text-foreground md:px-6">
           <span>Pick up where you left off?</span>
           <div className="flex items-center gap-3">
             <button
@@ -810,14 +810,14 @@ ${message.trim()}`
                 clearGuestNodDraft()
                 setGuestOffer(null)
               }}
-              className="text-xs font-medium text-muted-foreground hover:text-foreground"
+              className="text-caption font-medium text-muted-foreground hover:text-foreground"
             >
               Start fresh
             </button>
             <Button
               variant="brand"
               size="sm"
-              className="h-7 rounded-full px-3 text-xs"
+              className="h-7 rounded-full px-3 text-caption"
               onClick={() => {
                 restoreGuestDraft(guestOffer)
                 setGuestOffer(null)
@@ -894,9 +894,9 @@ ${message.trim()}`
                       aria-haspopup="dialog"
                       onClick={() => setOpenTool(value)}
                       className={cn(
-                        'flex h-10 items-center gap-1.5 rounded-full border px-4 text-sm font-medium transition-colors',
+                        'flex h-10 items-center gap-1.5 rounded-full border px-4 text-body font-medium transition-colors',
                         value === 'voice' && hasVoice
-                          ? 'border-brand bg-brand/10 text-brand'
+                          ? 'border-brand bg-brand/10 text-brand-strong'
                           : 'border-border bg-white text-foreground',
                       )}
                     >
@@ -926,14 +926,14 @@ ${message.trim()}`
             </div>
             <div className="min-h-0 flex-1 space-y-6 overflow-y-auto px-5 py-5">
               <section>
-                <h2 className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                <h2 className="text-eyebrow uppercase text-muted-foreground">
                   Theme <span className="font-normal normal-case tracking-normal">· {themeLabel}</span>
                 </h2>
                 <div className="mt-3">{isDesktop && themePicker}</div>
               </section>
 
               <section className="space-y-3">
-                <h2 className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Add to it</h2>
+                <h2 className="text-eyebrow uppercase text-muted-foreground">Add to it</h2>
                 {isDesktop && (
                   <ToolPopover
                     open={openTool === 'voice'}
@@ -959,14 +959,14 @@ ${message.trim()}`
               </section>
 
               <section>
-                <h2 className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">{deliveryHeading}</h2>
+                <h2 className="text-eyebrow uppercase text-muted-foreground">{deliveryHeading}</h2>
                 <div className="mt-3">{isDesktop && deliveryFields}</div>
               </section>
             </div>
             <div className="shrink-0 space-y-2 border-t border-border px-5 py-4">
               {readyForDelivery && sendRowBlock && <div className="xl:hidden">{sendRowBlock}</div>}
-              {error && <p role="alert" className="text-xs text-destructive">{error}</p>}
-              {sendHint && <p className="text-xs text-muted-foreground">{sendHint}</p>}
+              {error && <p role="alert" className="text-caption text-destructive">{error}</p>}
+              {sendHint && <p className="text-caption text-muted-foreground">{sendHint}</p>}
               {sendButton}
             </div>
           </aside>
@@ -981,14 +981,14 @@ ${message.trim()}`
       {/* Mobile Send */}
       {!showCheckout && (
         <div className="shrink-0 space-y-2 border-t border-border bg-background px-4 py-3 md:hidden">
-          {error && <p role="alert" className="text-xs text-destructive">{error}</p>}
-          {writeHint && <p className="text-center text-xs text-muted-foreground">{writeHint}</p>}
+          {error && <p role="alert" className="text-caption text-destructive">{error}</p>}
+          {writeHint && <p className="text-center text-caption text-muted-foreground">{writeHint}</p>}
           <Button
             variant="brand"
             onClick={() => setDeliverySheetOpen(true)}
             disabled={!readyForDelivery || saving || publishing}
             aria-haspopup="dialog"
-            className="h-11 w-full rounded-full text-sm font-semibold"
+            className="h-11 w-full rounded-full text-body font-semibold"
           >
             {publishing ? (
               <><Spinner size="sm" className="mr-1.5" />Sending...</>
@@ -1000,9 +1000,9 @@ ${message.trim()}`
       <Sheet open={openTool !== null && !isDesktop} onOpenChange={(open) => { if (!open) setOpenTool(null) }}>
         <SheetContent side="bottom" onClose={() => setOpenTool(null)}>
           <SheetHeader>
-            <SheetTitle className="font-heading text-xl font-normal">
+            <SheetTitle className="text-title">
               {openTool && TOOL_TITLES[openTool]}
-              {openTool === 'theme' && <span className="font-sans text-sm text-muted-foreground"> · {themeLabel}</span>}
+              {openTool === 'theme' && <span className="font-sans text-body text-muted-foreground"> · {themeLabel}</span>}
             </SheetTitle>
           </SheetHeader>
           <div className="flex min-h-0 flex-col overflow-y-auto px-5 pb-5 pt-1">
@@ -1027,14 +1027,14 @@ ${message.trim()}`
       <Sheet open={deliverySheetOpen && !isDesktop} onOpenChange={setDeliverySheetOpen}>
         <SheetContent side="bottom" onClose={() => setDeliverySheetOpen(false)}>
           <SheetHeader>
-            <SheetTitle className="font-heading text-xl font-normal">
+            <SheetTitle className="text-title">
               How should {recipientFirstName ?? 'they'} get it?
             </SheetTitle>
           </SheetHeader>
           <div className="flex min-h-0 flex-col gap-4 overflow-y-auto px-5 pb-5 pt-1">
             {deliveryFields}
             {sendRowBlock}
-            {deliveryHint && <p className="text-center text-xs text-muted-foreground">{deliveryHint}</p>}
+            {deliveryHint && <p className="text-center text-caption text-muted-foreground">{deliveryHint}</p>}
             {sendButton}
           </div>
         </SheetContent>
@@ -1109,7 +1109,7 @@ function ToolPopover({
         render={
           <button
             type="button"
-            className="flex w-full items-center gap-2.5 rounded-xl border border-border bg-white px-3 py-2.5 text-left text-sm font-medium text-foreground transition-colors hover:bg-muted"
+            className="flex w-full items-center gap-2.5 rounded-xl border border-border bg-white px-3 py-2.5 text-left text-body font-medium text-foreground transition-colors hover:bg-muted"
           >
             <Icon className="size-4 text-brand" />
             {label}
@@ -1122,7 +1122,7 @@ function ToolPopover({
         sideOffset={12}
         className="w-[340px] rounded-2xl border border-border/60 bg-background p-5 shadow-xl ring-0"
       >
-        <p className="mb-3 font-heading text-lg text-foreground">{title}</p>
+        <p className="mb-3 text-title-sm text-foreground">{title}</p>
         {children}
       </PopoverContent>
     </Popover>

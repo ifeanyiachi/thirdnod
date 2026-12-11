@@ -56,10 +56,10 @@ export function EmailDomainSection({ workspace }: { workspace: WorkspaceCtx }) {
 
   return (
     <div className="rounded-xl border border-border bg-card p-6">
-      <h2 className="text-sm font-semibold text-foreground">
+      <h2 className="text-body font-semibold text-foreground">
         Email Domain Whitelist
       </h2>
-      <p className="mt-1 text-xs text-muted-foreground">
+      <p className="mt-1 text-caption text-muted-foreground">
         When set, only users with matching email domains can join via the join
         link. Leave empty to allow anyone.
       </p>
@@ -108,7 +108,7 @@ export function EmailDomainSection({ workspace }: { workspace: WorkspaceCtx }) {
             {saving ? 'Saving...' : 'Save Domains'}
           </Button>
           {saved && (
-            <span className="text-xs text-emerald-600">Saved!</span>
+            <span className="text-caption text-success-strong">Saved!</span>
           )}
         </div>
       )}

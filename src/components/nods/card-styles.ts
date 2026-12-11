@@ -1,4 +1,5 @@
 import type { CSSProperties } from 'react'
+import { fontStack } from '@/lib/hooks/use-load-fonts'
 import { FALLBACK_BG_COLOR } from '@/lib/constants'
 
 /** The backdrop behind the card: a solid colour or a background image. */
@@ -18,7 +19,7 @@ export function cardPaperStyle(
   font: { familyName: string } | null,
 ): CSSProperties {
   return {
-    ...(font ? { fontFamily: font.familyName } : {}),
+    ...(font ? { fontFamily: fontStack(font) } : {}),
     ...(swatch?.previewUrl
       ? { backgroundImage: `url(${swatch.previewUrl})`, backgroundSize: 'cover', backgroundPosition: 'center' }
       : {}),

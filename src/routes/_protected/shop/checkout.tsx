@@ -232,7 +232,7 @@ function CheckoutPage() {
       >
         <div className="flex flex-1 flex-col items-center justify-center">
           <ShoppingBag className="size-12 text-muted-foreground/30" />
-          <p className="mt-4 text-sm font-medium text-muted-foreground">
+          <p className="mt-4 text-body font-medium text-muted-foreground">
             Your cart is empty
           </p>
           <Link to="/shop" className="mt-4">
@@ -266,10 +266,10 @@ function CheckoutPage() {
               <ArrowLeft className="size-4" />
             </Link>
             <div>
-              <h1 className="font-heading text-xl font-normal tracking-tight text-foreground">
+              <h1 className="text-title text-foreground">
                 Checkout
               </h1>
-              <p className="mt-0.5 text-sm text-muted-foreground">
+              <p className="mt-0.5 text-body text-muted-foreground">
                 Review your order and complete purchase
               </p>
             </div>
@@ -280,20 +280,20 @@ function CheckoutPage() {
             <div className="space-y-6 lg:col-span-3">
               {/* Shipping address */}
               <section className="rounded-xl border border-border bg-card p-5">
-                <div className="flex items-center gap-2 text-sm font-semibold text-foreground">
+                <div className="flex items-center gap-2 text-body font-semibold text-foreground">
                   <MapPin className="size-4" />
                   Shipping Address
                 </div>
 
                 <div className="mt-4 space-y-3">
                   <div>
-                    <label className="mb-1 block text-xs font-medium text-muted-foreground">
+                    <label className="mb-1 block text-caption font-medium text-muted-foreground">
                       Country
                     </label>
                     <select aria-label="Country"
                       value={shippingAddress.country}
                       onChange={(e) => handleCountryChange(e.target.value)}
-                      className="w-full rounded-lg border border-border bg-background px-3 py-2 text-sm text-foreground focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand"
+                      className="w-full rounded-lg border border-border bg-background px-3 py-2 text-body text-foreground focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand"
                     >
                       <option value="">Select country</option>
                       {countries.map((c) => (
@@ -302,7 +302,7 @@ function CheckoutPage() {
                     </select>
                   </div>
                   <div>
-                    <label className="mb-1 block text-xs font-medium text-muted-foreground">
+                    <label className="mb-1 block text-caption font-medium text-muted-foreground">
                       State / Region
                     </label>
                     {states.length > 0 ? (
@@ -311,7 +311,7 @@ function CheckoutPage() {
                         onChange={(e) =>
                           setShippingAddress((p) => ({ ...p, state: e.target.value }))
                         }
-                        className="w-full rounded-lg border border-border bg-background px-3 py-2 text-sm text-foreground focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand"
+                        className="w-full rounded-lg border border-border bg-background px-3 py-2 text-body text-foreground focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand"
                       >
                         <option value="">Select state</option>
                         {states.map((s) => (
@@ -326,12 +326,12 @@ function CheckoutPage() {
                           setShippingAddress((p) => ({ ...p, state: e.target.value }))
                         }
                         placeholder="Enter state or region"
-                        className="w-full rounded-lg border border-border bg-background px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground/50 focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand"
+                        className="w-full rounded-lg border border-border bg-background px-3 py-2 text-body text-foreground placeholder:text-muted-foreground/50 focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand"
                       />
                     )}
                   </div>
                   <div>
-                    <label className="mb-1 block text-xs font-medium text-muted-foreground">
+                    <label className="mb-1 block text-caption font-medium text-muted-foreground">
                       Address
                     </label>
                     <input
@@ -341,24 +341,24 @@ function CheckoutPage() {
                         setShippingAddress((p) => ({ ...p, address: e.target.value }))
                       }
                       placeholder="123 Main Street, Apt 4, Lagos 100001"
-                      className="w-full rounded-lg border border-border bg-background px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground/50 focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand"
+                      className="w-full rounded-lg border border-border bg-background px-3 py-2 text-body text-foreground placeholder:text-muted-foreground/50 focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand"
                     />
                   </div>
                 </div>
 
                 {/* Shipping rates */}
                 {shippingLoading && (
-                  <div className="mt-4 flex items-center gap-2 text-xs text-muted-foreground">
+                  <div className="mt-4 flex items-center gap-2 text-caption text-muted-foreground">
                     <Spinner size="sm" />
                     Calculating shipping...
                   </div>
                 )}
                 {shippingResult && !shippingResult.available && (
-                  <p className="mt-4 text-xs text-amber-600">{shippingResult.message}</p>
+                  <p className="mt-4 text-caption text-warning-strong">{shippingResult.message}</p>
                 )}
                 {shippingResult?.available && shippingResult.rates.length > 0 && (
                   <div className="mt-4 space-y-2">
-                    <p className="text-xs font-medium text-muted-foreground">
+                    <p className="text-caption font-medium text-muted-foreground">
                       Shipping options
                     </p>
                     {shippingResult.rates.map((rate) => (
@@ -379,11 +379,11 @@ function CheckoutPage() {
                             className="accent-brand"
                           />
                           <div>
-                            <p className="text-sm font-medium text-foreground">
+                            <p className="text-body font-medium text-foreground">
                               {rate.name}
                             </p>
                             {rate.estimatedDaysMin != null && (
-                              <p className="text-xs text-muted-foreground">
+                              <p className="text-caption text-muted-foreground">
                                 {rate.estimatedDaysMin}
                                 {rate.estimatedDaysMax && rate.estimatedDaysMax !== rate.estimatedDaysMin
                                   ? `–${rate.estimatedDaysMax}`
@@ -393,7 +393,7 @@ function CheckoutPage() {
                             )}
                           </div>
                         </div>
-                        <span className="text-sm font-semibold text-foreground">
+                        <span className="text-body font-semibold text-foreground">
                           {formatPrice(rate.price, rate.currencyCode)}
                         </span>
                       </label>
@@ -404,20 +404,20 @@ function CheckoutPage() {
 
               {/* Discount code */}
               <section className="rounded-xl border border-border bg-card p-5">
-                <div className="flex items-center gap-2 text-sm font-semibold text-foreground">
+                <div className="flex items-center gap-2 text-body font-semibold text-foreground">
                   <Tag className="size-4" />
                   Discount Code
                 </div>
 
                 {appliedCode ? (
-                  <div className="mt-3 flex items-center justify-between rounded-lg border border-green-200 bg-green-50 px-3 py-2">
+                  <div className="mt-3 flex items-center justify-between rounded-lg border border-success/30 bg-success-soft px-3 py-2">
                     <div className="flex items-center gap-2">
-                      <Check className="size-4 text-green-600" />
-                      <span className="text-sm font-medium text-green-700">
+                      <Check className="size-4 text-success-strong" />
+                      <span className="text-body font-medium text-success-strong">
                         {appliedCode}
                       </span>
                       {discountResult?.valid && (
-                        <span className="text-xs text-green-600">
+                        <span className="text-caption text-success-strong">
                           (-{formatPrice(discountResult.discountAmount, currencyCode)})
                         </span>
                       )}
@@ -442,7 +442,7 @@ function CheckoutPage() {
                         }
                       }}
                       placeholder="Enter code"
-                      className="flex-1 rounded-lg border border-border bg-background px-3 py-2 text-sm uppercase text-foreground placeholder:normal-case placeholder:text-muted-foreground/50 focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand"
+                      className="flex-1 rounded-lg border border-border bg-background px-3 py-2 text-body uppercase text-foreground placeholder:normal-case placeholder:text-muted-foreground/50 focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand"
                       onKeyDown={(e) => {
                         if (e.key === 'Enter') handleApplyDiscount()
                       }}
@@ -463,7 +463,7 @@ function CheckoutPage() {
                   </div>
                 )}
                 {discountResult && !discountResult.valid && (
-                  <p className="mt-2 text-xs text-destructive">
+                  <p className="mt-2 text-caption text-destructive">
                     {discountResult.message}
                   </p>
                 )}
@@ -483,7 +483,7 @@ function CheckoutPage() {
             {/* Right column — order summary */}
             <div className="lg:col-span-2">
               <div className="sticky top-7 rounded-xl border border-border bg-card p-5">
-                <div className="flex items-center gap-2 text-sm font-semibold text-foreground">
+                <div className="flex items-center gap-2 text-body font-semibold text-foreground">
                   <Package className="size-4" />
                   Order Summary
                 </div>
@@ -494,7 +494,7 @@ function CheckoutPage() {
                   ))}
                 </div>
 
-                <div className="mt-4 space-y-2 border-t border-border pt-4 text-sm">
+                <div className="mt-4 space-y-2 border-t border-border pt-4 text-body">
                   <div className="flex justify-between text-muted-foreground">
                     <span>Subtotal</span>
                     <span>{formatPrice(subtotal, currencyCode)}</span>
@@ -506,18 +506,18 @@ function CheckoutPage() {
                     </div>
                   )}
                   {discountAmount > 0 && (
-                    <div className="flex justify-between text-green-600">
+                    <div className="flex justify-between text-success-strong">
                       <span>Discount</span>
                       <span>-{formatPrice(discountAmount, currencyCode)}</span>
                     </div>
                   )}
                   {creditApplied > 0 && (
-                    <div className="flex justify-between text-green-600">
+                    <div className="flex justify-between text-success-strong">
                       <span>Store Credit</span>
                       <span>-{formatPrice(creditApplied, currencyCode)}</span>
                     </div>
                   )}
-                  <div className="flex justify-between border-t border-border pt-2 text-base font-semibold text-foreground">
+                  <div className="flex justify-between border-t border-border pt-2 text-body-lg font-semibold text-foreground">
                     <span>Total</span>
                     <span>{formatPrice(total, currencyCode)}</span>
                   </div>
@@ -538,10 +538,10 @@ function CheckoutPage() {
                 <ShoppingBag className="size-4 text-white" />
               </div>
               <div>
-                <p className="text-sm font-medium text-foreground">
+                <p className="text-body font-medium text-foreground">
                   {formatPrice(total, currencyCode)}
                 </p>
-                <p className="text-[11px] text-muted-foreground">
+                <p className="text-micro text-muted-foreground">
                   {cartCount} item{cartCount !== 1 ? 's' : ''}
                 </p>
               </div>
@@ -549,7 +549,7 @@ function CheckoutPage() {
 
             <div className="flex items-center gap-3">
               {error && (
-                <span className="text-xs text-destructive">{error}</span>
+                <span className="text-caption text-destructive">{error}</span>
               )}
               <Button
                 variant="brand"
@@ -599,15 +599,15 @@ function OrderSummaryItem({ item }: { item: CartItem }) {
       </div>
       <div className="flex flex-1 justify-between">
         <div>
-          <p className="text-sm font-medium text-foreground">
+          <p className="text-body font-medium text-foreground">
             {item.productName}
           </p>
           {item.variantName && (
-            <p className="text-xs text-muted-foreground">{item.variantName}</p>
+            <p className="text-caption text-muted-foreground">{item.variantName}</p>
           )}
-          <p className="text-xs text-muted-foreground">Qty: {item.quantity}</p>
+          <p className="text-caption text-muted-foreground">Qty: {item.quantity}</p>
         </div>
-        <p className="text-sm font-semibold text-foreground">
+        <p className="text-body font-semibold text-foreground">
           {formatPrice(lineTotal, item.currencyCode)}
         </p>
       </div>

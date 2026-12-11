@@ -66,18 +66,18 @@ export function BonusApprovalsTab({
       {rows.map((b) => (
         <Card key={b.id} className="flex items-center gap-4 px-5 py-4">
           <div className="min-w-0 flex-1">
-            <p className="text-sm text-foreground">
+            <p className="text-body text-foreground">
               <span className="font-semibold">{b.senderName}</span>
               <span className="text-muted-foreground"> → </span>
               <span className="font-semibold">{b.recipientName}</span>
             </p>
             {b.reason && (
-              <p className="mt-0.5 truncate text-xs text-muted-foreground">
+              <p className="mt-0.5 truncate text-caption text-muted-foreground">
                 {b.reason}
               </p>
             )}
           </div>
-          <span className="inline-flex items-center gap-1 rounded-full border border-amber-200 bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-700">
+          <span className="inline-flex items-center gap-1 rounded-full border border-warning/30 bg-warning-soft px-2.5 py-0.5 text-caption font-semibold text-warning-strong">
             <Coins className="size-3" />
             {b.points}
           </span>

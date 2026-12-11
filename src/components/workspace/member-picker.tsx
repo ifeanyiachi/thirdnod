@@ -106,7 +106,7 @@ export function MemberPicker({
           onFocus={() => setOpen(true)}
           onKeyDown={handleKeyDown}
           placeholder="Search members…"
-          className="w-full rounded-lg border border-border bg-transparent py-2.5 pl-9 pr-3 text-sm text-foreground placeholder:text-muted-foreground/50 focus:outline-none focus:ring-1 focus:ring-border"
+          className="w-full rounded-lg border border-border bg-transparent py-2.5 pl-9 pr-3 text-body text-foreground placeholder:text-muted-foreground/50 focus:outline-none focus:ring-1 focus:ring-border"
         />
       </div>
 
@@ -143,7 +143,7 @@ export function MemberPicker({
 
       {open && query.trim() && filtered.length === 0 && (
         <div className="absolute left-0 top-full z-20 mt-1 w-full rounded-lg border border-border bg-card p-4 text-center shadow-lg">
-          <p className="text-sm text-muted-foreground">No members found</p>
+          <p className="text-body text-muted-foreground">No members found</p>
         </div>
       )}
     </div>

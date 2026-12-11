@@ -10,7 +10,7 @@ import {
   CardTitle,
 } from '@/components/ui/card'
 const inputClass =
-  'w-full rounded-lg border border-border bg-transparent px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground/50 focus:outline-none focus:ring-1 focus:ring-border'
+  'w-full rounded-lg border border-border bg-transparent px-3 py-2 text-body text-foreground placeholder:text-muted-foreground/50 focus:outline-none focus:ring-1 focus:ring-border'
 
 export const Route = createFileRoute('/_auth/forgot-password')({
   component: ForgotPasswordPage,
@@ -46,7 +46,7 @@ function ForgotPasswordPage() {
     return (
       <>
         <div className="mb-8 text-center">
-          <h1 className="font-heading text-lg font-normal tracking-tight">Thirdnod</h1>
+          <h1 className="text-title-sm">Thirdnod</h1>
         </div>
         <Card>
           <CardHeader>
@@ -70,7 +70,7 @@ function ForgotPasswordPage() {
   return (
     <>
       <div className="mb-8 text-center">
-        <h1 className="font-heading text-lg font-normal tracking-tight">Thirdnod</h1>
+        <h1 className="text-title-sm">Thirdnod</h1>
       </div>
 
       <Card>
@@ -83,12 +83,12 @@ function ForgotPasswordPage() {
         <CardContent>
           <form onSubmit={handleSubmit} className="grid gap-4">
             {error && (
-              <div className="rounded-sm bg-destructive/10 px-3 py-2 text-xs text-destructive">
+              <div className="rounded-sm bg-destructive/10 px-3 py-2 text-caption text-destructive">
                 {error}
               </div>
             )}
             <div className="grid gap-1.5">
-              <label htmlFor="email" className="text-sm font-medium text-foreground">Email</label>
+              <label htmlFor="email" className="text-body font-medium text-foreground">Email</label>
               <input
                 id="email"
                 type="email"
@@ -104,7 +104,7 @@ function ForgotPasswordPage() {
               {loading ? 'Sending…' : 'Send reset link'}
             </Button>
           </form>
-          <p className="mt-4 text-center text-xs text-muted-foreground">
+          <p className="mt-4 text-center text-caption text-muted-foreground">
             <Link
               to="/login"
               className="font-medium text-foreground hover:underline"

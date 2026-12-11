@@ -42,21 +42,21 @@ function MyBonusesPage() {
                 <Card key={b.id} className="flex items-center gap-4 px-5 py-3.5">
                   <Avatar src={b.senderImage} name={name} size="sm" />
                   <div className="min-w-0 flex-1">
-                    <p className="text-sm font-medium text-foreground">
+                    <p className="text-body font-medium text-foreground">
                       {name}
                     </p>
                     {b.reason && (
-                      <p className="mt-0.5 truncate text-xs text-muted-foreground">
+                      <p className="mt-0.5 truncate text-caption text-muted-foreground">
                         {b.reason}
                       </p>
                     )}
                   </div>
                   <div className="text-right">
-                    <p className="inline-flex items-center gap-1 text-sm font-semibold tabular-nums text-amber-700">
+                    <p className="inline-flex items-center gap-1 text-body font-semibold tabular-nums text-warning-strong">
                       <Coins className="size-3.5" />
                       {b.points} pts
                     </p>
-                    <p className="mt-0.5 text-[10px] text-muted-foreground">
+                    <p className="mt-0.5 text-micro text-muted-foreground">
                       {b.createdAt
                         ? new Date(b.createdAt).toLocaleDateString('en-US', {
                             month: 'short',

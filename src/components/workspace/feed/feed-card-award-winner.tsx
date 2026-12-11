@@ -22,7 +22,7 @@ export function FeedCardAwardWinner({
   return (
     <>
       <div className="mb-3 flex items-center gap-1.5">
-        <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2.5 py-1 text-xs font-semibold uppercase tracking-wide text-amber-700">
+        <span className="inline-flex items-center gap-1 rounded-full bg-warning-soft px-2.5 py-1 text-eyebrow uppercase text-warning-strong">
           <Trophy className="size-3 fill-current" />
           Award Winner
         </span>
@@ -43,16 +43,16 @@ export function FeedCardAwardWinner({
               className="size-12 rounded-lg object-cover"
             />
           ) : (
-            <span className="flex size-12 items-center justify-center rounded-lg bg-amber-100 text-2xl">
-              <Trophy className="size-6 text-amber-600" />
+            <span className="flex size-12 items-center justify-center rounded-lg bg-warning-soft text-title-lg font-normal">
+              <Trophy className="size-6 text-warning-strong" />
             </span>
           )}
           <div className="min-w-0">
-            <p className="text-lg font-bold text-foreground">{programName}</p>
+            <p className="text-title-sm font-bold text-foreground">{programName}</p>
             {winner && (
               <div className="mt-1 flex items-center gap-2">
                 <Avatar src={winner.avatarUrl} name={winner.name} size="sm" />
-                <span className="text-sm font-semibold text-foreground">
+                <span className="text-body font-semibold text-foreground">
                   {winner.name}
                 </span>
               </div>
@@ -61,14 +61,14 @@ export function FeedCardAwardWinner({
         </div>
 
         {meta?.reason && (
-          <p className="mt-3 text-sm leading-relaxed text-foreground/80">
+          <p className="mt-3 text-body leading-relaxed text-foreground/80">
             &ldquo;{meta.reason.split('\n---\n')[0]}&rdquo;
           </p>
         )}
       </div>
 
       {post.pointsAwarded != null && post.pointsAwarded > 0 && (
-        <div className="mt-3 inline-flex items-center gap-1.5 rounded-lg bg-amber-50 px-3 py-1.5 text-xs font-medium text-amber-700">
+        <div className="mt-3 inline-flex items-center gap-1.5 rounded-lg bg-warning-soft px-3 py-1.5 text-caption font-medium text-warning-strong">
           <Coins className="size-3.5" />
           {post.pointsAwarded} pts awarded
         </div>

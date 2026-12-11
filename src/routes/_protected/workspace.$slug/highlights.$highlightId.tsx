@@ -41,7 +41,7 @@ function HighlightDetailPage() {
         <Link
           to="/workspace/$slug/feed"
           params={{ slug }}
-          className="mb-6 inline-flex items-center gap-1.5 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground"
+          className="mb-6 inline-flex items-center gap-1.5 text-caption font-medium text-muted-foreground transition-colors hover:text-foreground"
         >
           <ArrowLeft className="size-3.5" />
           Back to feed
@@ -60,12 +60,12 @@ function HighlightDetailPage() {
           <div className="p-6">
             {/* Badges */}
             <div className="mb-4 flex items-center gap-2">
-              <span className="inline-flex items-center gap-1 rounded-full bg-brand/10 px-2.5 py-1 text-xs font-semibold uppercase tracking-wide text-brand">
+              <span className="inline-flex items-center gap-1 rounded-full bg-brand/10 px-2.5 py-1 text-eyebrow uppercase text-brand-strong">
                 <Star className="size-3 fill-current" />
                 Highlight
               </span>
               {isPinned && (
-                <span className="inline-flex items-center gap-1 rounded-full bg-brand/10 px-2 py-0.5 text-[10px] font-medium text-brand">
+                <span className="inline-flex items-center gap-1 rounded-full bg-brand/10 px-2 py-0.5 text-micro font-medium text-brand-strong">
                   <Pin className="size-2.5" />
                   Pinned
                 </span>
@@ -89,10 +89,10 @@ function HighlightDetailPage() {
                 size="lg"
               />
               <div>
-                <p className="text-sm font-semibold text-foreground">
+                <p className="text-body font-semibold text-foreground">
                   {highlight.senderDisplayName ?? highlight.senderName}
                 </p>
-                <p className="text-xs text-muted-foreground">
+                <p className="text-caption text-muted-foreground">
                   {highlight.publishedAt
                     ? new Date(highlight.publishedAt).toLocaleDateString(
                         'en-US',
@@ -113,13 +113,13 @@ function HighlightDetailPage() {
 
             {/* Summary */}
             {highlight.summary && (
-              <h1 className="mb-3 font-heading text-lg font-normal text-foreground">
+              <h1 className="mb-3 text-title-sm text-foreground">
                 {highlight.summary}
               </h1>
             )}
 
             {/* Message body */}
-            <div className="mb-5 text-sm leading-relaxed text-foreground/90 whitespace-pre-wrap">
+            <div className="mb-5 text-body leading-relaxed text-foreground/90 whitespace-pre-wrap">
               {highlight.messageBody.replace(/<[^>]*>/g, '')}
             </div>
 
@@ -127,10 +127,10 @@ function HighlightDetailPage() {
             {highlight.approvalStatus === 'rejected' &&
               highlight.approvalNote && (
                 <div className="mb-5 rounded-lg border border-destructive/20 bg-destructive/5 px-4 py-3">
-                  <p className="text-xs font-medium text-destructive">
+                  <p className="text-caption font-medium text-destructive">
                     Returned for revision
                   </p>
-                  <p className="mt-1 text-sm text-destructive/80">
+                  <p className="mt-1 text-body text-destructive/80">
                     {highlight.approvalNote}
                   </p>
                 </div>
@@ -164,7 +164,7 @@ function HighlightDetailPage() {
             {/* Recipients */}
             {highlight.recipients.length > 0 && (
               <div className="mb-5">
-                <div className="mb-2 flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
+                <div className="mb-2 flex items-center gap-1.5 text-caption font-medium text-muted-foreground">
                   <Users className="size-3.5" />
                   Recognizing
                 </div>
@@ -179,7 +179,7 @@ function HighlightDetailPage() {
                         name={r.recipientName}
                         size="sm"
                       />
-                      <span className="text-sm font-medium text-foreground">
+                      <span className="text-body font-medium text-foreground">
                         {r.recipientName}
                       </span>
                     </div>
@@ -203,7 +203,7 @@ function HighlightDetailPage() {
             {/* Points */}
             {highlight.pointsPerRecipient != null &&
               highlight.pointsPerRecipient > 0 && (
-                <div className="mb-5 inline-flex items-center gap-1.5 rounded-lg bg-amber-50 px-3 py-1.5 text-xs font-medium text-amber-700">
+                <div className="mb-5 inline-flex items-center gap-1.5 rounded-lg bg-warning-soft px-3 py-1.5 text-caption font-medium text-warning-strong">
                   <Coins className="size-3.5" />
                   {highlight.pointsDistributionMode === 'split' &&
                   highlight.recipients.length > 1
@@ -220,7 +220,7 @@ function HighlightDetailPage() {
                 {highlight.reactions.map((r) => (
                   <span
                     key={r.emoji}
-                    className="inline-flex items-center gap-1 rounded-full bg-muted px-2.5 py-1 text-xs"
+                    className="inline-flex items-center gap-1 rounded-full bg-muted px-2.5 py-1 text-caption"
                   >
                     {r.emoji}{' '}
                     <span className="font-medium tabular-nums text-muted-foreground">

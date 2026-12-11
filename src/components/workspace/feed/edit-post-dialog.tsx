@@ -46,7 +46,7 @@ export function EditPostDialog({
         <div className="mb-4 flex items-center justify-between">
           <div className="flex items-center gap-2">
             <Pencil className="size-4 text-muted-foreground" />
-            <h3 className="text-sm font-semibold text-foreground">Edit Post</h3>
+            <h3 className="text-body font-semibold text-foreground">Edit Post</h3>
           </div>
           <button
             type="button"
@@ -65,19 +65,19 @@ export function EditPostDialog({
           className="mb-3 resize-none"
         />
 
-        <p className="mb-3 text-[10px] text-muted-foreground">
+        <p className="mb-3 text-micro text-muted-foreground">
           Editing is available for 15 minutes after posting.
         </p>
 
         {error && (
-          <p className="mb-2 text-[11px] text-destructive">{error}</p>
+          <p className="mb-2 text-micro text-destructive">{error}</p>
         )}
 
         <div className="flex justify-end gap-2">
           <button
             type="button"
             onClick={onClose}
-            className="rounded-md border border-border px-3 py-1.5 text-xs font-medium text-foreground transition-colors hover:bg-muted/60"
+            className="rounded-md border border-border px-3 py-1.5 text-caption font-medium text-foreground transition-colors hover:bg-muted/60"
           >
             Cancel
           </button>
@@ -85,7 +85,7 @@ export function EditPostDialog({
             type="button"
             onClick={handleSave}
             disabled={!hasChanges || !body.trim() || loading}
-            className="rounded-md bg-brand px-3 py-1.5 text-xs font-medium text-white transition-colors hover:bg-brand/90 disabled:opacity-50"
+            className="rounded-md bg-brand px-3 py-1.5 text-caption font-medium text-white transition-colors hover:bg-brand/90 disabled:opacity-50"
           >
             {loading ? (
               <Loader2 className="size-3 animate-spin" />

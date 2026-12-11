@@ -88,7 +88,7 @@ export function SendNodProvider({
           {loading || !data ? (
             <div className="flex items-center justify-center rounded-xl border border-border bg-white py-16 shadow-sm">
               {error ? (
-                <p className="text-sm text-destructive">{error}</p>
+                <p className="text-body text-destructive">{error}</p>
               ) : (
                 <Loader2 className="size-6 animate-spin text-muted-foreground" />
               )}

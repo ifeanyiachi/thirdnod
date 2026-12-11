@@ -65,7 +65,7 @@ function WorkspaceDashboardPage() {
               <Link
                 to="/workspace/$slug/admin/features"
                 params={{ slug }}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-border px-3 py-1.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-muted/50 hover:text-foreground"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-border px-3 py-1.5 text-caption font-medium text-muted-foreground transition-colors hover:bg-muted/50 hover:text-foreground"
               >
                 <Settings className="size-3.5" />
                 Customize
@@ -91,16 +91,16 @@ function WorkspaceDashboardPage() {
           <Link
             to="/workspace/$slug/highlights/pending"
             params={{ slug }}
-            className="mt-6 flex items-center gap-3 rounded-xl border border-amber-200 bg-amber-50 px-5 py-3.5 transition-colors hover:bg-amber-100"
+            className="mt-6 flex items-center gap-3 rounded-xl border border-warning/30 bg-warning-soft px-5 py-3.5 transition-colors hover:bg-warning-soft"
           >
-            <div className="flex size-9 items-center justify-center rounded-full bg-amber-100">
-              <Star className="size-4 text-amber-600" />
+            <div className="flex size-9 items-center justify-center rounded-full bg-warning-soft">
+              <Star className="size-4 text-warning-strong" />
             </div>
             <div className="flex-1">
-              <p className="text-sm font-semibold text-foreground">
+              <p className="text-body font-semibold text-foreground">
                 {pendingHighlights.count} highlight{pendingHighlights.count > 1 ? 's' : ''} pending approval
               </p>
-              <p className="text-xs text-muted-foreground">
+              <p className="text-caption text-muted-foreground">
                 Review and approve manager-submitted highlights
               </p>
             </div>
@@ -108,15 +108,15 @@ function WorkspaceDashboardPage() {
         )}
 
         {isManager && totalRisk > 0 && !riskDismissed && (
-          <div className="mt-6 flex items-center gap-3 rounded-xl border border-amber-200 bg-amber-50 px-5 py-3.5">
-            <div className="flex size-9 items-center justify-center rounded-full bg-amber-100">
-              <TrendingDown className="size-4 text-amber-600" />
+          <div className="mt-6 flex items-center gap-3 rounded-xl border border-warning/30 bg-warning-soft px-5 py-3.5">
+            <div className="flex size-9 items-center justify-center rounded-full bg-warning-soft">
+              <TrendingDown className="size-4 text-warning-strong" />
             </div>
             <div className="flex-1">
-              <p className="text-sm font-semibold text-foreground">
+              <p className="text-body font-semibold text-foreground">
                 {totalRisk} team member{totalRisk > 1 ? 's' : ''} showing declining engagement
               </p>
-              <p className="text-xs text-muted-foreground">
+              <p className="text-caption text-muted-foreground">
                 {engagementRisk!.atRiskCount > 0 && (
                   <span>{engagementRisk!.atRiskCount} at risk</span>
                 )}
@@ -128,7 +128,7 @@ function WorkspaceDashboardPage() {
                 <Link
                   to="/workspace/$slug/insights"
                   params={{ slug }}
-                  className="font-medium text-brand hover:text-brand/80"
+                  className="font-medium text-brand-strong hover:text-brand-strong/80"
                 >
                   View in Insights
                 </Link>
@@ -137,7 +137,7 @@ function WorkspaceDashboardPage() {
             <button
               type="button"
               onClick={() => setRiskDismissed(true)}
-              className="shrink-0 rounded-md px-2 py-1 text-xs font-medium text-muted-foreground transition-colors hover:bg-amber-100 hover:text-foreground"
+              className="shrink-0 rounded-md px-2 py-1 text-caption font-medium text-muted-foreground transition-colors hover:bg-warning-soft hover:text-foreground"
             >
               Dismiss
             </button>
@@ -154,10 +154,10 @@ function WorkspaceDashboardPage() {
               <PenLine className="size-4 text-brand" />
             </div>
             <div className="flex-1">
-              <p className="text-sm font-semibold text-foreground">
+              <p className="text-body font-semibold text-foreground">
                 {signableCards.count} card{signableCards.count > 1 ? 's' : ''} to sign
               </p>
-              <p className="text-xs text-muted-foreground">
+              <p className="text-caption text-muted-foreground">
                 Add your message before the deadline
               </p>
             </div>
@@ -174,13 +174,13 @@ function WorkspaceDashboardPage() {
         {showRecentNods && (
           <div className="mt-8">
             <div className="flex items-center justify-between">
-              <h2 className="text-sm font-semibold text-foreground">
+              <h2 className="text-body font-semibold text-foreground">
                 Recent Nods
               </h2>
               <Link
                 to="/workspace/$slug/feed"
                 params={{ slug }}
-                className="text-xs font-medium text-brand transition-opacity hover:opacity-80"
+                className="text-caption font-medium text-brand-strong transition-opacity hover:opacity-80"
               >
                 View all
               </Link>
@@ -196,7 +196,7 @@ function WorkspaceDashboardPage() {
                     <button
                       type="button"
                       onClick={() => openSendNod()}
-                      className="inline-flex items-center gap-1.5 rounded-full bg-brand px-4 py-2 text-sm font-medium text-white transition-opacity hover:opacity-90"
+                      className="inline-flex items-center gap-1.5 rounded-full bg-brand px-4 py-2 text-body font-medium text-white transition-opacity hover:opacity-90"
                     >
                       <Send className="size-3.5" />
                       Send the first nod
@@ -214,17 +214,17 @@ function WorkspaceDashboardPage() {
                     className="flex items-center justify-between px-5 py-3.5 transition-colors hover:bg-muted/50"
                   >
                     <div className="min-w-0 flex-1">
-                      <p className="truncate text-sm font-medium text-foreground">
+                      <p className="truncate text-body font-medium text-foreground">
                         {nod.summary}
                       </p>
-                      <p className="mt-0.5 text-xs text-muted-foreground">
+                      <p className="mt-0.5 text-caption text-muted-foreground">
                         {nod.senderName && <>by {nod.senderName}</>}
                         {nod.senderName && nod.recipientName && ' → '}
                         {nod.recipientName && <>for {nod.recipientName}</>}
                       </p>
                     </div>
                     {nod.publishedAt && (
-                      <span className="ml-4 shrink-0 text-[11px] tabular-nums text-muted-foreground">
+                      <span className="ml-4 shrink-0 text-micro tabular-nums text-muted-foreground">
                         {new Date(nod.publishedAt).toLocaleDateString('en-US', {
                           month: 'short',
                           day: 'numeric',
@@ -238,7 +238,7 @@ function WorkspaceDashboardPage() {
           </div>
         )}
 
-        <div className="mt-8 flex items-center gap-6 text-xs text-muted-foreground">
+        <div className="mt-8 flex items-center gap-6 text-caption text-muted-foreground">
           <span className="flex items-center gap-1.5">
             <Shield className="size-3.5" />
             {(member.role ?? 'member').replace('_', ' ')}

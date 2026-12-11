@@ -9,7 +9,7 @@ import {
 } from 'recharts'
 import { AlertTriangle, Lightbulb } from 'lucide-react'
 import { Card } from '@/components/ui/card'
-import { CHART_DEFAULTS } from '@/components/ui/chart-config'
+import { CHART_DEFAULTS, CHART_TEXT } from '@/components/ui/chart-config'
 
 const TIER_COLORS: Record<string, string> = {
   thriving: '#10b981',
@@ -69,29 +69,29 @@ export function EngagementDistribution({
 
   return (
     <Card className="p-5">
-      <h3 className="mb-1 text-sm font-semibold text-foreground">
+      <h3 className="mb-1 text-body font-semibold text-foreground">
         Engagement Distribution
       </h3>
-      <p className="mb-4 text-xs text-muted-foreground">
+      <p className="mb-4 text-caption text-muted-foreground">
         Avg score: <span className="font-medium text-foreground">{data.avgScore}</span>
       </p>
 
       {chartData.length === 0 ? (
         <div className="flex items-center justify-center rounded-lg bg-muted/30 px-4 py-8">
-          <p className="text-xs text-muted-foreground">No engagement data yet</p>
+          <p className="text-caption text-muted-foreground">No engagement data yet</p>
         </div>
       ) : (
         <ResponsiveContainer width="100%" height={180}>
           <BarChart data={chartData} margin={{ top: 8, right: 4, bottom: 0, left: -20 }}>
             <XAxis
               dataKey="name"
-              tick={{ fontSize: 10, fill: 'var(--color-muted-foreground)' }}
+              tick={CHART_TEXT.axisTick}
               axisLine={false}
               tickLine={false}
             />
             <YAxis
               allowDecimals={false}
-              tick={{ fontSize: 10, fill: 'var(--color-muted-foreground)' }}
+              tick={CHART_TEXT.axisTick}
               axisLine={false}
               tickLine={false}
             />
@@ -133,7 +133,7 @@ export function EngagementDistribution({
             .map((p) => (
               <div
                 key={p.tier}
-                className="flex items-center justify-between rounded bg-muted/40 px-3 py-1.5 text-[11px]"
+                className="flex items-center justify-between rounded bg-muted/40 px-3 py-1.5 text-micro"
               >
                 <span className="font-medium text-foreground">
                   {TIER_LABELS[p.tier] ?? p.tier}
@@ -148,9 +148,9 @@ export function EngagementDistribution({
       )}
 
       {(data.atRiskCount > 0 || data.declineCount > 0) && (
-        <div className="mt-4 flex items-start gap-2 rounded-lg bg-amber-50 px-4 py-3">
-          <AlertTriangle className="mt-0.5 size-3.5 shrink-0 text-amber-600" />
-          <p className="text-xs text-amber-800">
+        <div className="mt-4 flex items-start gap-2 rounded-lg bg-warning-soft px-4 py-3">
+          <AlertTriangle className="mt-0.5 size-3.5 shrink-0 text-warning-strong" />
+          <p className="text-caption text-warning-strong">
             {data.atRiskCount > 0 && (
               <span>
                 <strong>{data.atRiskCount}</strong> member{data.atRiskCount !== 1 ? 's' : ''} at risk or disengaged.{' '}
@@ -173,10 +173,10 @@ export function EngagementDistribution({
             return (
               <div
                 key={t.tier}
-                className="flex items-start gap-2 rounded-lg bg-blue-50 px-3 py-2"
+                className="flex items-start gap-2 rounded-lg bg-info-soft px-3 py-2"
               >
-                <Lightbulb className="mt-0.5 size-3 shrink-0 text-blue-600" />
-                <p className="text-[11px] text-blue-800">
+                <Lightbulb className="mt-0.5 size-3 shrink-0 text-info-strong" />
+                <p className="text-micro text-info-strong">
                   <strong>{TIER_LABELS[t.tier]}:</strong> {rec}
                 </p>
               </div>

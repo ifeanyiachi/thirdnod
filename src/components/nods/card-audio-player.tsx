@@ -58,7 +58,7 @@ export function CardAudioPlayer({ audioUrl, duration }: { audioUrl: string; dura
           style={{ width: d > 0 ? `${(progress / d) * 100}%` : '0%' }}
         />
       </div>
-      <span className="text-[10px] tabular-nums text-foreground/50">{fmt(d)}</span>
+      <span className="text-micro tabular-nums text-foreground/50">{fmt(d)}</span>
     </div>
   )
 }

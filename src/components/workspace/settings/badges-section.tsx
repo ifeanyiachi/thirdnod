@@ -29,7 +29,7 @@ import {
 import { getWorkspaceMembers } from '@/lib/workspace-members.functions'
 
 const selectClass =
-  'w-full rounded-lg border border-border bg-transparent px-3 py-2 text-sm text-foreground focus:outline-none focus:ring-1 focus:ring-ring/50'
+  'w-full rounded-lg border border-border bg-transparent px-3 py-2 text-body text-foreground focus:outline-none focus:ring-1 focus:ring-ring/50'
 
 const TRIGGER_TYPE_LABELS: Record<string, string> = {
   recognition_given_count: 'Recognitions given',
@@ -119,8 +119,8 @@ export function BadgesSection({ workspace }: { workspace: WorkspaceCtx }) {
     <div className="space-y-4">
       <div className="flex items-center justify-between">
         <div>
-          <h2 className="font-heading text-lg text-foreground">Badges & Gamification</h2>
-          <p className="text-sm text-muted-foreground">
+          <h2 className="text-title-sm text-foreground">Badges & Gamification</h2>
+          <p className="text-body text-muted-foreground">
             Manage achievement badges, levels, and leaderboard settings.
           </p>
         </div>
@@ -131,8 +131,8 @@ export function BadgesSection({ workspace }: { workspace: WorkspaceCtx }) {
         <div className="flex items-center justify-between border-b border-border px-4 py-3">
           <div className="flex items-center gap-2">
             <Shield className="size-4 text-brand" />
-            <h3 className="text-sm font-semibold text-foreground">Badge Definitions</h3>
-            <span className="rounded-full bg-muted px-2 py-0.5 text-[10px] font-medium text-muted-foreground">
+            <h3 className="text-body font-semibold text-foreground">Badge Definitions</h3>
+            <span className="rounded-full bg-muted px-2 py-0.5 text-micro font-medium text-muted-foreground">
               {badges.filter((b) => !b.retiredAt).length}
             </span>
           </div>
@@ -153,7 +153,7 @@ export function BadgesSection({ workspace }: { workspace: WorkspaceCtx }) {
             ))}
           </div>
         ) : badges.length === 0 ? (
-          <div className="p-8 text-center text-sm text-muted-foreground">
+          <div className="p-8 text-center text-body text-muted-foreground">
             No badges yet. Create your first badge or run the seed script to get started.
           </div>
         ) : (
@@ -163,30 +163,30 @@ export function BadgesSection({ workspace }: { workspace: WorkspaceCtx }) {
                 key={badge.id}
                 className="flex items-center gap-3 px-4 py-3 transition-colors hover:bg-muted/30"
               >
-                <span className="flex size-8 items-center justify-center rounded-lg bg-brand/10 text-base">
+                <span className="flex size-8 items-center justify-center rounded-lg bg-brand/10 text-body-lg">
                   {badge.emoji || '🏅'}
                 </span>
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center gap-2">
-                    <span className="text-sm font-medium text-foreground">{badge.name}</span>
-                    <span className="rounded-full bg-muted px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground">
+                    <span className="text-body font-medium text-foreground">{badge.name}</span>
+                    <span className="rounded-full bg-muted px-1.5 py-0.5 text-micro font-medium text-muted-foreground">
                       {badge.category}
                     </span>
                     {badge.retiredAt && (
-                      <span className="rounded-full bg-red-100 px-1.5 py-0.5 text-[10px] font-medium text-red-600">
+                      <span className="rounded-full bg-destructive-soft px-1.5 py-0.5 text-micro font-medium text-destructive-strong">
                         Retired
                       </span>
                     )}
                   </div>
                   {badge.triggerRule && (
-                    <p className="text-xs text-muted-foreground">
+                    <p className="text-caption text-muted-foreground">
                       {TRIGGER_TYPE_LABELS[badge.triggerRule.type] || badge.triggerRule.type}
                       {' ≥ '}{badge.triggerRule.threshold}
                     </p>
                   )}
                 </div>
                 {badge.bonusPoints != null && badge.bonusPoints > 0 && (
-                  <span className="rounded-full bg-amber-50 px-2 py-0.5 text-[10px] font-medium text-amber-700">
+                  <span className="rounded-full bg-warning-soft px-2 py-0.5 text-micro font-medium text-warning-strong">
                     +{badge.bonusPoints} pts
                   </span>
                 )}
@@ -209,7 +209,7 @@ export function BadgesSection({ workspace }: { workspace: WorkspaceCtx }) {
                   </button>
                   {badge.retiredAt ? (
                     <button
-                      className="rounded-md p-1.5 text-muted-foreground transition-colors hover:bg-green-50 hover:text-green-600"
+                      className="rounded-md p-1.5 text-muted-foreground transition-colors hover:bg-success-soft hover:text-success-strong"
                       title="Reactivate"
                       onClick={() => handleReactivate(badge)}
                     >
@@ -217,7 +217,7 @@ export function BadgesSection({ workspace }: { workspace: WorkspaceCtx }) {
                     </button>
                   ) : (
                     <button
-                      className="rounded-md p-1.5 text-muted-foreground transition-colors hover:bg-red-50 hover:text-red-600"
+                      className="rounded-md p-1.5 text-muted-foreground transition-colors hover:bg-destructive-soft hover:text-destructive-strong"
                       title="Retire"
                       onClick={() => handleRetire(badge)}
                     >
@@ -301,7 +301,7 @@ function CollapsiblePanel({
       >
         <div className="flex items-center gap-2">
           {icon}
-          <h3 className="text-sm font-semibold text-foreground">{title}</h3>
+          <h3 className="text-body font-semibold text-foreground">{title}</h3>
         </div>
         {open ? (
           <ChevronUp className="size-4 text-muted-foreground" />
@@ -371,7 +371,7 @@ function CreateBadgeDialog({
         <div className="space-y-3">
           <div className="grid gap-3 sm:grid-cols-[80px_1fr]">
             <div>
-              <label className="text-xs font-medium text-muted-foreground">Emoji</label>
+              <label className="text-caption font-medium text-muted-foreground">Emoji</label>
               <input
                 className={inputClass}
                 value={emoji}
@@ -381,7 +381,7 @@ function CreateBadgeDialog({
               />
             </div>
             <div>
-              <label className="text-xs font-medium text-muted-foreground">Name</label>
+              <label className="text-caption font-medium text-muted-foreground">Name</label>
               <input
                 className={inputClass}
                 value={name}
@@ -393,7 +393,7 @@ function CreateBadgeDialog({
           </div>
 
           <div>
-            <label className="text-xs font-medium text-muted-foreground">Description</label>
+            <label className="text-caption font-medium text-muted-foreground">Description</label>
             <input
               className={inputClass}
               value={description}
@@ -404,7 +404,7 @@ function CreateBadgeDialog({
           </div>
 
           <div>
-            <label className="text-xs font-medium text-muted-foreground">Category</label>
+            <label className="text-caption font-medium text-muted-foreground">Category</label>
             <select aria-label="Badge category"
               className={selectClass}
               value={category}
@@ -418,7 +418,7 @@ function CreateBadgeDialog({
           {category === 'automatic' && (
             <div className="rounded-lg border border-border bg-muted/30 p-3 space-y-3">
               <div>
-                <label className="text-xs font-medium text-muted-foreground">Trigger Type</label>
+                <label className="text-caption font-medium text-muted-foreground">Trigger Type</label>
                 <select aria-label="Trigger type"
                   className={selectClass}
                   value={triggerType}
@@ -430,7 +430,7 @@ function CreateBadgeDialog({
                 </select>
               </div>
               <div>
-                <label className="text-xs font-medium text-muted-foreground">Threshold</label>
+                <label className="text-caption font-medium text-muted-foreground">Threshold</label>
                 <input
                   type="number"
                   className={inputClass}
@@ -443,7 +443,7 @@ function CreateBadgeDialog({
           )}
 
           <div>
-            <label className="text-xs font-medium text-muted-foreground">Bonus Points</label>
+            <label className="text-caption font-medium text-muted-foreground">Bonus Points</label>
             <input
               type="number"
               className={inputClass}
@@ -523,7 +523,7 @@ function EditBadgeDialog({
         <div className="space-y-3">
           <div className="grid gap-3 sm:grid-cols-[80px_1fr]">
             <div>
-              <label className="text-xs font-medium text-muted-foreground">Emoji</label>
+              <label className="text-caption font-medium text-muted-foreground">Emoji</label>
               <input
                 className={inputClass}
                 value={emoji}
@@ -533,7 +533,7 @@ function EditBadgeDialog({
               />
             </div>
             <div>
-              <label className="text-xs font-medium text-muted-foreground">Name</label>
+              <label className="text-caption font-medium text-muted-foreground">Name</label>
               <input
                 className={inputClass}
                 value={name}
@@ -544,7 +544,7 @@ function EditBadgeDialog({
           </div>
 
           <div>
-            <label className="text-xs font-medium text-muted-foreground">Description</label>
+            <label className="text-caption font-medium text-muted-foreground">Description</label>
             <input
               className={inputClass}
               value={description}
@@ -556,7 +556,7 @@ function EditBadgeDialog({
           {badge.category === 'automatic' && (
             <div className="rounded-lg border border-border bg-muted/30 p-3 space-y-3">
               <div>
-                <label className="text-xs font-medium text-muted-foreground">Trigger Type</label>
+                <label className="text-caption font-medium text-muted-foreground">Trigger Type</label>
                 <select
                   className={selectClass}
                   value={triggerType}
@@ -568,7 +568,7 @@ function EditBadgeDialog({
                 </select>
               </div>
               <div>
-                <label className="text-xs font-medium text-muted-foreground">Threshold</label>
+                <label className="text-caption font-medium text-muted-foreground">Threshold</label>
                 <input
                   type="number"
                   className={inputClass}
@@ -581,7 +581,7 @@ function EditBadgeDialog({
           )}
 
           <div>
-            <label className="text-xs font-medium text-muted-foreground">Bonus Points</label>
+            <label className="text-caption font-medium text-muted-foreground">Bonus Points</label>
             <input
               type="number"
               className={inputClass}
@@ -683,7 +683,7 @@ function AwardBadgeDialog({
 
         <div className="space-y-3">
           <div>
-            <label className="text-xs font-medium text-muted-foreground">Search members</label>
+            <label className="text-caption font-medium text-muted-foreground">Search members</label>
             <input
               className={inputClass}
               value={search}
@@ -694,14 +694,14 @@ function AwardBadgeDialog({
 
           <div className="max-h-48 overflow-y-auto rounded-lg border border-border">
             {loading ? (
-              <div className="p-4 text-center text-xs text-muted-foreground">Loading...</div>
+              <div className="p-4 text-center text-caption text-muted-foreground">Loading...</div>
             ) : filtered.length === 0 ? (
-              <div className="p-4 text-center text-xs text-muted-foreground">No members found</div>
+              <div className="p-4 text-center text-caption text-muted-foreground">No members found</div>
             ) : (
               filtered.map((m) => (
                 <button
                   key={m.id}
-                  className={`flex w-full items-center gap-2 px-3 py-2 text-left text-sm transition-colors hover:bg-muted/50 ${
+                  className={`flex w-full items-center gap-2 px-3 py-2 text-left text-body transition-colors hover:bg-muted/50 ${
                     selectedMemberId === m.id ? 'bg-brand/10' : ''
                   }`}
                   onClick={() => setSelectedMemberId(m.id)}
@@ -714,7 +714,7 @@ function AwardBadgeDialog({
           </div>
 
           <div>
-            <label className="text-xs font-medium text-muted-foreground">Note (optional)</label>
+            <label className="text-caption font-medium text-muted-foreground">Note (optional)</label>
             <input
               className={inputClass}
               value={note}
@@ -804,19 +804,19 @@ function LevelsEditor({ slug }: { slug: string }) {
   }
 
   if (loading) {
-    return <div className="text-xs text-muted-foreground">Loading...</div>
+    return <div className="text-caption text-muted-foreground">Loading...</div>
   }
 
   return (
     <div className="space-y-3">
-      <p className="text-xs text-muted-foreground">
+      <p className="text-caption text-muted-foreground">
         Configure the level tiers and point thresholds for your workspace.
       </p>
 
       <div className="space-y-2">
         {levels.map((level, i) => (
           <div key={i} className="grid grid-cols-[40px_60px_1fr_100px_32px] items-center gap-2">
-            <span className="text-center text-xs font-medium text-muted-foreground">
+            <span className="text-center text-caption font-medium text-muted-foreground">
               Lv {level.level}
             </span>
             <input
@@ -842,7 +842,7 @@ function LevelsEditor({ slug }: { slug: string }) {
               placeholder="Points"
             />
             <button
-              className="rounded-md p-1 text-muted-foreground transition-colors hover:bg-red-50 hover:text-red-600 disabled:opacity-30"
+              className="rounded-md p-1 text-muted-foreground transition-colors hover:bg-destructive-soft hover:text-destructive-strong disabled:opacity-30"
               onClick={() => removeLevel(i)}
               disabled={levels.length <= 2}
               title="Remove level"
@@ -942,12 +942,12 @@ function LeaderboardConfigEditor({ slug }: { slug: string }) {
   }
 
   if (loading) {
-    return <div className="text-xs text-muted-foreground">Loading...</div>
+    return <div className="text-caption text-muted-foreground">Loading...</div>
   }
 
   return (
     <div className="space-y-3">
-      <p className="text-xs text-muted-foreground">
+      <p className="text-caption text-muted-foreground">
         Control visibility and reset periods for each leaderboard metric.
       </p>
 
@@ -957,7 +957,7 @@ function LeaderboardConfigEditor({ slug }: { slug: string }) {
             key={config.metricType}
             className="grid grid-cols-[1fr_120px_120px_32px] items-center gap-2"
           >
-            <span className="text-xs font-medium text-foreground">
+            <span className="text-caption font-medium text-foreground">
               {METRIC_LABELS[config.metricType] || config.metricType}
             </span>
             <select aria-label="Visibility"

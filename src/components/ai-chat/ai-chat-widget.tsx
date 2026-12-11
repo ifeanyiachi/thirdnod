@@ -128,14 +128,14 @@ export function AiChatWidget({
       {/* Header */}
       <div className="flex items-center justify-between border-b border-border px-4 py-3">
         <div className="flex items-center gap-2">
-          <div className="flex size-7 items-center justify-center rounded-full bg-brand/10 text-brand">
+          <div className="flex size-7 items-center justify-center rounded-full bg-brand/10 text-brand-strong">
             <svg className="size-4" viewBox="0 0 24 24" fill="currentColor">
               <path d="M12 2L15.09 8.26L22 9.27L17 14.14L18.18 21.02L12 17.77L5.82 21.02L7 14.14L2 9.27L8.91 8.26L12 2Z" />
             </svg>
           </div>
           <div>
-            <p className="text-sm font-semibold text-foreground">Nod Assistant</p>
-            <p className="text-xs text-muted-foreground">Message & gift help</p>
+            <p className="text-body font-semibold text-foreground">Nod Assistant</p>
+            <p className="text-caption text-muted-foreground">Message & gift help</p>
           </div>
         </div>
         <button
@@ -158,13 +158,13 @@ export function AiChatWidget({
           />
         ))}
         {isStreaming && messages[messages.length - 1]?.role === 'user' && (
-          <div className="flex items-center gap-2 text-xs text-muted-foreground">
+          <div className="flex items-center gap-2 text-caption text-muted-foreground">
             <Spinner size="sm" />
             <span>Thinking...</span>
           </div>
         )}
         {error && (
-          <div className="flex items-center gap-2 rounded-lg bg-destructive/10 px-3 py-2 text-xs text-destructive">
+          <div className="flex items-center gap-2 rounded-lg bg-destructive/10 px-3 py-2 text-caption text-destructive">
             <AlertCircle className="size-3.5 shrink-0" />
             <span>{error.message || 'Something went wrong. Please try again.'}</span>
           </div>
@@ -174,7 +174,7 @@ export function AiChatWidget({
       {/* Input */}
       <div className="border-t border-border px-3 py-3">
         {sessionLimitReached ? (
-          <p className="text-center text-xs text-muted-foreground py-1">
+          <p className="text-center text-caption text-muted-foreground py-1">
             Message limit reached for this session.
           </p>
         ) : (
@@ -191,7 +191,7 @@ export function AiChatWidget({
               placeholder="Ask about messages or gifts..."
               rows={1}
               className={cn(
-                'flex-1 resize-none rounded-xl border border-input bg-background px-3 py-2 text-sm',
+                'flex-1 resize-none rounded-xl border border-input bg-background px-3 py-2 text-body',
                 'placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-brand/20 focus:border-brand',
                 'max-h-24 min-h-[38px]',
               )}

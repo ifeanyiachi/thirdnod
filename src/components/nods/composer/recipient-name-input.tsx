@@ -174,11 +174,11 @@ export function RecipientNameInput({
                     </div>
                   )}
                   <div className="min-w-0">
-                    <p className="truncate text-sm font-medium text-foreground">
+                    <p className="truncate text-body font-medium text-foreground">
                       {user.displayName || user.name}
                     </p>
                     {user.username && (
-                      <p className="truncate text-xs text-muted-foreground">@{user.username}</p>
+                      <p className="truncate text-caption text-muted-foreground">@{user.username}</p>
                     )}
                   </div>
                 </button>
@@ -194,9 +194,9 @@ export function RecipientNameInput({
                     <User className="size-3.5 text-muted-foreground" />
                   </div>
                   <div className="min-w-0">
-                    <p className="truncate text-sm font-medium text-foreground">{contact.name}</p>
+                    <p className="truncate text-body font-medium text-foreground">{contact.name}</p>
                     {contact.email && (
-                      <p className="truncate text-xs text-muted-foreground">{contact.email}</p>
+                      <p className="truncate text-caption text-muted-foreground">{contact.email}</p>
                     )}
                   </div>
                 </button>

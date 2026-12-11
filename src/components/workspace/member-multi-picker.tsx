@@ -87,7 +87,7 @@ export function MemberMultiPicker({
         {selected.map((m) => (
           <span
             key={m.userId}
-            className="inline-flex items-center gap-1 rounded-full bg-brand/10 py-0.5 pl-0.5 pr-2 text-xs font-medium text-brand"
+            className="inline-flex items-center gap-1 rounded-full bg-brand/10 py-0.5 pl-0.5 pr-2 text-caption font-medium text-brand-strong"
           >
             <Avatar src={m.userImage} name={m.userName ?? m.userEmail} size="xs" />
             {m.userName ?? m.userEmail}
@@ -113,7 +113,7 @@ export function MemberMultiPicker({
               onFocus={() => setOpen(true)}
               onKeyDown={handleKeyDown}
               placeholder={selected.length === 0 ? 'Search members…' : 'Add more…'}
-              className="w-full bg-transparent py-1 pl-1 text-sm text-foreground placeholder:text-muted-foreground/50 focus:outline-none"
+              className="w-full bg-transparent py-1 pl-1 text-body text-foreground placeholder:text-muted-foreground/50 focus:outline-none"
             />
           </div>
         )}
@@ -148,7 +148,7 @@ export function MemberMultiPicker({
 
       {open && query.trim() && filtered.length === 0 && (
         <div className="absolute left-0 top-full z-20 mt-1 w-full rounded-lg border border-border bg-card p-4 text-center shadow-lg">
-          <p className="text-sm text-muted-foreground">No members found</p>
+          <p className="text-body text-muted-foreground">No members found</p>
         </div>
       )}
     </div>

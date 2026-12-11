@@ -7,11 +7,11 @@ export function FeedCardPeer({ post, workspaceSlug }: { post: FeedPost; workspac
   return (
     <>
       {/* Message body */}
-      <div className="text-sm leading-relaxed text-foreground/90">
+      <div className="text-body leading-relaxed text-foreground/90">
         {post.messagePreview.length < post.messageBody.replace(/<[^>]*>/g, '').length ? (
           <>
             <HighlightHashtags text={post.messagePreview} slug={workspaceSlug} />
-            <span className="text-brand cursor-pointer text-xs font-medium">
+            <span className="text-brand-strong cursor-pointer text-caption font-medium">
               {' '}Read more
             </span>
           </>
@@ -51,7 +51,7 @@ export function FeedCardPeer({ post, workspaceSlug }: { post: FeedPost; workspac
 
       {/* Points badge */}
       {post.pointsAwarded != null && post.pointsAwarded > 0 && (
-        <div className="mt-2 inline-flex items-center gap-1 rounded-full bg-amber-50 px-2.5 py-0.5 text-xs font-medium text-amber-700">
+        <div className="mt-2 inline-flex items-center gap-1 rounded-full bg-warning-soft px-2.5 py-0.5 text-caption font-medium text-warning-strong">
           <Coins className="size-3" />
           {post.pointsAwarded} pts
         </div>
@@ -81,7 +81,7 @@ function HighlightHashtags({ text, slug }: { text: string; slug?: string }) {
                 })
               }
             }}
-            className="font-medium text-brand hover:underline"
+            className="font-medium text-brand-strong hover:underline"
           >
             {part}
           </button>

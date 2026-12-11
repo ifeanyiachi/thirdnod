@@ -9,7 +9,7 @@ import { signIn } from '@/lib/auth-client'
 import { Button } from '@/components/ui/button'
 
 const inputClass =
-  'w-full rounded-lg border border-border bg-transparent px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground/50 focus:outline-none focus:ring-1 focus:ring-border'
+  'w-full rounded-lg border border-border bg-transparent px-3 py-2 text-body text-foreground placeholder:text-muted-foreground/50 focus:outline-none focus:ring-1 focus:ring-border'
 
 export const Route = createFileRoute('/claim-account')({
   validateSearch: (search: Record<string, unknown>) => ({
@@ -36,15 +36,15 @@ function ClaimAccountPage() {
     return (
       <CenteredCard>
         <Lock className="mx-auto size-10 text-muted-foreground/40" />
-        <h1 className="mt-4 font-heading text-lg font-normal text-foreground">
+        <h1 className="mt-4 text-title-sm text-foreground">
           Invalid Link
         </h1>
-        <p className="mt-2 text-sm text-muted-foreground">
+        <p className="mt-2 text-body text-muted-foreground">
           This setup link is invalid, expired, or has already been used.
         </p>
         <Link
           to="/login"
-          className="mt-6 inline-block rounded-full bg-brand px-5 py-2 text-sm font-medium text-white transition-colors hover:bg-brand/90"
+          className="mt-6 inline-block rounded-full bg-brand px-5 py-2 text-body font-medium text-white transition-colors hover:bg-brand/90"
         >
           Go to Sign In
         </Link>
@@ -117,18 +117,18 @@ function ClaimAccountPage() {
           <Building2 className="size-7 text-brand" />
         </span>
       )}
-      <h1 className="mt-4 font-heading text-lg font-normal text-foreground">
+      <h1 className="mt-4 text-title-sm text-foreground">
         Set up your account
       </h1>
       {claim.workspaceName && (
-        <p className="mt-1 text-sm text-muted-foreground">
+        <p className="mt-1 text-body text-muted-foreground">
           Welcome to {claim.workspaceName}, {claim.userName}!
         </p>
       )}
 
       <form onSubmit={handleSubmit} className="mt-6 text-left">
         {error && (
-          <div className="mb-4 rounded-lg bg-destructive/10 px-3 py-2 text-sm text-destructive">
+          <div className="mb-4 rounded-lg bg-destructive/10 px-3 py-2 text-body text-destructive">
             {error}
           </div>
         )}
@@ -136,7 +136,7 @@ function ClaimAccountPage() {
           <div className="grid gap-1.5">
             <label
               htmlFor="password"
-              className="text-sm font-medium text-foreground"
+              className="text-body font-medium text-foreground"
             >
               Password
             </label>
@@ -155,7 +155,7 @@ function ClaimAccountPage() {
           <div className="grid gap-1.5">
             <label
               htmlFor="confirmPassword"
-              className="text-sm font-medium text-foreground"
+              className="text-body font-medium text-foreground"
             >
               Confirm password
             </label>
@@ -176,7 +176,7 @@ function ClaimAccountPage() {
         </div>
       </form>
 
-      <p className="mt-4 text-xs text-muted-foreground">
+      <p className="mt-4 text-caption text-muted-foreground">
         Already have an account?{' '}
         <Link
           to="/login"
@@ -191,7 +191,7 @@ function ClaimAccountPage() {
 
 function CenteredCard({ children }: { children: React.ReactNode }) {
   return (
-    <div className="flex min-h-screen items-center justify-center bg-gradient-to-b from-[#fef0ec] to-[#faf7f4] px-4">
+    <div className="flex min-h-screen items-center justify-center bg-gradient-to-b from-accent to-background px-4">
       <div className="w-full max-w-sm rounded-2xl border border-border bg-card p-8 text-center shadow-sm">
         {children}
       </div>

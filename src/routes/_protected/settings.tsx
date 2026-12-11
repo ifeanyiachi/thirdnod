@@ -32,7 +32,7 @@ import { PhoneWithCountryCode } from '@/components/ui/phone-input'
 import { Textarea } from '@/components/ui/textarea'
 
 const inputClass =
-  'w-full rounded-lg border border-border bg-transparent px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground/50 focus:outline-none focus:ring-1 focus:ring-border'
+  'w-full rounded-lg border border-border bg-transparent px-3 py-2 text-body text-foreground placeholder:text-muted-foreground/50 focus:outline-none focus:ring-1 focus:ring-border'
 
 type SettingsTab = 'profile' | 'privacy' | 'notifications' | 'account'
 
@@ -317,8 +317,8 @@ function ProfileTab({ data, initialBankDetails }: { data: SettingsData; initialB
           />
         </div>
         <div>
-          <p className="text-sm font-medium text-foreground">Profile photo</p>
-          <p className="text-xs text-muted-foreground">
+          <p className="text-body font-medium text-foreground">Profile photo</p>
+          <p className="text-caption text-muted-foreground">
             JPG, PNG or WebP. Max 5MB.
           </p>
         </div>
@@ -326,7 +326,7 @@ function ProfileTab({ data, initialBankDetails }: { data: SettingsData; initialB
 
       <div className="space-y-4">
         <div className="space-y-1.5">
-          <label htmlFor="displayName" className="text-sm font-medium text-foreground">Display name</label>
+          <label htmlFor="displayName" className="text-body font-medium text-foreground">Display name</label>
           <input
             id="displayName"
             type="text"
@@ -339,7 +339,7 @@ function ProfileTab({ data, initialBankDetails }: { data: SettingsData; initialB
         </div>
 
         <div className="space-y-1.5">
-          <label htmlFor="username" className="text-sm font-medium text-foreground">Username</label>
+          <label htmlFor="username" className="text-body font-medium text-foreground">Username</label>
           <div className="relative">
             <input
               id="username"
@@ -354,32 +354,32 @@ function ProfileTab({ data, initialBankDetails }: { data: SettingsData; initialB
               placeholder="yourname"
               className={cn(
                 inputClass,
-                usernameStatus === 'taken' && 'border-red-500 focus:border-red-500 focus:ring-red-500/20',
-                usernameStatus === 'available' && 'border-emerald-500 focus:border-emerald-500 focus:ring-emerald-500/20',
+                usernameStatus === 'taken' && 'border-destructive focus:border-destructive focus:ring-destructive/20',
+                usernameStatus === 'available' && 'border-success focus:border-success focus:ring-success/20',
               )}
             />
             {usernameStatus === 'checking' && (
               <Spinner size="sm" className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
             )}
             {usernameStatus === 'available' && (
-              <Check className="absolute right-3 top-1/2 size-4 -translate-y-1/2 text-emerald-500" />
+              <Check className="absolute right-3 top-1/2 size-4 -translate-y-1/2 text-success-strong" />
             )}
             {usernameStatus === 'taken' && (
-              <X className="absolute right-3 top-1/2 size-4 -translate-y-1/2 text-red-500" />
+              <X className="absolute right-3 top-1/2 size-4 -translate-y-1/2 text-destructive-strong" />
             )}
           </div>
           {usernameStatus === 'taken' && (
-            <p className="text-xs text-red-500">Username is already taken</p>
+            <p className="text-caption text-destructive-strong">Username is already taken</p>
           )}
           {username && usernameStatus !== 'taken' && (
-            <p className="text-xs text-muted-foreground">
+            <p className="text-caption text-muted-foreground">
               {window.location.origin}/u/{username}
             </p>
           )}
         </div>
 
         <div className="space-y-1.5">
-          <label htmlFor="bio" className="text-sm font-medium text-foreground">Bio</label>
+          <label htmlFor="bio" className="text-body font-medium text-foreground">Bio</label>
           <Textarea
             id="bio"
             value={bio}
@@ -390,35 +390,35 @@ function ProfileTab({ data, initialBankDetails }: { data: SettingsData; initialB
         </div>
 
         <div className="space-y-1.5">
-          <label className="text-sm font-medium text-foreground">Email</label>
+          <label className="text-body font-medium text-foreground">Email</label>
           <input type="email" value={data.profile.email} disabled className={cn(inputClass, 'opacity-60')} />
         </div>
 
         {data.profile.countryCode && (
           <div className="space-y-1.5">
-            <label className="text-sm font-medium text-foreground">Country</label>
-            <p className="text-sm text-muted-foreground">
+            <label className="text-body font-medium text-foreground">Country</label>
+            <p className="text-body text-muted-foreground">
               {countryFlag(data.profile.countryCode)} {countryName}
             </p>
           </div>
         )}
 
         <div className="space-y-1.5">
-          <label className="text-sm font-medium text-foreground">WhatsApp number</label>
+          <label className="text-body font-medium text-foreground">WhatsApp number</label>
           <PhoneWithCountryCode
             value={whatsapp}
             onChange={setWhatsapp}
             defaultCountryCode={data.profile.countryCode ?? 'NG'}
             placeholder="800 000 0000"
           />
-          <p className="text-xs text-muted-foreground">
+          <p className="text-caption text-muted-foreground">
             Your WhatsApp number for receiving nod notifications
           </p>
         </div>
       </div>
 
       {saveError && (
-        <p className="text-xs text-destructive">{saveError}</p>
+        <p className="text-caption text-destructive">{saveError}</p>
       )}
       <Button
         variant="brand"
@@ -438,26 +438,26 @@ function ProfileTab({ data, initialBankDetails }: { data: SettingsData; initialB
 
       <div className="space-y-4">
         <div>
-          <h3 className="text-sm font-semibold text-foreground">Address</h3>
-          <p className="text-xs text-muted-foreground">Used for wishlist shipping and deliveries.</p>
+          <h3 className="text-body font-semibold text-foreground">Address</h3>
+          <p className="text-caption text-muted-foreground">Used for wishlist shipping and deliveries.</p>
         </div>
 
         <div className="space-y-1.5">
-          <label htmlFor="addr-street" className="text-sm font-medium text-foreground">Address</label>
+          <label htmlFor="addr-street" className="text-body font-medium text-foreground">Address</label>
           <input id="addr-street" type="text" value={street} onChange={(e) => setStreet(e.target.value)} maxLength={500} placeholder="123 Main Street" className={inputClass} />
         </div>
         <div className="grid grid-cols-2 gap-3">
           <div className="space-y-1.5">
-            <label htmlFor="addr-state" className="text-sm font-medium text-foreground">State</label>
+            <label htmlFor="addr-state" className="text-body font-medium text-foreground">State</label>
             <input id="addr-state" type="text" value={addrState} onChange={(e) => setAddrState(e.target.value)} maxLength={100} placeholder="Lagos" className={inputClass} />
           </div>
           <div className="space-y-1.5">
-            <label htmlFor="addr-country" className="text-sm font-medium text-foreground">Country</label>
+            <label htmlFor="addr-country" className="text-body font-medium text-foreground">Country</label>
             <input id="addr-country" type="text" value={addrCountry} onChange={(e) => setAddrCountry(e.target.value)} maxLength={100} placeholder="Nigeria" className={inputClass} />
           </div>
         </div>
 
-        {addressError && <p className="text-xs text-destructive">{addressError}</p>}
+        {addressError && <p className="text-caption text-destructive">{addressError}</p>}
         <Button
           variant="brand"
           disabled={!hasAddressChanges || !street.trim() || !addrState.trim() || !addrCountry.trim() || savingAddress}
@@ -473,24 +473,24 @@ function ProfileTab({ data, initialBankDetails }: { data: SettingsData; initialB
 
       <div className="space-y-4">
         <div>
-          <h3 className="text-sm font-semibold text-foreground">Bank details</h3>
-          <p className="text-xs text-muted-foreground">Used for custom wishlist items. Senders will see these to transfer directly.</p>
+          <h3 className="text-body font-semibold text-foreground">Bank details</h3>
+          <p className="text-caption text-muted-foreground">Used for custom wishlist items. Senders will see these to transfer directly.</p>
         </div>
 
         <div className="space-y-1.5">
-          <label htmlFor="settings-bank-name" className="text-sm font-medium text-foreground">Bank name</label>
+          <label htmlFor="settings-bank-name" className="text-body font-medium text-foreground">Bank name</label>
           <input id="settings-bank-name" type="text" value={bankName} onChange={(e) => setBankName(e.target.value)} maxLength={255} placeholder="e.g. GTBank" className={inputClass} />
         </div>
         <div className="space-y-1.5">
-          <label htmlFor="settings-acct-number" className="text-sm font-medium text-foreground">Account number</label>
+          <label htmlFor="settings-acct-number" className="text-body font-medium text-foreground">Account number</label>
           <input id="settings-acct-number" type="text" inputMode="numeric" value={accountNumber} onChange={(e) => setAccountNumber(e.target.value.replace(/\D/g, ''))} maxLength={20} placeholder="0123456789" className={inputClass} />
         </div>
         <div className="space-y-1.5">
-          <label htmlFor="settings-acct-name" className="text-sm font-medium text-foreground">Account name</label>
+          <label htmlFor="settings-acct-name" className="text-body font-medium text-foreground">Account name</label>
           <input id="settings-acct-name" type="text" value={accountName} onChange={(e) => setAccountName(e.target.value)} maxLength={255} placeholder="John Doe" className={inputClass} />
         </div>
 
-        {bankError && <p className="text-xs text-destructive">{bankError}</p>}
+        {bankError && <p className="text-caption text-destructive">{bankError}</p>}
         <Button
           variant="brand"
           disabled={!hasBankChanges || !bankName.trim() || !accountNumber.trim() || !accountName.trim() || savingBank}
@@ -585,10 +585,10 @@ function PrivacyTab({ data }: { data: SettingsData }) {
             className="flex items-center justify-between rounded-lg px-1 py-3"
           >
             <div className="mr-4">
-              <p className="text-sm font-medium text-foreground">
+              <p className="text-body font-medium text-foreground">
                 {toggle.label}
               </p>
-              <p className="text-xs text-muted-foreground">
+              <p className="text-caption text-muted-foreground">
                 {toggle.description}
               </p>
             </div>
@@ -700,10 +700,10 @@ function NotificationsTab({ data }: { data: SettingsData }) {
     <div className="max-w-2xl">
       <div className="mb-3 flex items-center gap-4 px-1">
         <div className="flex-1" />
-        <span className="w-16 text-center text-xs font-medium text-muted-foreground">
+        <span className="w-16 text-center text-caption font-medium text-muted-foreground">
           In-app
         </span>
-        <span className="w-16 text-center text-xs font-medium text-muted-foreground">
+        <span className="w-16 text-center text-caption font-medium text-muted-foreground">
           Email
         </span>
       </div>
@@ -717,10 +717,10 @@ function NotificationsTab({ data }: { data: SettingsData }) {
               className="flex items-center gap-4 rounded-lg px-1 py-3"
             >
               <div className="min-w-0 flex-1">
-                <p className="text-sm font-medium text-foreground">
+                <p className="text-body font-medium text-foreground">
                   {meta.label}
                 </p>
-                <p className="text-xs text-muted-foreground">
+                <p className="text-caption text-muted-foreground">
                   {meta.description}
                 </p>
               </div>
@@ -769,7 +769,7 @@ function AccountTab({ data }: { data: SettingsData }) {
     <div className="max-w-lg space-y-8">
       {data.connectedAccounts.length > 0 && (
         <div className="space-y-3">
-          <h3 className="text-sm font-semibold text-foreground">
+          <h3 className="text-body font-semibold text-foreground">
             Connected accounts
           </h3>
           <div className="space-y-2">
@@ -782,16 +782,16 @@ function AccountTab({ data }: { data: SettingsData }) {
                   {account.providerId === 'google' ? (
                     <GoogleIcon />
                   ) : (
-                    <span className="text-xs font-medium capitalize">
+                    <span className="text-caption font-medium capitalize">
                       {account.providerId[0]}
                     </span>
                   )}
                 </div>
                 <div>
-                  <p className="text-sm font-medium capitalize text-foreground">
+                  <p className="text-body font-medium capitalize text-foreground">
                     {account.providerId}
                   </p>
-                  <p className="text-xs text-muted-foreground">
+                  <p className="text-caption text-muted-foreground">
                     {account.accountId}
                   </p>
                 </div>
@@ -801,11 +801,11 @@ function AccountTab({ data }: { data: SettingsData }) {
         </div>
       )}
 
-      <div className="space-y-3 rounded-lg border border-red-200 p-4">
-        <h3 className="text-sm font-semibold text-red-600">
+      <div className="space-y-3 rounded-lg border border-destructive/30 p-4">
+        <h3 className="text-body font-semibold text-destructive-strong">
           Danger zone
         </h3>
-        <p className="text-xs leading-relaxed text-muted-foreground">
+        <p className="text-caption leading-relaxed text-muted-foreground">
           Deleting your account is permanent. Your sent nods will remain
           visible but will be attributed to &ldquo;A Thirdnod User&rdquo;.
         </p>
@@ -830,7 +830,7 @@ function AccountTab({ data }: { data: SettingsData }) {
       >
         <DialogContent className="max-w-sm rounded-xl bg-background">
           <DialogHeader>
-            <DialogTitle className="text-base">
+            <DialogTitle className="text-body-lg">
               Delete your account?
             </DialogTitle>
             <DialogDescription>
@@ -875,7 +875,7 @@ function AccountTab({ data }: { data: SettingsData }) {
             </Button>
           </DialogFooter>
           {deleteError && (
-            <p className="text-xs text-destructive">{deleteError}</p>
+            <p className="text-caption text-destructive">{deleteError}</p>
           )}
         </DialogContent>
       </Dialog>

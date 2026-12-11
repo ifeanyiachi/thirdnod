@@ -11,7 +11,7 @@ type Benchmarks = {
 function DeltaBadge({ delta, inverted }: { delta: number; inverted?: boolean }) {
   if (delta === 0) {
     return (
-      <span className="inline-flex items-center gap-0.5 rounded-full bg-muted px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground">
+      <span className="inline-flex items-center gap-0.5 rounded-full bg-muted px-1.5 py-0.5 text-micro font-medium text-muted-foreground">
         <Minus className="size-2.5" />
         0
       </span>
@@ -25,8 +25,8 @@ function DeltaBadge({ delta, inverted }: { delta: number; inverted?: boolean }) 
   return (
     <span
       className={cn(
-        'inline-flex items-center gap-0.5 rounded-full px-1.5 py-0.5 text-[10px] font-medium',
-        isGood ? 'bg-emerald-50 text-emerald-700' : 'bg-red-50 text-red-700',
+        'inline-flex items-center gap-0.5 rounded-full px-1.5 py-0.5 text-micro font-medium',
+        isGood ? 'bg-success-soft text-success-strong' : 'bg-destructive-soft text-destructive-strong',
       )}
     >
       <Icon className="size-2.5" />

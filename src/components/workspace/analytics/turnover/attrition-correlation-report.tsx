@@ -77,11 +77,11 @@ export function AttritionCorrelationReport({
   if (data.departedMembers.length === 0) {
     return (
       <Card className="p-5">
-        <h3 className="text-sm font-semibold text-foreground">
+        <h3 className="text-body font-semibold text-foreground">
           Recognition-Attrition Correlation
         </h3>
         <div className="mt-4 flex items-center justify-center rounded-lg bg-muted/30 px-4 py-8">
-          <p className="text-xs text-muted-foreground">No departure data available</p>
+          <p className="text-caption text-muted-foreground">No departure data available</p>
         </div>
       </Card>
     )
@@ -95,13 +95,13 @@ export function AttritionCorrelationReport({
   return (
     <Card className="p-5">
       <div className="flex items-center justify-between">
-        <h3 className="text-sm font-semibold text-foreground">
+        <h3 className="text-body font-semibold text-foreground">
           Recognition-Attrition Correlation
         </h3>
         <button
           type="button"
           onClick={downloadCSV}
-          className="flex items-center gap-1 rounded-md px-2 py-1 text-[11px] font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+          className="flex items-center gap-1 rounded-md px-2 py-1 text-micro font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
           title="Download full report as CSV"
         >
           <Download className="size-3" />
@@ -112,30 +112,30 @@ export function AttritionCorrelationReport({
       {/* Key Metrics */}
       <div className="mt-4 grid gap-3 sm:grid-cols-3">
         <div className="rounded-lg bg-muted/40 px-4 py-3">
-          <p className="text-[11px] font-medium text-muted-foreground">Avg Gap to Departure</p>
-          <p className="mt-1 text-lg font-semibold tabular-nums text-foreground">
+          <p className="text-micro font-medium text-muted-foreground">Avg Gap to Departure</p>
+          <p className="mt-1 text-title-sm font-semibold tabular-nums text-foreground">
             {data.recognitionGap.avgDaysBetweenLastActivityAndDeparture}
-            <span className="ml-0.5 text-xs font-normal text-muted-foreground">days</span>
+            <span className="ml-0.5 text-caption font-normal text-muted-foreground">days</span>
           </p>
-          <p className="mt-0.5 text-[10px] text-muted-foreground">
+          <p className="mt-0.5 text-micro text-muted-foreground">
             from last recognition activity
           </p>
         </div>
         <div className="rounded-lg bg-muted/40 px-4 py-3">
-          <p className="text-[11px] font-medium text-muted-foreground">Avg Nods (Departed)</p>
-          <p className="mt-1 text-lg font-semibold tabular-nums text-foreground">
+          <p className="text-micro font-medium text-muted-foreground">Avg Nods (Departed)</p>
+          <p className="mt-1 text-title-sm font-semibold tabular-nums text-foreground">
             {avgSent.toFixed(1)}
-            <span className="mx-1 text-xs font-normal text-muted-foreground">sent</span>
+            <span className="mx-1 text-caption font-normal text-muted-foreground">sent</span>
             {avgReceived.toFixed(1)}
-            <span className="ml-0.5 text-xs font-normal text-muted-foreground">recv</span>
+            <span className="ml-0.5 text-caption font-normal text-muted-foreground">recv</span>
           </p>
         </div>
         <div className="rounded-lg bg-muted/40 px-4 py-3">
-          <p className="text-[11px] font-medium text-muted-foreground">Zero Recognition</p>
-          <p className="mt-1 text-lg font-semibold tabular-nums text-foreground">
+          <p className="text-micro font-medium text-muted-foreground">Zero Recognition</p>
+          <p className="mt-1 text-title-sm font-semibold tabular-nums text-foreground">
             {zeroReceivedPct}%
           </p>
-          <p className="mt-0.5 text-[10px] text-muted-foreground">
+          <p className="mt-0.5 text-micro text-muted-foreground">
             of departed never received a nod
           </p>
         </div>
@@ -144,11 +144,11 @@ export function AttritionCorrelationReport({
       {/* Department Correlation */}
       {data.departmentCorrelation.length > 0 && (
         <div className="mt-5">
-          <p className="mb-2 text-xs font-medium text-muted-foreground">
+          <p className="mb-2 text-caption font-medium text-muted-foreground">
             Department Recognition vs Turnover
           </p>
           <div className="overflow-x-auto">
-            <table className="w-full text-xs">
+            <table className="w-full text-caption">
               <thead>
                 <tr className="border-b border-border">
                   <th className="pb-2 pr-4 text-left font-medium text-muted-foreground">Department</th>
@@ -168,10 +168,10 @@ export function AttritionCorrelationReport({
                           className={cn(
                             'font-medium',
                             d.turnoverRate > 15
-                              ? 'text-red-600'
+                              ? 'text-destructive-strong'
                               : d.turnoverRate > 5
-                                ? 'text-amber-600'
-                                : 'text-emerald-600',
+                                ? 'text-warning-strong'
+                                : 'text-success-strong',
                           )}
                         >
                           {d.turnoverRate}%
@@ -193,11 +193,11 @@ export function AttritionCorrelationReport({
 
       {/* Recent Departures */}
       <div className="mt-5">
-        <p className="mb-2 text-xs font-medium text-muted-foreground">
+        <p className="mb-2 text-caption font-medium text-muted-foreground">
           Recent Departures ({data.departedMembers.length})
         </p>
         <div className="max-h-48 overflow-y-auto">
-          <table className="w-full text-xs">
+          <table className="w-full text-caption">
             <thead className="sticky top-0 bg-white">
               <tr className="border-b border-border">
                 <th className="pb-2 pr-3 text-left font-medium text-muted-foreground">Date</th>
@@ -227,10 +227,10 @@ export function AttritionCorrelationReport({
                       className={cn(
                         'font-medium',
                         m.lastTier === 'thriving' || m.lastTier === 'healthy'
-                          ? 'text-emerald-600'
+                          ? 'text-success-strong'
                           : m.lastTier === 'cooling'
-                            ? 'text-amber-600'
-                            : 'text-red-600',
+                            ? 'text-warning-strong'
+                            : 'text-destructive-strong',
                       )}
                     >
                       {TIER_LABELS[m.lastTier ?? ''] ?? '—'}

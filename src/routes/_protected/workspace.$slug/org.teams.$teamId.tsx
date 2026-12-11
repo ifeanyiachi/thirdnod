@@ -95,7 +95,7 @@ function TeamDetailPage() {
           from="/workspace/$slug/org/teams/$teamId"
           to="/workspace/$slug/org/teams"
           params={{ slug }}
-          className="mb-4 inline-flex items-center gap-1.5 text-sm text-muted-foreground transition-colors hover:text-foreground"
+          className="mb-4 inline-flex items-center gap-1.5 text-body text-muted-foreground transition-colors hover:text-foreground"
         >
           <ArrowLeft className="size-4" />
           All teams
@@ -109,13 +109,13 @@ function TeamDetailPage() {
             </span>
             <div className="min-w-0">
               <div className="flex items-center gap-2">
-                <h1 className="text-xl font-semibold text-foreground">{team.name}</h1>
+                <h1 className="text-title font-semibold text-foreground">{team.name}</h1>
                 <span
                   className={cn(
-                    'inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium capitalize',
+                    'inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-micro font-medium capitalize',
                     team.visibility === 'private'
                       ? 'bg-muted text-muted-foreground'
-                      : 'bg-accent text-brand',
+                      : 'bg-accent text-brand-strong',
                   )}
                 >
                   {team.visibility === 'private' ? (
@@ -127,9 +127,9 @@ function TeamDetailPage() {
                 </span>
               </div>
               {team.description && (
-                <p className="mt-1 text-sm text-muted-foreground">{team.description}</p>
+                <p className="mt-1 text-body text-muted-foreground">{team.description}</p>
               )}
-              <p className="mt-1 text-xs text-muted-foreground">
+              <p className="mt-1 text-caption text-muted-foreground">
                 {team.members.length}{' '}
                 {team.members.length === 1 ? 'member' : 'members'}
               </p>
@@ -156,16 +156,16 @@ function TeamDetailPage() {
           />
         ) : (
           <div className="overflow-hidden rounded-xl border border-border bg-card">
-            <table className="w-full text-left text-sm">
+            <table className="w-full text-left text-body">
               <thead>
                 <tr className="border-b border-border bg-muted/50">
-                  <th className="px-4 py-3 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                  <th className="px-4 py-3 text-eyebrow uppercase text-muted-foreground">
                     Name
                   </th>
-                  <th className="px-4 py-3 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                  <th className="px-4 py-3 text-eyebrow uppercase text-muted-foreground">
                     Department
                   </th>
-                  <th className="hidden px-4 py-3 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground sm:table-cell">
+                  <th className="hidden px-4 py-3 text-eyebrow uppercase text-muted-foreground sm:table-cell">
                     Role on team
                   </th>
                   <th className="w-16 px-4 py-3" />
@@ -181,7 +181,7 @@ function TeamDetailPage() {
                           <p className="truncate font-medium text-foreground">
                             {m.userName ?? 'Unknown'}
                           </p>
-                          <p className="truncate text-xs text-muted-foreground">
+                          <p className="truncate text-caption text-muted-foreground">
                             {m.userEmail}
                           </p>
                         </div>
@@ -192,7 +192,7 @@ function TeamDetailPage() {
                     </td>
                     <td className="hidden px-4 py-3 sm:table-cell">
                       {m.role === 'lead' ? (
-                        <span className="inline-flex items-center gap-1 rounded-full bg-accent px-2 py-0.5 text-[11px] font-semibold text-brand">
+                        <span className="inline-flex items-center gap-1 rounded-full bg-accent px-2 py-0.5 text-micro font-semibold text-brand-strong">
                           <Crown className="size-3" />
                           Lead
                         </span>
@@ -320,9 +320,9 @@ function AddMemberDialog({
           </div>
           <div className="max-h-72 overflow-y-auto rounded-lg border border-border">
             {members === null ? (
-              <p className="p-4 text-center text-xs text-muted-foreground">Loading…</p>
+              <p className="p-4 text-center text-caption text-muted-foreground">Loading…</p>
             ) : filtered.length === 0 ? (
-              <p className="p-4 text-center text-xs text-muted-foreground">
+              <p className="p-4 text-center text-caption text-muted-foreground">
                 {candidates.length === 0
                   ? 'Everyone is already on this team.'
                   : 'No matching people.'}
@@ -334,14 +334,14 @@ function AddMemberDialog({
                   type="button"
                   onClick={() => handleAdd(m.id)}
                   disabled={busy}
-                  className="flex w-full items-center gap-2.5 px-3 py-2 text-left text-sm transition-colors hover:bg-muted/50 disabled:opacity-50"
+                  className="flex w-full items-center gap-2.5 px-3 py-2 text-left text-body transition-colors hover:bg-muted/50 disabled:opacity-50"
                 >
                   <Avatar src={m.userImage} name={m.userName} size="sm" />
                   <div className="min-w-0 flex-1">
                     <p className="truncate font-medium text-foreground">
                       {m.userName ?? m.userEmail}
                     </p>
-                    <p className="truncate text-xs text-muted-foreground">
+                    <p className="truncate text-caption text-muted-foreground">
                       {m.departmentName ?? 'No department'}
                     </p>
                   </div>

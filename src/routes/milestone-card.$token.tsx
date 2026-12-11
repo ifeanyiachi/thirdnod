@@ -95,8 +95,8 @@ function MilestoneCardPage() {
       <div className="flex min-h-screen items-center justify-center bg-stone-50">
         <div className="text-center">
           <Sparkles className="mx-auto size-10 text-muted-foreground/40" />
-          <h1 className="mt-4 font-heading text-lg text-foreground">Card Not Found</h1>
-          <p className="mt-2 text-sm text-muted-foreground">
+          <h1 className="mt-4 text-title-sm text-foreground">Card Not Found</h1>
+          <p className="mt-2 text-body text-muted-foreground">
             This milestone card link is invalid or has expired.
           </p>
         </div>
@@ -177,7 +177,7 @@ function CardSigningPage({
           yearsOfService={data.yearsOfService}
           messages={signingMessages}
           footer={
-            <p className="text-xs text-muted-foreground">
+            <p className="text-caption text-muted-foreground">
               Made with love by the {data.workspaceName} team
             </p>
           }
@@ -224,16 +224,16 @@ function PileOnPage({
                 className="mx-auto mb-3 size-20 rounded-full border-4 border-white object-cover shadow-md"
               />
             )}
-            <h1 className="font-heading text-2xl text-foreground sm:text-3xl">
+            <h1 className="text-title-lg text-foreground sm:text-headline">
               Happy {milestoneLabel}, {data.celebrantName}!
             </h1>
             {data.milestoneType === 'work_anniversary' && data.yearsOfService && (
-              <p className={`mt-1 text-sm font-medium ${theme.accent}`}>
+              <p className={`mt-1 text-body font-medium ${theme.accent}`}>
                 {data.yearsOfService} {data.yearsOfService === 1 ? 'Year' : 'Years'} of Service
               </p>
             )}
             {data.eventDate && (
-              <p className="mt-1 text-xs text-muted-foreground">
+              <p className="mt-1 text-caption text-muted-foreground">
                 {new Date(data.eventDate + 'T00:00:00').toLocaleDateString('en-US', {
                   month: 'long',
                   day: 'numeric',
@@ -245,7 +245,7 @@ function PileOnPage({
 
           {data.messages.length > 0 && (
             <div className="border-t border-border/50 px-6 py-6 sm:px-8">
-              <p className="mb-4 text-center text-xs font-medium uppercase tracking-widest text-muted-foreground">
+              <p className="mb-4 text-center text-eyebrow uppercase text-muted-foreground">
                 Messages from the team
               </p>
               <div className="grid gap-4 sm:grid-cols-2">
@@ -256,11 +256,11 @@ function PileOnPage({
                   >
                     <div className="mb-2 flex items-center gap-2">
                       <Avatar src={msg.authorImage} name={msg.authorName} size="xs" />
-                      <span className="text-xs font-medium text-foreground">
+                      <span className="text-caption font-medium text-foreground">
                         {msg.authorName}
                       </span>
                     </div>
-                    <p className="text-sm leading-relaxed text-foreground/80">
+                    <p className="text-body leading-relaxed text-foreground/80">
                       {msg.messageBody}
                     </p>
                     {msg.gifUrl && (
@@ -279,7 +279,7 @@ function PileOnPage({
                         {msg.reactions.map((r) => (
                           <span
                             key={r.emoji}
-                            className="inline-flex items-center gap-0.5 rounded-full border border-border/50 bg-white px-1.5 py-0.5 text-[10px]"
+                            className="inline-flex items-center gap-0.5 rounded-full border border-border/50 bg-white px-1.5 py-0.5 text-micro"
                           >
                             <span>{r.emoji}</span>
                             <span className="text-muted-foreground">{r.count}</span>
@@ -294,7 +294,7 @@ function PileOnPage({
           )}
 
           <div className="border-t border-border/30 bg-stone-50/50 px-6 py-4 text-center">
-            <p className="text-xs text-muted-foreground">
+            <p className="text-caption text-muted-foreground">
               Made with love by the {data.workspaceName} team
             </p>
           </div>

@@ -38,7 +38,7 @@ const MILESTONE_COLORS: Record<string, { badge: string; border: string }> = {
     border: 'border-l-pink-400',
   },
   work_anniversary: {
-    badge: 'bg-blue-50 text-blue-700',
+    badge: 'bg-info-soft text-info-strong',
     border: 'border-l-blue-400',
   },
 }
@@ -61,7 +61,7 @@ export function FeedCardMilestone({
   const Icon = isCustom ? Sparkles : (MILESTONE_ICONS[milestoneType] ?? Sparkles)
   const label = isCustom ? (meta.customMilestoneName ?? 'Milestone') : MILESTONE_LABELS[milestoneType]
   const colors = isCustom
-    ? { badge: 'bg-purple-50 text-purple-700', border: 'border-l-purple-400' }
+    ? { badge: 'bg-contributor-soft text-contributor-strong', border: 'border-l-purple-400' }
     : (MILESTONE_COLORS[milestoneType] ?? MILESTONE_COLORS.birthday)
 
   const pileOn = post.pileOn
@@ -149,11 +149,11 @@ export function FeedCardMilestone({
       <div className={`-mx-4 -mt-3 mb-3 border-l-4 px-4 pt-3 sm:-mx-5 sm:px-5 ${colors.border}`}>
         <div className="mb-2 flex items-center gap-1.5">
           <span
-            className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-semibold uppercase tracking-wide ${colors.badge}`}
+            className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-eyebrow uppercase ${colors.badge}`}
             style={isCustom && meta.customMilestoneColor ? { backgroundColor: `${meta.customMilestoneColor}15`, color: meta.customMilestoneColor } : undefined}
           >
             {isCustom && meta.customMilestoneIcon ? (
-              <span className="text-sm">{meta.customMilestoneIcon}</span>
+              <span className="text-body">{meta.customMilestoneIcon}</span>
             ) : (
               <Icon className="size-3 fill-current" />
             )}
@@ -168,11 +168,11 @@ export function FeedCardMilestone({
       </div>
 
       {/* Message body */}
-      <div className="text-sm leading-relaxed text-foreground/90">
+      <div className="text-body leading-relaxed text-foreground/90">
         {post.messagePreview.length < post.messageBody.replace(/<[^>]*>/g, '').length ? (
           <>
             <span>{post.messagePreview}</span>
-            <span className="cursor-pointer text-xs font-medium text-brand"> Read more</span>
+            <span className="cursor-pointer text-caption font-medium text-brand-strong"> Read more</span>
           </>
         ) : (
           <span>{post.messagePreview}</span>
@@ -224,7 +224,7 @@ export function FeedCardMilestone({
           {/* Pile-on messages */}
           {pileOnMessages.length > 0 && (
             <div className="mt-3 rounded-lg border border-border bg-muted/30 p-3">
-              <div className="mb-2 flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
+              <div className="mb-2 flex items-center gap-1.5 text-caption font-medium text-muted-foreground">
                 <MessageSquare className="size-3" />
                 {pileOnMessages.length} {pileOnMessages.length === 1 ? 'message' : 'messages'} from the team
               </div>
@@ -237,8 +237,8 @@ export function FeedCardMilestone({
                     <div key={msg.id} className="flex gap-2">
                       <Avatar src={msg.authorAvatarUrl} name={msg.authorName} size="xs" />
                       <div className="min-w-0 flex-1">
-                        <span className="text-xs font-medium text-foreground">{msg.authorName}</span>
-                        <p className="text-xs text-foreground/80">{msg.messageBody}</p>
+                        <span className="text-caption font-medium text-foreground">{msg.authorName}</span>
+                        <p className="text-caption text-foreground/80">{msg.messageBody}</p>
                         {msg.gifUrl && (
                           <img src={msg.gifUrl} alt="" className="mt-1 max-h-24 rounded" loading="lazy" />
                         )}
@@ -257,13 +257,13 @@ export function FeedCardMilestone({
                                   handleToggleReaction(msg.id, r.emoji)
                                 }}
                                 className={cn(
-                                  'inline-flex items-center gap-0.5 rounded-full border px-1.5 py-0.5 text-[10px] transition-colors',
+                                  'inline-flex items-center gap-0.5 rounded-full border px-1.5 py-0.5 text-micro transition-colors',
                                   r.userReacted
-                                    ? 'border-brand/30 bg-brand/5 text-brand'
+                                    ? 'border-brand/30 bg-brand/5 text-brand-strong'
                                     : 'border-border bg-white text-muted-foreground hover:border-brand/20',
                                 )}
                               >
-                                <span className="text-xs">{r.emoji}</span>
+                                <span className="text-caption">{r.emoji}</span>
                                 <span>{r.count}</span>
                               </button>
                             ))}
@@ -308,7 +308,7 @@ export function FeedCardMilestone({
                     e.stopPropagation()
                     setShowAllMessages(true)
                   }}
-                  className="mt-2 h-auto px-0 py-0.5 text-xs text-brand"
+                  className="mt-2 h-auto px-0 py-0.5 text-caption text-brand-strong"
                 >
                   Show {pileOnMessages.length - 3} more messages
                 </Button>
@@ -331,7 +331,7 @@ export function FeedCardMilestone({
                 e.stopPropagation()
                 setShowPileOnModal(true)
               }}
-              className="mt-3 gap-1.5 text-xs"
+              className="mt-3 gap-1.5 text-caption"
             >
               {hasContributed ? (
                 <>
@@ -369,7 +369,7 @@ export function FeedCardMilestone({
                 <Button
                   variant="outline"
                   size="sm"
-                  className="gap-1.5 text-xs"
+                  className="gap-1.5 text-caption"
                   onClick={(e) => {
                     e.preventDefault()
                     e.stopPropagation()
@@ -383,7 +383,7 @@ export function FeedCardMilestone({
                 <Button
                   variant="outline"
                   size="sm"
-                  className="gap-1.5 text-xs"
+                  className="gap-1.5 text-caption"
                   disabled={generatingCard}
                   onClick={async (e) => {
                     e.preventDefault()
@@ -430,7 +430,7 @@ export function FeedCardMilestone({
 
       {/* Points callout */}
       {post.pointsAwarded != null && post.pointsAwarded > 0 && (
-        <div className="mt-3 inline-flex items-center gap-1.5 rounded-lg bg-amber-50 px-3 py-1.5 text-xs font-medium text-amber-700">
+        <div className="mt-3 inline-flex items-center gap-1.5 rounded-lg bg-warning-soft px-3 py-1.5 text-caption font-medium text-warning-strong">
           <Coins className="size-3.5" />
           {post.pointsAwarded} pts awarded
         </div>
@@ -497,7 +497,7 @@ function CardSigningPreview({
               className="mx-auto mb-1.5 size-10 rounded-full border-2 border-white object-cover shadow-sm"
             />
           )}
-          <p className={cn('font-heading text-sm font-semibold text-foreground', theme.fontClass)}>
+          <p className="text-body font-semibold text-foreground">
             Happy {label}, {recipientName}!
           </p>
         </div>
@@ -509,18 +509,18 @@ function CardSigningPreview({
                 <Avatar key={msg.id} src={msg.authorAvatarUrl} name={msg.authorName} size="xs" />
               ))}
               {extraCount > 0 && (
-                <span className="flex size-6 items-center justify-center rounded-full bg-muted text-[10px] font-medium text-muted-foreground">
+                <span className="flex size-6 items-center justify-center rounded-full bg-muted text-micro font-medium text-muted-foreground">
                   +{extraCount}
                 </span>
               )}
             </div>
-            <p className="mt-1.5 text-center text-[11px] text-muted-foreground">
+            <p className="mt-1.5 text-center text-micro text-muted-foreground">
               {messages.length} {messages.length === 1 ? 'signature' : 'signatures'}
             </p>
           </div>
         ) : windowClosed ? (
           <div className={cn('px-4 py-3 text-center', theme.cardBg)}>
-            <p className="text-[11px] text-muted-foreground">No signatures yet</p>
+            <p className="text-micro text-muted-foreground">No signatures yet</p>
           </div>
         ) : null}
       </div>
@@ -540,7 +540,7 @@ function CardSigningPreview({
             e.stopPropagation()
             onSign()
           }}
-          className="gap-1.5 text-xs"
+          className="gap-1.5 text-caption"
         >
           {hasContributed ? (
             <>
@@ -563,7 +563,7 @@ function CardSigningPreview({
             <Button
               variant="outline"
               size="sm"
-              className="gap-1.5 text-xs"
+              className="gap-1.5 text-caption"
               onClick={(e) => {
                 e.preventDefault()
                 e.stopPropagation()
@@ -577,7 +577,7 @@ function CardSigningPreview({
             <Button
               variant="outline"
               size="sm"
-              className="gap-1.5 text-xs"
+              className="gap-1.5 text-caption"
               disabled={generatingCard}
               onClick={(e) => {
                 e.preventDefault()
@@ -617,7 +617,7 @@ function TeamParticipationBar({
   const pct = Math.round((data.contributed / data.eligible) * 100)
 
   return (
-    <div className="mt-2 flex items-center gap-2 text-[11px] text-muted-foreground">
+    <div className="mt-2 flex items-center gap-2 text-micro text-muted-foreground">
       <Users className="size-3 shrink-0" />
       <div className="h-1.5 flex-1 rounded-full bg-muted">
         <div

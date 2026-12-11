@@ -85,7 +85,7 @@ function TextPart({
   return (
     <div
       className={cn(
-        'rounded-2xl px-3.5 py-2.5 text-sm leading-relaxed',
+        'rounded-2xl px-3.5 py-2.5 text-body leading-relaxed',
         isUser
           ? 'bg-brand text-white rounded-br-md'
           : 'bg-muted/60 text-foreground rounded-bl-md',
@@ -124,12 +124,12 @@ function CodeBlockWithApply({
 
   return (
     <div className="my-2 rounded-lg bg-background/80 border border-border overflow-hidden">
-      <pre className="px-3 py-2 text-xs whitespace-pre-wrap break-words">{code.trim()}</pre>
+      <pre className="px-3 py-2 text-caption whitespace-pre-wrap break-words">{code.trim()}</pre>
       {onApply && (
         <button
           type="button"
           onClick={handleApply}
-          className="flex w-full items-center justify-center gap-1.5 border-t border-border px-3 py-1.5 text-xs font-medium text-brand hover:bg-brand/5 transition-colors"
+          className="flex w-full items-center justify-center gap-1.5 border-t border-border px-3 py-1.5 text-caption font-medium text-brand-strong hover:bg-brand/5 transition-colors"
         >
           {copied ? (
             <>

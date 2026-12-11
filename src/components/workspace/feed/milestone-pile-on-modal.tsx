@@ -165,13 +165,13 @@ export function MilestonePileOnModal({
       <Dialog open onOpenChange={(open) => { if (!open) { router.invalidate(); onClose() } }}>
         <DialogContent onClose={() => { router.invalidate(); onClose() }}>
           <div className="flex flex-col items-center justify-center py-10 text-center">
-            <div className="mb-3 flex items-center justify-center gap-1 text-4xl">
+            <div className="mb-3 flex items-center justify-center gap-1 text-display font-normal">
               <Flame className="size-10 text-orange-500" />
             </div>
-            <p className="text-lg font-semibold text-foreground">
+            <p className="text-title-sm font-semibold text-foreground">
               {streakCelebration}-milestone streak!
             </p>
-            <p className="mt-1 text-sm text-muted-foreground">
+            <p className="mt-1 text-body text-muted-foreground">
               You&apos;ve contributed to {streakCelebration} milestones in a row. Keep it going!
             </p>
           </div>
@@ -205,7 +205,7 @@ export function MilestonePileOnModal({
         <div className="mt-4 space-y-4">
           {othersMessages && othersMessages.length > 0 && (
             <div className="max-h-48 space-y-2.5 overflow-y-auto rounded-lg border border-border bg-muted/30 p-3">
-              <p className="mb-1 text-[10px] font-medium uppercase tracking-wide text-muted-foreground">
+              <p className="mb-1 text-eyebrow uppercase text-muted-foreground">
                 Messages so far
               </p>
               {othersMessages.map((msg) => {
@@ -216,8 +216,8 @@ export function MilestonePileOnModal({
                   <div key={msg.id} className="flex gap-2">
                     <Avatar src={msg.authorAvatarUrl} name={msg.authorName} size="xs" />
                     <div className="min-w-0 flex-1">
-                      <span className="text-xs font-medium text-foreground">{msg.authorName}</span>
-                      <p className="text-xs text-foreground/80">{msg.messageBody}</p>
+                      <span className="text-caption font-medium text-foreground">{msg.authorName}</span>
+                      <p className="text-caption text-foreground/80">{msg.messageBody}</p>
                       {msg.audioUrl && (
                         <MiniAudioPlayer src={msg.audioUrl} duration={msg.audioDuration} />
                       )}
@@ -229,13 +229,13 @@ export function MilestonePileOnModal({
                             type="button"
                             onClick={() => handleToggleReaction(msg.id, r.emoji)}
                             className={cn(
-                              'inline-flex items-center gap-0.5 rounded-full border px-1.5 py-0.5 text-[10px] transition-colors',
+                              'inline-flex items-center gap-0.5 rounded-full border px-1.5 py-0.5 text-micro transition-colors',
                               r.userReacted
-                                ? 'border-brand/30 bg-brand/5 text-brand'
+                                ? 'border-brand/30 bg-brand/5 text-brand-strong'
                                 : 'border-border bg-white text-muted-foreground hover:border-brand/20',
                             )}
                           >
-                            <span className="text-xs">{r.emoji}</span>
+                            <span className="text-caption">{r.emoji}</span>
                             <span>{r.count}</span>
                           </button>
                         ))}
@@ -267,7 +267,7 @@ export function MilestonePileOnModal({
           )}
 
           <div>
-            <label className="mb-1 block text-xs font-medium text-muted-foreground">
+            <label className="mb-1 block text-caption font-medium text-muted-foreground">
               Your message
             </label>
             <Textarea
@@ -330,7 +330,7 @@ export function MilestonePileOnModal({
           />
 
           {error && (
-            <p className="text-xs text-red-600">{error}</p>
+            <p className="text-caption text-destructive-strong">{error}</p>
           )}
         </div>
 

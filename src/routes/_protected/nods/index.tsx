@@ -246,7 +246,7 @@ function NotesPage() {
           <Link to="/nods/new" search={{ draftId: undefined, fromCart: undefined, recipientName: undefined, recipientEmail: undefined }}>
             <Button
               variant="brand"
-              className="h-10 gap-2 text-[13px] font-medium"
+              className="h-10 gap-2 text-body-sm font-medium"
             >
               <Plus className="size-4" />
               Create new
@@ -295,7 +295,7 @@ function NotesHeader({
           value={search}
           onChange={(e) => onSearch(e.target.value)}
           placeholder="Search nods..."
-          className="w-full rounded-lg border border-border bg-transparent py-2 pl-9 pr-3 text-sm text-foreground placeholder:text-muted-foreground/50 focus:outline-none focus:ring-1 focus:ring-border"
+          className="w-full rounded-lg border border-border bg-transparent py-2 pl-9 pr-3 text-body text-foreground placeholder:text-muted-foreground/50 focus:outline-none focus:ring-1 focus:ring-border"
         />
       </div>
       <div className="flex items-center gap-2 overflow-x-auto">
@@ -305,9 +305,9 @@ function NotesHeader({
             type="button"
             onClick={() => onFilterChange(tab.value)}
             className={cn(
-              'shrink-0 rounded-full px-4 py-1.5 text-xs font-medium transition-colors',
+              'shrink-0 rounded-full px-4 py-1.5 text-caption font-medium transition-colors',
               filter === tab.value
-                ? 'border border-brand text-brand'
+                ? 'border border-brand text-brand-strong'
                 : 'border border-border text-foreground hover:bg-muted',
             )}
           >
@@ -350,16 +350,16 @@ function NotesEmptyState({ filter }: { filter: NoteFilter }) {
   return (
     <div className="flex min-h-[480px] flex-col items-center justify-center rounded-2xl bg-muted/50 px-8 py-16 text-center">
       <EmptyNodIllustration />
-      <h2 className="mt-6 font-heading text-[22px] font-normal leading-tight tracking-tight text-foreground">
+      <h2 className="mt-6 text-title-lg leading-tight text-foreground">
         {msg.title}
       </h2>
-      <p className="mt-2.5 text-sm text-muted-foreground">
+      <p className="mt-2.5 text-body text-muted-foreground">
         {msg.description}
       </p>
       <Link to="/nods/new" search={{ draftId: undefined, fromCart: undefined, recipientName: undefined, recipientEmail: undefined }} className="mt-8">
         <Button
           variant="brand"
-          className="h-11 rounded-full px-8 text-sm font-medium"
+          className="h-11 rounded-full px-8 text-body font-medium"
         >
           {filter === 'drafts' ? 'Start a new nod' : 'Send your first nod'}
         </Button>
@@ -450,25 +450,25 @@ const NodCard = memo(function NodCard({ nod, assetMap }: { nod: NodRow; assetMap
             )}
           </div>
           {nod.kind === 'draft' && (
-            <span className="flex size-6 items-center justify-center rounded-full bg-amber-100">
-              <FileEdit className="size-3 text-amber-600" />
+            <span className="flex size-6 items-center justify-center rounded-full bg-warning-soft">
+              <FileEdit className="size-3 text-warning-strong" />
             </span>
           )}
         </div>
 
         {/* Message body */}
         <div className="flex flex-1 items-center justify-center px-1">
-          <p className="line-clamp-6 text-center text-sm font-medium leading-relaxed text-foreground">
+          <p className="line-clamp-6 text-center text-body font-medium leading-relaxed text-foreground">
             {nod.summary || 'Untitled nod'}
           </p>
         </div>
 
         {/* Bottom row */}
         <div className="mt-4 flex items-center justify-between">
-          <span className="truncate text-xs text-muted-foreground">
+          <span className="truncate text-caption text-muted-foreground">
             {nod.kind === 'received' ? nod.displayName : `To ${nod.displayName}`}
           </span>
-          <span className="shrink-0 rounded-full border border-brand/30 px-3 py-1 text-[11px] font-medium text-brand transition-colors group-hover:border-brand group-hover:bg-brand/5">
+          <span className="shrink-0 rounded-full border border-brand/30 px-3 py-1 text-micro font-medium text-brand-strong transition-colors group-hover:border-brand group-hover:bg-brand/5">
             {nod.kind === 'draft' ? 'Continue editing' : 'Read full nod'}
           </span>
         </div>

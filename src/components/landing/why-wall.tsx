@@ -13,10 +13,10 @@ export function WhyWall() {
       <div className="mx-auto grid max-w-[1100px] items-center gap-10 md:grid-cols-2 md:gap-16 lg:gap-20">
         <div>
           <Reveal>
-            <p className="text-xs font-bold uppercase tracking-[0.14em] text-[#a8432b]">
+            <p className="text-eyebrow uppercase text-brand-strong">
               Why it&apos;s on a wall
             </p>
-            <h2 className="mt-3 text-balance font-heading text-[clamp(32px,4vw,48px)] font-normal leading-[1.08] text-foreground">
+            <h2 className="mt-3 text-balance text-display text-foreground">
               When one person is seen, everyone remembers someone.
             </h2>
           </Reveal>
@@ -25,9 +25,9 @@ export function WhyWall() {
               {REASONS.map((r, i) => (
                 <li
                   key={r}
-                  className="flex items-baseline gap-4 border-t border-border py-3.5 text-[17px] text-foreground last:border-b"
+                  className="flex items-baseline gap-4 border-t border-border py-3.5 text-title-sm text-foreground last:border-b font-normal"
                 >
-                  <span className="text-[13px] font-bold text-brand">0{i + 1}</span>
+                  <span className="text-body-sm font-bold text-brand-strong">0{i + 1}</span>
                   {r}
                 </li>
               ))}
@@ -41,8 +41,8 @@ export function WhyWall() {
             <ArtSlideshow tones={['blush', 'mint', 'lilac', 'sand']} className="aspect-[4/5] rounded-[28px]">
               <div className="absolute inset-x-[22px] bottom-[22px] flex items-center justify-between gap-4 rounded-[14px] border border-border bg-white px-4 py-3.5">
                 <span className="flex flex-col">
-                  <strong className="text-[15px] text-foreground">Show on the wall of nods</strong>
-                  <span className="text-[13px] text-muted-foreground">
+                  <strong className="text-body-lg text-foreground">Show on the wall of nods</strong>
+                  <span className="text-body-sm text-muted-foreground">
                     Turn off to keep it private between you two.
                   </span>
                 </span>

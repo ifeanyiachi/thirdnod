@@ -356,7 +356,7 @@ function WorkspaceMembersPage() {
           <div className="mb-6 rounded-xl border border-border bg-card p-4">
             <div className="flex items-end gap-3">
               <div className="flex-1">
-                <label className="mb-1 block text-xs font-medium text-muted-foreground">
+                <label className="mb-1 block text-caption font-medium text-muted-foreground">
                   Email address
                 </label>
                 <Input
@@ -368,13 +368,13 @@ function WorkspaceMembersPage() {
                 />
               </div>
               <div className="w-36">
-                <label className="mb-1 block text-xs font-medium text-muted-foreground">
+                <label className="mb-1 block text-caption font-medium text-muted-foreground">
                   Role
                 </label>
                 <select aria-label="Invite role"
                   value={inviteRole}
                   onChange={(e) => setInviteRole(e.target.value)}
-                  className="h-9 w-full rounded-lg border border-border bg-transparent px-3 py-2 text-sm text-foreground focus:outline-none focus:ring-1 focus:ring-ring/50"
+                  className="h-9 w-full rounded-lg border border-border bg-transparent px-3 py-2 text-body text-foreground focus:outline-none focus:ring-1 focus:ring-ring/50"
                 >
                   {ROLES.map((r) => (
                     <option key={r.value} value={r.value}>
@@ -400,7 +400,7 @@ function WorkspaceMembersPage() {
             <div className="grid gap-3">
               <div className="flex items-end gap-3">
                 <div className="flex-1">
-                  <label className="mb-1 block text-xs font-medium text-muted-foreground">
+                  <label className="mb-1 block text-caption font-medium text-muted-foreground">
                     Email address
                   </label>
                   <Input
@@ -411,7 +411,7 @@ function WorkspaceMembersPage() {
                   />
                 </div>
                 <div className="flex-1">
-                  <label className="mb-1 block text-xs font-medium text-muted-foreground">
+                  <label className="mb-1 block text-caption font-medium text-muted-foreground">
                     Full name
                   </label>
                   <Input
@@ -422,13 +422,13 @@ function WorkspaceMembersPage() {
                   />
                 </div>
                 <div className="w-36">
-                  <label className="mb-1 block text-xs font-medium text-muted-foreground">
+                  <label className="mb-1 block text-caption font-medium text-muted-foreground">
                     Role
                   </label>
                   <select aria-label="Role"
                     value={provisionRole}
                     onChange={(e) => setProvisionRole(e.target.value)}
-                    className="h-9 w-full rounded-lg border border-border bg-transparent px-3 py-2 text-sm text-foreground focus:outline-none focus:ring-1 focus:ring-ring/50"
+                    className="h-9 w-full rounded-lg border border-border bg-transparent px-3 py-2 text-body text-foreground focus:outline-none focus:ring-1 focus:ring-ring/50"
                   >
                     {ROLES.map((r) => (
                       <option key={r.value} value={r.value}>
@@ -440,7 +440,7 @@ function WorkspaceMembersPage() {
               </div>
               <div className="flex items-end gap-3">
                 <div className="flex-1">
-                  <label className="mb-1 block text-xs font-medium text-muted-foreground">
+                  <label className="mb-1 block text-caption font-medium text-muted-foreground">
                     Department <span className="font-normal text-muted-foreground/60">(optional)</span>
                   </label>
                   <Input
@@ -451,7 +451,7 @@ function WorkspaceMembersPage() {
                   />
                 </div>
                 <div className="flex-1">
-                  <label className="mb-1 block text-xs font-medium text-muted-foreground">
+                  <label className="mb-1 block text-caption font-medium text-muted-foreground">
                     Job title <span className="font-normal text-muted-foreground/60">(optional)</span>
                   </label>
                   <Input
@@ -525,7 +525,7 @@ function WorkspaceMembersPage() {
         {/* Active filter chips */}
         {hasFilters && (
           <div className="mb-4 flex flex-wrap items-center gap-1.5">
-            <span className="mr-1 text-xs font-semibold text-muted-foreground">
+            <span className="mr-1 text-caption font-semibold text-muted-foreground">
               {filtered.length} of {members.length}
             </span>
             {[...deptFilter].map((id) => (
@@ -552,7 +552,7 @@ function WorkspaceMembersPage() {
             <button
               type="button"
               onClick={clearAllFilters}
-              className="text-xs font-semibold text-muted-foreground underline underline-offset-2 hover:text-foreground"
+              className="text-caption font-semibold text-muted-foreground underline underline-offset-2 hover:text-foreground"
             >
               Clear all
             </button>
@@ -568,23 +568,23 @@ function WorkspaceMembersPage() {
           />
         ) : (
           <div className="overflow-hidden rounded-xl border border-border bg-card">
-            <table className="w-full text-left text-sm">
+            <table className="w-full text-left text-body">
               <thead>
                 <tr className="border-b border-border bg-muted/50">
-                  <th className="px-4 py-3 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                  <th className="px-4 py-3 text-eyebrow uppercase text-muted-foreground">
                     Name
                   </th>
-                  <th className="hidden px-4 py-3 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground sm:table-cell">
+                  <th className="hidden px-4 py-3 text-eyebrow uppercase text-muted-foreground sm:table-cell">
                     Title
                   </th>
-                  <th className="hidden px-4 py-3 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground md:table-cell">
+                  <th className="hidden px-4 py-3 text-eyebrow uppercase text-muted-foreground md:table-cell">
                     Department
                   </th>
-                  <th className="hidden px-4 py-3 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground lg:table-cell">
+                  <th className="hidden px-4 py-3 text-eyebrow uppercase text-muted-foreground lg:table-cell">
                     Teams
                   </th>
                   {isAdmin && (
-                    <th className="px-4 py-3 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                    <th className="px-4 py-3 text-eyebrow uppercase text-muted-foreground">
                       Access
                     </th>
                   )}
@@ -609,22 +609,22 @@ function WorkspaceMembersPage() {
                             <p className="truncate font-medium text-foreground">
                               {m.userName ?? 'Unknown'}
                               {isSelf && (
-                                <span className="ml-1 text-xs text-muted-foreground">
+                                <span className="ml-1 text-caption text-muted-foreground">
                                   (you)
                                 </span>
                               )}
                               {isOwner && (
-                                <span className="ml-1.5 rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-semibold text-amber-700">
+                                <span className="ml-1.5 rounded bg-warning-soft px-1.5 py-0.5 text-micro font-semibold text-warning-strong">
                                   Owner
                                 </span>
                               )}
                               {m.status === 'pending_claim' && (
-                                <span className="ml-1.5 rounded bg-orange-100 px-1.5 py-0.5 text-[10px] font-semibold text-orange-700">
+                                <span className="ml-1.5 rounded bg-orange-100 px-1.5 py-0.5 text-micro font-semibold text-orange-700">
                                   Pending setup
                                 </span>
                               )}
                             </p>
-                            <p className="truncate text-xs text-muted-foreground">
+                            <p className="truncate text-caption text-muted-foreground">
                               {m.userEmail}
                             </p>
                           </div>
@@ -643,9 +643,9 @@ function WorkspaceMembersPage() {
                               <span
                                 key={t.teamId}
                                 className={cn(
-                                  'rounded-full px-2 py-0.5 text-[10px] font-medium',
+                                  'rounded-full px-2 py-0.5 text-micro font-medium',
                                   t.role === 'lead'
-                                    ? 'bg-brand/10 text-brand'
+                                    ? 'bg-brand/10 text-brand-strong'
                                     : 'bg-muted text-muted-foreground',
                                 )}
                               >
@@ -662,11 +662,11 @@ function WorkspaceMembersPage() {
                         <td className="px-4 py-3">
                           <span
                             className={cn(
-                              'rounded-full px-2 py-0.5 text-[11px] font-medium capitalize',
+                              'rounded-full px-2 py-0.5 text-micro font-medium capitalize',
                               m.role === 'workspace_admin'
-                                ? 'bg-blue-100 text-blue-700'
+                                ? 'bg-info-soft text-info-strong'
                                 : m.role === 'manager'
-                                  ? 'bg-purple-100 text-purple-700'
+                                  ? 'bg-contributor-soft text-contributor-strong'
                                   : 'bg-muted text-muted-foreground',
                             )}
                           >
@@ -761,14 +761,14 @@ function WorkspaceMembersPage() {
         {/* Pending invitations */}
         {isAdmin && invitations.length > 0 && (
           <div className="mt-8">
-            <h2 className="mb-3 text-sm font-semibold text-foreground">
+            <h2 className="mb-3 text-body font-semibold text-foreground">
               Pending Invitations
               <Badge variant="count" shape="pill" className="ml-2">
                 {invitations.length}
               </Badge>
             </h2>
             <div className="overflow-hidden rounded-xl border border-border bg-card">
-              <table className="w-full text-left text-sm">
+              <table className="w-full text-left text-body">
                 <tbody className="divide-y divide-border">
                   {invitations.map((inv) => (
                     <tr
@@ -777,14 +777,14 @@ function WorkspaceMembersPage() {
                     >
                       <td className="px-4 py-3">
                         <div className="flex items-center gap-2.5">
-                          <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-muted text-xs font-medium text-muted-foreground">
+                          <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-muted text-caption font-medium text-muted-foreground">
                             <Mail className="size-3.5" />
                           </span>
                           <div className="min-w-0">
                             <p className="truncate font-medium text-foreground">
                               {inv.email}
                             </p>
-                            <p className="text-xs text-muted-foreground">
+                            <p className="text-caption text-muted-foreground">
                               Invited by {inv.inviterName} ·{' '}
                               {inv.createdAt
                                 ? new Date(inv.createdAt).toLocaleDateString()
@@ -904,16 +904,16 @@ function FilterDropdown({
     <Popover>
       <PopoverTrigger
         className={cn(
-          'flex h-9 items-center gap-2 rounded-lg border px-3 text-sm font-medium transition-colors',
+          'flex h-9 items-center gap-2 rounded-lg border px-3 text-body font-medium transition-colors',
           selected.size > 0
-            ? 'border-brand bg-accent text-brand'
+            ? 'border-brand bg-accent text-brand-strong'
             : 'border-border text-foreground hover:bg-muted/50',
         )}
       >
         <Icon className="size-3.5" />
         {label}
         {selected.size > 0 && (
-          <span className="rounded-full bg-brand px-1.5 text-[10px] font-bold text-white">
+          <span className="rounded-full bg-brand px-1.5 text-micro font-bold text-white">
             {selected.size}
           </span>
         )}
@@ -928,13 +928,13 @@ function FilterDropdown({
               value={q}
               onChange={(e) => setQ(e.target.value)}
               placeholder={`Filter ${label.toLowerCase()}…`}
-              className="w-full bg-transparent text-sm outline-none placeholder:text-muted-foreground/60"
+              className="w-full bg-transparent text-body outline-none placeholder:text-muted-foreground/60"
             />
           </div>
         )}
         <div className="max-h-64 overflow-y-auto py-1">
           {shown.length === 0 ? (
-            <p className="px-3 py-4 text-center text-xs text-muted-foreground">
+            <p className="px-3 py-4 text-center text-caption text-muted-foreground">
               No matches
             </p>
           ) : (
@@ -945,7 +945,7 @@ function FilterDropdown({
                   key={o.value}
                   type="button"
                   onClick={() => onToggle(o.value)}
-                  className="flex w-full items-center gap-2.5 px-3 py-1.5 text-left text-sm hover:bg-muted/60"
+                  className="flex w-full items-center gap-2.5 px-3 py-1.5 text-left text-body hover:bg-muted/60"
                 >
                   <span
                     className={cn(
@@ -959,7 +959,7 @@ function FilterDropdown({
                   </span>
                   <span className="flex-1 truncate">{o.label}</span>
                   {o.count !== undefined && (
-                    <span className="text-xs text-muted-foreground">{o.count}</span>
+                    <span className="text-caption text-muted-foreground">{o.count}</span>
                   )}
                 </button>
               )
@@ -979,7 +979,7 @@ function FilterChip({
   onRemove: () => void
 }) {
   return (
-    <span className="inline-flex items-center gap-1 rounded-full bg-accent py-1 pl-2.5 pr-1 text-xs font-medium text-brand">
+    <span className="inline-flex items-center gap-1 rounded-full bg-accent py-1 pl-2.5 pr-1 text-caption font-medium text-brand-strong">
       {label}
       <button
         type="button"
@@ -1115,10 +1115,10 @@ function MemberEditDrawer({
           <div className="flex items-center gap-3 pr-8">
             <Avatar src={member?.userImage} name={member?.userName} size="md" />
             <div className="min-w-0">
-              <SheetTitle className="truncate text-base">
+              <SheetTitle className="truncate text-body-lg">
                 {member?.userName ?? 'Member'}
               </SheetTitle>
-              <p className="truncate text-xs text-muted-foreground">
+              <p className="truncate text-caption text-muted-foreground">
                 {member?.userEmail}
               </p>
             </div>
@@ -1126,14 +1126,14 @@ function MemberEditDrawer({
         </SheetHeader>
 
         {loading ? (
-          <div className="py-12 text-center text-sm text-muted-foreground">
+          <div className="py-12 text-center text-body text-muted-foreground">
             Loading…
           </div>
         ) : (
           <>
             <div className="flex-1 space-y-4 overflow-y-auto px-5 py-4">
               <div>
-                <label className="mb-1 block text-xs font-medium text-muted-foreground">
+                <label className="mb-1 block text-caption font-medium text-muted-foreground">
                   Job Title
                 </label>
                 <Input
@@ -1145,7 +1145,7 @@ function MemberEditDrawer({
               </div>
 
               <div>
-                <label className="mb-1 block text-xs font-medium text-muted-foreground">
+                <label className="mb-1 block text-caption font-medium text-muted-foreground">
                   Department{' '}
                   <span className="font-normal text-muted-foreground/60">· one only</span>
                 </label>
@@ -1153,7 +1153,7 @@ function MemberEditDrawer({
                   aria-label="Department"
                   value={departmentId ?? ''}
                   onChange={(e) => setDepartmentId(e.target.value || null)}
-                  className="h-9 w-full rounded-lg border border-border bg-transparent px-3 py-2 text-sm text-foreground focus:outline-none focus:ring-1 focus:ring-ring/50"
+                  className="h-9 w-full rounded-lg border border-border bg-transparent px-3 py-2 text-body text-foreground focus:outline-none focus:ring-1 focus:ring-ring/50"
                 >
                   <option value="">No department</option>
                   {departments.map((d) => (
@@ -1165,7 +1165,7 @@ function MemberEditDrawer({
               </div>
 
               <div>
-                <label className="mb-1.5 block text-xs font-medium text-muted-foreground">
+                <label className="mb-1.5 block text-caption font-medium text-muted-foreground">
                   Teams / Squads{' '}
                   <span className="font-normal text-muted-foreground/60">· many</span>
                 </label>
@@ -1174,9 +1174,9 @@ function MemberEditDrawer({
                     <span
                       key={t.teamId}
                       className={cn(
-                        'inline-flex items-center gap-1 rounded-full py-1 pl-2.5 pr-1 text-xs font-medium',
+                        'inline-flex items-center gap-1 rounded-full py-1 pl-2.5 pr-1 text-caption font-medium',
                         t.role === 'lead'
-                          ? 'bg-accent text-brand'
+                          ? 'bg-accent text-brand-strong'
                           : 'bg-muted text-muted-foreground',
                       )}
                     >
@@ -1194,7 +1194,7 @@ function MemberEditDrawer({
                   ))}
                   {availableTeams.length > 0 && (
                     <Popover>
-                      <PopoverTrigger className="inline-flex items-center gap-1 rounded-full border border-dashed border-border px-2.5 py-1 text-xs font-medium text-muted-foreground hover:text-foreground">
+                      <PopoverTrigger className="inline-flex items-center gap-1 rounded-full border border-dashed border-border px-2.5 py-1 text-caption font-medium text-muted-foreground hover:text-foreground">
                         <UserPlus className="size-3" /> Add to team
                       </PopoverTrigger>
                       <PopoverContent align="start" className="w-56 p-0">
@@ -1204,10 +1204,10 @@ function MemberEditDrawer({
                               key={t.id}
                               type="button"
                               onClick={() => addToTeam(t)}
-                              className="flex w-full items-center justify-between px-3 py-1.5 text-left text-sm hover:bg-muted/60"
+                              className="flex w-full items-center justify-between px-3 py-1.5 text-left text-body hover:bg-muted/60"
                             >
                               <span className="truncate">{t.name}</span>
-                              <span className="text-xs text-muted-foreground">
+                              <span className="text-caption text-muted-foreground">
                                 {t.memberCount}
                               </span>
                             </button>
@@ -1217,14 +1217,14 @@ function MemberEditDrawer({
                     </Popover>
                   )}
                   {memberTeams.length === 0 && availableTeams.length === 0 && (
-                    <span className="text-xs text-muted-foreground">No teams</span>
+                    <span className="text-caption text-muted-foreground">No teams</span>
                   )}
                 </div>
               </div>
 
               {!isOwnerMember && (
                 <div>
-                  <label className="mb-1 block text-xs font-medium text-muted-foreground">
+                  <label className="mb-1 block text-caption font-medium text-muted-foreground">
                     Access{' '}
                     <span className="font-normal text-muted-foreground/60">· permission</span>
                   </label>
@@ -1232,7 +1232,7 @@ function MemberEditDrawer({
                     aria-label="Access"
                     value={access}
                     onChange={(e) => setAccess(e.target.value)}
-                    className="h-9 w-full rounded-lg border border-border bg-transparent px-3 py-2 text-sm text-foreground focus:outline-none focus:ring-1 focus:ring-ring/50"
+                    className="h-9 w-full rounded-lg border border-border bg-transparent px-3 py-2 text-body text-foreground focus:outline-none focus:ring-1 focus:ring-ring/50"
                   >
                     {ROLES.map((r) => (
                       <option key={r.value} value={r.value}>
@@ -1245,7 +1245,7 @@ function MemberEditDrawer({
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="mb-1 block text-xs font-medium text-muted-foreground">
+                  <label className="mb-1 block text-caption font-medium text-muted-foreground">
                     Date of Birth
                   </label>
                   <Input
@@ -1255,7 +1255,7 @@ function MemberEditDrawer({
                   />
                 </div>
                 <div>
-                  <label className="mb-1 block text-xs font-medium text-muted-foreground">
+                  <label className="mb-1 block text-caption font-medium text-muted-foreground">
                     Start Date
                   </label>
                   <Input

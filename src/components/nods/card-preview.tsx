@@ -71,7 +71,7 @@ export function CardPreview({
         <div
           className={cn(
             'grid w-full max-w-[280px] overflow-hidden rounded-2xl shadow-[0_4px_24px_rgba(0,0,0,0.08),0_1.5px_6px_rgba(0,0,0,0.04)] md:max-w-[320px] xl:max-w-[360px]',
-            !selectedSwatch && 'bg-[#f7f5f2]',
+            !selectedSwatch && 'bg-paper',
           )}
           style={cardPaperStyle(selectedSwatch, selectedFont)}
         >
@@ -81,18 +81,18 @@ export function CardPreview({
             !message.trim() && 'items-center justify-center',
           )}>
             {message.trim() ? (
-              <p className="whitespace-pre-wrap break-words text-sm leading-relaxed text-foreground">
+              <p className="whitespace-pre-wrap break-words text-body leading-relaxed text-foreground">
                 {message}
               </p>
             ) : emptyIllustration ? (
               <>
                 <MeditationIllustration />
-                <p className="mt-6 text-sm text-muted-foreground">
+                <p className="mt-6 text-body text-muted-foreground">
                   Add a message to display...
                 </p>
               </>
             ) : (
-              <p className="text-sm text-muted-foreground">
+              <p className="text-body text-muted-foreground">
                 Write a message to preview...
               </p>
             )}
@@ -100,7 +100,7 @@ export function CardPreview({
             {hasAudio && (
               <div className="mt-auto flex items-center gap-2 self-start rounded-full bg-white/80 px-3 py-1.5 pt-4 shadow-sm backdrop-blur-sm">
                 <Mic className="size-3.5 text-brand" />
-                <span className="text-xs text-foreground/70">
+                <span className="text-caption text-foreground/70">
                   Voice message
                   {audioDuration ? ` (${Math.floor(audioDuration / 60)}:${(audioDuration % 60).toString().padStart(2, '0')})` : ''}
                 </span>

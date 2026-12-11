@@ -30,25 +30,25 @@ const TX_TYPE_CONFIG: Record<
   purchase_self: {
     label: 'Deposit',
     icon: ArrowDownLeft,
-    color: 'text-emerald-500',
+    color: 'text-success-strong',
   },
   gift_claimed: {
     label: 'Gift received',
     icon: Gift,
-    color: 'text-emerald-500',
+    color: 'text-success-strong',
   },
   checkout_spend: {
     label: 'Purchase',
     icon: ShoppingBag,
-    color: 'text-red-500',
+    color: 'text-destructive-strong',
   },
-  refund: { label: 'Refund', icon: RefreshCw, color: 'text-emerald-500' },
+  refund: { label: 'Refund', icon: RefreshCw, color: 'text-success-strong' },
   admin_adjustment: {
     label: 'Adjustment',
     icon: Wrench,
-    color: 'text-blue-500',
+    color: 'text-info-strong',
   },
-  expired: { label: 'Expired', icon: Clock, color: 'text-red-500' },
+  expired: { label: 'Expired', icon: Clock, color: 'text-destructive-strong' },
 }
 
 export function TransactionList({
@@ -107,11 +107,11 @@ export function TransactionList({
               </div>
 
               <div className="min-w-0 flex-1">
-                <p className="text-sm font-medium text-foreground">
+                <p className="text-body font-medium text-foreground">
                   {config.label}
                 </p>
                 {tx.description && (
-                  <p className="truncate text-xs text-muted-foreground">
+                  <p className="truncate text-caption text-muted-foreground">
                     {tx.description}
                   </p>
                 )}
@@ -120,14 +120,14 @@ export function TransactionList({
               <div className="text-right">
                 <p
                   className={cn(
-                    'text-sm font-semibold',
-                    isCredit ? 'text-emerald-600' : 'text-red-500',
+                    'text-body font-semibold',
+                    isCredit ? 'text-success-strong' : 'text-destructive-strong',
                   )}
                 >
                   {isCredit ? '+' : ''}
                   {formatPrice(tx.amount, 'NGN')}
                 </p>
-                <p className="text-[11px] text-muted-foreground">
+                <p className="text-micro text-muted-foreground">
                   {formatRelativeDate(tx.createdAt)}
                 </p>
               </div>
@@ -137,7 +137,7 @@ export function TransactionList({
 
       {totalPages > 1 && (
         <div className="mt-3 flex items-center justify-between border-t border-border px-3 pt-3">
-          <p className="text-xs text-muted-foreground">
+          <p className="text-caption text-muted-foreground">
             Page {page} of {totalPages}
           </p>
           <div className="flex gap-1">
@@ -145,7 +145,7 @@ export function TransactionList({
               type="button"
               onClick={() => onPageChange(page - 1)}
               disabled={page <= 1}
-              className="rounded px-2.5 py-1 text-xs font-medium text-muted-foreground transition-colors hover:bg-muted disabled:opacity-40"
+              className="rounded px-2.5 py-1 text-caption font-medium text-muted-foreground transition-colors hover:bg-muted disabled:opacity-40"
             >
               Previous
             </button>
@@ -153,7 +153,7 @@ export function TransactionList({
               type="button"
               onClick={() => onPageChange(page + 1)}
               disabled={page >= totalPages}
-              className="rounded px-2.5 py-1 text-xs font-medium text-muted-foreground transition-colors hover:bg-muted disabled:opacity-40"
+              className="rounded px-2.5 py-1 text-caption font-medium text-muted-foreground transition-colors hover:bg-muted disabled:opacity-40"
             >
               Next
             </button>

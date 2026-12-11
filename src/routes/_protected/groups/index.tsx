@@ -61,7 +61,7 @@ function GroupNodsPage() {
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder="Search group cards"
-                className="h-9 w-full rounded-lg border border-border bg-background pl-8 pr-3 text-sm text-foreground placeholder:text-muted-foreground focus:border-ring focus:outline-none focus:ring-1 focus:ring-ring/50 sm:w-56"
+                className="h-9 w-full rounded-lg border border-border bg-background pl-8 pr-3 text-body text-foreground placeholder:text-muted-foreground focus:border-ring focus:outline-none focus:ring-1 focus:ring-ring/50 sm:w-56"
               />
             </div>
             <Badge variant="count" shape="pill" className="tabular-nums">
@@ -70,7 +70,7 @@ function GroupNodsPage() {
           </div>
           <Link
             to="/groups/new"
-            className={cn(buttonVariants({ variant: 'brand' }), 'h-9 gap-1.5 whitespace-nowrap rounded-full px-5 text-sm font-medium')}
+            className={cn(buttonVariants({ variant: 'brand' }), 'h-9 gap-1.5 whitespace-nowrap rounded-full px-5 text-body font-medium')}
           >
             <Plus className="size-4" />
             <span className="hidden sm:inline">New group card</span>
@@ -96,10 +96,10 @@ function GroupNodsEmptyState({ hasSearch }: { hasSearch: boolean }) {
   return (
     <div className="flex min-h-[480px] flex-col items-center justify-center rounded-2xl bg-muted/50 px-8 py-16 text-center">
       <GroupIllustration />
-      <h2 className="mt-6 font-heading text-[22px] font-normal leading-tight tracking-tight text-foreground">
+      <h2 className="mt-6 text-title-lg leading-tight text-foreground">
         {hasSearch ? 'No matching group cards' : 'No group cards yet'}
       </h2>
-      <p className="mt-2.5 text-sm text-muted-foreground">
+      <p className="mt-2.5 text-body text-muted-foreground">
         {hasSearch
           ? 'Try a different search term'
           : 'Gather everyone’s messages into one card'}
@@ -107,7 +107,7 @@ function GroupNodsEmptyState({ hasSearch }: { hasSearch: boolean }) {
       {!hasSearch && (
         <Link
           to="/groups/new"
-          className={cn(buttonVariants({ variant: 'brand' }), 'mt-8 h-11 rounded-full px-8 text-sm font-medium')}
+          className={cn(buttonVariants({ variant: 'brand' }), 'mt-8 h-11 rounded-full px-8 text-body font-medium')}
         >
           Create your first group card
         </Link>
@@ -151,10 +151,10 @@ function GroupNodCard({ nod }: { nod: GroupNodRow }) {
         </span>
 
         <div className="min-w-0 flex-1">
-          <p className="truncate text-sm font-medium text-foreground">
+          <p className="truncate text-body font-medium text-foreground">
             {nod.recipientName ? `${nod.recipientName}’s card` : nod.title || 'Untitled group card'}
           </p>
-          <p className="mt-0.5 truncate text-xs text-muted-foreground">
+          <p className="mt-0.5 truncate text-caption text-muted-foreground">
             {[occ ? `${occ.emoji} ${occ.label}` : null, nod.role === 'contributor' ? 'You signed' : null]
               .filter(Boolean)
               .join(' · ') || nod.title}
@@ -163,14 +163,14 @@ function GroupNodCard({ nod }: { nod: GroupNodRow }) {
             <div className="h-1 w-20 overflow-hidden rounded-full bg-muted" aria-hidden="true">
               <div className="h-full rounded-full bg-brand" style={{ width: `${progress}%` }} />
             </div>
-            <span className="whitespace-nowrap text-xs tabular-nums text-muted-foreground">
+            <span className="whitespace-nowrap text-caption tabular-nums text-muted-foreground">
               {nod.signedCount} of {nod.totalCount} signed
             </span>
           </div>
         </div>
 
         {when && (
-          <span className={cn('shrink-0 text-xs font-medium', sent ? 'text-foreground' : 'text-brand')}>{when}</span>
+          <span className={cn('shrink-0 text-caption font-medium', sent ? 'text-foreground' : 'text-brand')}>{when}</span>
         )}
       </div>
     </Link>

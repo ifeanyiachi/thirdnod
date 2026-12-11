@@ -80,7 +80,7 @@ export function GifPicker({
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           placeholder="Search GIFs..."
-          className="flex-1 bg-transparent text-sm text-foreground outline-none placeholder:text-muted-foreground/50"
+          className="flex-1 bg-transparent text-body text-foreground outline-none placeholder:text-muted-foreground/50"
         />
         <button
           type="button"
@@ -97,7 +97,7 @@ export function GifPicker({
             <Loader2 className="size-6 animate-spin text-muted-foreground" />
           </div>
         ) : results.length === 0 ? (
-          <div className="flex h-full items-center justify-center text-sm text-muted-foreground">
+          <div className="flex h-full items-center justify-center text-body text-muted-foreground">
             {query ? 'No GIFs found' : 'No trending GIFs available'}
           </div>
         ) : (
@@ -125,7 +125,7 @@ export function GifPicker({
                   type="button"
                   onClick={() => fetchGifs(query, nextPos)}
                   disabled={loadingMore}
-                  className="rounded-md border border-border px-3 py-1.5 text-xs text-muted-foreground transition-colors hover:bg-muted disabled:opacity-50"
+                  className="rounded-md border border-border px-3 py-1.5 text-caption text-muted-foreground transition-colors hover:bg-muted disabled:opacity-50"
                 >
                   {loadingMore ? (
                     <Loader2 className="inline size-3 animate-spin" />
@@ -140,7 +140,7 @@ export function GifPicker({
       </div>
 
       <div className="border-t border-border px-3 py-1.5 text-center">
-        <span className="text-[10px] text-muted-foreground">Powered by Tenor</span>
+        <span className="text-micro text-muted-foreground">Powered by Tenor</span>
       </div>
     </div>
   )

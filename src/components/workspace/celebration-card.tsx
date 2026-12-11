@@ -3,7 +3,7 @@ import { cn, formatShortDate } from '@/lib/utils'
 
 const TYPE_CONFIG: Record<string, { icon: typeof Cake; color: string; bgColor: string; label: string }> = {
   birthday: { icon: Cake, color: 'text-pink-500', bgColor: 'bg-pink-50', label: 'Birthday' },
-  work_anniversary: { icon: Trophy, color: 'text-blue-500', bgColor: 'bg-blue-50', label: 'Work Anniversary' },
+  work_anniversary: { icon: Trophy, color: 'text-info-strong', bgColor: 'bg-info-soft', label: 'Work Anniversary' },
 }
 
 function relativeDays(dateStr: string): { label: string; className: string } {
@@ -12,8 +12,8 @@ function relativeDays(dateStr: string): { label: string; className: string } {
   const target = new Date(dateStr + 'T00:00:00')
   const diff = Math.round((target.getTime() - today.getTime()) / 86400000)
 
-  if (diff === 0) return { label: 'Today', className: 'bg-brand/10 text-brand' }
-  if (diff === 1) return { label: 'Tomorrow', className: 'bg-emerald-100 text-emerald-700' }
+  if (diff === 0) return { label: 'Today', className: 'bg-brand/10 text-brand-strong' }
+  if (diff === 1) return { label: 'Tomorrow', className: 'bg-success-soft text-success-strong' }
   if (diff > 1) return { label: `in ${diff} days`, className: 'bg-muted text-muted-foreground' }
   if (diff === -1) return { label: 'Yesterday', className: 'bg-muted text-muted-foreground' }
   return { label: `${Math.abs(diff)} days ago`, className: 'bg-muted text-muted-foreground' }
@@ -36,7 +36,7 @@ export function CelebrationCard({
   projected: boolean
   departmentName?: string | null
 }) {
-  const config = TYPE_CONFIG[type] ?? { icon: Sparkles, color: 'text-purple-500', bgColor: 'bg-purple-50', label: 'Milestone' }
+  const config = TYPE_CONFIG[type] ?? { icon: Sparkles, color: 'text-contributor-strong', bgColor: 'bg-contributor-soft', label: 'Milestone' }
   const Icon = config.icon
   const name = memberDisplayName ?? memberName ?? 'Team member'
   const rel = relativeDays(eventDate)
@@ -52,8 +52,8 @@ export function CelebrationCard({
         <Icon className={cn('size-4', config.color)} />
       </div>
       <div className="min-w-0 flex-1">
-        <p className="truncate text-sm font-medium text-foreground">{name}</p>
-        <p className="text-xs text-muted-foreground">
+        <p className="truncate text-body font-medium text-foreground">{name}</p>
+        <p className="text-caption text-muted-foreground">
           {anniversaryLabel} &middot; {formatShortDate(eventDate)}
           {departmentName && (
             <> &middot; {departmentName}</>
@@ -62,11 +62,11 @@ export function CelebrationCard({
       </div>
       <div className="flex shrink-0 items-center gap-2">
         {projected && (
-          <span className="rounded-full bg-amber-50 px-2 py-0.5 text-[10px] font-medium text-amber-600">
+          <span className="rounded-full bg-warning-soft px-2 py-0.5 text-micro font-medium text-warning-strong">
             Upcoming
           </span>
         )}
-        <span className={cn('rounded-full px-2 py-0.5 text-[10px] font-medium', rel.className)}>
+        <span className={cn('rounded-full px-2 py-0.5 text-micro font-medium', rel.className)}>
           {rel.label}
         </span>
       </div>

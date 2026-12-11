@@ -1,4 +1,5 @@
 import { useId, useState } from 'react'
+import { fontStack } from '@/lib/hooks/use-load-fonts'
 import { Check, ImagePlus, X } from 'lucide-react'
 import { Spinner } from '@/components/ui/spinner'
 import { cn } from '@/lib/utils'
@@ -72,7 +73,7 @@ export function CoverQuickPicks({
             aria-pressed={selected}
             className={cn(
               'rounded-xl p-0.5 transition-all',
-              selected ? 'ring-2 ring-[var(--gather-accent)]' : 'ring-1 ring-[var(--gather-seat-dim)] hover:ring-[var(--gather-accent)]/50',
+              selected ? 'ring-2 ring-gather-accent' : 'ring-1 ring-gather-seat-dim hover:ring-gather-accent/50',
             )}
           >
             <DesignSwatch design={design} accent={choice.accent} className="size-10 rounded-[10px]" />
@@ -82,7 +83,7 @@ export function CoverQuickPicks({
       <button
         type="button"
         onClick={onCustomize}
-        className="ml-1 text-sm font-medium text-[var(--gather-accent)] underline-offset-4 hover:underline"
+        className="ml-1 text-body font-medium text-gather-accent underline-offset-4 hover:underline"
       >
         Customize cover
       </button>
@@ -146,7 +147,7 @@ export function CoverPicker({
 
   return (
     <div className="space-y-5">
-      <div role="tablist" aria-label="Cover options" className="flex gap-1 border-b border-[var(--gather-seat-dim)]">
+      <div role="tablist" aria-label="Cover options" className="flex gap-1 border-b border-gather-seat-dim">
         {tabs.map(([key, label]) => (
           <button
             key={key}
@@ -157,10 +158,10 @@ export function CoverPicker({
             aria-controls={`${ids}-panel-${key}`}
             onClick={() => setTab(key)}
             className={cn(
-              '-mb-px border-b-2 px-3 pb-2.5 pt-1 text-sm font-medium transition-colors',
+              '-mb-px border-b-2 px-3 pb-2.5 pt-1 text-body font-medium transition-colors',
               tab === key
-                ? 'border-[var(--gather-accent)] text-[var(--gather-ink)]'
-                : 'border-transparent text-[var(--gather-ink-soft)] hover:text-[var(--gather-ink)]',
+                ? 'border-gather-accent text-gather-ink'
+                : 'border-transparent text-gather-ink-soft hover:text-gather-ink',
             )}
           >
             {label}
@@ -171,7 +172,7 @@ export function CoverPicker({
       {tab === 'design' && (
         <div role="tabpanel" id={`${ids}-panel-design`} aria-labelledby={`${ids}-tab-design`} className="space-y-5">
           {choice.photoUrl && (
-            <p className="rounded-xl bg-[var(--gather-card)]/70 px-3 py-2 text-xs text-[var(--gather-ink-soft)]">
+            <p className="rounded-xl bg-gather-card/70 px-3 py-2 text-caption text-gather-ink-soft">
               Your photo is showing. Picking a design removes it.
             </p>
           )}
@@ -187,14 +188,14 @@ export function CoverPicker({
                   className={cn(
                     'relative flex flex-col gap-1.5 rounded-2xl border p-1.5 text-left transition-all',
                     selected
-                      ? 'border-[var(--gather-accent)] ring-1 ring-[var(--gather-accent)]/40'
-                      : 'border-[var(--gather-seat-dim)] hover:border-[var(--gather-accent)]/50',
+                      ? 'border-gather-accent ring-1 ring-gather-accent/40'
+                      : 'border-gather-seat-dim hover:border-gather-accent/50',
                   )}
                 >
                   <DesignSwatch design={design} accent={choice.accent} className="aspect-[4/3] w-full rounded-xl" />
-                  <span className="px-1 pb-0.5 text-xs font-medium text-[var(--gather-ink)]">{design.name}</span>
+                  <span className="px-1 pb-0.5 text-caption font-medium text-gather-ink">{design.name}</span>
                   {selected && (
-                    <span className="absolute right-2.5 top-2.5 flex size-5 items-center justify-center rounded-full bg-[var(--gather-accent)] text-white">
+                    <span className="absolute right-2.5 top-2.5 flex size-5 items-center justify-center rounded-full bg-gather-accent text-white">
                       <Check className="size-3" />
                     </span>
                   )}
@@ -204,7 +205,7 @@ export function CoverPicker({
           </div>
 
           <div>
-            <p id={`${ids}-accent`} className="text-sm font-medium text-[var(--gather-ink)]">
+            <p id={`${ids}-accent`} className="text-body font-medium text-gather-ink">
               Colour
             </p>
             <div role="radiogroup" aria-labelledby={`${ids}-accent`} className="mt-2 flex flex-wrap gap-2.5">
@@ -219,8 +220,8 @@ export function CoverPicker({
                     aria-label={hex}
                     onClick={() => onChange({ accent: selected ? null : hex })}
                     className={cn(
-                      'flex size-8 items-center justify-center rounded-full ring-offset-2 ring-offset-[var(--gather-surface)] transition-all',
-                      selected ? 'ring-2 ring-[var(--gather-ink)]' : 'hover:scale-110',
+                      'flex size-8 items-center justify-center rounded-full ring-offset-2 ring-offset-gather-surface transition-all',
+                      selected ? 'ring-2 ring-gather-ink' : 'hover:scale-110',
                     )}
                     style={{ backgroundColor: hex }}
                   >
@@ -229,7 +230,7 @@ export function CoverPicker({
                 )
               })}
             </div>
-            <p className="mt-1.5 text-xs text-[var(--gather-ink-soft)]">
+            <p className="mt-1.5 text-caption text-gather-ink-soft">
               {choice.accent ? 'Tap it again to use the design’s own colour.' : 'Using the design’s own colour.'}
             </p>
           </div>
@@ -239,28 +240,28 @@ export function CoverPicker({
       {tab === 'photo' && (
         <div role="tabpanel" id={`${ids}-panel-photo`} aria-labelledby={`${ids}-tab-photo`} className="space-y-3">
           {error && (
-            <p className="rounded-xl border border-destructive/20 bg-destructive/5 px-3 py-2 text-xs text-destructive">{error}</p>
+            <p className="rounded-xl border border-destructive/20 bg-destructive/5 px-3 py-2 text-caption text-destructive">{error}</p>
           )}
           {choice.photoUrl ? (
-            <div className="flex items-center gap-3 rounded-2xl border border-[var(--gather-seat-dim)] bg-[var(--gather-card)]/60 p-3">
+            <div className="flex items-center gap-3 rounded-2xl border border-gather-seat-dim bg-gather-card/60 p-3">
               <img src={choice.photoUrl} alt="" className="size-16 rounded-xl object-cover" />
-              <p className="flex-1 text-sm text-[var(--gather-ink)]">Your photo is on the cover.</p>
+              <p className="flex-1 text-body text-gather-ink">Your photo is on the cover.</p>
               <button
                 type="button"
                 onClick={() => onChange({ photoUrl: null })}
-                className="flex items-center gap-1 rounded-full px-2.5 py-1.5 text-sm text-[var(--gather-ink-soft)] hover:bg-[var(--gather-ink)]/8 hover:text-destructive"
+                className="flex items-center gap-1 rounded-full px-2.5 py-1.5 text-body text-gather-ink-soft hover:bg-gather-ink/8 hover:text-destructive"
               >
                 <X className="size-4" />
                 Remove
               </button>
             </div>
           ) : (
-            <label className="flex cursor-pointer flex-col items-center gap-2 rounded-2xl border border-dashed border-[var(--gather-seat-dim)] bg-[var(--gather-card)]/50 px-4 py-8 text-center transition-colors hover:border-[var(--gather-accent)]">
-              {uploading ? <Spinner className="size-5" /> : <ImagePlus className="size-6 text-[var(--gather-accent)]" />}
-              <span className="text-sm font-medium text-[var(--gather-ink)]">
+            <label className="flex cursor-pointer flex-col items-center gap-2 rounded-2xl border border-dashed border-gather-seat-dim bg-gather-card/50 px-4 py-8 text-center transition-colors hover:border-gather-accent">
+              {uploading ? <Spinner className="size-5" /> : <ImagePlus className="size-6 text-gather-accent" />}
+              <span className="text-body font-medium text-gather-ink">
                 {uploading ? 'Uploading…' : `Add a photo of ${recipientName || 'them'}`}
               </span>
-              <span className="text-xs text-[var(--gather-ink-soft)]">JPG, PNG or WebP. It replaces the design.</span>
+              <span className="text-caption text-gather-ink-soft">JPG, PNG or WebP. It replaces the design.</span>
               <input type="file" accept="image/jpeg,image/png,image/webp" onChange={handlePhoto} disabled={uploading} className="sr-only" />
             </label>
           )}
@@ -269,7 +270,7 @@ export function CoverPicker({
 
       {tab === 'text' && (
         <div role="tabpanel" id={`${ids}-panel-text`} aria-labelledby={`${ids}-tab-text`}>
-          <p id={`${ids}-style`} className="text-sm font-medium text-[var(--gather-ink)]">
+          <p id={`${ids}-style`} className="text-body font-medium text-gather-ink">
             Name style
           </p>
           <div role="radiogroup" aria-labelledby={`${ids}-style`} className="mt-2 grid gap-2.5 sm:grid-cols-3">
@@ -285,17 +286,17 @@ export function CoverPicker({
                   className={cn(
                     'flex flex-col items-start gap-1 rounded-2xl border px-4 py-3 text-left transition-all',
                     selected
-                      ? 'border-[var(--gather-accent)] bg-[var(--gather-card)] ring-1 ring-[var(--gather-accent)]/40'
-                      : 'border-[var(--gather-seat-dim)] bg-[var(--gather-card)]/50 hover:border-[var(--gather-accent)]/50',
+                      ? 'border-gather-accent bg-gather-card ring-1 ring-gather-accent/40'
+                      : 'border-gather-seat-dim bg-gather-card/50 hover:border-gather-accent/50',
                   )}
                 >
                   <span
-                    className={cn('truncate text-2xl text-[var(--gather-ink)]', !style.font && 'font-heading')}
-                    style={style.font ? { fontFamily: `'${style.font.familyName}', serif` } : undefined}
+                    className={cn('truncate text-title-lg text-gather-ink', style.font && 'font-normal')}
+                    style={style.font ? { fontFamily: fontStack(style.font) } : undefined}
                   >
                     {recipientName || 'Ada'}
                   </span>
-                  <span className="text-xs text-[var(--gather-ink-soft)]">{style.label}</span>
+                  <span className="text-caption text-gather-ink-soft">{style.label}</span>
                 </button>
               )
             })}

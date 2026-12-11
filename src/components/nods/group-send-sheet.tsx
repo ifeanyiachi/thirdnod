@@ -10,7 +10,7 @@ import { defaultSendTime, sendProblem, sendTimeLabel, type SendDelivery, type Se
 type Person = { contributorName: string }
 
 const inputClass =
-  'h-10 w-full rounded-xl border border-[var(--gather-seat-dim)] bg-[var(--gather-card)] px-3 text-sm text-[var(--gather-ink)] placeholder:text-[var(--gather-ink-soft)]/60 focus:outline-none focus:ring-2 focus:ring-[var(--gather-accent)]/40'
+  'h-10 w-full rounded-xl border border-gather-seat-dim bg-gather-card px-3 text-body text-gather-ink placeholder:text-gather-ink-soft/60 focus:outline-none focus:ring-2 focus:ring-gather-accent/40'
 
 /** `<input type="datetime-local">` wants local "YYYY-MM-DDTHH:mm". */
 function toLocalInput(d: Date): string {
@@ -129,10 +129,10 @@ export function GroupSendSheet({
   const option = (value: SendDelivery, icon: React.ReactNode, label: string) => (
     <label
       className={cn(
-        'flex cursor-pointer items-center gap-3 rounded-xl border px-3 py-2.5 text-sm transition-colors',
+        'flex cursor-pointer items-center gap-3 rounded-xl border px-3 py-2.5 text-body transition-colors',
         delivery === value
-          ? 'border-[var(--gather-accent)] bg-[var(--gather-accent)]/[0.06] text-[var(--gather-ink)]'
-          : 'border-[var(--gather-seat-dim)] text-[var(--gather-ink-soft)]',
+          ? 'border-gather-accent bg-gather-accent/[0.06] text-gather-ink'
+          : 'border-gather-seat-dim text-gather-ink-soft',
       )}
     >
       <input
@@ -144,7 +144,7 @@ export function GroupSendSheet({
           setDelivery(value)
           if (value !== 'email') setWhen('now')
         }}
-        className="accent-[var(--gather-accent)]"
+        className="accent-gather-accent"
       />
       {icon}
       {label}
@@ -156,40 +156,40 @@ export function GroupSendSheet({
       <SheetContent
         side="bottom"
         onClose={() => !sending && onOpenChange(false)}
-        className="bg-[var(--gather-surface)] lg:inset-x-auto lg:right-0 lg:top-0 lg:h-full lg:max-h-none lg:w-[420px] lg:rounded-none"
+        className="bg-gather-surface lg:inset-x-auto lg:right-0 lg:top-0 lg:h-full lg:max-h-none lg:w-[420px] lg:rounded-none"
       >
-        <SheetHeader className="border-b border-[var(--gather-seat-dim)] pb-4">
-          <SheetTitle className="font-heading text-xl font-normal text-[var(--gather-ink)]">
+        <SheetHeader className="border-b border-gather-seat-dim pb-4">
+          <SheetTitle className="text-title text-gather-ink">
             {sent ? `Sent to ${who}` : `Send to ${who}?`}
           </SheetTitle>
         </SheetHeader>
 
         {sent ? (
           <div className="flex-1 space-y-4 overflow-y-auto px-5 py-5" data-testid="send-done">
-            {delivery === 'email' && <p className="text-sm text-[var(--gather-ink)]">We&rsquo;ve emailed {who} their card.</p>}
+            {delivery === 'email' && <p className="text-body text-gather-ink">We&rsquo;ve emailed {who} their card.</p>}
             {delivery === 'whatsapp' && sent.whatsappUrl && (
               <>
-                <p className="text-sm text-[var(--gather-ink)]">One last tap: send {who} the link on WhatsApp.</p>
+                <p className="text-body text-gather-ink">One last tap: send {who} the link on WhatsApp.</p>
                 <a
                   href={sent.whatsappUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="flex h-11 items-center justify-center gap-2 rounded-full bg-[var(--gather-accent)] text-sm font-medium text-white hover:opacity-90"
+                  className="flex h-11 items-center justify-center gap-2 rounded-full bg-gather-accent text-body font-medium text-white hover:opacity-90"
                 >
                   <MessageSquare className="size-4" />
                   Open WhatsApp
                 </a>
               </>
             )}
-            {delivery === 'link' && <p className="text-sm text-[var(--gather-ink)]">Here&rsquo;s {who}&rsquo;s link. Share it however you like.</p>}
+            {delivery === 'link' && <p className="text-body text-gather-ink">Here&rsquo;s {who}&rsquo;s link. Share it however you like.</p>}
             <div className="flex items-center gap-2">
-              <div className="min-w-0 flex-1 truncate rounded-xl border border-[var(--gather-seat-dim)] bg-[var(--gather-card)] px-3 py-2.5 text-sm text-[var(--gather-ink-soft)]" data-testid="reveal-link">
+              <div className="min-w-0 flex-1 truncate rounded-xl border border-gather-seat-dim bg-gather-card px-3 py-2.5 text-body text-gather-ink-soft" data-testid="reveal-link">
                 {sent.revealUrl}
               </div>
               <button
                 type="button"
                 onClick={() => copy(sent.revealUrl)}
-                className="flex h-10 shrink-0 items-center gap-1.5 rounded-full border border-[var(--gather-seat-dim)] px-4 text-sm font-medium text-[var(--gather-ink)]"
+                className="flex h-10 shrink-0 items-center gap-1.5 rounded-full border border-gather-seat-dim px-4 text-body font-medium text-gather-ink"
               >
                 {copied ? <><Check className="size-4" />Copied</> : <><Copy className="size-4" />Copy</>}
               </button>
@@ -197,7 +197,7 @@ export function GroupSendSheet({
             <Link
               to="/n/group/$groupId"
               params={{ groupId }}
-              className="block text-center text-sm font-medium text-[var(--gather-ink-soft)] underline-offset-4 hover:text-[var(--gather-ink)] hover:underline"
+              className="block text-center text-body font-medium text-gather-ink-soft underline-offset-4 hover:text-gather-ink hover:underline"
             >
               See what {who} opens
             </Link>
@@ -206,16 +206,16 @@ export function GroupSendSheet({
           <>
             <div className="flex-1 space-y-6 overflow-y-auto px-5 py-5">
               <section>
-                <p className="text-sm text-[var(--gather-ink)]">{summary.join(' · ')}</p>
+                <p className="text-body text-gather-ink">{summary.join(' · ')}</p>
                 {waiting.length > 0 && (
-                  <p className="mt-1.5 text-sm text-[var(--gather-ink-soft)]">
+                  <p className="mt-1.5 text-body text-gather-ink-soft">
                     {waitingNames.join(', ')}
                     {others > 0 ? ` and ${others} other${others === 1 ? '' : 's'}` : ''}{' '}
                     {waiting.length === 1 ? 'hasn’t' : 'haven’t'} signed yet. Once it&rsquo;s sent, no one else can sign.
                   </p>
                 )}
                 {unapproved.length > 0 && (
-                  <p className="mt-1.5 text-sm text-[var(--gather-accent)]">
+                  <p className="mt-1.5 text-body text-gather-accent">
                     {unapproved.length === 1
                       ? `${unapproved[0]!.contributorName.split(' ')[0]}’s card still needs your ok, so it won’t be included.`
                       : `${unapproved.length} cards still need your ok, so they won’t be included.`}
@@ -224,7 +224,7 @@ export function GroupSendSheet({
               </section>
 
               <fieldset className="space-y-2">
-                <legend className="mb-2 text-sm font-medium text-[var(--gather-ink)]">Send to</legend>
+                <legend className="mb-2 text-body font-medium text-gather-ink">Send to</legend>
                 {option('email', <Mail className="size-4" />, 'Email')}
                 {delivery === 'email' && (
                   <input
@@ -251,7 +251,7 @@ export function GroupSendSheet({
               </fieldset>
 
               <fieldset>
-                <legend className="mb-2 text-sm font-medium text-[var(--gather-ink)]">When</legend>
+                <legend className="mb-2 text-body font-medium text-gather-ink">When</legend>
                 <div className="flex gap-2">
                   {(['now', 'scheduled'] as const).map((w) => (
                     <button
@@ -261,10 +261,10 @@ export function GroupSendSheet({
                       disabled={w === 'scheduled' && delivery !== 'email'}
                       onClick={() => setWhen(w)}
                       className={cn(
-                        'h-10 flex-1 rounded-full border text-sm font-medium transition-colors disabled:opacity-40',
+                        'h-10 flex-1 rounded-full border text-body font-medium transition-colors disabled:opacity-40',
                         when === w
-                          ? 'border-[var(--gather-accent)] bg-[var(--gather-accent)] text-white'
-                          : 'border-[var(--gather-seat-dim)] text-[var(--gather-ink)]',
+                          ? 'border-gather-accent bg-gather-accent text-white'
+                          : 'border-gather-seat-dim text-gather-ink',
                       )}
                     >
                       {w === 'now' ? 'Now' : atDate && !Number.isNaN(atDate.getTime()) ? sendTimeLabel(atDate) : 'Later'}
@@ -272,7 +272,7 @@ export function GroupSendSheet({
                   ))}
                 </div>
                 {delivery !== 'email' && (
-                  <p className="mt-1.5 text-xs text-[var(--gather-ink-soft)]">Scheduling needs an email address, so we can deliver it for you.</p>
+                  <p className="mt-1.5 text-caption text-gather-ink-soft">Scheduling needs an email address, so we can deliver it for you.</p>
                 )}
                 {when === 'scheduled' && (
                   <input
@@ -286,18 +286,18 @@ export function GroupSendSheet({
               </fieldset>
 
               {error && (
-                <p role="alert" className="text-sm text-destructive">
+                <p role="alert" className="text-body text-destructive">
                   {error}
                 </p>
               )}
             </div>
 
-            <div className="border-t border-[var(--gather-seat-dim)] px-5 py-4">
+            <div className="border-t border-gather-seat-dim px-5 py-4">
               <button
                 type="button"
                 onClick={handleSend}
                 disabled={!!problem || sending || cards === 0}
-                className="flex h-12 w-full items-center justify-center rounded-full bg-[var(--gather-accent)] text-sm font-semibold text-white transition-opacity hover:opacity-90 disabled:cursor-default disabled:opacity-50"
+                className="flex h-12 w-full items-center justify-center rounded-full bg-gather-accent text-body font-semibold text-white transition-opacity hover:opacity-90 disabled:cursor-default disabled:opacity-50"
               >
                 {sending ? (
                   <Spinner size="sm" />
@@ -307,7 +307,7 @@ export function GroupSendSheet({
                   `Send to ${who} now`
                 )}
               </button>
-              {problem && <p className="mt-2 text-center text-xs text-[var(--gather-ink-soft)]">{problem}</p>}
+              {problem && <p className="mt-2 text-center text-caption text-gather-ink-soft">{problem}</p>}
             </div>
           </>
         )}

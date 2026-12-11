@@ -27,17 +27,17 @@ const MOMENTS: Moment[] = [
     body: 'Not just another year. Tell them what this one meant to you.',
     uses: ['Wishlist', 'Gift card', 'Shop gifts'],
     tone: 'sand',
-    panel: 'bg-[#f7ecd6]',
+    panel: 'bg-sand',
     visual: (
       <div className="flex w-full max-w-[380px] flex-col gap-3.5">
         <div className="flex -rotate-2 flex-col gap-2.5 rounded-[22px] bg-white p-5 shadow-[0_24px_50px_-30px_rgba(30,26,23,0.45)]">
           <div className="flex items-center gap-3">
-            <span className="flex size-10 items-center justify-center rounded-full bg-brand text-sm font-bold text-white">
+            <span className="flex size-10 items-center justify-center rounded-full bg-brand text-body font-bold text-white">
               ZA
             </span>
-            <div className="flex flex-col leading-[1.3]">
-              <strong className="text-[15px] text-foreground">Zainab&apos;s wishlist</strong>
-              <span className="text-[13px] text-muted-foreground">thirdnod.com/u/zainab</span>
+            <div className="flex flex-col">
+              <strong className="text-body-lg text-foreground">Zainab&apos;s wishlist</strong>
+              <span className="text-body-sm text-muted-foreground">thirdnod.com/u/zainab</span>
             </div>
           </div>
           {[
@@ -46,7 +46,7 @@ const MOMENTS: Moment[] = [
           ].map(([name, price]) => (
             <div
               key={name}
-              className="flex justify-between gap-3 rounded-[14px] bg-[#faf7f4] px-3.5 py-2.5 text-sm text-foreground"
+              className="flex justify-between gap-3 rounded-[14px] bg-background px-3.5 py-2.5 text-body text-foreground"
             >
               <span>{name}</span>
               <strong className="shrink-0">{price}</strong>
@@ -54,8 +54,8 @@ const MOMENTS: Moment[] = [
           ))}
         </div>
         <div className="ml-auto w-[230px] rotate-[5deg] rounded-[22px] bg-[linear-gradient(135deg,#c2553a,#8f3420)] p-5 text-white shadow-[0_30px_60px_-30px_rgba(143,52,32,0.7)]">
-          <span className="text-[11px] font-bold uppercase tracking-[0.12em] opacity-85">Gift card</span>
-          <p className="mt-3 font-heading text-[40px] leading-none">₦10,000</p>
+          <span className="text-eyebrow uppercase opacity-85">Gift card</span>
+          <p className="mt-3 text-display leading-none">₦10,000</p>
         </div>
       </div>
     ),
@@ -66,13 +66,13 @@ const MOMENTS: Moment[] = [
     body: 'A farewell card the whole team, class or church can sign together.',
     uses: ['Group nods', 'Group gift'],
     tone: 'lilac',
-    panel: 'bg-[#f0ecfe]',
+    panel: 'bg-contributor-soft',
     visual: (
       <div className="flex w-full max-w-[380px] flex-col gap-3 rounded-[22px] bg-white p-[22px] shadow-[0_24px_50px_-30px_rgba(75,63,153,0.5)]">
-        <span className="self-start rounded-full bg-[#f0ecfe] px-3 py-1 text-xs font-bold text-[#4b3f99]">
+        <span className="self-start rounded-full bg-contributor-soft px-3 py-1 text-caption font-bold text-contributor-strong">
           Group nod
         </span>
-        <p className="font-heading text-[24px] leading-[1.15] text-foreground">
+        <p className="text-title-lg text-foreground">
           Farewell from all of us, Mr. Bello.
         </p>
         <div className="flex items-center">
@@ -83,10 +83,10 @@ const MOMENTS: Moment[] = [
               style={{ backgroundColor: c }}
             />
           ))}
-          <span className="ml-2.5 text-sm text-[#4a423c]">23 people signed</span>
+          <span className="ml-2.5 text-body text-ink-soft">23 people signed</span>
         </div>
-        <div className="h-2.5 overflow-hidden rounded-full bg-[#ece7f8]">
-          <div className="h-full w-[92%] rounded-full bg-[#6b5cc7]" />
+        <div className="h-2.5 overflow-hidden rounded-full bg-contributor-soft">
+          <div className="h-full w-[92%] rounded-full bg-contributor" />
         </div>
       </div>
     ),
@@ -97,10 +97,10 @@ const MOMENTS: Moment[] = [
     body: "A song, a street, a smell takes you back to someone. Send it while it's fresh.",
     uses: ['Voice notes', 'Video (soon)'],
     tone: 'blush',
-    panel: 'bg-[#fbe8e2]',
+    panel: 'bg-brand-soft',
     visual: (
       <div className="w-full max-w-[360px] rounded-[20px] bg-brand p-[18px] text-white shadow-[0_30px_60px_-30px_rgba(30,26,23,0.6)]">
-        <span className="flex items-center gap-2.5 text-sm font-semibold">
+        <span className="flex items-center gap-2.5 text-body font-semibold">
           <span className="flex size-[34px] items-center justify-center rounded-full bg-white">
             <Play className="ml-0.5 size-3 fill-brand text-brand" />
           </span>
@@ -124,15 +124,15 @@ const MOMENTS: Moment[] = [
     body: "For someone you've lost. Say what they meant, for everyone who loved them.",
     uses: ['Written nods', 'Photos & GIFs'],
     tone: 'dusk',
-    panel: 'bg-foreground text-[#f5efe8]',
+    panel: 'bg-foreground text-inverse',
     dark: true,
     visual: (
-      <div className="w-full max-w-[380px] -rotate-2 rounded-[20px] bg-[#fbe8e2] p-5 shadow-[0_24px_50px_-30px_rgba(0,0,0,0.6)]">
-        <p className="font-heading text-[22px] leading-[1.2] text-foreground">
+      <div className="w-full max-w-[380px] -rotate-2 rounded-[20px] bg-brand-soft p-5 shadow-[0_24px_50px_-30px_rgba(0,0,0,0.6)]">
+        <p className="text-title-lg text-foreground">
           Grandma, every Sunday rice still tastes like yours. You taught us how to love people
           loudly.
         </p>
-        <span className="mt-2.5 block text-xs font-bold text-[#a8432b]">In loving memory</span>
+        <span className="mt-2.5 block text-caption font-bold text-brand-strong">In loving memory</span>
       </div>
     ),
   },
@@ -156,11 +156,11 @@ export function Moments() {
   return (
     <section
       id="moments"
-      className="border-t border-border bg-[#faf7f4] px-4 py-16 sm:px-10 sm:py-24 lg:py-[116px]"
+      className="border-t border-border bg-background px-4 py-16 sm:px-10 sm:py-24 lg:py-[116px]"
     >
       <div className="mx-auto max-w-[1180px]">
         <Reveal className="text-center">
-          <h2 className="text-balance font-heading text-[clamp(32px,4.4vw,56px)] font-normal leading-[1.05] text-foreground">
+          <h2 className="text-balance text-display text-foreground">
             For every moment that matters.
           </h2>
         </Reveal>
@@ -185,7 +185,7 @@ export function Moments() {
                   setAuto(false)
                 }}
                 className={cn(
-                  'rounded-full border px-5 py-2.5 text-[15px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-brand/45',
+                  'rounded-full border px-5 py-2.5 text-body-lg font-semibold transition-colors focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-brand/45',
                   i === active
                     ? 'border-foreground bg-foreground text-white'
                     : 'border-border bg-white text-foreground hover:border-foreground/40',
@@ -215,10 +215,10 @@ export function Moments() {
               </div>
             </Art>
             <div className="flex flex-col justify-center gap-[18px] p-7 sm:p-10 lg:p-14">
-              <h3 className="font-heading text-[clamp(34px,4vw,56px)] font-normal leading-none">
+              <h3 className="text-display leading-none">
                 {m.title}
               </h3>
-              <p className={cn('max-w-[30ch] text-lg', m.dark ? 'text-[#d6cbc0]' : 'text-[#4a423c]')}>
+              <p className={cn('max-w-[30ch] text-title-sm font-normal', m.dark ? 'text-inverse-muted' : 'text-ink-soft')}>
                 {m.body}
               </p>
               <ul className="flex flex-wrap gap-2">
@@ -226,7 +226,7 @@ export function Moments() {
                   <li
                     key={u}
                     className={cn(
-                      'rounded-full px-3 py-1.5 text-[13px] font-semibold',
+                      'rounded-full px-3 py-1.5 text-body-sm font-semibold',
                       m.dark ? 'bg-white/12' : 'bg-foreground/[0.07]',
                     )}
                   >

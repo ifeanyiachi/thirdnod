@@ -10,7 +10,7 @@ import {
   CardTitle,
 } from '@/components/ui/card'
 const inputClass =
-  'w-full rounded-lg border border-border bg-transparent px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground/50 focus:outline-none focus:ring-1 focus:ring-border'
+  'w-full rounded-lg border border-border bg-transparent px-3 py-2 text-body text-foreground placeholder:text-muted-foreground/50 focus:outline-none focus:ring-1 focus:ring-border'
 
 export const Route = createFileRoute('/_auth/verify-email')({
   validateSearch: (search: Record<string, unknown>) => {
@@ -58,7 +58,7 @@ function VerifyEmailPage() {
     return (
       <>
         <div className="mb-8 text-center">
-          <h1 className="font-heading text-lg font-normal tracking-tight">Thirdnod</h1>
+          <h1 className="text-title-sm">Thirdnod</h1>
         </div>
         <Card>
           <CardHeader>
@@ -76,7 +76,7 @@ function VerifyEmailPage() {
     return (
       <>
         <div className="mb-8 text-center">
-          <h1 className="font-heading text-lg font-normal tracking-tight">Thirdnod</h1>
+          <h1 className="text-title-sm">Thirdnod</h1>
         </div>
         <Card>
           <CardHeader>
@@ -101,7 +101,7 @@ function VerifyEmailPage() {
   return (
     <>
       <div className="mb-8 text-center">
-        <h1 className="font-heading text-lg font-normal tracking-tight">Thirdnod</h1>
+        <h1 className="text-title-sm">Thirdnod</h1>
       </div>
       <Card>
         <CardHeader>
@@ -124,7 +124,7 @@ function CheckYourEmailView() {
   return (
     <>
       <div className="mb-8 text-center">
-        <h1 className="font-heading text-lg font-normal tracking-tight">Thirdnod</h1>
+        <h1 className="text-title-sm">Thirdnod</h1>
       </div>
       <Card>
         <CardHeader>
@@ -136,7 +136,7 @@ function CheckYourEmailView() {
         </CardHeader>
         <CardContent className="grid gap-4">
           <ResendVerificationForm callbackURL={callbackURL} />
-          <p className="text-center text-xs text-muted-foreground">
+          <p className="text-center text-caption text-muted-foreground">
             <Link
               to="/login"
               className="font-medium text-foreground hover:underline"
@@ -178,7 +178,7 @@ function ResendVerificationForm({ callbackURL }: { callbackURL: string }) {
 
   if (sent) {
     return (
-      <div className="rounded-sm bg-brand/10 px-3 py-2 text-center text-xs text-brand">
+      <div className="rounded-sm bg-brand/10 px-3 py-2 text-center text-caption text-brand-strong">
         Verification email sent! Check your inbox.
       </div>
     )
@@ -187,12 +187,12 @@ function ResendVerificationForm({ callbackURL }: { callbackURL: string }) {
   return (
     <form onSubmit={handleResend} className="grid gap-4">
       {error && (
-        <div className="rounded-sm bg-destructive/10 px-3 py-2 text-xs text-destructive">
+        <div className="rounded-sm bg-destructive/10 px-3 py-2 text-caption text-destructive">
           {error}
         </div>
       )}
       <div className="grid gap-1.5">
-        <label htmlFor="resend-email" className="text-sm font-medium text-foreground">Email</label>
+        <label htmlFor="resend-email" className="text-body font-medium text-foreground">Email</label>
         <input
           id="resend-email"
           type="email"

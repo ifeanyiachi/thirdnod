@@ -222,7 +222,7 @@ export function CardMenu({
           {/* Pin duration picker */}
           {showPinPicker && (
             <div className="border-t border-border px-2 py-1.5">
-              <p className="mb-1 text-[10px] font-medium uppercase tracking-wider text-muted-foreground">
+              <p className="mb-1 text-eyebrow uppercase text-muted-foreground">
                 Pin duration
               </p>
               {PIN_DURATIONS.map((d) => (
@@ -231,7 +231,7 @@ export function CardMenu({
                   type="button"
                   onClick={() => handlePin(d.days)}
                   disabled={loading}
-                  className="w-full rounded-md px-2 py-1 text-left text-xs text-foreground transition-colors hover:bg-muted/60 disabled:opacity-50"
+                  className="w-full rounded-md px-2 py-1 text-left text-caption text-foreground transition-colors hover:bg-muted/60 disabled:opacity-50"
                 >
                   {loading ? (
                     <Loader2 className="size-3 animate-spin" />
@@ -267,14 +267,14 @@ export function CardMenu({
 
           {showDeleteConfirm && (
             <div className="border-t border-border px-2 py-2">
-              <p className="mb-2 text-xs text-muted-foreground">
+              <p className="mb-2 text-caption text-muted-foreground">
                 Delete this post? Points will be reversed.
               </p>
               <div className="flex gap-1.5">
                 <button
                   type="button"
                   onClick={() => setShowDeleteConfirm(false)}
-                  className="flex-1 rounded-md border border-border px-2 py-1 text-xs text-foreground transition-colors hover:bg-muted/60"
+                  className="flex-1 rounded-md border border-border px-2 py-1 text-caption text-foreground transition-colors hover:bg-muted/60"
                 >
                   Cancel
                 </button>
@@ -282,7 +282,7 @@ export function CardMenu({
                   type="button"
                   onClick={handleDelete}
                   disabled={loading}
-                  className="flex-1 rounded-md bg-destructive px-2 py-1 text-xs text-white transition-colors hover:bg-destructive/90 disabled:opacity-50"
+                  className="flex-1 rounded-md bg-destructive px-2 py-1 text-caption text-white transition-colors hover:bg-destructive/90 disabled:opacity-50"
                 >
                   {loading ? (
                     <Loader2 className="mx-auto size-3 animate-spin" />
@@ -318,7 +318,7 @@ function MenuItem({
       onClick={onClick}
       disabled={isLoading}
       className={cn(
-        'flex w-full items-center gap-2 px-3 py-1.5 text-xs transition-colors hover:bg-muted/60 disabled:opacity-50',
+        'flex w-full items-center gap-2 px-3 py-1.5 text-caption transition-colors hover:bg-muted/60 disabled:opacity-50',
         destructive
           ? 'text-destructive hover:text-destructive'
           : 'text-foreground',

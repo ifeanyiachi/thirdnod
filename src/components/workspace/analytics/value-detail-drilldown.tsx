@@ -43,10 +43,10 @@ export function ValueDetailDrilldown({
   return (
     <div className="rounded-lg border border-border bg-background p-4">
       <div className="mb-4 flex items-center justify-between">
-        <h3 className="flex items-center gap-2 text-sm font-semibold text-foreground">
+        <h3 className="flex items-center gap-2 text-body font-semibold text-foreground">
           {value.emoji && <span>{value.emoji}</span>}
           {value.name}
-          <span className="text-xs font-normal tabular-nums text-muted-foreground">
+          <span className="text-caption font-normal tabular-nums text-muted-foreground">
             ({value.count} recognitions)
           </span>
         </h3>
@@ -64,17 +64,17 @@ export function ValueDetailDrilldown({
           <div className="size-5 animate-spin rounded-full border-2 border-muted-foreground/30 border-t-foreground" />
         </div>
       ) : !data ? (
-        <p className="text-xs text-muted-foreground">Failed to load breakdown</p>
+        <p className="text-caption text-muted-foreground">Failed to load breakdown</p>
       ) : (
         <div className="grid gap-6 sm:grid-cols-2">
           <PersonList
             title="Top Givers"
-            icon={<Users className="size-3.5 text-blue-500" />}
+            icon={<Users className="size-3.5 text-info-strong" />}
             people={data.topGivers}
           />
           <PersonList
             title="Top Receivers"
-            icon={<Award className="size-3.5 text-emerald-500" />}
+            icon={<Award className="size-3.5 text-success-strong" />}
             people={data.topReceivers}
           />
         </div>
@@ -94,7 +94,7 @@ function PersonList({
 }) {
   return (
     <div>
-      <p className="mb-2 flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
+      <p className="mb-2 flex items-center gap-1.5 text-caption font-medium text-muted-foreground">
         {icon}
         {title}
       </p>
@@ -104,7 +104,7 @@ function PersonList({
         <div className="space-y-2">
           {people.map((p, i) => (
             <div key={p.userId} className="flex items-center gap-2">
-              <span className="w-4 text-right text-[11px] font-medium tabular-nums text-muted-foreground">
+              <span className="w-4 text-right text-micro font-medium tabular-nums text-muted-foreground">
                 {i + 1}
               </span>
               {p.image ? (
@@ -116,14 +116,14 @@ function PersonList({
                   className="size-5 rounded-full object-cover"
                 />
               ) : (
-                <span className="flex size-5 items-center justify-center rounded-full bg-muted text-[9px] font-bold text-muted-foreground">
+                <span className="flex size-5 items-center justify-center rounded-full bg-muted text-micro font-bold text-muted-foreground">
                   {(p.name ?? '?').charAt(0).toUpperCase()}
                 </span>
               )}
-              <span className="flex-1 truncate text-sm text-foreground">
+              <span className="flex-1 truncate text-body text-foreground">
                 {p.name ?? 'Unknown'}
               </span>
-              <span className="text-xs font-medium tabular-nums text-muted-foreground">
+              <span className="text-caption font-medium tabular-nums text-muted-foreground">
                 {p.count}
               </span>
             </div>

@@ -252,7 +252,7 @@ export function GiftStoreModal({
         aria-label="Search gifts"
         value={search}
         onChange={(e) => setSearch(e.target.value)}
-        className="w-full rounded-lg border border-border bg-transparent py-2 pl-9 pr-3 text-sm text-foreground placeholder:text-muted-foreground/50 focus:outline-none focus:ring-1 focus:ring-border"
+        className="w-full rounded-lg border border-border bg-transparent py-2 pl-9 pr-3 text-body text-foreground placeholder:text-muted-foreground/50 focus:outline-none focus:ring-1 focus:ring-border"
       />
     </>
   )
@@ -270,7 +270,7 @@ export function GiftStoreModal({
           {allChips.map((chip) => (
             <span
               key={chip.id ?? '_all'}
-              className="shrink-0 rounded-full border px-4 py-1 text-xs font-medium"
+              className="shrink-0 rounded-full border px-4 py-1 text-caption font-medium"
             >
               {chip.name}
             </span>
@@ -287,7 +287,7 @@ export function GiftStoreModal({
             type="button"
             onClick={() => setActiveCategoryId(chip.id)}
             className={cn(
-              'shrink-0 rounded-full border px-4 py-1 text-xs font-medium transition-colors',
+              'shrink-0 rounded-full border px-4 py-1 text-caption font-medium transition-colors',
               activeCategoryId === chip.id
                 ? 'border-foreground bg-foreground text-background'
                 : 'border-border text-muted-foreground hover:border-foreground/30 hover:text-foreground',
@@ -304,7 +304,7 @@ export function GiftStoreModal({
               type="button"
               onClick={() => setShowMoreDropdown((v) => !v)}
               className={cn(
-                'flex items-center gap-1 rounded-full border px-4 py-1 text-xs font-medium transition-colors',
+                'flex items-center gap-1 rounded-full border px-4 py-1 text-caption font-medium transition-colors',
                 allChips.slice(visibleChipCount).some((c) => c.id === activeCategoryId)
                   ? 'border-foreground bg-foreground text-background'
                   : 'border-border text-muted-foreground hover:border-foreground/30 hover:text-foreground',
@@ -324,7 +324,7 @@ export function GiftStoreModal({
                       setShowMoreDropdown(false)
                     }}
                     className={cn(
-                      'w-full px-3 py-1.5 text-left text-xs transition-colors',
+                      'w-full px-3 py-1.5 text-left text-caption transition-colors',
                       activeCategoryId === chip.id
                         ? 'bg-muted font-medium text-foreground'
                         : 'text-muted-foreground hover:bg-muted/50 hover:text-foreground',
@@ -355,10 +355,10 @@ export function GiftStoreModal({
               <div className="shrink-0 space-y-3 border-b px-5 pb-3 pt-4">
                 <div className="flex items-start justify-between gap-3">
                   <div>
-                    <h2 className="font-heading text-xl text-foreground">
+                    <h2 className="text-title text-foreground">
                       {recipientFirstName ? `A gift for ${recipientFirstName}` : 'Add a gift'}
                     </h2>
-                    <p className="mt-0.5 flex items-center gap-1.5 text-xs text-muted-foreground">
+                    <p className="mt-0.5 flex items-center gap-1.5 text-caption text-muted-foreground">
                       <Truck className="size-3.5" />
                       Arrives with your nod.
                     </p>
@@ -377,7 +377,7 @@ export function GiftStoreModal({
               </div>
             ) : (
             <div className="flex shrink-0 items-center gap-4 border-b px-6 py-3.5">
-              <span className="text-sm text-muted-foreground">Shopping</span>
+              <span className="text-body text-muted-foreground">Shopping</span>
 
               <div className="relative w-56 shrink-0">{searchInput}</div>
 
@@ -386,10 +386,10 @@ export function GiftStoreModal({
               <div className="ml-auto flex shrink-0 items-center gap-4">
                 {!hideCartSummary && (
                   <div className="flex items-center gap-2">
-                    <span className="text-sm text-muted-foreground">
+                    <span className="text-body text-muted-foreground">
                       {cartItemCount} item{cartItemCount !== 1 ? 's' : ''}
                     </span>
-                    <span className="text-base font-bold text-foreground">
+                    <span className="text-body-lg font-bold text-foreground">
                       {formatPrice(cartTotal.toString(), cartCurrency)}
                     </span>
                   </div>
@@ -397,7 +397,7 @@ export function GiftStoreModal({
                 <button
                   type="button"
                   onClick={onClose}
-                  className="rounded-full px-8 py-2 text-sm font-medium text-white transition-opacity hover:opacity-90"
+                  className="rounded-full px-8 py-2 text-body font-medium text-white transition-opacity hover:opacity-90"
                   style={{ backgroundColor: 'var(--brand)' }}
                 >
                   Continue
@@ -448,7 +448,7 @@ export function GiftStoreModal({
               ) : filteredProducts.length === 0 ? (
                 <div className="flex flex-col items-center justify-center gap-3 py-20">
                   <Package className="size-12 text-muted-foreground/30" />
-                  <p className="text-sm text-muted-foreground">
+                  <p className="text-body text-muted-foreground">
                     {search || activeCategoryId
                       ? 'No gifts match your search'
                       : 'No gifts available yet'}
@@ -521,7 +521,7 @@ export function GiftStoreModal({
         )}
         {drawer && (
           <div className="flex shrink-0 items-center justify-between gap-3 border-t border-border bg-background px-5 py-3">
-            <p className="text-sm">
+            <p className="text-body">
               <span className="text-muted-foreground">
                 {cartItemCount === 0 ? 'No gift yet' : `${cartItemCount} gift${cartItemCount !== 1 ? 's' : ''}`}
               </span>

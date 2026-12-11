@@ -102,8 +102,8 @@ export const ProductCard = memo(function ProductCard({
       </button>
 
       <div className="mt-3 flex items-baseline justify-between gap-2">
-        <p className="text-sm font-semibold leading-tight text-foreground">{name}</p>
-        <span className="shrink-0 text-sm font-bold text-[#a8432b]">
+        <p className="text-body font-semibold leading-tight text-foreground">{name}</p>
+        <span className="shrink-0 text-body font-bold text-brand-strong">
           {isCustomAmount
             ? 'Custom amount'
             : formatPrice(displayPrice, currencyCode)}
@@ -111,7 +111,7 @@ export const ProductCard = memo(function ProductCard({
       </div>
 
       {description && (
-        <p className="mt-1 line-clamp-2 text-xs leading-relaxed text-muted-foreground">
+        <p className="mt-1 line-clamp-2 text-caption leading-relaxed text-muted-foreground">
           {description}
         </p>
       )}
@@ -121,9 +121,9 @@ export const ProductCard = memo(function ProductCard({
         onClick={handleAddToCart}
         disabled={added}
         className={cn(
-          'mt-3 flex items-center gap-1.5 self-start rounded-md px-4 py-1.5 text-xs font-medium transition-colors',
+          'mt-3 flex items-center gap-1.5 self-start rounded-md px-4 py-1.5 text-caption font-medium transition-colors',
           added
-            ? 'bg-emerald-100 text-emerald-700'
+            ? 'bg-success-soft text-success-strong'
             : 'bg-foreground/10 text-foreground hover:bg-foreground/20',
         )}
       >

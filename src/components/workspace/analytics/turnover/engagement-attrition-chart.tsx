@@ -8,7 +8,7 @@ import {
   Cell,
 } from 'recharts'
 import { Card } from '@/components/ui/card'
-import { CHART_DEFAULTS } from '@/components/ui/chart-config'
+import { CHART_DEFAULTS, CHART_TEXT } from '@/components/ui/chart-config'
 
 const TIER_COLORS: Record<string, string> = {
   thriving: '#10b981',
@@ -47,16 +47,16 @@ export function EngagementAttritionChart({
 
   return (
     <Card className="p-5">
-      <h3 className="mb-1 text-sm font-semibold text-foreground">
+      <h3 className="mb-1 text-body font-semibold text-foreground">
         Engagement & Attrition
       </h3>
-      <p className="mb-4 text-[11px] text-muted-foreground">
+      <p className="mb-4 text-micro text-muted-foreground">
         Pre-departure engagement tier of departed members
       </p>
 
       {!hasData ? (
         <div className="flex items-center justify-center rounded-lg bg-muted/30 px-4 py-8">
-          <p className="text-xs text-muted-foreground">
+          <p className="text-caption text-muted-foreground">
             Not enough departure data yet
           </p>
         </div>
@@ -66,13 +66,13 @@ export function EngagementAttritionChart({
             <BarChart data={chartData} margin={{ top: 8, right: 4, bottom: 0, left: -20 }}>
               <XAxis
                 dataKey="name"
-                tick={{ fontSize: 10, fill: 'var(--color-muted-foreground)' }}
+                tick={CHART_TEXT.axisTick}
                 axisLine={false}
                 tickLine={false}
               />
               <YAxis
                 allowDecimals={false}
-                tick={{ fontSize: 10, fill: 'var(--color-muted-foreground)' }}
+                tick={CHART_TEXT.axisTick}
                 axisLine={false}
                 tickLine={false}
               />
@@ -100,13 +100,13 @@ export function EngagementAttritionChart({
           </ResponsiveContainer>
 
           <div className="mt-4 space-y-2 border-t border-border pt-4">
-            <div className="flex items-center justify-between text-xs">
+            <div className="flex items-center justify-between text-caption">
               <span className="text-muted-foreground">Avg score before departure</span>
               <span className="font-medium tabular-nums text-foreground">
                 {data.avgScoreBeforeDeparture}
               </span>
             </div>
-            <div className="flex items-center justify-between text-xs">
+            <div className="flex items-center justify-between text-caption">
               <span className="text-muted-foreground">Avg score active members</span>
               <span className="font-medium tabular-nums text-foreground">
                 {data.avgScoreActiveMember}
@@ -115,8 +115,8 @@ export function EngagementAttritionChart({
           </div>
 
           {data.correlationInsight && (
-            <div className="mt-3 rounded-lg bg-blue-50 px-4 py-3">
-              <p className="text-xs text-blue-800">{data.correlationInsight}</p>
+            <div className="mt-3 rounded-lg bg-info-soft px-4 py-3">
+              <p className="text-caption text-info-strong">{data.correlationInsight}</p>
             </div>
           )}
         </>

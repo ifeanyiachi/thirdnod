@@ -190,7 +190,7 @@ function ShopPage() {
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder="Search gifts..."
-                className="w-full rounded-lg border border-border bg-transparent py-2 pl-9 pr-3 text-sm text-foreground placeholder:text-muted-foreground/50 focus:outline-none focus:ring-1 focus:ring-border"
+                className="w-full rounded-lg border border-border bg-transparent py-2 pl-9 pr-3 text-body text-foreground placeholder:text-muted-foreground/50 focus:outline-none focus:ring-1 focus:ring-border"
               />
             </div>
 
@@ -205,7 +205,7 @@ function ShopPage() {
                   {allChips.map((chip) => (
                     <span
                       key={chip.id ?? '_all'}
-                      className="shrink-0 rounded-full border px-4 py-1.5 text-xs font-medium"
+                      className="shrink-0 rounded-full border px-4 py-1.5 text-caption font-medium"
                     >
                       {chip.name}
                       {'productCount' in chip && chip.productCount != null && (
@@ -225,9 +225,9 @@ function ShopPage() {
                     type="button"
                     onClick={() => setActiveCategoryId(chip.id)}
                     className={cn(
-                      'shrink-0 rounded-full px-4 py-1.5 text-xs font-medium transition-colors',
+                      'shrink-0 rounded-full px-4 py-1.5 text-caption font-medium transition-colors',
                       activeCategoryId === chip.id
-                        ? 'border border-brand text-brand'
+                        ? 'border border-brand text-brand-strong'
                         : 'border border-border text-foreground hover:bg-muted',
                     )}
                   >
@@ -247,9 +247,9 @@ function ShopPage() {
                       type="button"
                       onClick={() => setShowMoreDropdown((v) => !v)}
                       className={cn(
-                        'flex items-center gap-1 rounded-full border px-4 py-1.5 text-xs font-medium transition-colors',
+                        'flex items-center gap-1 rounded-full border px-4 py-1.5 text-caption font-medium transition-colors',
                         allChips.slice(visibleChipCount).some((c) => c.id === activeCategoryId)
-                          ? 'border-brand text-brand'
+                          ? 'border-brand text-brand-strong'
                           : 'border-border text-foreground hover:bg-muted',
                       )}
                     >
@@ -267,7 +267,7 @@ function ShopPage() {
                               setShowMoreDropdown(false)
                             }}
                             className={cn(
-                              'flex w-full items-center justify-between px-3 py-1.5 text-left text-xs transition-colors',
+                              'flex w-full items-center justify-between px-3 py-1.5 text-left text-caption transition-colors',
                               activeCategoryId === chip.id
                                 ? 'bg-muted font-medium text-foreground'
                                 : 'text-muted-foreground hover:bg-muted/50 hover:text-foreground',
@@ -418,7 +418,7 @@ function CartFooter({
           <div className="flex size-9 items-center justify-center rounded-full" style={{ backgroundColor: 'var(--brand)' }}>
             <ShoppingBag className="size-4 text-white" />
           </div>
-          <p className="text-sm font-medium text-foreground">
+          <p className="text-body font-medium text-foreground">
             {cartItemCount} item{cartItemCount !== 1 ? 's' : ''} in cart
           </p>
         </div>
@@ -449,7 +449,7 @@ function CartFooter({
           {showCart && (
             <div className="absolute bottom-full right-0 mb-2 hidden w-96 overflow-hidden rounded-xl border border-border bg-white shadow-xl md:block">
               <div className="flex items-center justify-between border-b border-border px-4 py-3">
-                <h3 className="text-sm font-semibold text-foreground">Your Cart</h3>
+                <h3 className="text-body font-semibold text-foreground">Your Cart</h3>
                 <button type="button" onClick={() => setShowCart(false)} className="rounded-md p-1 text-muted-foreground hover:bg-muted hover:text-foreground">
                   <X className="size-4" />
                 </button>
@@ -461,7 +461,7 @@ function CartFooter({
                     <Spinner className="text-muted-foreground" />
                   </div>
                 ) : items.length === 0 ? (
-                  <p className="py-8 text-center text-sm text-muted-foreground">Cart is empty</p>
+                  <p className="py-8 text-center text-body text-muted-foreground">Cart is empty</p>
                 ) : (
                   <div className="divide-y divide-border">
                     {items.map((item) => (
@@ -476,9 +476,9 @@ function CartFooter({
                               )}
                             </div>
                             <div className="min-w-0">
-                              <p className="truncate text-sm font-medium text-foreground">{item.productName}</p>
+                              <p className="truncate text-body font-medium text-foreground">{item.productName}</p>
                               {item.variantName && (
-                                <p className="text-xs text-muted-foreground">{item.variantName}</p>
+                                <p className="text-caption text-muted-foreground">{item.variantName}</p>
                               )}
                             </div>
                           </div>
@@ -500,7 +500,7 @@ function CartFooter({
                             >
                               <Minus className="size-3" />
                             </button>
-                            <span className="min-w-[24px] text-center text-xs font-medium">{item.quantity}</span>
+                            <span className="min-w-[24px] text-center text-caption font-medium">{item.quantity}</span>
                             <button
                               type="button"
                               onClick={() => handleUpdateQty(item.id, 1)}
@@ -509,7 +509,7 @@ function CartFooter({
                               <Plus className="size-3" />
                             </button>
                           </div>
-                          <p className="text-sm font-medium text-foreground">
+                          <p className="text-body font-medium text-foreground">
                             {formatPrice(Number(item.unitPrice) * item.quantity, currency)}
                           </p>
                         </div>
@@ -522,8 +522,8 @@ function CartFooter({
               {items.length > 0 && (
                 <div className="border-t border-border px-4 py-3">
                   <div className="flex items-center justify-between">
-                    <span className="text-sm text-muted-foreground">Subtotal</span>
-                    <span className="text-sm font-semibold text-foreground">{formatPrice(subtotal, currency)}</span>
+                    <span className="text-body text-muted-foreground">Subtotal</span>
+                    <span className="text-body font-semibold text-foreground">{formatPrice(subtotal, currency)}</span>
                   </div>
                 </div>
               )}

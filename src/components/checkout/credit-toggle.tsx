@@ -23,7 +23,7 @@ export function CreditToggle({
 
   return (
     <section className="rounded-xl border border-border bg-card p-5">
-      <div className="flex items-center gap-2 text-sm font-semibold text-foreground">
+      <div className="flex items-center gap-2 text-body font-semibold text-foreground">
         <Wallet className="size-4" />
         Store Credit
       </div>
@@ -38,23 +38,23 @@ export function CreditToggle({
               className="size-4 accent-brand"
             />
             <div>
-              <p className="text-sm font-medium text-foreground">
+              <p className="text-body font-medium text-foreground">
                 Apply store credit
               </p>
-              <p className="text-xs text-muted-foreground">
+              <p className="text-caption text-muted-foreground">
                 Available: {formatPrice(walletBalance, currencyCode)}
               </p>
             </div>
           </div>
           {enabled && (
-            <span className="text-sm font-semibold text-green-600">
+            <span className="text-body font-semibold text-success-strong">
               -{formatPrice(creditToApply, currencyCode)}
             </span>
           )}
         </label>
 
         {enabled && remaining <= 0 && (
-          <p className="mt-2 text-xs text-green-600">
+          <p className="mt-2 text-caption text-success-strong">
             Store credit covers the full order — no card payment needed.
           </p>
         )}

@@ -80,7 +80,7 @@ import { EmptyState } from '@/components/workspace/empty-state'
 import { PageHeader } from '@/components/workspace/page-header'
 import { FilterBar } from '@/components/workspace/filter-bar'
 import { StatCard } from '@/components/workspace/stat-card'
-import { CHART_COLORS, VALUE_PALETTE, CHART_DEFAULTS } from '@/components/ui/chart-config'
+import { CHART_COLORS, VALUE_PALETTE, CHART_DEFAULTS, CHART_TEXT } from '@/components/ui/chart-config'
 import { ValueGapCallout } from '@/components/workspace/analytics/value-gap-callout'
 import { ValueDetailDrilldown } from '@/components/workspace/analytics/value-detail-drilldown'
 import { ValueHeatmap } from '@/components/workspace/analytics/value-heatmap'
@@ -332,7 +332,7 @@ function InsightsPage() {
               <select aria-label="Filter by department"
                 value={departmentId ?? ''}
                 onChange={(e) => handleDepartmentChange(e.target.value || undefined)}
-                className="rounded-lg border border-border bg-background px-3 py-1.5 text-xs font-medium text-foreground transition-colors hover:border-foreground/30 focus:outline-none focus:ring-2 focus:ring-brand/20"
+                className="rounded-lg border border-border bg-background px-3 py-1.5 text-caption font-medium text-foreground transition-colors hover:border-foreground/30 focus:outline-none focus:ring-2 focus:ring-brand/20"
               >
                 <option value="">All Departments</option>
                 {initialData.deptList.map((d) => (
@@ -346,7 +346,7 @@ function InsightsPage() {
               <select aria-label="Filter by team"
                 value={teamId ?? ''}
                 onChange={(e) => handleTeamChange(e.target.value || undefined)}
-                className="rounded-lg border border-border bg-background px-3 py-1.5 text-xs font-medium text-foreground transition-colors hover:border-foreground/30 focus:outline-none focus:ring-2 focus:ring-brand/20"
+                className="rounded-lg border border-border bg-background px-3 py-1.5 text-caption font-medium text-foreground transition-colors hover:border-foreground/30 focus:outline-none focus:ring-2 focus:ring-brand/20"
               >
                 <option value="">All Teams</option>
                 {initialData.teamList.map((t) => (
@@ -364,7 +364,7 @@ function InsightsPage() {
                   setTeamId(undefined)
                   fetchAllData(range, undefined, undefined)
                 }}
-                className="text-xs font-medium text-brand hover:text-brand/80 transition-colors"
+                className="text-caption font-medium text-brand-strong hover:text-brand-strong/80 transition-colors"
               >
                 Clear filters
               </button>
@@ -380,9 +380,9 @@ function InsightsPage() {
               type="button"
               onClick={() => setActiveTab(tab.value)}
               className={cn(
-                'px-4 py-2 text-sm font-medium transition-colors border-b-2 -mb-px',
+                'px-4 py-2 text-body font-medium transition-colors border-b-2 -mb-px',
                 activeTab === tab.value
-                  ? 'border-brand text-brand'
+                  ? 'border-brand text-brand-strong'
                   : 'border-transparent text-muted-foreground hover:text-foreground',
               )}
             >
@@ -440,7 +440,7 @@ function InsightsPage() {
                   <TrendSection data={overview.weeklyTrend} />
                 ) : (
                   <Card className="p-5">
-                    <h2 className="mb-4 text-sm font-semibold text-foreground">Weekly Activity</h2>
+                    <h2 className="mb-4 text-body font-semibold text-foreground">Weekly Activity</h2>
                     <SectionEmptyState label="weekly activity" />
                   </Card>
                 )}
@@ -466,7 +466,7 @@ function InsightsPage() {
                   />
                 ) : (
                   <Card className="p-5">
-                    <h2 className="mb-4 text-sm font-semibold text-foreground">Values Breakdown</h2>
+                    <h2 className="mb-4 text-body font-semibold text-foreground">Values Breakdown</h2>
                     <SectionEmptyState label="value" />
                   </Card>
                 )}
@@ -494,7 +494,7 @@ function InsightsPage() {
                 {/* Dept x Value Heatmap */}
                 {deptValueMap.matrix.length > 0 && deptValueMap.valueNames.length > 0 && (
                   <Card className="p-5">
-                    <h2 className="mb-4 text-sm font-semibold text-foreground">
+                    <h2 className="mb-4 text-body font-semibold text-foreground">
                       Values by Department
                     </h2>
                     <ValueHeatmap
@@ -631,7 +631,7 @@ function TrendSection({
 
   return (
     <Card className="p-5">
-      <h2 className="mb-4 text-sm font-semibold text-foreground">
+      <h2 className="mb-4 text-body font-semibold text-foreground">
         Weekly Activity
       </h2>
       <div role="img" aria-label={`Weekly nod activity chart. ${srSummary}`}>
@@ -639,13 +639,13 @@ function TrendSection({
           <BarChart data={chartData} margin={{ top: 8, right: 4, bottom: 0, left: -20 }}>
             <XAxis
               dataKey="week"
-              tick={{ fontSize: 10, fill: 'var(--color-muted-foreground)' }}
+              tick={CHART_TEXT.axisTick}
               axisLine={false}
               tickLine={false}
             />
             <YAxis
               allowDecimals={false}
-              tick={{ fontSize: 10, fill: 'var(--color-muted-foreground)' }}
+              tick={CHART_TEXT.axisTick}
               axisLine={false}
               tickLine={false}
             />
@@ -690,14 +690,14 @@ function ValueSection({
   return (
     <Card className="p-5">
       <div className="mb-4 flex items-center justify-between">
-        <h2 className="text-sm font-semibold text-foreground">
+        <h2 className="text-body font-semibold text-foreground">
           Values Breakdown
         </h2>
         {onExport && (
           <button
             type="button"
             onClick={onExport}
-            className="flex items-center gap-1 rounded-md px-2 py-1 text-[11px] font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+            className="flex items-center gap-1 rounded-md px-2 py-1 text-micro font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
             title="Download as CSV"
           >
             <Download className="size-3" />
@@ -706,7 +706,7 @@ function ValueSection({
         )}
       </div>
       {onValueClick && (
-        <p className="mb-2 text-[11px] text-muted-foreground">
+        <p className="mb-2 text-micro text-muted-foreground">
           Click a bar to see who gives &amp; receives this value
         </p>
       )}
@@ -729,7 +729,7 @@ function ValueSection({
             <XAxis
               type="number"
               allowDecimals={false}
-              tick={{ fontSize: 10, fill: 'var(--color-muted-foreground)' }}
+              tick={CHART_TEXT.axisTick}
               axisLine={false}
               tickLine={false}
             />
@@ -737,7 +737,7 @@ function ValueSection({
               type="category"
               dataKey="name"
               width={140}
-              tick={{ fontSize: 12, fill: 'var(--color-foreground)' }}
+              tick={CHART_TEXT.categoryTick}
               axisLine={false}
               tickLine={false}
             />
@@ -780,7 +780,7 @@ function ValueHealthSection({
 
   return (
     <Card className="p-5">
-      <h2 className="mb-4 text-sm font-semibold text-foreground">
+      <h2 className="mb-4 text-body font-semibold text-foreground">
         Value Health
       </h2>
       <div role="img" aria-label={`Value health chart. ${gaps.length} gap${gaps.length !== 1 ? 's' : ''} identified: ${gaps.map((g) => g.name).join(', ') || 'none'}`}>
@@ -793,7 +793,7 @@ function ValueHealthSection({
             <XAxis
               type="number"
               allowDecimals={false}
-              tick={{ fontSize: 10, fill: 'var(--color-muted-foreground)' }}
+              tick={CHART_TEXT.axisTick}
               axisLine={false}
               tickLine={false}
             />
@@ -801,7 +801,7 @@ function ValueHealthSection({
               type="category"
               dataKey="name"
               width={140}
-              tick={{ fontSize: 12, fill: 'var(--color-foreground)' }}
+              tick={CHART_TEXT.categoryTick}
               axisLine={false}
               tickLine={false}
             />
@@ -835,7 +835,7 @@ function ValueTrendsSection({
 }) {
   return (
     <Card className="p-5">
-      <h2 className="mb-4 text-sm font-semibold text-foreground">
+      <h2 className="mb-4 text-body font-semibold text-foreground">
         Value Trends (12 weeks)
       </h2>
       <div role="img" aria-label={`Value trends over ${data.weeks.length} weeks for ${data.values.map((v) => v.name).join(', ')}`}>
@@ -843,19 +843,19 @@ function ValueTrendsSection({
           <AreaChart data={data.weeks} margin={{ top: 8, right: 4, bottom: 0, left: -20 }}>
             <XAxis
               dataKey="week"
-              tick={{ fontSize: 10, fill: 'var(--color-muted-foreground)' }}
+              tick={CHART_TEXT.axisTick}
               axisLine={false}
               tickLine={false}
             />
             <YAxis
               allowDecimals={false}
-              tick={{ fontSize: 10, fill: 'var(--color-muted-foreground)' }}
+              tick={CHART_TEXT.axisTick}
               axisLine={false}
               tickLine={false}
             />
             <Tooltip contentStyle={CHART_DEFAULTS.tooltipStyle} />
             <Legend
-              wrapperStyle={{ fontSize: '11px', paddingTop: '8px' }}
+              wrapperStyle={{ ...CHART_TEXT.legend, paddingTop: '8px' }}
             />
             {data.values.map((v, i) => (
               <Area
@@ -896,11 +896,11 @@ function DepartmentSection({
 
   return (
     <Card className="p-5">
-      <h2 className="mb-4 text-sm font-semibold text-foreground">
+      <h2 className="mb-4 text-body font-semibold text-foreground">
         Department Breakdown
       </h2>
       {clickable && (
-        <p className="mb-2 text-[11px] text-muted-foreground">
+        <p className="mb-2 text-micro text-muted-foreground">
           Click a bar to filter all charts by department
         </p>
       )}
@@ -920,7 +920,7 @@ function DepartmentSection({
             <XAxis
               type="number"
               allowDecimals={false}
-              tick={{ fontSize: 10, fill: 'var(--color-muted-foreground)' }}
+              tick={CHART_TEXT.axisTick}
               axisLine={false}
               tickLine={false}
             />
@@ -928,7 +928,7 @@ function DepartmentSection({
               type="category"
               dataKey="name"
               width={140}
-              tick={{ fontSize: 12, fill: 'var(--color-foreground)' }}
+              tick={CHART_TEXT.categoryTick}
               axisLine={false}
               tickLine={false}
             />
@@ -963,29 +963,29 @@ function PeopleSection({
 }) {
   return (
     <Card className="p-5">
-      <h2 className="mb-4 text-sm font-semibold text-foreground">
+      <h2 className="mb-4 text-body font-semibold text-foreground">
         People Insights
       </h2>
 
       <div className="grid gap-6 sm:grid-cols-2">
         <div>
-          <p className="mb-2 text-xs font-medium text-muted-foreground">
+          <p className="mb-2 text-caption font-medium text-muted-foreground">
             Top Givers
           </p>
           {data.topGivers.length === 0 ? (
-            <p className="text-xs text-muted-foreground/60">No data yet</p>
+            <p className="text-caption text-muted-foreground">No data yet</p>
           ) : (
             <div className="space-y-2">
               {data.topGivers.map((g, i) => (
                 <div key={g.userId} className="flex items-center gap-2">
-                  <span className="w-4 text-right text-[11px] font-medium tabular-nums text-muted-foreground">
+                  <span className="w-4 text-right text-micro font-medium tabular-nums text-muted-foreground">
                     {i + 1}
                   </span>
                   <Avatar src={g.image} name={g.name} size="xs" />
-                  <span className="flex-1 truncate text-sm text-foreground">
+                  <span className="flex-1 truncate text-body text-foreground">
                     {g.name ?? 'Unknown'}
                   </span>
-                  <span className="text-xs font-medium tabular-nums text-muted-foreground">
+                  <span className="text-caption font-medium tabular-nums text-muted-foreground">
                     {g.count}
                   </span>
                 </div>
@@ -995,23 +995,23 @@ function PeopleSection({
         </div>
 
         <div>
-          <p className="mb-2 text-xs font-medium text-muted-foreground">
+          <p className="mb-2 text-caption font-medium text-muted-foreground">
             Most Recognized
           </p>
           {data.topRecognized.length === 0 ? (
-            <p className="text-xs text-muted-foreground/60">No data yet</p>
+            <p className="text-caption text-muted-foreground">No data yet</p>
           ) : (
             <div className="space-y-2">
               {data.topRecognized.map((g, i) => (
                 <div key={g.userId} className="flex items-center gap-2">
-                  <span className="w-4 text-right text-[11px] font-medium tabular-nums text-muted-foreground">
+                  <span className="w-4 text-right text-micro font-medium tabular-nums text-muted-foreground">
                     {i + 1}
                   </span>
                   <Avatar src={g.image} name={g.name} size="xs" />
-                  <span className="flex-1 truncate text-sm text-foreground">
+                  <span className="flex-1 truncate text-body text-foreground">
                     {g.name ?? 'Unknown'}
                   </span>
-                  <span className="text-xs font-medium tabular-nums text-muted-foreground">
+                  <span className="text-caption font-medium tabular-nums text-muted-foreground">
                     {g.count}
                   </span>
                 </div>
@@ -1022,9 +1022,9 @@ function PeopleSection({
       </div>
 
       {(data.gapsSending > 0 || data.gapsReceiving > 0) && (
-        <div className="mt-4 flex items-start gap-2 rounded-lg bg-amber-50 px-4 py-3">
-          <AlertTriangle className="mt-0.5 size-3.5 shrink-0 text-amber-600" />
-          <p className="text-xs text-amber-800">
+        <div className="mt-4 flex items-start gap-2 rounded-lg bg-warning-soft px-4 py-3">
+          <AlertTriangle className="mt-0.5 size-3.5 shrink-0 text-warning-strong" />
+          <p className="text-caption text-warning-strong">
             {data.gapsSending > 0 && (
               <span>
                 <strong>{data.gapsSending}</strong> member{data.gapsSending !== 1 ? 's haven\'t' : ' hasn\'t'} sent any nods.{' '}
@@ -1063,16 +1063,16 @@ function PointsSection({
 
   return (
     <Card className="p-5">
-      <h2 className="mb-4 text-sm font-semibold text-foreground">
+      <h2 className="mb-4 text-body font-semibold text-foreground">
         Points Economy
       </h2>
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         {stats.map((s) => (
           <div key={s.label} className="rounded-lg bg-muted/40 px-4 py-3">
-            <p className="text-[11px] font-medium text-muted-foreground">
+            <p className="text-micro font-medium text-muted-foreground">
               {s.label}
             </p>
-            <p className="mt-1 text-lg font-semibold tabular-nums text-foreground">
+            <p className="mt-1 text-title-sm font-semibold tabular-nums text-foreground">
               {s.value.toLocaleString()}
             </p>
           </div>
@@ -1115,7 +1115,7 @@ function MilestoneAnalyticsSection({
 
   return (
     <Card className="p-5">
-      <h2 className="mb-4 flex items-center gap-2 text-sm font-semibold text-foreground">
+      <h2 className="mb-4 flex items-center gap-2 text-body font-semibold text-foreground">
         <Cake className="size-4 text-pink-500" />
         Milestone Celebrations
       </h2>
@@ -1125,9 +1125,9 @@ function MilestoneAnalyticsSection({
           <div key={s.label} className="rounded-lg bg-muted/40 px-4 py-3">
             <div className="flex items-center gap-1.5">
               <s.icon className="size-3 text-muted-foreground" />
-              <p className="text-[11px] font-medium text-muted-foreground">{s.label}</p>
+              <p className="text-micro font-medium text-muted-foreground">{s.label}</p>
             </div>
-            <p className="mt-1 text-lg font-semibold tabular-nums text-foreground">
+            <p className="mt-1 text-title-sm font-semibold tabular-nums text-foreground">
               {typeof s.value === 'number' ? s.value.toLocaleString() : s.value}
             </p>
           </div>
@@ -1140,15 +1140,15 @@ function MilestoneAnalyticsSection({
           {data.birthdayCount > 0 && (
             <div className="flex items-center gap-1.5">
               <Cake className="size-3 text-pink-500" />
-              <span className="text-xs text-foreground">
+              <span className="text-caption text-foreground">
                 {data.birthdayCount} {data.birthdayCount === 1 ? 'birthday' : 'birthdays'}
               </span>
             </div>
           )}
           {data.anniversaryCount > 0 && (
             <div className="flex items-center gap-1.5">
-              <Briefcase className="size-3 text-blue-500" />
-              <span className="text-xs text-foreground">
+              <Briefcase className="size-3 text-info-strong" />
+              <span className="text-caption text-foreground">
                 {data.anniversaryCount} {data.anniversaryCount === 1 ? 'anniversary' : 'anniversaries'}
               </span>
             </div>
@@ -1159,23 +1159,23 @@ function MilestoneAnalyticsSection({
       {/* Top contributors */}
       {data.topContributors.length > 0 && (
         <div className="mt-4 border-t border-border pt-4">
-          <p className="mb-2 text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
+          <p className="mb-2 text-eyebrow uppercase text-muted-foreground">
             Top Contributors
           </p>
           <div className="space-y-1.5">
             {data.topContributors.slice(0, 5).map((c, i) => (
               <div key={c.memberId} className="flex items-center gap-2">
-                <span className="w-4 text-right text-[10px] font-medium tabular-nums text-muted-foreground">
+                <span className="w-4 text-right text-micro font-medium tabular-nums text-muted-foreground">
                   {i + 1}
                 </span>
                 <Avatar src={c.image} name={c.name} size="xs" />
-                <span className="flex-1 truncate text-xs text-foreground">
+                <span className="flex-1 truncate text-caption text-foreground">
                   {c.name ?? 'Unknown'}
                 </span>
-                <span className="text-[10px] tabular-nums text-muted-foreground">
+                <span className="text-micro tabular-nums text-muted-foreground">
                   {c.contributions} msg
                 </span>
-                <span className="text-[10px] tabular-nums text-muted-foreground">
+                <span className="text-micro tabular-nums text-muted-foreground">
                   {c.reactionsGiven} rxn
                 </span>
               </div>
@@ -1202,7 +1202,7 @@ function MilestonesSection({
 }) {
   return (
     <Card className="p-5">
-      <h2 className="mb-4 text-sm font-semibold text-foreground">
+      <h2 className="mb-4 text-body font-semibold text-foreground">
         Upcoming Milestones
       </h2>
       <div className="space-y-2">
@@ -1214,13 +1214,13 @@ function MilestonesSection({
             {m.type === 'birthday' ? (
               <Cake className="size-4 text-pink-500" />
             ) : (
-              <Briefcase className="size-4 text-blue-500" />
+              <Briefcase className="size-4 text-info-strong" />
             )}
             <div className="min-w-0 flex-1">
-              <p className="truncate text-sm font-medium text-foreground">
+              <p className="truncate text-body font-medium text-foreground">
                 {m.memberName ?? 'Team member'}
               </p>
-              <p className="text-xs text-muted-foreground">
+              <p className="text-caption text-muted-foreground">
                 {m.type === 'birthday'
                   ? 'Birthday'
                   : `${m.yearsOfService}-year anniversary`}
@@ -1228,11 +1228,11 @@ function MilestonesSection({
             </div>
             <span
               className={cn(
-                'rounded-full px-2 py-0.5 text-[10px] font-medium',
+                'rounded-full px-2 py-0.5 text-micro font-medium',
                 m.daysUntil === 0
-                  ? 'bg-brand/10 text-brand'
+                  ? 'bg-brand/10 text-brand-strong'
                   : m.daysUntil <= 7
-                    ? 'bg-amber-100 text-amber-700'
+                    ? 'bg-warning-soft text-warning-strong'
                     : 'bg-muted text-muted-foreground',
               )}
             >
@@ -1262,42 +1262,42 @@ function HighlightAnalyticsSection({
 }) {
   return (
     <Card className="p-5">
-      <h2 className="mb-4 flex items-center gap-2 text-sm font-semibold text-foreground">
+      <h2 className="mb-4 flex items-center gap-2 text-body font-semibold text-foreground">
         <Star className="size-4 text-brand" />
         Highlights
       </h2>
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         <div className="rounded-lg bg-muted/40 px-4 py-3">
-          <p className="text-[11px] font-medium text-muted-foreground">
+          <p className="text-micro font-medium text-muted-foreground">
             Total Highlights
           </p>
-          <p className="mt-1 text-lg font-semibold tabular-nums text-foreground">
+          <p className="mt-1 text-title-sm font-semibold tabular-nums text-foreground">
             {data.totalHighlights}
           </p>
         </div>
         <div className="rounded-lg bg-muted/40 px-4 py-3">
-          <p className="text-[11px] font-medium text-muted-foreground">
+          <p className="text-micro font-medium text-muted-foreground">
             Points Awarded
           </p>
-          <p className="mt-1 text-lg font-semibold tabular-nums text-foreground">
+          <p className="mt-1 text-title-sm font-semibold tabular-nums text-foreground">
             {data.pointsViaHighlights.toLocaleString()}
           </p>
         </div>
         <div className="rounded-lg bg-muted/40 px-4 py-3">
-          <p className="text-[11px] font-medium text-muted-foreground">
+          <p className="text-micro font-medium text-muted-foreground">
             Top Creators
           </p>
           {data.topCreators.length === 0 ? (
-            <p className="mt-1 text-xs text-muted-foreground/60">No data yet</p>
+            <p className="mt-1 text-caption text-muted-foreground">No data yet</p>
           ) : (
             <div className="mt-1.5 space-y-1.5">
               {data.topCreators.slice(0, 3).map((c) => (
                 <div key={c.senderId} className="flex items-center gap-1.5">
                   <Avatar src={c.image} name={c.name} size="xs" />
-                  <span className="flex-1 truncate text-xs text-foreground">
+                  <span className="flex-1 truncate text-caption text-foreground">
                     {c.name ?? 'Unknown'}
                   </span>
-                  <span className="text-[10px] font-medium tabular-nums text-muted-foreground">
+                  <span className="text-micro font-medium tabular-nums text-muted-foreground">
                     {c.count}
                   </span>
                 </div>
@@ -1428,7 +1428,7 @@ function TurnoverSection({
     <div>
       <div className="mb-4 flex items-center gap-2">
         <TrendingDown className="size-4 text-brand" />
-        <h2 className="text-sm font-semibold text-foreground">
+        <h2 className="text-body font-semibold text-foreground">
           Turnover & Engagement Risk
         </h2>
       </div>
@@ -1556,7 +1556,7 @@ function AwardsAnalyticsSection({ slug, dateRange, departmentId, teamId, active 
   return (
     <Card className="p-5">
       <div className="mb-4 flex items-center justify-between">
-        <h2 className="flex items-center gap-2 text-sm font-semibold text-foreground">
+        <h2 className="flex items-center gap-2 text-body font-semibold text-foreground">
           <Award className="size-4 text-brand" />
           Awards Analytics
         </h2>
@@ -1564,7 +1564,7 @@ function AwardsAnalyticsSection({ slug, dateRange, departmentId, teamId, active 
           <button
             type="button"
             onClick={downloadCSV}
-            className="flex items-center gap-1 rounded-md px-2 py-1 text-[11px] font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+            className="flex items-center gap-1 rounded-md px-2 py-1 text-micro font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
             title="Download as CSV"
           >
             <Download className="size-3" />
@@ -1593,13 +1593,13 @@ function AwardsAnalyticsSection({ slug, dateRange, departmentId, teamId, active 
 
         {data.topPrograms.length > 0 && (
           <div>
-            <p className="mb-2 text-xs font-medium text-muted-foreground">Nominations by Program</p>
+            <p className="mb-2 text-caption font-medium text-muted-foreground">Nominations by Program</p>
             <div className="space-y-1.5">
               {data.topPrograms.map((p) => {
                 const maxCount = data.topPrograms[0]?.nomination_count ?? 1
                 return (
                   <div key={p.name} className="flex items-center gap-2">
-                    <span className="w-28 truncate text-xs text-foreground">
+                    <span className="w-28 truncate text-caption text-foreground">
                       {p.emoji && `${p.emoji} `}{p.name}
                     </span>
                     <div className="flex-1">
@@ -1607,7 +1607,7 @@ function AwardsAnalyticsSection({ slug, dateRange, departmentId, teamId, active 
                         className="h-5 rounded bg-brand/20"
                         style={{ width: `${Math.max((p.nomination_count / maxCount) * 100, 8)}%` }}
                       >
-                        <div className="flex h-full items-center px-2 text-[10px] font-medium tabular-nums text-brand">
+                        <div className="flex h-full items-center px-2 text-micro font-medium tabular-nums text-brand-strong">
                           {p.nomination_count}
                         </div>
                       </div>
@@ -1622,13 +1622,13 @@ function AwardsAnalyticsSection({ slug, dateRange, departmentId, teamId, active 
         <div className="grid gap-6 sm:grid-cols-2">
           {data.topNominated.length > 0 && (
             <div>
-              <p className="mb-2 text-xs font-medium text-muted-foreground">Most Nominated</p>
+              <p className="mb-2 text-caption font-medium text-muted-foreground">Most Nominated</p>
               <div className="space-y-1.5">
                 {data.topNominated.map((m, i) => (
                   <div key={i} className="flex items-center gap-2">
                     <Avatar src={m.image} name={m.name} size="xs" />
-                    <span className="flex-1 truncate text-xs text-foreground">{m.name}</span>
-                    <span className="text-[10px] font-medium tabular-nums text-muted-foreground">{m.nomination_count}</span>
+                    <span className="flex-1 truncate text-caption text-foreground">{m.name}</span>
+                    <span className="text-micro font-medium tabular-nums text-muted-foreground">{m.nomination_count}</span>
                   </div>
                 ))}
               </div>
@@ -1636,13 +1636,13 @@ function AwardsAnalyticsSection({ slug, dateRange, departmentId, teamId, active 
           )}
           {data.topWinners.length > 0 && (
             <div>
-              <p className="mb-2 text-xs font-medium text-muted-foreground">Most Wins</p>
+              <p className="mb-2 text-caption font-medium text-muted-foreground">Most Wins</p>
               <div className="space-y-1.5">
                 {data.topWinners.map((m, i) => (
                   <div key={i} className="flex items-center gap-2">
                     <Avatar src={m.image} name={m.name} size="xs" />
-                    <span className="flex-1 truncate text-xs text-foreground">{m.name}</span>
-                    <span className="text-[10px] font-medium tabular-nums text-muted-foreground">{m.win_count}</span>
+                    <span className="flex-1 truncate text-caption text-foreground">{m.name}</span>
+                    <span className="text-micro font-medium tabular-nums text-muted-foreground">{m.win_count}</span>
                   </div>
                 ))}
               </div>
@@ -1693,7 +1693,7 @@ function BadgeAnalyticsSection({ slug, dateRange, departmentId, teamId, active }
   return (
     <Card className="p-5">
       <div className="mb-4 flex items-center justify-between">
-        <h2 className="flex items-center gap-2 text-sm font-semibold text-foreground">
+        <h2 className="flex items-center gap-2 text-body font-semibold text-foreground">
           <Shield className="size-4 text-brand" />
           Badge Analytics
         </h2>
@@ -1701,7 +1701,7 @@ function BadgeAnalyticsSection({ slug, dateRange, departmentId, teamId, active }
           <button
             type="button"
             onClick={downloadCSV}
-            className="flex items-center gap-1 rounded-md px-2 py-1 text-[11px] font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+            className="flex items-center gap-1 rounded-md px-2 py-1 text-micro font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
             title="Download as CSV"
           >
             <Download className="size-3" />
@@ -1729,21 +1729,21 @@ function BadgeAnalyticsSection({ slug, dateRange, departmentId, teamId, active }
 
         {data.mostCommon.length > 0 && (
           <div>
-            <p className="mb-2 text-xs font-medium text-muted-foreground">Most Common Badges</p>
+            <p className="mb-2 text-caption font-medium text-muted-foreground">Most Common Badges</p>
             <div className="space-y-1.5">
               {data.mostCommon.map((b) => {
                 const maxCount = data.mostCommon[0]?.earn_count ?? 1
                 return (
                   <div key={b.name} className="flex items-center gap-2">
-                    <span className="w-32 truncate text-xs text-foreground">
+                    <span className="w-32 truncate text-caption text-foreground">
                       {b.emoji && `${b.emoji} `}{b.name}
                     </span>
                     <div className="flex-1">
                       <div
-                        className="h-5 rounded bg-emerald-100"
+                        className="h-5 rounded bg-success-soft"
                         style={{ width: `${Math.max((b.earn_count / maxCount) * 100, 8)}%` }}
                       >
-                        <div className="flex h-full items-center px-2 text-[10px] font-medium tabular-nums text-emerald-700">
+                        <div className="flex h-full items-center px-2 text-micro font-medium tabular-nums text-success-strong">
                           {b.earn_count}
                         </div>
                       </div>
@@ -1757,14 +1757,14 @@ function BadgeAnalyticsSection({ slug, dateRange, departmentId, teamId, active }
 
         {data.leastEarned.length > 0 && (
           <div>
-            <p className="mb-2 text-xs font-medium text-muted-foreground">Least Earned Badges</p>
+            <p className="mb-2 text-caption font-medium text-muted-foreground">Least Earned Badges</p>
             <div className="space-y-1.5">
               {data.leastEarned.map((b) => (
                 <div key={b.name} className="flex items-center gap-2">
-                  <span className="w-32 truncate text-xs text-foreground">
+                  <span className="w-32 truncate text-caption text-foreground">
                     {b.emoji && `${b.emoji} `}{b.name}
                   </span>
-                  <span className="text-xs tabular-nums text-muted-foreground">{b.earn_count} earned</span>
+                  <span className="text-caption tabular-nums text-muted-foreground">{b.earn_count} earned</span>
                 </div>
               ))}
             </div>
@@ -1773,19 +1773,19 @@ function BadgeAnalyticsSection({ slug, dateRange, departmentId, teamId, active }
 
         {data.byDepartment.length > 0 && (
           <div>
-            <p className="mb-2 text-xs font-medium text-muted-foreground">Badges by Department</p>
+            <p className="mb-2 text-caption font-medium text-muted-foreground">Badges by Department</p>
             <div className="space-y-1.5">
               {data.byDepartment.map((d) => {
                 const maxCount = data.byDepartment[0]?.badge_count ?? 1
                 return (
                   <div key={d.department} className="flex items-center gap-2">
-                    <span className="w-28 truncate text-xs text-foreground">{d.department}</span>
+                    <span className="w-28 truncate text-caption text-foreground">{d.department}</span>
                     <div className="flex-1">
                       <div
-                        className="h-5 rounded bg-blue-100"
+                        className="h-5 rounded bg-info-soft"
                         style={{ width: `${Math.max((d.badge_count / maxCount) * 100, 8)}%` }}
                       >
-                        <div className="flex h-full items-center px-2 text-[10px] font-medium tabular-nums text-blue-700">
+                        <div className="flex h-full items-center px-2 text-micro font-medium tabular-nums text-info-strong">
                           {d.badge_count}
                         </div>
                       </div>
@@ -1799,13 +1799,13 @@ function BadgeAnalyticsSection({ slug, dateRange, departmentId, teamId, active }
 
         {data.recentEarners.length > 0 && (
           <div>
-            <p className="mb-2 text-xs font-medium text-muted-foreground">Recent Earners</p>
+            <p className="mb-2 text-caption font-medium text-muted-foreground">Recent Earners</p>
             <div className="space-y-1.5">
               {data.recentEarners.slice(0, 5).map((e, i) => (
                 <div key={i} className="flex items-center gap-2">
                   <Avatar src={e.image} name={e.name} size="xs" />
-                  <span className="flex-1 truncate text-xs text-foreground">{e.name}</span>
-                  <span className="text-xs text-muted-foreground">
+                  <span className="flex-1 truncate text-caption text-foreground">{e.name}</span>
+                  <span className="text-caption text-muted-foreground">
                     {e.badge_emoji && `${e.badge_emoji} `}{e.badge_name}
                   </span>
                 </div>
@@ -1869,7 +1869,7 @@ function EngagementBreakdownSection({ slug, dateRange, departmentId, teamId, act
   return (
     <Card className="p-5">
       <div className="mb-4 flex items-center justify-between">
-        <h2 className="flex items-center gap-2 text-sm font-semibold text-foreground">
+        <h2 className="flex items-center gap-2 text-body font-semibold text-foreground">
           <Zap className="size-4 text-brand" />
           Engagement Breakdown
         </h2>
@@ -1877,7 +1877,7 @@ function EngagementBreakdownSection({ slug, dateRange, departmentId, teamId, act
           <button
             type="button"
             onClick={downloadCSV}
-            className="flex items-center gap-1 rounded-md px-2 py-1 text-[11px] font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+            className="flex items-center gap-1 rounded-md px-2 py-1 text-micro font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
             title="Download as CSV"
           >
             <Download className="size-3" />
@@ -1906,28 +1906,28 @@ function EngagementBreakdownSection({ slug, dateRange, departmentId, teamId, act
 
         <div className="grid gap-4 sm:grid-cols-3">
           <div className="rounded-lg bg-muted/40 px-4 py-3">
-            <p className="text-[11px] font-medium text-muted-foreground">Reactions / Nod</p>
-            <p className="mt-1 text-lg font-semibold tabular-nums text-foreground">{data.reactionsPerNod}</p>
+            <p className="text-micro font-medium text-muted-foreground">Reactions / Nod</p>
+            <p className="mt-1 text-title-sm font-semibold tabular-nums text-foreground">{data.reactionsPerNod}</p>
           </div>
           <div className="rounded-lg bg-muted/40 px-4 py-3">
-            <p className="text-[11px] font-medium text-muted-foreground">Comments / Nod</p>
-            <p className="mt-1 text-lg font-semibold tabular-nums text-foreground">{data.commentsPerNod}</p>
+            <p className="text-micro font-medium text-muted-foreground">Comments / Nod</p>
+            <p className="mt-1 text-title-sm font-semibold tabular-nums text-foreground">{data.commentsPerNod}</p>
           </div>
           <div className="rounded-lg bg-muted/40 px-4 py-3">
-            <p className="text-[11px] font-medium text-muted-foreground">Boosts / Nod</p>
-            <p className="mt-1 text-lg font-semibold tabular-nums text-foreground">{data.boostsPerNod}</p>
+            <p className="text-micro font-medium text-muted-foreground">Boosts / Nod</p>
+            <p className="mt-1 text-title-sm font-semibold tabular-nums text-foreground">{data.boostsPerNod}</p>
           </div>
         </div>
 
         {chartData.length > 0 && (
           <div>
-            <p className="mb-2 text-xs font-medium text-muted-foreground">Weekly Engagement by Type</p>
+            <p className="mb-2 text-caption font-medium text-muted-foreground">Weekly Engagement by Type</p>
             <ResponsiveContainer width="100%" height={200}>
               <BarChart data={chartData} margin={{ top: 8, right: 4, bottom: 0, left: -20 }}>
-                <XAxis dataKey="week" tick={{ fontSize: 10, fill: 'var(--color-muted-foreground)' }} axisLine={false} tickLine={false} />
-                <YAxis allowDecimals={false} tick={{ fontSize: 10, fill: 'var(--color-muted-foreground)' }} axisLine={false} tickLine={false} />
+                <XAxis dataKey="week" tick={CHART_TEXT.axisTick} axisLine={false} tickLine={false} />
+                <YAxis allowDecimals={false} tick={CHART_TEXT.axisTick} axisLine={false} tickLine={false} />
                 <Tooltip contentStyle={CHART_DEFAULTS.tooltipStyle} cursor={{ fill: 'rgba(0,0,0,0.04)' }} />
-                <Legend wrapperStyle={{ fontSize: '11px' }} />
+                <Legend wrapperStyle={CHART_TEXT.legend} />
                 <Bar dataKey="Reactions" stackId="a" fill={CHART_COLORS.brand} radius={[0, 0, 0, 0]} animationDuration={CHART_DEFAULTS.animationDuration} />
                 <Bar dataKey="Comments" stackId="a" fill={CHART_COLORS.blue} radius={[0, 0, 0, 0]} animationDuration={CHART_DEFAULTS.animationDuration} />
                 <Bar dataKey="Boosts" stackId="a" fill={CHART_COLORS.amber} radius={CHART_DEFAULTS.barRadius} animationDuration={CHART_DEFAULTS.animationDuration} />
@@ -1973,7 +1973,7 @@ function PointsTimelineSection({ slug, dateRange, departmentId, teamId, active }
 
   return (
     <Card className="p-5">
-      <h2 className="mb-4 flex items-center gap-2 text-sm font-semibold text-foreground">
+      <h2 className="mb-4 flex items-center gap-2 text-body font-semibold text-foreground">
         <Coins className="size-4 text-brand" />
         Points Over Time
       </h2>
@@ -1987,15 +1987,15 @@ function PointsTimelineSection({ slug, dateRange, departmentId, teamId, active }
           </div>
         ) : !data ? null : chartData.length > 0 ? (
           <div>
-            <p className="mb-2 text-xs font-medium text-muted-foreground">
+            <p className="mb-2 text-caption font-medium text-muted-foreground">
               {data.granularity === 'weekly' ? 'Weekly' : 'Monthly'} Points Activity
             </p>
             <ResponsiveContainer width="100%" height={240}>
               <LineChart data={chartData} margin={{ top: 8, right: 4, bottom: 0, left: -20 }}>
-                <XAxis dataKey="period" tick={{ fontSize: 10, fill: 'var(--color-muted-foreground)' }} axisLine={false} tickLine={false} />
-                <YAxis allowDecimals={false} tick={{ fontSize: 10, fill: 'var(--color-muted-foreground)' }} axisLine={false} tickLine={false} />
+                <XAxis dataKey="period" tick={CHART_TEXT.axisTick} axisLine={false} tickLine={false} />
+                <YAxis allowDecimals={false} tick={CHART_TEXT.axisTick} axisLine={false} tickLine={false} />
                 <Tooltip contentStyle={CHART_DEFAULTS.tooltipStyle} />
-                <Legend wrapperStyle={{ fontSize: '11px' }} />
+                <Legend wrapperStyle={CHART_TEXT.legend} />
                 <Line type="monotone" dataKey="Issued" stroke={CHART_COLORS.emerald} strokeWidth={2} dot={false} />
                 <Line type="monotone" dataKey="Given" stroke={CHART_COLORS.blue} strokeWidth={2} dot={false} />
                 <Line type="monotone" dataKey="Redeemed" stroke={CHART_COLORS.amber} strokeWidth={2} dot={false} />
@@ -2062,11 +2062,11 @@ function ManagerEffectivenessSection({
   }
 
   const scoreColor = (score: number, avg: number) =>
-    score >= avg + 10 ? 'text-emerald-600' : score <= avg - 10 ? 'text-red-500' : 'text-foreground'
+    score >= avg + 10 ? 'text-success-strong' : score <= avg - 10 ? 'text-destructive-strong' : 'text-foreground'
 
   return (
     <Card className="p-5">
-      <h2 className="mb-4 flex items-center gap-2 text-sm font-semibold text-foreground">
+      <h2 className="mb-4 flex items-center gap-2 text-body font-semibold text-foreground">
         <UserCheck className="size-4 text-brand" />
         Manager Effectiveness
       </h2>
@@ -2081,7 +2081,7 @@ function ManagerEffectivenessSection({
         ) : data && data.managers.length > 0 ? (
           <>
             <div className="overflow-x-auto">
-              <table className="w-full text-left text-xs">
+              <table className="w-full text-left text-caption">
                 <thead>
                   <tr className="border-b text-muted-foreground">
                     <th className="px-3 py-2 font-medium">Manager</th>
@@ -2133,11 +2133,11 @@ function ManagerEffectivenessSection({
                       </td>
                       <td className="px-3 py-2 text-right">
                         {m.trend > 0 ? (
-                          <span className="inline-flex items-center gap-0.5 text-emerald-600">
+                          <span className="inline-flex items-center gap-0.5 text-success-strong">
                             <TrendingUp className="size-3" />+{m.trend}
                           </span>
                         ) : m.trend < 0 ? (
-                          <span className="inline-flex items-center gap-0.5 text-red-500">
+                          <span className="inline-flex items-center gap-0.5 text-destructive-strong">
                             <TrendingDown className="size-3" />{m.trend}
                           </span>
                         ) : (
@@ -2150,7 +2150,7 @@ function ManagerEffectivenessSection({
               </table>
             </div>
 
-            <p className="text-[10px] text-muted-foreground">
+            <p className="text-micro text-muted-foreground">
               Score components: Recognition Frequency (25%), Team Participation (25%), Team Engagement (30%), Recognition Equity (20%). Trend compares nods sent to reports vs prior 30 days.
             </p>
           </>
@@ -2160,7 +2160,7 @@ function ManagerEffectivenessSection({
 
         {deptList.length > 0 && (
           <div className="border-t border-border pt-4">
-            <p className="mb-2 text-xs font-medium text-muted-foreground">Value Trends by Department</p>
+            <p className="mb-2 text-caption font-medium text-muted-foreground">Value Trends by Department</p>
             <div className="flex flex-wrap gap-1.5">
               {deptList.map((d) => (
                 <button
@@ -2168,7 +2168,7 @@ function ManagerEffectivenessSection({
                   type="button"
                   onClick={() => handleDeptClick(d.id)}
                   className={cn(
-                    'rounded-lg px-2.5 py-1 text-[11px] font-medium transition-colors',
+                    'rounded-lg px-2.5 py-1 text-micro font-medium transition-colors',
                     selectedDeptId === d.id
                       ? 'bg-brand text-white'
                       : 'bg-muted text-muted-foreground hover:text-foreground',
@@ -2191,18 +2191,18 @@ function ManagerEffectivenessSection({
                   <AreaChart data={valueTrends.weeks} margin={{ top: 8, right: 4, bottom: 0, left: -20 }}>
                     <XAxis
                       dataKey="week"
-                      tick={{ fontSize: 10, fill: 'var(--color-muted-foreground)' }}
+                      tick={CHART_TEXT.axisTick}
                       axisLine={false}
                       tickLine={false}
                     />
                     <YAxis
                       allowDecimals={false}
-                      tick={{ fontSize: 10, fill: 'var(--color-muted-foreground)' }}
+                      tick={CHART_TEXT.axisTick}
                       axisLine={false}
                       tickLine={false}
                     />
                     <Tooltip contentStyle={CHART_DEFAULTS.tooltipStyle} />
-                    <Legend wrapperStyle={{ fontSize: '11px', paddingTop: '8px' }} />
+                    <Legend wrapperStyle={{ ...CHART_TEXT.legend, paddingTop: '8px' }} />
                     {valueTrends.values.map((v, i) => (
                       <Area
                         key={v.id}
@@ -2263,7 +2263,7 @@ function CrossDeptFlowSection({
 
   return (
     <Card className="p-5">
-      <h2 className="mb-4 flex items-center gap-2 text-sm font-semibold text-foreground">
+      <h2 className="mb-4 flex items-center gap-2 text-body font-semibold text-foreground">
         <Network className="size-4 text-brand" />
         Cross-Department Recognition
       </h2>
@@ -2302,10 +2302,10 @@ function CrossDeptFlowSection({
         <div className="grid gap-4 sm:grid-cols-2">
           {data.mostConnected.length > 0 && (
             <div>
-              <p className="mb-2 text-xs font-medium text-muted-foreground">Most Connected</p>
+              <p className="mb-2 text-caption font-medium text-muted-foreground">Most Connected</p>
               <div className="space-y-1.5">
                 {data.mostConnected.map((d) => (
-                  <div key={d.name} className="flex items-center justify-between text-xs">
+                  <div key={d.name} className="flex items-center justify-between text-caption">
                     <span className="truncate text-foreground">{d.name}</span>
                     <span className="font-medium text-muted-foreground">{d.count} nods</span>
                   </div>
@@ -2315,10 +2315,10 @@ function CrossDeptFlowSection({
           )}
           {data.mostIsolated.length > 0 && (
             <div>
-              <p className="mb-2 text-xs font-medium text-muted-foreground">Most Isolated</p>
+              <p className="mb-2 text-caption font-medium text-muted-foreground">Most Isolated</p>
               <div className="space-y-1.5">
                 {data.mostIsolated.map((d) => (
-                  <div key={d.name} className="flex items-center justify-between text-xs">
+                  <div key={d.name} className="flex items-center justify-between text-caption">
                     <span className="truncate text-foreground">{d.name}</span>
                     <span className="font-medium text-muted-foreground">{d.count} nods</span>
                   </div>
@@ -2404,7 +2404,7 @@ function TeamComparisonSection({
 
   return (
     <Card className="p-5">
-      <h2 className="mb-4 flex items-center gap-2 text-sm font-semibold text-foreground">
+      <h2 className="mb-4 flex items-center gap-2 text-body font-semibold text-foreground">
         <BarChart3 className="size-4 text-brand" />
         Team Comparison
       </h2>
@@ -2415,7 +2415,7 @@ function TeamComparisonSection({
             type="button"
             onClick={() => setMode('departments')}
             className={cn(
-              'rounded-lg px-3 py-1 text-xs font-medium transition-colors',
+              'rounded-lg px-3 py-1 text-caption font-medium transition-colors',
               mode === 'departments'
                 ? 'bg-brand text-white'
                 : 'bg-muted text-muted-foreground hover:text-foreground',
@@ -2427,7 +2427,7 @@ function TeamComparisonSection({
             type="button"
             onClick={() => setMode('teams')}
             className={cn(
-              'rounded-lg px-3 py-1 text-xs font-medium transition-colors',
+              'rounded-lg px-3 py-1 text-caption font-medium transition-colors',
               mode === 'teams'
                 ? 'bg-brand text-white'
                 : 'bg-muted text-muted-foreground hover:text-foreground',
@@ -2447,7 +2447,7 @@ function TeamComparisonSection({
           <SectionEmptyState label="team comparison" />
         ) : (
         <div className="overflow-x-auto">
-          <table className="w-full text-left text-xs">
+          <table className="w-full text-left text-caption">
             <thead>
               <tr className="border-b text-muted-foreground">
                 <th
@@ -2497,10 +2497,10 @@ function TeamComparisonSection({
                     <td className="px-3 py-2 text-right">
                       {g.nodsReceived} <span className="text-muted-foreground">({g.nodsReceivedPerMember}/m)</span>
                     </td>
-                    <td className={cn('px-3 py-2 text-right font-medium', aboveAvgParticipation ? 'text-emerald-600' : 'text-red-500')}>
+                    <td className={cn('px-3 py-2 text-right font-medium', aboveAvgParticipation ? 'text-success-strong' : 'text-destructive-strong')}>
                       {g.participationRate}%
                     </td>
-                    <td className={cn('px-3 py-2 text-right font-medium', aboveAvgEngagement ? 'text-emerald-600' : 'text-red-500')}>
+                    <td className={cn('px-3 py-2 text-right font-medium', aboveAvgEngagement ? 'text-success-strong' : 'text-destructive-strong')}>
                       {g.engagementRate}
                     </td>
                     <td className="px-3 py-2 text-right">
@@ -2539,8 +2539,8 @@ function BonusAnalyticsSection({ slug, dateRange, active }: { slug: string; date
 
   return (
     <Card className="p-5">
-      <h2 className="mb-4 flex items-center gap-2 text-sm font-semibold text-foreground">
-        <Zap className="size-4 text-amber-500" />
+      <h2 className="mb-4 flex items-center gap-2 text-body font-semibold text-foreground">
+        <Zap className="size-4 text-warning-strong" />
         Bonus Analytics
       </h2>
 
@@ -2566,16 +2566,16 @@ function BonusAnalyticsSection({ slug, dateRange, active }: { slug: string; date
             <div className="grid gap-6 sm:grid-cols-2">
               {data.topGivers.length > 0 && (
                 <div>
-                  <p className="mb-2 text-xs font-medium text-muted-foreground">Top Givers</p>
+                  <p className="mb-2 text-caption font-medium text-muted-foreground">Top Givers</p>
                   <div className="space-y-1.5">
                     {data.topGivers.map((g, i) => (
                       <div key={g.memberId} className="flex items-center gap-2">
-                        <span className="w-4 text-right text-[10px] font-medium tabular-nums text-muted-foreground">
+                        <span className="w-4 text-right text-micro font-medium tabular-nums text-muted-foreground">
                           {i + 1}
                         </span>
                         <Avatar src={g.image} name={g.name} size="xs" />
-                        <span className="flex-1 truncate text-xs text-foreground">{g.name}</span>
-                        <span className="text-[10px] font-medium tabular-nums text-muted-foreground">
+                        <span className="flex-1 truncate text-caption text-foreground">{g.name}</span>
+                        <span className="text-micro font-medium tabular-nums text-muted-foreground">
                           {g.count}
                         </span>
                       </div>
@@ -2586,16 +2586,16 @@ function BonusAnalyticsSection({ slug, dateRange, active }: { slug: string; date
 
               {data.topRecipients.length > 0 && (
                 <div>
-                  <p className="mb-2 text-xs font-medium text-muted-foreground">Top Recipients</p>
+                  <p className="mb-2 text-caption font-medium text-muted-foreground">Top Recipients</p>
                   <div className="space-y-1.5">
                     {data.topRecipients.map((r, i) => (
                       <div key={r.memberId} className="flex items-center gap-2">
-                        <span className="w-4 text-right text-[10px] font-medium tabular-nums text-muted-foreground">
+                        <span className="w-4 text-right text-micro font-medium tabular-nums text-muted-foreground">
                           {i + 1}
                         </span>
                         <Avatar src={r.image} name={r.name} size="xs" />
-                        <span className="flex-1 truncate text-xs text-foreground">{r.name}</span>
-                        <span className="text-[10px] font-medium tabular-nums text-muted-foreground">
+                        <span className="flex-1 truncate text-caption text-foreground">{r.name}</span>
+                        <span className="text-micro font-medium tabular-nums text-muted-foreground">
                           {r.count}
                         </span>
                       </div>

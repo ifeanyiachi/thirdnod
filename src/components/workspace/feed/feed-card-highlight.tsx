@@ -17,12 +17,12 @@ export function FeedCardHighlight({
     <>
       {/* Highlight badge */}
       <div className="mb-3 flex items-center gap-1.5">
-        <span className="inline-flex items-center gap-1 rounded-full bg-brand/10 px-2.5 py-1 text-xs font-semibold uppercase tracking-wide text-brand">
+        <span className="inline-flex items-center gap-1 rounded-full bg-brand/10 px-2.5 py-1 text-eyebrow uppercase text-brand-strong">
           <Star className="size-3 fill-current" />
           Highlight
         </span>
         {post.senderRole && (
-          <span className="rounded-full bg-muted px-2 py-0.5 text-[10px] font-medium text-muted-foreground">
+          <span className="rounded-full bg-muted px-2 py-0.5 text-micro font-medium text-muted-foreground">
             {post.senderRole === 'workspace_admin' ? 'Admin' : 'Manager'}
           </span>
         )}
@@ -41,7 +41,7 @@ export function FeedCardHighlight({
       )}
 
       {/* Message body */}
-      <div className="text-sm leading-relaxed text-foreground/90">
+      <div className="text-body leading-relaxed text-foreground/90">
         {post.messagePreview.length <
         post.messageBody.replace(/<[^>]*>/g, '').length ? (
           <>
@@ -50,13 +50,13 @@ export function FeedCardHighlight({
               <Link
                 to="/workspace/$slug/highlights/$highlightId"
                 params={{ slug: workspaceSlug, highlightId: post.id }}
-                className="text-xs font-medium text-brand hover:underline focus:outline-none focus:ring-1 focus:ring-brand focus:ring-offset-1 rounded"
+                className="text-caption font-medium text-brand-strong hover:underline focus:outline-none focus:ring-1 focus:ring-brand focus:ring-offset-1 rounded"
               >
                 {' '}
                 Read more
               </Link>
             ) : (
-              <span className="cursor-pointer text-xs font-medium text-brand">
+              <span className="cursor-pointer text-caption font-medium text-brand-strong">
                 {' '}
                 Read more
               </span>
@@ -70,7 +70,7 @@ export function FeedCardHighlight({
       {/* Recipients */}
       {recipientCount > 0 && (
         <div className="mt-3">
-          <div className="mb-1.5 flex items-center gap-1 text-xs font-medium text-muted-foreground">
+          <div className="mb-1.5 flex items-center gap-1 text-caption font-medium text-muted-foreground">
             <Users className="size-3" />
             Recognizing
           </div>
@@ -78,13 +78,13 @@ export function FeedCardHighlight({
             {post.recipients.slice(0, 5).map((r) => (
               <div key={r.id} className="flex shrink-0 items-center gap-1.5">
                 <Avatar src={r.avatarUrl} name={r.name} size="sm" />
-                <span className="text-sm font-medium text-foreground">
+                <span className="text-body font-medium text-foreground">
                   {r.name}
                 </span>
               </div>
             ))}
             {recipientCount > 5 && (
-              <span className="shrink-0 text-xs text-muted-foreground">
+              <span className="shrink-0 text-caption text-muted-foreground">
                 +{recipientCount - 5} more
               </span>
             )}
@@ -106,7 +106,7 @@ export function FeedCardHighlight({
 
       {/* Points callout */}
       {post.pointsAwarded != null && post.pointsAwarded > 0 && (
-        <div className="mt-3 inline-flex items-center gap-1.5 rounded-lg bg-amber-50 px-3 py-1.5 text-xs font-medium text-amber-700">
+        <div className="mt-3 inline-flex items-center gap-1.5 rounded-lg bg-warning-soft px-3 py-1.5 text-caption font-medium text-warning-strong">
           <Coins className="size-3.5" />
           {post.pointsDistributionMode === 'split' && recipientCount > 1
             ? `${post.pointsAwarded} pts split among ${recipientCount}`

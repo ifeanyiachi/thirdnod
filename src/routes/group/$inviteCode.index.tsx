@@ -57,13 +57,13 @@ function InvitePage() {
   if (!data) {
     return (
       <div className="flex min-h-screen flex-col items-center justify-center bg-background px-6 text-center">
-        <h1 className="font-heading text-2xl font-normal text-foreground">Card not found</h1>
-        <p className="mt-2 text-sm text-muted-foreground">
+        <h1 className="text-title-lg text-foreground">Card not found</h1>
+        <p className="mt-2 text-body text-muted-foreground">
           This card may have been deleted, or the invite link is invalid.
         </p>
         <Link
           to="/"
-          className="mt-6 rounded-full bg-foreground px-6 py-2 text-sm font-medium text-background hover:opacity-90"
+          className="mt-6 rounded-full bg-foreground px-6 py-2 text-body font-medium text-background hover:opacity-90"
         >
           Go home
         </Link>
@@ -90,7 +90,7 @@ function InvitePage() {
       }}
     >
       <div className="w-full max-w-md">
-        <p className="text-center text-xs font-medium text-[var(--gather-ink-soft)]">
+        <p className="text-center text-caption font-medium text-gather-ink-soft">
           {data.organizerName} invited you to sign
         </p>
         <h1 className="sr-only">{data.title || (recipient ? `${recipient}'s card` : 'A group card')}</h1>
@@ -110,11 +110,11 @@ function InvitePage() {
               <div className="flex -space-x-2" aria-hidden="true">
                 {signers.slice(0, 5).map((s) =>
                   s.photoUrl ? (
-                    <img key={s.id} src={s.photoUrl} alt="" className="size-8 rounded-full object-cover ring-2 ring-[var(--gather-surface)]" />
+                    <img key={s.id} src={s.photoUrl} alt="" className="size-8 rounded-full object-cover ring-2 ring-gather-surface" />
                   ) : (
                     <span
                       key={s.id}
-                      className="flex size-8 items-center justify-center rounded-full bg-[var(--gather-accent)] text-xs font-semibold text-white ring-2 ring-[var(--gather-surface)]"
+                      className="flex size-8 items-center justify-center rounded-full bg-gather-accent text-caption font-semibold text-white ring-2 ring-gather-surface"
                     >
                       {s.name.charAt(0).toUpperCase()}
                     </span>
@@ -122,9 +122,9 @@ function InvitePage() {
                 )}
               </div>
             )}
-            <p className="text-sm text-[var(--gather-ink)]">{line ?? 'Be the first to sign.'}</p>
+            <p className="text-body text-gather-ink">{line ?? 'Be the first to sign.'}</p>
             {goesOut && !deadlinePassed && (
-              <p className="text-xs text-[var(--gather-ink-soft)]">
+              <p className="text-caption text-gather-ink-soft">
                 Goes to {recipient ?? 'them'} on{' '}
                 {new Date(goesOut).toLocaleDateString('en-US', {
                   weekday: 'short',
@@ -153,11 +153,11 @@ function InvitePage() {
 
       {/* Thirdnod branding */}
       <div className="mt-auto pt-12">
-        <p className="flex items-center gap-1.5 text-xs text-[var(--gather-ink-soft)]">
+        <p className="flex items-center gap-1.5 text-caption text-gather-ink-soft">
           Made with{' '}
-          <Heart className="size-3 fill-current text-[var(--gather-accent)]" />{' '}
+          <Heart className="size-3 fill-current text-gather-accent" />{' '}
           on{' '}
-          <Link to="/" className="font-semibold text-[var(--gather-ink)] hover:underline">
+          <Link to="/" className="font-semibold text-gather-ink hover:underline">
             Thirdnod
           </Link>
         </p>
@@ -175,11 +175,11 @@ function TakeSeatState({ inviteCode, contributorId }: { inviteCode: string; cont
         to="/group/$inviteCode/contribute"
         params={{ inviteCode }}
         search={{ c: contributorId }}
-        className="flex h-12 w-full max-w-xs items-center justify-center rounded-full bg-[var(--gather-accent)] text-sm font-semibold text-white shadow-[0_8px_24px_-6px_var(--gather-glow)] transition-all hover:brightness-105 active:scale-[0.98]"
+        className="flex h-12 w-full max-w-xs items-center justify-center rounded-full bg-gather-accent text-body font-semibold text-white shadow-[0_8px_24px_-6px_var(--gather-glow)] transition-all hover:brightness-105 active:scale-[0.98]"
       >
         Sign the card
       </Link>
-      <p className="text-center text-[11px] text-[var(--gather-ink-soft)]">
+      <p className="text-center text-micro text-gather-ink-soft">
         No account needed. About a minute.
       </p>
     </div>
@@ -189,7 +189,7 @@ function TakeSeatState({ inviteCode, contributorId }: { inviteCode: string; cont
 function LateButOpenState({ inviteCode, contributorId }: { inviteCode: string; contributorId?: string }) {
   return (
     <div className="flex flex-col items-center gap-3">
-      <p className="text-center text-sm text-[var(--gather-ink-soft)]">
+      <p className="text-center text-body text-gather-ink-soft">
         The sign-by date has passed, but you can still sign.
       </p>
       <Link
@@ -197,13 +197,13 @@ function LateButOpenState({ inviteCode, contributorId }: { inviteCode: string; c
         params={{ inviteCode }}
         search={{ c: contributorId }}
         className={cn(
-          'flex h-12 w-full max-w-xs items-center justify-center rounded-full text-sm font-semibold text-white shadow-[0_8px_24px_-6px_var(--gather-glow)] transition-all hover:brightness-105 active:scale-[0.98]',
-          'bg-[var(--gather-accent)]',
+          'flex h-12 w-full max-w-xs items-center justify-center rounded-full text-body font-semibold text-white shadow-[0_8px_24px_-6px_var(--gather-glow)] transition-all hover:brightness-105 active:scale-[0.98]',
+          'bg-gather-accent',
         )}
       >
         Sign the card
       </Link>
-      <p className="text-center text-[11px] text-[var(--gather-ink-soft)]">
+      <p className="text-center text-micro text-gather-ink-soft">
         The organizer decides whether to include it.
       </p>
     </div>
@@ -213,13 +213,13 @@ function LateButOpenState({ inviteCode, contributorId }: { inviteCode: string; c
 function AlreadyInState() {
   return (
     <div className="flex flex-col items-center gap-2">
-      <div className="flex size-11 items-center justify-center rounded-full bg-[var(--gather-accent)] text-white">
+      <div className="flex size-11 items-center justify-center rounded-full bg-gather-accent text-white">
         <Check className="size-5" />
       </div>
-      <p className="text-center text-sm font-semibold text-[var(--gather-ink)]">
+      <p className="text-center text-body font-semibold text-gather-ink">
         You&rsquo;ve signed
       </p>
-      <p className="text-center text-xs text-[var(--gather-ink-soft)]">
+      <p className="text-center text-caption text-gather-ink-soft">
         Your card goes out with everyone else&rsquo;s.
       </p>
     </div>
@@ -235,13 +235,13 @@ function PublishedState({
 }) {
   return (
     <div className="flex flex-col items-center gap-4">
-      <p className="text-center text-sm text-[var(--gather-ink-soft)]">
+      <p className="text-center text-body text-gather-ink-soft">
         This card was sent{recipient ? ` to ${recipient}` : ''}.
       </p>
       <Link
         to="/n/group/$groupId"
         params={{ groupId }}
-        className="inline-flex h-11 items-center justify-center rounded-full bg-[var(--gather-ink)] px-8 text-sm font-medium text-[var(--gather-surface)] transition-opacity hover:opacity-90"
+        className="inline-flex h-11 items-center justify-center rounded-full bg-gather-ink px-8 text-body font-medium text-gather-surface transition-opacity hover:opacity-90"
       >
         See the card
       </Link>

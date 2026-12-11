@@ -29,7 +29,7 @@ export function CountryPicker({
         <DialogHeader className="flex flex-col items-center text-center">
           <MapPin className="size-8 text-muted-foreground/50" />
           <DialogTitle>Where are you?</DialogTitle>
-          <DialogDescription className="text-xs">
+          <DialogDescription className="text-caption">
             This determines which gifts and currency you&apos;ll see
           </DialogDescription>
         </DialogHeader>
@@ -41,16 +41,16 @@ export function CountryPicker({
               type="button"
               onClick={() => setSelected(opt.code)}
               className={cn(
-                'flex items-center gap-3 rounded-lg px-3 py-2.5 text-left text-sm transition-colors',
+                'flex items-center gap-3 rounded-lg px-3 py-2.5 text-left text-body transition-colors',
                 selected === opt.code
-                  ? 'bg-[var(--brand)]/10 font-medium text-[var(--brand)]'
+                  ? 'bg-brand/10 font-medium text-brand-strong'
                   : 'text-foreground hover:bg-muted',
               )}
             >
-              <span className="text-base">{countryFlag(opt.code)}</span>
+              <span className="text-body-lg">{countryFlag(opt.code)}</span>
               <span>{opt.name}</span>
               {opt.code === detectedCountryCode && (
-                <span className="ml-auto text-xs text-muted-foreground">
+                <span className="ml-auto text-caption text-muted-foreground">
                   Detected
                 </span>
               )}

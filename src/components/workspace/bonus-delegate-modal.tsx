@@ -57,26 +57,26 @@ export function BonusDelegateModal({
       <DialogContent onClose={onClose} className="max-w-md">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
-            <Share2 className="size-5 text-amber-500" />
+            <Share2 className="size-5 text-warning-strong" />
             Delegate Budget
           </DialogTitle>
         </DialogHeader>
 
         <div className="space-y-4 py-2">
-          <div className="flex items-center justify-between rounded-lg bg-amber-50 px-3 py-2">
-            <span className="text-xs text-amber-700">Your remaining budget</span>
-            <span className="text-sm font-semibold text-amber-800">
+          <div className="flex items-center justify-between rounded-lg bg-warning-soft px-3 py-2">
+            <span className="text-caption text-warning-strong">Your remaining budget</span>
+            <span className="text-body font-semibold text-warning-strong">
               {remaining} pts
             </span>
           </div>
 
-          <p className="text-xs text-muted-foreground">
+          <p className="text-caption text-muted-foreground">
             Transfer part of your budget to another manager or team lead so they
             can give bonuses of their own.
           </p>
 
           <div>
-            <label className="mb-1.5 block text-sm font-medium text-foreground">
+            <label className="mb-1.5 block text-body font-medium text-foreground">
               Delegate to
             </label>
             <MemberPicker
@@ -88,11 +88,11 @@ export function BonusDelegateModal({
           </div>
 
           <div>
-            <label className="mb-1.5 block text-sm font-medium text-foreground">
+            <label className="mb-1.5 block text-body font-medium text-foreground">
               Points to delegate
             </label>
             <div className="flex items-center gap-2">
-              <Coins className="size-4 text-amber-500" />
+              <Coins className="size-4 text-warning-strong" />
               <Input
                 type="number"
                 min={1}
@@ -108,7 +108,7 @@ export function BonusDelegateModal({
           </div>
 
           {error && (
-            <p className="rounded-lg bg-red-50 px-3 py-2 text-xs text-red-700">
+            <p className="rounded-lg bg-destructive-soft px-3 py-2 text-caption text-destructive-strong">
               {error}
             </p>
           )}

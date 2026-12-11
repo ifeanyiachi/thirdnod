@@ -78,7 +78,7 @@ export function DepositPanel({
 
   if (products.length === 0) {
     return (
-      <p className="py-6 text-center text-sm text-muted-foreground">
+      <p className="py-6 text-center text-body text-muted-foreground">
         No deposit options available. Please check back later.
       </p>
     )
@@ -100,9 +100,9 @@ export function DepositPanel({
                   setCustomAmount('')
                 }}
                 className={cn(
-                  'h-14 rounded-xl border text-base font-bold transition-colors',
+                  'h-14 rounded-xl border text-body-lg font-bold transition-colors',
                   selected
-                    ? 'border-brand bg-accent text-brand'
+                    ? 'border-brand bg-accent text-brand-strong'
                     : 'border-border bg-background text-foreground hover:border-brand/40',
                 )}
               >
@@ -117,7 +117,7 @@ export function DepositPanel({
         <div className="flex flex-col gap-1.5">
           <label
             htmlFor={inputId}
-            className="text-xs font-medium text-muted-foreground"
+            className="text-caption font-medium text-muted-foreground"
           >
             {fixedProducts.length > 0 ? 'Or enter an amount' : 'Enter an amount'}
           </label>
@@ -127,7 +127,7 @@ export function DepositPanel({
               overMax ? 'border-destructive' : 'border-border',
             )}
           >
-            <span className="text-lg font-semibold text-muted-foreground">₦</span>
+            <span className="text-title-sm font-semibold text-muted-foreground">₦</span>
             <input
               id={inputId}
               type="text"
@@ -141,14 +141,14 @@ export function DepositPanel({
               onFocus={() => setSelectedProductId(customProduct.id)}
               aria-invalid={overMax || undefined}
               aria-describedby={customMax != null ? hintId : undefined}
-              className="min-w-0 flex-1 bg-transparent text-xl font-bold text-foreground outline-none placeholder:text-muted-foreground/50"
+              className="min-w-0 flex-1 bg-transparent text-title font-bold text-foreground outline-none placeholder:text-muted-foreground/50"
             />
           </div>
           {customMax != null && (
             <p
               id={hintId}
               className={cn(
-                'text-xs',
+                'text-caption',
                 overMax ? 'text-destructive' : 'text-muted-foreground',
               )}
             >
@@ -160,19 +160,19 @@ export function DepositPanel({
         </div>
       )}
 
-      <div className="flex items-center justify-between border-t border-dashed border-border pt-3 text-sm">
+      <div className="flex items-center justify-between border-t border-dashed border-border pt-3 text-body">
         <span className="text-muted-foreground">Balance after</span>
         <span className="font-bold text-foreground">
           {formatPrice(balance + amount, 'NGN')}
         </span>
       </div>
 
-      {error && <p className="text-xs text-destructive">{error}</p>}
+      {error && <p className="text-caption text-destructive">{error}</p>}
 
       <Button
         variant="brand"
         size="lg"
-        className="h-12 w-full rounded-xl text-[15px] font-semibold"
+        className="h-12 w-full rounded-xl text-body-lg font-semibold"
         disabled={!canDeposit || loading}
         onClick={handleDeposit}
       >
@@ -187,7 +187,7 @@ export function DepositPanel({
           'Add money'
         )}
       </Button>
-      <p className="-mt-1 flex items-center justify-center gap-1.5 text-xs text-muted-foreground">
+      <p className="-mt-1 flex items-center justify-center gap-1.5 text-caption text-muted-foreground">
         <Lock className="size-3" />
         Paid on a secure checkout page
       </p>

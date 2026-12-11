@@ -9,11 +9,11 @@ const avatarVariants = cva(
   {
     variants: {
       size: {
-        xs: "size-5 text-[10px] [&_svg]:size-3",
-        sm: "size-7 text-xs [&_svg]:size-3.5",
-        md: "size-8 text-sm [&_svg]:size-4",
-        lg: "size-10 text-base [&_svg]:size-5",
-        xl: "size-20 text-2xl [&_svg]:size-8",
+        xs: "size-5 text-micro [&_svg]:size-3",
+        sm: "size-7 text-caption [&_svg]:size-3.5",
+        md: "size-8 text-body [&_svg]:size-4",
+        lg: "size-10 text-body-lg [&_svg]:size-5",
+        xl: "size-20 text-title-lg [&_svg]:size-8 font-normal",
       },
     },
     defaultVariants: {

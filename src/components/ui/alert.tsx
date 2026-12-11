@@ -3,7 +3,7 @@ import { cva, type VariantProps } from "class-variance-authority"
 import { cn } from "@/lib/utils"
 
 const alertVariants = cva(
-  "relative flex w-full items-start gap-3 rounded-lg border px-4 py-3 text-sm [&>svg]:mt-0.5 [&>svg]:size-4 [&>svg]:shrink-0",
+  "relative flex w-full items-start gap-3 rounded-lg border px-4 py-3 text-body [&>svg]:mt-0.5 [&>svg]:size-4 [&>svg]:shrink-0",
   {
     variants: {
       variant: {
@@ -11,10 +11,10 @@ const alertVariants = cva(
         destructive:
           "border-destructive/30 bg-destructive/10 text-destructive [&>svg]:text-destructive",
         success:
-          "border-[var(--status-success)]/30 bg-[var(--status-success-bg)] text-[var(--status-success)]",
+          "border-success/30 bg-success-soft text-success",
         warning:
-          "border-[var(--status-warning)]/30 bg-[var(--status-warning-bg)] text-[var(--status-warning)]",
-        info: "border-blue-200 bg-blue-50 text-blue-700",
+          "border-warning/30 bg-warning-soft text-warning",
+        info: "border-info/30 bg-info-soft text-info-strong",
       },
     },
     defaultVariants: {
@@ -53,7 +53,7 @@ function AlertDescription({ className, ...props }: React.ComponentProps<"div">) 
   return (
     <div
       data-slot="alert-description"
-      className={cn("text-sm leading-relaxed opacity-90", className)}
+      className={cn("text-body leading-relaxed opacity-90", className)}
       {...props}
     />
   )

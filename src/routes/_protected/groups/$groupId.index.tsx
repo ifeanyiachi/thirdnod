@@ -23,10 +23,10 @@ type GroupData = Awaited<ReturnType<typeof getGroupNod>>
 type Contributor = GroupData['contributors'][number]
 
 const accentButton =
-  'inline-flex items-center justify-center gap-1.5 rounded-full bg-[var(--gather-accent)] font-medium text-white transition-opacity hover:opacity-90 disabled:cursor-default disabled:opacity-50'
+  'inline-flex items-center justify-center gap-1.5 rounded-full bg-gather-accent font-medium text-white transition-opacity hover:opacity-90 disabled:cursor-default disabled:opacity-50'
 const outlineButton =
-  'inline-flex items-center justify-center gap-1.5 rounded-full border border-[var(--gather-seat-dim)] bg-[var(--gather-card)] font-medium text-[var(--gather-ink)] transition-colors hover:border-[var(--gather-accent)]/40'
-const panel = 'rounded-2xl border border-[var(--gather-seat-dim)] bg-[var(--gather-card)]'
+  'inline-flex items-center justify-center gap-1.5 rounded-full border border-gather-seat-dim bg-gather-card font-medium text-gather-ink transition-colors hover:border-gather-accent/40'
+const panel = 'rounded-2xl border border-gather-seat-dim bg-gather-card'
 
 function GroupCardDashboard() {
   const data = Route.useLoaderData()
@@ -91,21 +91,21 @@ function GroupCardDashboard() {
 
   return (
     <div className="gathering-surface flex min-h-screen flex-col" data-occasion={occasion ?? undefined}>
-      <header className="sticky top-0 z-20 flex h-14 shrink-0 items-center justify-between gap-3 border-b border-[var(--gather-seat-dim)] bg-[var(--gather-surface)]/85 px-4 backdrop-blur md:px-6">
+      <header className="sticky top-0 z-20 flex h-14 shrink-0 items-center justify-between gap-3 border-b border-gather-seat-dim bg-gather-surface/85 px-4 backdrop-blur md:px-6">
         <div className="flex min-w-0 items-center gap-3">
           <Link
             to="/groups"
             aria-label="Back to your group cards"
-            className={cn(outlineButton, 'h-8 shrink-0 bg-transparent px-3.5 text-xs')}
+            className={cn(outlineButton, 'h-8 shrink-0 bg-transparent px-3.5 text-caption')}
           >
             <ArrowLeft className="size-3.5" />
             <span className="hidden sm:inline">Group cards</span>
           </Link>
-          <h1 className="truncate font-heading text-lg font-normal tracking-tight text-[var(--gather-ink)] md:text-xl">
+          <h1 className="truncate text-title-sm text-gather-ink md:text-title">
             {name ? `${name}’s card` : group.title || 'Group card'}
           </h1>
           {sent && (
-            <span className="shrink-0 rounded-full bg-[var(--gather-ink)]/8 px-2.5 py-1 text-[11px] font-semibold text-[var(--gather-ink)]">
+            <span className="shrink-0 rounded-full bg-gather-ink/8 px-2.5 py-1 text-micro font-semibold text-gather-ink">
               Sent
             </span>
           )}
@@ -117,7 +117,7 @@ function GroupCardDashboard() {
               <button
                 type="button"
                 onClick={() => setPreviewOpen(true)}
-                className={cn(outlineButton, 'h-9 px-3 text-xs sm:px-4 sm:text-sm')}
+                className={cn(outlineButton, 'h-9 px-3 text-caption sm:px-4 sm:text-body')}
               >
                 <Eye className="size-3.5" />
                 <span className="hidden sm:inline">Preview</span>
@@ -126,14 +126,14 @@ function GroupCardDashboard() {
                 type="button"
                 onClick={() => setSendOpen(true)}
                 disabled={signed.length === 0}
-                className={cn(accentButton, 'hidden h-9 px-4 text-sm lg:inline-flex')}
+                className={cn(accentButton, 'hidden h-9 px-4 text-body lg:inline-flex')}
               >
                 Review &amp; send
               </button>
             </>
           )}
           {isOrganizer && sent && (
-            <Link to="/n/group/$groupId" params={{ groupId: group.id }} className={cn(outlineButton, 'h-9 px-4 text-xs')}>
+            <Link to="/n/group/$groupId" params={{ groupId: group.id }} className={cn(outlineButton, 'h-9 px-4 text-caption')}>
               <Eye className="size-3.5" />
               <span className="hidden sm:inline">See what {name ?? 'they'} opened</span>
             </Link>
@@ -156,7 +156,7 @@ function GroupCardDashboard() {
 
       <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-6 md:px-8 md:py-8">
         {error && (
-          <p role="alert" className="mb-5 rounded-xl border border-destructive/30 bg-destructive/5 px-4 py-3 text-sm text-destructive">
+          <p role="alert" className="mb-5 rounded-xl border border-destructive/30 bg-destructive/5 px-4 py-3 text-body text-destructive">
             {error}
           </p>
         )}
@@ -166,15 +166,15 @@ function GroupCardDashboard() {
           <div className="min-w-0 space-y-4">
             <section className={cn(panel, 'p-4')} aria-label="Progress">
               <div className="flex items-baseline justify-between gap-3">
-                <p className="text-sm text-[var(--gather-ink)]">
-                  <span className="font-heading text-2xl">{signed.length}</span>
-                  <span className="text-[var(--gather-ink-soft)]"> of {contributors.length} signed</span>
+                <p className="text-body text-gather-ink">
+                  <span className="text-title-lg">{signed.length}</span>
+                  <span className="text-gather-ink-soft"> of {contributors.length} signed</span>
                 </p>
                 {timeLeft && (
                   <span
                     className={cn(
-                      'text-xs font-medium',
-                      timeLeft === 'Deadline passed' ? 'text-destructive' : 'text-[var(--gather-accent)]',
+                      'text-caption font-medium',
+                      timeLeft === 'Deadline passed' ? 'text-destructive' : 'text-gather-accent',
                     )}
                   >
                     {timeLeft}
@@ -182,17 +182,17 @@ function GroupCardDashboard() {
                 )}
               </div>
               <div
-                className="mt-2 h-2 overflow-hidden rounded-full bg-[var(--gather-seat-dim)]"
+                className="mt-2 h-2 overflow-hidden rounded-full bg-gather-seat-dim"
                 role="progressbar"
                 aria-valuenow={signed.length}
                 aria-valuemin={0}
                 aria-valuemax={contributors.length}
                 aria-label="Signed so far"
               >
-                <div className="h-full rounded-full bg-[var(--gather-accent)] transition-all duration-500" style={{ width: `${progress}%` }} />
+                <div className="h-full rounded-full bg-gather-accent transition-all duration-500" style={{ width: `${progress}%` }} />
               </div>
               {isOrganizer && pendingApproval.length > 0 && (
-                <p className="mt-2 text-xs font-medium text-[var(--gather-accent)]">
+                <p className="mt-2 text-caption font-medium text-gather-accent">
                   {pendingApproval.length} card{pendingApproval.length === 1 ? '' : 's'} need{pendingApproval.length === 1 ? 's' : ''} your ok
                 </p>
               )}
@@ -200,11 +200,11 @@ function GroupCardDashboard() {
 
             {sent && group.thankYouNote && (
               <section className={cn(panel, 'p-4')} aria-labelledby="thanks-heading" data-testid="thank-you-note">
-                <h2 id="thanks-heading" className="flex items-center gap-1.5 text-xs font-medium uppercase tracking-wide text-[var(--gather-accent)]">
+                <h2 id="thanks-heading" className="flex items-center gap-1.5 text-eyebrow uppercase text-gather-accent">
                   <Heart className="size-3.5 fill-current" />
                   {name ? `${name} says thank you` : 'A thank you'}
                 </h2>
-                <p className="mt-2 whitespace-pre-wrap break-words font-heading text-lg leading-snug text-[var(--gather-ink)]">
+                <p className="mt-2 whitespace-pre-wrap break-words text-title-sm leading-snug text-gather-ink">
                   {group.thankYouNote}
                 </p>
               </section>
@@ -253,8 +253,8 @@ function GroupCardDashboard() {
               />
             )}
             {group.giftMode === 'individual' && (
-              <p className={cn(panel, 'flex items-center gap-2 px-4 py-3 text-sm text-[var(--gather-ink-soft)]')}>
-                <Gift className="size-4 shrink-0 text-[var(--gather-accent)]" />
+              <p className={cn(panel, 'flex items-center gap-2 px-4 py-3 text-body text-gather-ink-soft')}>
+                <Gift className="size-4 shrink-0 text-gather-accent" />
                 Everyone can attach their own gift when they sign.
               </p>
             )}
@@ -262,13 +262,13 @@ function GroupCardDashboard() {
 
           {/* ===== Right: the cards ===== */}
           <section className="min-w-0" aria-labelledby="cards-heading">
-            <h2 id="cards-heading" className="mb-3 text-sm font-medium text-[var(--gather-ink)]">
+            <h2 id="cards-heading" className="mb-3 text-body font-medium text-gather-ink">
               {sent ? 'The cards' : 'Cards so far'}
             </h2>
             {cards.length === 0 && waiting.length === 0 ? (
               <div className={cn(panel, 'px-6 py-10 text-center')}>
-                <p className="font-heading text-lg text-[var(--gather-ink)]">No cards yet</p>
-                <p className="mt-1 text-sm text-[var(--gather-ink-soft)]">
+                <p className="text-title-sm text-gather-ink">No cards yet</p>
+                <p className="mt-1 text-body text-gather-ink-soft">
                   {draftOrganizer ? 'Invite people, or sign it first to set the tone.' : 'Cards appear here as people sign.'}
                 </p>
               </div>
@@ -390,7 +390,7 @@ function Checklist({
 
   const action = (step: ChecklistStep) => {
     if (!draft) return null
-    const size = step.next ? 'h-8 px-3.5 text-xs' : 'h-7 px-3 text-[11px]'
+    const size = step.next ? 'h-8 px-3.5 text-caption' : 'h-7 px-3 text-micro'
     const style = step.next ? accentButton : outlineButton
     switch (step.key) {
       case 'invite':
@@ -405,7 +405,7 @@ function Checklist({
             to="/groups/$groupId/contribute"
             params={{ groupId }}
             search={{ rewrite: true }}
-            className={cn(outlineButton, 'h-7 px-3 text-[11px]')}
+            className={cn(outlineButton, 'h-7 px-3 text-micro')}
           >
             Rewrite
           </Link>
@@ -417,10 +417,10 @@ function Checklist({
       case 'send':
         return scheduledAt ? (
           <span className="flex shrink-0 gap-1.5">
-            <button type="button" onClick={onSend} className={cn(outlineButton, 'h-7 px-3 text-[11px]')}>
+            <button type="button" onClick={onSend} className={cn(outlineButton, 'h-7 px-3 text-micro')}>
               Change
             </button>
-            <button type="button" onClick={onCancelSchedule} className={cn(outlineButton, 'h-7 px-3 text-[11px]')}>
+            <button type="button" onClick={onCancelSchedule} className={cn(outlineButton, 'h-7 px-3 text-micro')}>
               Cancel
             </button>
           </span>
@@ -445,17 +445,17 @@ function Checklist({
             data-state={step.next ? 'next' : step.done ? 'done' : 'todo'}
             className={cn(
               'flex items-center gap-3 rounded-xl px-3 py-2.5',
-              step.next && 'bg-[var(--gather-accent)]/[0.08] ring-1 ring-[var(--gather-accent)]/40',
+              step.next && 'bg-gather-accent/[0.08] ring-1 ring-gather-accent/40',
             )}
           >
             <span
               className={cn(
-                'flex size-6 shrink-0 items-center justify-center rounded-full text-[11px] font-semibold',
+                'flex size-6 shrink-0 items-center justify-center rounded-full text-micro font-semibold',
                 step.done
-                  ? 'bg-[var(--gather-accent)] text-white'
+                  ? 'bg-gather-accent text-white'
                   : step.next
-                    ? 'border-2 border-[var(--gather-accent)] text-[var(--gather-accent)]'
-                    : 'border border-[var(--gather-seat-dim)] text-[var(--gather-ink-soft)]',
+                    ? 'border-2 border-gather-accent text-gather-accent'
+                    : 'border border-gather-seat-dim text-gather-ink-soft',
               )}
               aria-hidden="true"
             >
@@ -464,16 +464,16 @@ function Checklist({
             <div className="min-w-0 flex-1">
               <p
                 className={cn(
-                  'truncate text-sm',
-                  step.done ? 'text-[var(--gather-ink-soft)] line-through' : 'font-medium text-[var(--gather-ink)]',
+                  'truncate text-body',
+                  step.done ? 'text-gather-ink-soft line-through' : 'font-medium text-gather-ink',
                 )}
               >
                 {label[step.key]}
                 {step.done && <span className="sr-only"> (done)</span>}
               </p>
-              {detail[step.key] && <p className="text-xs text-[var(--gather-ink-soft)]">{detail[step.key]}</p>}
+              {detail[step.key] && <p className="text-caption text-gather-ink-soft">{detail[step.key]}</p>}
               {step.key === 'send' && step.next && signedCount === 0 && (
-                <p className="text-xs text-[var(--gather-ink-soft)]">Needs at least one card first.</p>
+                <p className="text-caption text-gather-ink-soft">Needs at least one card first.</p>
               )}
             </div>
             {action(step)}
@@ -536,44 +536,44 @@ function RemindPanel({
         type="button"
         onClick={handleRemind}
         disabled={sending || coolingDown}
-        className={cn(outlineButton, 'h-10 w-full text-sm')}
+        className={cn(outlineButton, 'h-10 w-full text-body')}
       >
         {sending ? <Spinner size="sm" /> : <><Bell className="size-4" />{label}</>}
       </button>
       {result && (
-        <p className="mt-2 flex items-center justify-center gap-1 text-xs text-[var(--gather-ink-soft)]">
+        <p className="mt-2 flex items-center justify-center gap-1 text-caption text-gather-ink-soft">
           <Check className="size-3.5" />
           {result}
         </p>
       )}
-      {error && <p className="mt-2 text-center text-xs text-destructive">{error}</p>}
+      {error && <p className="mt-2 text-center text-caption text-destructive">{error}</p>}
       {coolingDown && !result && last && (
-        <p className="mt-2 text-center text-[11px] text-[var(--gather-ink-soft)]">
+        <p className="mt-2 text-center text-micro text-gather-ink-soft">
           Reminded {last.toLocaleDateString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}. You can remind
           everyone again a day later.
         </p>
       )}
 
       {manualReminders.length > 0 && (
-        <div className="mt-3 space-y-1.5 rounded-xl border border-[var(--gather-seat-dim)] p-3">
-          <p className="text-[11px] text-[var(--gather-ink-soft)]">
+        <div className="mt-3 space-y-1.5 rounded-xl border border-gather-seat-dim p-3">
+          <p className="text-micro text-gather-ink-soft">
             We couldn&rsquo;t email {manualReminders.length === 1 ? 'this person' : 'these people'}. Remind them yourself:
           </p>
           {manualReminders.map((p) => (
-            <div key={p.id} className="flex items-center justify-between gap-2 text-xs">
-              <span className="min-w-0 truncate font-medium text-[var(--gather-ink)]">{p.name}</span>
+            <div key={p.id} className="flex items-center justify-between gap-2 text-caption">
+              <span className="min-w-0 truncate font-medium text-gather-ink">{p.name}</span>
               {p.whatsappUrl ? (
                 <a
                   href={p.whatsappUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="flex shrink-0 items-center gap-1 font-medium text-[var(--gather-accent)] hover:underline"
+                  className="flex shrink-0 items-center gap-1 font-medium text-gather-accent hover:underline"
                 >
                   <MessageSquare className="size-3.5" />
                   WhatsApp
                 </a>
               ) : (
-                <span className="shrink-0 text-[var(--gather-ink-soft)]">No contact saved</span>
+                <span className="shrink-0 text-gather-ink-soft">No contact saved</span>
               )}
             </div>
           ))}
@@ -608,25 +608,25 @@ function GiftPool({
         {image ? (
           <img src={image} alt="" className="size-11 shrink-0 rounded-lg object-cover" />
         ) : (
-          <span className="flex size-11 shrink-0 items-center justify-center rounded-lg bg-[var(--gather-accent)]/10 text-[var(--gather-accent)]">
+          <span className="flex size-11 shrink-0 items-center justify-center rounded-lg bg-gather-accent/10 text-gather-accent">
             <Gift className="size-5" />
           </span>
         )}
-        <p className="min-w-0 truncate text-sm font-medium text-[var(--gather-ink)]">
+        <p className="min-w-0 truncate text-body font-medium text-gather-ink">
           {itemName}
           {more}
         </p>
       </div>
       {target && target > 0 ? (
-        <div className="mt-3 h-2 overflow-hidden rounded-full bg-[var(--gather-seat-dim)]">
+        <div className="mt-3 h-2 overflow-hidden rounded-full bg-gather-seat-dim">
           <div
-            className="h-full rounded-full bg-[var(--gather-accent)] transition-all duration-500"
+            className="h-full rounded-full bg-gather-accent transition-all duration-500"
             style={{ width: `${Math.min(100, (pledged / target) * 100)}%` }}
           />
         </div>
       ) : null}
-      <p className="mt-2 text-xs text-[var(--gather-ink-soft)]">
-        <span className="font-medium text-[var(--gather-ink)]">{formatPrice(String(pledged), 'NGN')}</span>
+      <p className="mt-2 text-caption text-gather-ink-soft">
+        <span className="font-medium text-gather-ink">{formatPrice(String(pledged), 'NGN')}</span>
         {target ? ` of ${formatPrice(String(target), 'NGN')}` : ''} pledged · pledges, not payments
       </p>
     </section>

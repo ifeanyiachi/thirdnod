@@ -1,4 +1,6 @@
+import { color } from '@/lib/design/tokens'
 import { createFileRoute, useNavigate } from '@tanstack/react-router'
+import { fontStack, useLoadFont } from '@/lib/hooks/use-load-fonts'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import {
   ArrowLeft,
@@ -40,7 +42,7 @@ import {
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { cn } from '@/lib/utils'
 import { FALLBACK_BG_COLOR } from '@/lib/constants'
-const FALLBACK_SWATCH_COLOR = '#f7f5f2'
+const FALLBACK_SWATCH_COLOR = color.paper
 
 export const Route = createFileRoute('/_protected/nods/$nodId')({
   loader: async ({ params }) => {
@@ -70,31 +72,13 @@ function SenderNodDetailPage() {
   const [archiving, setArchiving] = useState(false)
   const nodCardRef = useRef<HTMLDivElement>(null)
 
-  useEffect(() => {
-    if (!nod?.font) return
-    const id = `font-detail-${nod.id}`
-    if (document.getElementById(id)) return
-
-    if (nod.font.fileUrl.startsWith('google:')) {
-      const family = nod.font.fileUrl.slice('google:'.length)
-      const link = document.createElement('link')
-      link.id = id
-      link.rel = 'stylesheet'
-      link.href = `https://fonts.googleapis.com/css2?family=${family}:wght@300;400;500;600;700&display=swap`
-      document.head.appendChild(link)
-    } else {
-      const style = document.createElement('style')
-      style.id = id
-      style.textContent = `@font-face { font-family: '${nod.font.familyName}'; src: url('${nod.font.fileUrl}'); font-display: swap; }`
-      document.head.appendChild(style)
-    }
-  }, [nod?.font, nod?.id])
+  useLoadFont(nod?.font)
 
   if (!nod) {
     return (
       <div className="flex min-h-screen flex-col items-center justify-center bg-background">
-        <h1 className="font-heading text-2xl font-normal text-foreground">Nod not found</h1>
-        <p className="mt-2 text-sm text-muted-foreground">
+        <h1 className="text-title-lg text-foreground">Nod not found</h1>
+        <p className="mt-2 text-body text-muted-foreground">
           This nod may have been deleted or you don&apos;t have access.
         </p>
         <Button
@@ -119,9 +103,9 @@ function SenderNodDetailPage() {
     : resolveDefaultBg(defaults)
 
   const fontStyle: React.CSSProperties = nod.font
-    ? { fontFamily: nod.font.familyName }
+    ? { fontFamily: fontStack(nod.font) }
     : defaults.font
-      ? { fontFamily: defaults.font.familyName }
+      ? { fontFamily: fontStack(defaults.font) }
       : {}
 
   const swatchStyle: React.CSSProperties = nod.swatch?.previewUrl
@@ -309,7 +293,7 @@ function SenderNodDetailPage() {
             <ArrowLeft className="size-3.5" />
             Go back
           </Button>
-          <h1 className="font-heading text-lg font-normal tracking-tight text-foreground">
+          <h1 className="text-title-sm text-foreground">
             To {nod.recipientName || 'Someone'}
           </h1>
         </div>
@@ -324,7 +308,7 @@ function SenderNodDetailPage() {
           {/* Share dropdown */}
           <DropdownMenu>
             <DropdownMenuTrigger
-              className="inline-flex h-8 items-center gap-1.5 rounded-full border border-border bg-background px-3 text-xs font-medium text-foreground transition-colors hover:bg-muted"
+              className="inline-flex h-8 items-center gap-1.5 rounded-full border border-border bg-background px-3 text-caption font-medium text-foreground transition-colors hover:bg-muted"
             >
               <Share2 className="size-3.5" />
               Share nod
@@ -345,7 +329,7 @@ function SenderNodDetailPage() {
                   >
                     <Download className="size-4" />
                     {downloading === t.key ? 'Generating...' : t.label}
-                    <span className="ml-auto text-[10px] text-muted-foreground">
+                    <span className="ml-auto text-micro text-muted-foreground">
                       {t.width}×{t.height}
                     </span>
                   </DropdownMenuItem>
@@ -391,7 +375,7 @@ function SenderNodDetailPage() {
           className="mx-auto w-full max-w-lg rounded-2xl p-10 shadow-lg"
           style={{ ...swatchStyle, ...fontStyle }}
         >
-          <p className="whitespace-pre-wrap break-words text-sm leading-relaxed text-foreground">
+          <p className="whitespace-pre-wrap break-words text-body leading-relaxed text-foreground">
             {nod.messageBody}
           </p>
 
@@ -405,7 +389,7 @@ function SenderNodDetailPage() {
           )}
 
           {publishDate && (
-            <p className="mt-8 text-center text-xs text-foreground/40">
+            <p className="mt-8 text-center text-caption text-foreground/40">
               {publishDate}
             </p>
           )}
@@ -558,7 +542,7 @@ function NodInteractions({
                 disabled={!currentUserId}
                 title={currentUserId ? (active ? 'Remove reaction' : 'React') : 'Sign in to react'}
                 className={cn(
-                  'flex items-center gap-1 rounded-full border px-3 py-1.5 text-sm transition-all',
+                  'flex items-center gap-1 rounded-full border px-3 py-1.5 text-body transition-all',
                   active
                     ? 'border-brand/40 bg-brand/10'
                     : 'border-border bg-background hover:border-brand/30 hover:bg-brand/5',
@@ -567,7 +551,7 @@ function NodInteractions({
               >
                 <span>{emoji}</span>
                 {count > 0 && (
-                  <span className="text-xs tabular-nums text-muted-foreground">{count}</span>
+                  <span className="text-caption tabular-nums text-muted-foreground">{count}</span>
                 )}
               </button>
             )
@@ -578,7 +562,7 @@ function NodInteractions({
           <button
             type="button"
             onClick={onViewGifts}
-            className="flex shrink-0 items-center gap-1.5 rounded-full border border-border px-3.5 py-1.5 text-sm font-medium text-foreground transition-colors hover:border-brand/30 hover:bg-brand/5"
+            className="flex shrink-0 items-center gap-1.5 rounded-full border border-border px-3.5 py-1.5 text-body font-medium text-foreground transition-colors hover:border-brand/30 hover:bg-brand/5"
           >
             <Gift className="size-3.5" />
             View gifts
@@ -589,7 +573,7 @@ function NodInteractions({
       {/* Responses */}
       {responses.length > 0 && (
         <div className="mt-4 space-y-3">
-          <p className="flex items-center gap-1.5 text-xs font-medium text-foreground/70">
+          <p className="flex items-center gap-1.5 text-caption font-medium text-foreground/70">
             <MessageCircle className="size-3.5" />
             {responses.length} {responses.length === 1 ? 'response' : 'responses'}
           </p>
@@ -599,12 +583,12 @@ function NodInteractions({
               className="rounded-xl bg-white px-4 py-3 shadow-sm"
             >
               <div className="flex items-center justify-between">
-                <span className="text-xs font-medium text-foreground">
+                <span className="text-caption font-medium text-foreground">
                   {resp.userName ?? 'Someone'}
                 </span>
                 <div className="flex items-center gap-2">
                   {resp.createdAt && (
-                    <span className="text-[10px] text-muted-foreground">
+                    <span className="text-micro text-muted-foreground">
                       {new Date(resp.createdAt).toLocaleDateString()}
                     </span>
                   )}
@@ -616,7 +600,7 @@ function NodInteractions({
                   )}
                 </div>
               </div>
-              <p className="mt-1.5 whitespace-pre-wrap text-sm text-foreground/80">
+              <p className="mt-1.5 whitespace-pre-wrap text-body text-foreground/80">
                 {resp.responseBody}
               </p>
             </div>
@@ -661,7 +645,7 @@ function DeleteResponseButton({
       type="button"
       onClick={handleDelete}
       disabled={deleting}
-      className="text-muted-foreground transition-colors hover:text-red-500"
+      className="text-muted-foreground transition-colors hover:text-destructive-strong"
       title="Delete response"
     >
       <Trash2 className="size-3" />
@@ -710,7 +694,7 @@ function AttachmentsModal({
             {/* Gift Cards */}
             {data && data.giftCards.length > 0 && (
               <div>
-                <h3 className="mb-3 text-sm font-medium text-muted-foreground">Gift Cards</h3>
+                <h3 className="mb-3 text-body font-medium text-muted-foreground">Gift Cards</h3>
                 <div className="space-y-3">
                   {data.giftCards.map((gc) => (
                     <div
@@ -731,16 +715,16 @@ function AttachmentsModal({
                         </div>
                       )}
                       <div className="min-w-0 flex-1">
-                        <p className="truncate text-sm font-medium text-foreground">
+                        <p className="truncate text-body font-medium text-foreground">
                           {gc.displayName ?? gc.productName}
                         </p>
-                        <p className="mt-0.5 text-sm text-muted-foreground">
+                        <p className="mt-0.5 text-body text-muted-foreground">
                           {formatCurrency(gc.value, gc.currencyCode)}
                         </p>
                         <div className="mt-1.5 flex items-center gap-2">
                           <StatusBadge status={gc.status ?? 'pending'} />
                           {gc.deliveredAt && (
-                            <span className="text-[10px] text-muted-foreground">
+                            <span className="text-micro text-muted-foreground">
                               Delivered {new Date(gc.deliveredAt).toLocaleDateString()}
                             </span>
                           )}
@@ -755,7 +739,7 @@ function AttachmentsModal({
             {/* Physical Nods */}
             {data && data.physicalNods.length > 0 && (
               <div>
-                <h3 className="mb-3 text-sm font-medium text-muted-foreground">Physical Nod</h3>
+                <h3 className="mb-3 text-body font-medium text-muted-foreground">Physical Nod</h3>
                 <div className="space-y-3">
                   {data.physicalNods.map((pn) => (
                     <div
@@ -763,23 +747,23 @@ function AttachmentsModal({
                       className="rounded-xl border border-border p-3"
                     >
                       <div className="flex items-center justify-between">
-                        <p className="text-sm font-medium text-foreground">
+                        <p className="text-body font-medium text-foreground">
                           Printed Nod × {pn.quantity}
                         </p>
-                        <p className="text-sm text-muted-foreground">
+                        <p className="text-body text-muted-foreground">
                           {formatCurrency(pn.totalPrice, 'USD')}
                         </p>
                       </div>
                       <div className="mt-2 flex items-center gap-2">
                         <StatusBadge status={pn.fulfillmentStatus ?? 'pending'} />
                         {pn.trackingNumber && (
-                          <span className="text-[10px] text-muted-foreground">
+                          <span className="text-micro text-muted-foreground">
                             {pn.carrier ? `${pn.carrier}: ` : ''}{pn.trackingNumber}
                           </span>
                         )}
                       </div>
                       {pn.shippedAt && (
-                        <p className="mt-1 text-[10px] text-muted-foreground">
+                        <p className="mt-1 text-micro text-muted-foreground">
                           Shipped {new Date(pn.shippedAt).toLocaleDateString()}
                           {pn.deliveredAt && ` · Delivered ${new Date(pn.deliveredAt).toLocaleDateString()}`}
                         </p>
@@ -791,7 +775,7 @@ function AttachmentsModal({
             )}
 
             {data && data.giftCards.length === 0 && data.physicalNods.length === 0 && (
-              <p className="py-8 text-center text-sm text-muted-foreground">
+              <p className="py-8 text-center text-body text-muted-foreground">
                 No attachments found.
               </p>
             )}
@@ -803,23 +787,23 @@ function AttachmentsModal({
 }
 
 const STATUS_STYLES: Record<string, string> = {
-  pending: 'bg-amber-50 text-amber-700 border-amber-200',
-  confirmed: 'bg-blue-50 text-blue-700 border-blue-200',
-  processing: 'bg-blue-50 text-blue-700 border-blue-200',
-  completed: 'bg-green-50 text-green-700 border-green-200',
-  delivered: 'bg-green-50 text-green-700 border-green-200',
-  shipped: 'bg-indigo-50 text-indigo-700 border-indigo-200',
-  failed: 'bg-red-50 text-red-700 border-red-200',
-  cancelled: 'bg-gray-50 text-gray-600 border-gray-200',
-  refunded: 'bg-gray-50 text-gray-600 border-gray-200',
+  pending: 'bg-warning-soft text-warning-strong border-warning/30',
+  confirmed: 'bg-info-soft text-info-strong border-info/30',
+  processing: 'bg-info-soft text-info-strong border-info/30',
+  completed: 'bg-success-soft text-success-strong border-success/30',
+  delivered: 'bg-success-soft text-success-strong border-success/30',
+  shipped: 'bg-contributor-soft text-contributor-strong border-contributor/30',
+  failed: 'bg-destructive-soft text-destructive-strong border-destructive/30',
+  cancelled: 'bg-muted text-muted-foreground border-border',
+  refunded: 'bg-muted text-muted-foreground border-border',
 }
 
 function StatusBadge({ status }: { status: string }) {
   return (
     <span
       className={cn(
-        'rounded-full border px-2 py-0.5 text-[10px] font-medium capitalize',
-        STATUS_STYLES[status] ?? 'bg-gray-50 text-gray-600 border-gray-200',
+        'rounded-full border px-2 py-0.5 text-micro font-medium capitalize',
+        STATUS_STYLES[status] ?? 'bg-muted text-muted-foreground border-border',
       )}
     >
       {status}
@@ -876,8 +860,8 @@ function NodAudioPlayer({ src, durationSecs }: { src: string; durationSecs: numb
           />
         </div>
         <div className="flex justify-between">
-          <span className="text-[10px] tabular-nums text-foreground/60">{fmt(currentTime)}</span>
-          <span className="text-[10px] tabular-nums text-foreground/60">{fmt(durationSecs)}</span>
+          <span className="text-micro tabular-nums text-foreground/60">{fmt(currentTime)}</span>
+          <span className="text-micro tabular-nums text-foreground/60">{fmt(durationSecs)}</span>
         </div>
       </div>
     </div>

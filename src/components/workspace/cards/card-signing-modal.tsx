@@ -191,10 +191,10 @@ export function AdHocCardSigningModal({
           >
             <OccasionIcon className="size-5" />
           </div>
-          <div className={cn('text-[11px] font-bold uppercase tracking-[0.12em]', theme.accent)}>
+          <div className={cn('text-eyebrow uppercase', theme.accent)}>
             {occasionLabel}
           </div>
-          <DialogTitle className={cn('mt-1.5 text-2xl', theme.fontClass)}>{title}</DialogTitle>
+          <DialogTitle className="mt-1.5 text-title-lg">{title}</DialogTitle>
           <DialogDescription className="mt-1.5">For {recipientLabel}</DialogDescription>
 
           {signerCount > 0 && (
@@ -210,7 +210,7 @@ export function AdHocCardSigningModal({
                   />
                 ))}
               </div>
-              <span className="text-xs text-muted-foreground">
+              <span className="text-caption text-muted-foreground">
                 {signerCount} {signerCount === 1 ? 'person has' : 'people have'} signed
               </span>
             </div>
@@ -237,11 +237,11 @@ export function AdHocCardSigningModal({
                 >
                   <div className="flex items-center gap-2">
                     <Avatar src={msg.authorImage} name={authorName} size="xs" />
-                    <span className="text-xs font-semibold text-foreground">{authorName}</span>
-                    {msg.emojiStamp && <span className="ml-auto text-base">{msg.emojiStamp}</span>}
+                    <span className="text-caption font-semibold text-foreground">{authorName}</span>
+                    {msg.emojiStamp && <span className="ml-auto text-body-lg">{msg.emojiStamp}</span>}
                   </div>
 
-                  <p className="mt-1.5 text-sm leading-relaxed text-foreground/80">
+                  <p className="mt-1.5 text-body leading-relaxed text-foreground/80">
                     {msg.messageBody.length > 280
                       ? `${msg.messageBody.slice(0, 277)}…`
                       : msg.messageBody}
@@ -263,9 +263,9 @@ export function AdHocCardSigningModal({
                         type="button"
                         onClick={() => handleToggleReaction(msg.id, r.emoji)}
                         className={cn(
-                          'inline-flex items-center gap-0.5 rounded-full border px-1.5 py-0.5 text-[11px] transition-colors',
+                          'inline-flex items-center gap-0.5 rounded-full border px-1.5 py-0.5 text-micro transition-colors',
                           r.userReacted
-                            ? 'border-brand/30 bg-brand/5 text-brand'
+                            ? 'border-brand/30 bg-brand/5 text-brand-strong'
                             : 'border-border bg-white text-muted-foreground hover:border-brand/20',
                         )}
                       >
@@ -302,7 +302,7 @@ export function AdHocCardSigningModal({
 
         {/* ── Compose ── */}
         <div className="border-t border-border bg-white px-5 py-4">
-          <label className="mb-2 flex items-center gap-1.5 text-xs font-semibold text-foreground">
+          <label className="mb-2 flex items-center gap-1.5 text-caption font-semibold text-foreground">
             {isEditing ? <Pencil className="size-3.5 text-brand" /> : <PenLine className="size-3.5 text-brand" />}
             {isEditing ? 'Edit your signature' : 'Add your signature'}
           </label>
@@ -319,16 +319,16 @@ export function AdHocCardSigningModal({
             />
             <div className="flex items-center justify-between px-3 pb-2">
               {emojiStamp ? (
-                <span className="text-xs text-muted-foreground">
-                  Stamp <span className="text-base align-middle">{emojiStamp}</span>
+                <span className="text-caption text-muted-foreground">
+                  Stamp <span className="text-body-lg align-middle">{emojiStamp}</span>
                 </span>
               ) : (
-                <span className="text-xs text-muted-foreground/70">Add a stamp below</span>
+                <span className="text-caption text-muted-foreground">Add a stamp below</span>
               )}
               <span
                 className={cn(
-                  'text-[10px] tabular-nums',
-                  messageBody.length > MAX_CHARS * 0.9 ? 'text-red-500' : 'text-muted-foreground',
+                  'text-micro tabular-nums',
+                  messageBody.length > MAX_CHARS * 0.9 ? 'text-destructive-strong' : 'text-muted-foreground',
                 )}
               >
                 {messageBody.length}/{MAX_CHARS}
@@ -343,7 +343,7 @@ export function AdHocCardSigningModal({
                 type="button"
                 onClick={() => setEmojiStamp(emojiStamp === emoji ? '' : emoji)}
                 className={cn(
-                  'flex size-8 items-center justify-center rounded-lg border text-base transition-all hover:scale-105',
+                  'flex size-8 items-center justify-center rounded-lg border text-body-lg transition-all hover:scale-105',
                   emojiStamp === emoji
                     ? 'border-brand bg-accent'
                     : 'border-border bg-white hover:border-brand/30',
@@ -355,14 +355,14 @@ export function AdHocCardSigningModal({
             ))}
           </div>
 
-          {error && <p className="mt-2 text-xs text-red-600">{error}</p>}
+          {error && <p className="mt-2 text-caption text-destructive-strong">{error}</p>}
 
           <div className="mt-4 flex justify-end gap-2">
             <button
               type="button"
               onClick={onClose}
               disabled={saving}
-              className="rounded-lg border border-border px-4 py-2 text-sm font-medium text-foreground transition-colors hover:bg-muted/50 disabled:opacity-60"
+              className="rounded-lg border border-border px-4 py-2 text-body font-medium text-foreground transition-colors hover:bg-muted/50 disabled:opacity-60"
             >
               Cancel
             </button>
@@ -370,7 +370,7 @@ export function AdHocCardSigningModal({
               type="button"
               onClick={handleSubmit}
               disabled={saving || !messageBody.trim()}
-              className="inline-flex items-center gap-2 rounded-lg bg-brand px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-brand/90 disabled:cursor-not-allowed disabled:opacity-60"
+              className="inline-flex items-center gap-2 rounded-lg bg-brand px-4 py-2 text-body font-semibold text-white transition-colors hover:bg-brand/90 disabled:cursor-not-allowed disabled:opacity-60"
             >
               <Send className="size-4" />
               {saving ? 'Saving…' : isEditing ? 'Update signature' : 'Sign the card'}

@@ -75,14 +75,14 @@ function SignedInComposePage() {
             params={{ groupId: group.id }}
             search={{ rewrite: true }}
             reloadDocument
-            className="text-sm font-medium text-[var(--gather-ink)] underline-offset-4 hover:underline"
+            className="text-body font-medium text-gather-ink underline-offset-4 hover:underline"
           >
             Edit my card
           </Link>
           <Link
             to="/groups/$groupId"
             params={{ groupId: group.id }}
-            className="text-sm text-[var(--gather-ink-soft)] underline-offset-4 hover:text-[var(--gather-ink)] hover:underline"
+            className="text-body text-gather-ink-soft underline-offset-4 hover:text-gather-ink hover:underline"
           >
             Go to the card
           </Link>

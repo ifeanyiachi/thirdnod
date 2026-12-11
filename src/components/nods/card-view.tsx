@@ -1,4 +1,5 @@
-import { useState, useEffect } from 'react'
+import { useState } from 'react'
+import { fontStack, useLoadFont } from '@/lib/hooks/use-load-fonts'
 import { FALLBACK_BG_COLOR } from '@/lib/constants'
 import { CardAudioPlayer } from '@/components/nods/card-audio-player'
 import { Label } from '@/components/ui/label'
@@ -22,7 +23,6 @@ const EMOJI_OPTIONS = ['❤️', '😊', '🎉', '👏', '🙏', '😍'] as cons
 
 export function CardView({
   card,
-  cardId,
   reactions,
   responses,
   isAuthenticated,
@@ -42,30 +42,7 @@ export function CardView({
   const [replyText, setReplyText] = useState('')
   const [sendingReply, setSendingReply] = useState(false)
 
-  useEffect(() => {
-    if (!card.font) return
-    const safeName = card.font.familyName.replace(/[^a-zA-Z0-9 _-]/g, '')
-    const id = `font-card-${cardId}-${safeName.replace(/\s+/g, '-')}`
-    if (document.getElementById(id)) return
-
-    if (card.font.fileUrl.startsWith('google:')) {
-      const family = card.font.fileUrl.slice('google:'.length).replace(/[^a-zA-Z0-9+ -]/g, '')
-      const link = document.createElement('link')
-      link.id = id
-      link.rel = 'stylesheet'
-      link.href = `https://fonts.googleapis.com/css2?family=${encodeURIComponent(family)}:wght@300;400;500;600;700&display=swap`
-      document.head.appendChild(link)
-    } else {
-      try {
-        const parsed = new URL(card.font.fileUrl)
-        if (parsed.protocol !== 'https:') return
-      } catch { return }
-      const style = document.createElement('style')
-      style.id = id
-      style.textContent = `@font-face { font-family: '${safeName}'; src: url('${CSS.escape(card.font.fileUrl)}'); font-display: swap; }`
-      document.head.appendChild(style)
-    }
-  }, [card.font, cardId])
+  useLoadFont(card.font)
 
   const bgStyle: React.CSSProperties = card.background
     ? card.background.colorHex
@@ -80,7 +57,7 @@ export function CardView({
       className="mx-auto w-full max-w-sm rounded-2xl p-8 shadow-md"
       style={{
         ...bgStyle,
-        ...(card.font ? { fontFamily: card.font.familyName } : {}),
+        ...(card.font ? { fontFamily: fontStack(card.font) } : {}),
         ...(card.swatch?.previewUrl
           ? {
               backgroundImage: `url(${card.swatch.previewUrl})`,
@@ -96,8 +73,8 @@ export function CardView({
         </Label>
       )}
       <p className={cn(
-        'whitespace-pre-wrap break-words text-sm leading-relaxed text-foreground',
-        card.isCoverCard && 'text-center text-base',
+        'whitespace-pre-wrap break-words text-body leading-relaxed text-foreground',
+        card.isCoverCard && 'text-center text-body-lg',
       )}>
         {card.messageBody}
       </p>
@@ -113,7 +90,7 @@ export function CardView({
         <CardAudioPlayer audioUrl={card.audioUrl} duration={card.audioDurationSecs} />
       )}
       {!card.isCoverCard && card.contributorName && (
-        <p className="mt-4 text-right text-xs text-foreground/60">
+        <p className="mt-4 text-right text-caption text-foreground/60">
           — {card.contributorName}
         </p>
       )}
@@ -127,7 +104,7 @@ export function CardView({
             onClick={() => onReaction(card.nodId, r.emoji)}
             disabled={!isAuthenticated}
             className={cn(
-              'flex h-7 items-center gap-1 rounded-full border px-2.5 text-xs transition-all',
+              'flex h-7 items-center gap-1 rounded-full border px-2.5 text-caption transition-all',
               r.userReacted
                 ? 'border-brand/30 bg-brand/10'
                 : 'border-foreground/10 bg-white/60 hover:bg-white/80',
@@ -143,7 +120,7 @@ export function CardView({
           onClick={() => setShowPicker(!showPicker)}
           disabled={!isAuthenticated}
           className={cn(
-            'flex size-7 items-center justify-center rounded-full border border-foreground/10 bg-white/60 text-xs transition-all hover:bg-white/80',
+            'flex size-7 items-center justify-center rounded-full border border-foreground/10 bg-white/60 text-caption transition-all hover:bg-white/80',
             !isAuthenticated && 'cursor-default opacity-50',
           )}
           title={isAuthenticated ? 'Add reaction' : 'Sign in to react'}
@@ -161,7 +138,7 @@ export function CardView({
                 onReaction(card.nodId, emoji)
                 setShowPicker(false)
               }}
-              className="rounded-full p-1 text-base transition-transform hover:scale-125"
+              className="rounded-full p-1 text-body-lg transition-transform hover:scale-125"
             >
               {emoji}
             </button>
@@ -173,7 +150,7 @@ export function CardView({
       {responses.length > 0 && (
         <div className="mt-3 space-y-2">
           {responses.map((r) => (
-            <div key={r.id} className="rounded-lg bg-white/50 px-3 py-2 text-xs">
+            <div key={r.id} className="rounded-lg bg-white/50 px-3 py-2 text-caption">
               <p className="text-foreground">{r.responseBody}</p>
               {r.userName && (
                 <p className="mt-1 text-foreground/40">— {r.userName}</p>
@@ -190,7 +167,7 @@ export function CardView({
             <button
               type="button"
               onClick={() => setShowReply(true)}
-              className="mt-2 text-xs font-medium text-foreground/40 transition-colors hover:text-foreground/60"
+              className="mt-2 text-caption font-medium text-foreground/40 transition-colors hover:text-foreground/60"
             >
               Reply
             </button>
@@ -202,7 +179,7 @@ export function CardView({
                 onChange={(e) => setReplyText(e.target.value)}
                 placeholder="Write a reply..."
                 maxLength={2000}
-                className="h-8 flex-1 rounded-full border border-foreground/10 bg-white/60 px-3 text-xs text-foreground placeholder:text-foreground/30 focus:outline-none focus:ring-1 focus:ring-brand/20"
+                className="h-8 flex-1 rounded-full border border-foreground/10 bg-white/60 px-3 text-caption text-foreground placeholder:text-foreground/30 focus:outline-none focus:ring-1 focus:ring-brand/20"
               />
               <button
                 type="button"
@@ -217,7 +194,7 @@ export function CardView({
                   setSendingReply(false)
                 }}
                 disabled={!replyText.trim() || sendingReply}
-                className="h-8 rounded-full bg-foreground px-3 text-xs font-medium text-background transition-opacity hover:opacity-90 disabled:opacity-50"
+                className="h-8 rounded-full bg-foreground px-3 text-caption font-medium text-background transition-opacity hover:opacity-90 disabled:opacity-50"
               >
                 Send
               </button>

@@ -44,7 +44,7 @@ function FormDescription({
   return (
     <FieldPrimitive.Description
       data-slot="form-description"
-      className={cn("text-xs text-muted-foreground", className)}
+      className={cn("text-caption text-muted-foreground", className)}
       {...props}
     />
   )
@@ -55,7 +55,7 @@ function FormError({ className, match = true, ...props }: FieldPrimitive.Error.P
     <FieldPrimitive.Error
       data-slot="form-error"
       match={match}
-      className={cn("text-xs text-destructive", className)}
+      className={cn("text-caption text-destructive", className)}
       {...props}
     />
   )

@@ -142,7 +142,7 @@ export function HighlightComposer({
     <div className="mx-auto w-full max-w-2xl space-y-6">
       {/* Recipients */}
       <div>
-        <label className="mb-1.5 block text-sm font-medium text-foreground">
+        <label className="mb-1.5 block text-body font-medium text-foreground">
           Recipients
         </label>
         <MemberMultiPicker
@@ -156,7 +156,7 @@ export function HighlightComposer({
 
       {/* Summary / title */}
       <div>
-        <label className="mb-1.5 block text-sm font-medium text-foreground">
+        <label className="mb-1.5 block text-body font-medium text-foreground">
           Title{' '}
           <span className="font-normal text-muted-foreground">(optional)</span>
         </label>
@@ -166,13 +166,13 @@ export function HighlightComposer({
           onChange={(e) => setSummary(e.target.value)}
           placeholder="e.g. Outstanding Q2 Performance"
           maxLength={150}
-          className="w-full rounded-lg border border-border bg-transparent px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground/50 focus:outline-none focus:ring-1 focus:ring-border"
+          className="w-full rounded-lg border border-border bg-transparent px-3 py-2 text-body text-foreground placeholder:text-muted-foreground/50 focus:outline-none focus:ring-1 focus:ring-border"
         />
       </div>
 
       {/* Message */}
       <div>
-        <label className="mb-1.5 block text-sm font-medium text-foreground">
+        <label className="mb-1.5 block text-body font-medium text-foreground">
           Message
         </label>
         <Textarea
@@ -187,7 +187,7 @@ export function HighlightComposer({
 
       {/* Hero image */}
       <div>
-        <label className="mb-1.5 block text-sm font-medium text-foreground">
+        <label className="mb-1.5 block text-body font-medium text-foreground">
           Hero Image{' '}
           <span className="font-normal text-muted-foreground">(optional)</span>
         </label>
@@ -222,7 +222,7 @@ export function HighlightComposer({
             type="button"
             onClick={() => imageInputRef.current?.click()}
             disabled={heroUploading}
-            className="flex w-full items-center justify-center gap-2 rounded-lg border-2 border-dashed border-border py-8 text-sm text-muted-foreground transition-colors hover:border-brand/50 hover:text-foreground"
+            className="flex w-full items-center justify-center gap-2 rounded-lg border-2 border-dashed border-border py-8 text-body text-muted-foreground transition-colors hover:border-brand/50 hover:text-foreground"
           >
             {heroUploading ? (
               <>
@@ -242,7 +242,7 @@ export function HighlightComposer({
       {/* Value tags */}
       {values.length > 0 && (
         <div>
-          <label className="mb-1.5 block text-sm font-medium text-foreground">
+          <label className="mb-1.5 block text-body font-medium text-foreground">
             Values{' '}
             <span className="font-normal text-muted-foreground">(optional, max 5)</span>
           </label>
@@ -263,9 +263,9 @@ export function HighlightComposer({
                     )
                   }
                   className={cn(
-                    'inline-flex items-center gap-1 rounded-full border px-3 py-1.5 text-xs font-medium transition-colors',
+                    'inline-flex items-center gap-1 rounded-full border px-3 py-1.5 text-caption font-medium transition-colors',
                     selected
-                      ? 'border-brand bg-brand/10 text-brand'
+                      ? 'border-brand bg-brand/10 text-brand-strong'
                       : 'border-border text-muted-foreground hover:border-brand/50 hover:text-foreground',
                   )}
                 >
@@ -281,7 +281,7 @@ export function HighlightComposer({
       {/* Points */}
       {composerData.recognitionMode !== 'cash' && (
         <div>
-          <label className="mb-1.5 block text-sm font-medium text-foreground">
+          <label className="mb-1.5 block text-body font-medium text-foreground">
             Points{' '}
             <span className="font-normal text-muted-foreground">
               (max {composerData.maxPointsPerHighlight} per highlight
@@ -295,7 +295,7 @@ export function HighlightComposer({
               max={composerData.maxPointsPerHighlight}
               value={points}
               onChange={(e) => setPoints(Math.max(0, Number(e.target.value)))}
-              className="w-28 rounded-lg border border-border bg-transparent px-3 py-2 text-sm text-foreground focus:outline-none focus:ring-1 focus:ring-border"
+              className="w-28 rounded-lg border border-border bg-transparent px-3 py-2 text-body text-foreground focus:outline-none focus:ring-1 focus:ring-border"
             />
             {recipients.length > 1 && (
               <div className="flex rounded-lg border border-border">
@@ -303,9 +303,9 @@ export function HighlightComposer({
                   type="button"
                   onClick={() => setDistributionMode('each')}
                   className={cn(
-                    'px-3 py-1.5 text-xs font-medium transition-colors',
+                    'px-3 py-1.5 text-caption font-medium transition-colors',
                     distributionMode === 'each'
-                      ? 'bg-brand/10 text-brand'
+                      ? 'bg-brand/10 text-brand-strong'
                       : 'text-muted-foreground hover:text-foreground',
                   )}
                 >
@@ -315,9 +315,9 @@ export function HighlightComposer({
                   type="button"
                   onClick={() => setDistributionMode('split')}
                   className={cn(
-                    'px-3 py-1.5 text-xs font-medium transition-colors',
+                    'px-3 py-1.5 text-caption font-medium transition-colors',
                     distributionMode === 'split'
-                      ? 'bg-brand/10 text-brand'
+                      ? 'bg-brand/10 text-brand-strong'
                       : 'text-muted-foreground hover:text-foreground',
                   )}
                 >
@@ -326,7 +326,7 @@ export function HighlightComposer({
               </div>
             )}
             {points > 0 && recipients.length > 1 && (
-              <span className="text-xs text-muted-foreground">
+              <span className="text-caption text-muted-foreground">
                 {distributionMode === 'split'
                   ? `${Math.floor(points / recipients.length)} pts per person`
                   : `${points * recipients.length} pts total`}
@@ -339,13 +339,13 @@ export function HighlightComposer({
       {/* Pin duration */}
       <div className="flex flex-wrap gap-6">
         <div>
-          <label className="mb-1.5 block text-sm font-medium text-foreground">
+          <label className="mb-1.5 block text-body font-medium text-foreground">
             Pin to feed
           </label>
           <select aria-label="Pin duration"
             value={pinDuration}
             onChange={(e) => setPinDuration(Number(e.target.value))}
-            className="rounded-lg border border-border bg-transparent px-3 py-2 text-sm text-foreground focus:outline-none focus:ring-1 focus:ring-border"
+            className="rounded-lg border border-border bg-transparent px-3 py-2 text-body text-foreground focus:outline-none focus:ring-1 focus:ring-border"
           >
             {PIN_OPTIONS.map((opt) => (
               <option key={opt.value} value={opt.value}>
@@ -357,7 +357,7 @@ export function HighlightComposer({
 
         {/* Schedule */}
         <div>
-          <label className="mb-1.5 block text-sm font-medium text-foreground">
+          <label className="mb-1.5 block text-body font-medium text-foreground">
             Schedule{' '}
             <span className="font-normal text-muted-foreground">(optional)</span>
           </label>
@@ -368,7 +368,7 @@ export function HighlightComposer({
               value={scheduledAt}
               onChange={(e) => setScheduledAt(e.target.value)}
               min={new Date().toISOString().slice(0, 16)}
-              className="rounded-lg border border-border bg-transparent py-2 pl-9 pr-3 text-sm text-foreground focus:outline-none focus:ring-1 focus:ring-border"
+              className="rounded-lg border border-border bg-transparent py-2 pl-9 pr-3 text-body text-foreground focus:outline-none focus:ring-1 focus:ring-border"
             />
             {scheduledAt && (
               <button
@@ -385,7 +385,7 @@ export function HighlightComposer({
 
       {/* Error */}
       {error && (
-        <p className="rounded-lg bg-destructive/10 px-3 py-2 text-sm text-destructive">
+        <p className="rounded-lg bg-destructive/10 px-3 py-2 text-body text-destructive">
           {error}
         </p>
       )}

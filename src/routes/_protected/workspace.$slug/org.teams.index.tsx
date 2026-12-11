@@ -155,19 +155,19 @@ function OrgTeamsPage() {
           <EmptyState icon={Search} title="No teams match your search" />
         ) : (
           <div className="overflow-hidden rounded-xl border border-border bg-card">
-            <table className="w-full text-left text-sm">
+            <table className="w-full text-left text-body">
               <thead>
                 <tr className="border-b border-border bg-muted/50">
-                  <th className="px-4 py-3 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                  <th className="px-4 py-3 text-eyebrow uppercase text-muted-foreground">
                     Team
                   </th>
-                  <th className="px-4 py-3 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                  <th className="px-4 py-3 text-eyebrow uppercase text-muted-foreground">
                     Lead
                   </th>
-                  <th className="px-4 py-3 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                  <th className="px-4 py-3 text-eyebrow uppercase text-muted-foreground">
                     Members
                   </th>
-                  <th className="hidden px-4 py-3 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground sm:table-cell">
+                  <th className="hidden px-4 py-3 text-eyebrow uppercase text-muted-foreground sm:table-cell">
                     Visibility
                   </th>
                   <th className="w-24 px-4 py-3" />
@@ -193,7 +193,7 @@ function OrgTeamsPage() {
                               {team.name}
                             </p>
                             {team.description && (
-                              <p className="truncate text-xs text-muted-foreground">
+                              <p className="truncate text-caption text-muted-foreground">
                                 {team.description}
                               </p>
                             )}
@@ -216,10 +216,10 @@ function OrgTeamsPage() {
                       <td className="hidden px-4 py-3 sm:table-cell">
                         <span
                           className={cn(
-                            'inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium capitalize',
+                            'inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-micro font-medium capitalize',
                             team.visibility === 'private'
                               ? 'bg-muted text-muted-foreground'
-                              : 'bg-accent text-brand',
+                              : 'bg-accent text-brand-strong',
                           )}
                         >
                           {team.visibility === 'private' ? (
@@ -275,7 +275,7 @@ function OrgTeamsPage() {
             <button
               type="button"
               onClick={() => setShowArchived((s) => !s)}
-              className="flex items-center gap-1.5 text-sm font-semibold text-muted-foreground transition-colors hover:text-foreground"
+              className="flex items-center gap-1.5 text-body font-semibold text-muted-foreground transition-colors hover:text-foreground"
             >
               {showArchived ? (
                 <ChevronDown className="size-4" />
@@ -283,13 +283,13 @@ function OrgTeamsPage() {
                 <ChevronRight className="size-4" />
               )}
               Archived
-              <span className="rounded-full bg-muted px-2 py-0.5 text-[11px] font-medium text-muted-foreground">
+              <span className="rounded-full bg-muted px-2 py-0.5 text-micro font-medium text-muted-foreground">
                 {archived.length}
               </span>
             </button>
             {showArchived && (
               <div className="mt-3 overflow-hidden rounded-xl border border-border bg-card">
-                <table className="w-full text-left text-sm">
+                <table className="w-full text-left text-body">
                   <tbody className="divide-y divide-border">
                     {archived.map((team) => (
                       <tr key={team.id} className="transition-colors hover:bg-muted/30">
@@ -300,7 +300,7 @@ function OrgTeamsPage() {
                             </span>
                             <div className="min-w-0">
                               <p className="truncate font-medium text-foreground">{team.name}</p>
-                              <p className="truncate text-xs text-muted-foreground">
+                              <p className="truncate text-caption text-muted-foreground">
                                 {team.memberCount} {team.memberCount === 1 ? 'member' : 'members'}
                               </p>
                             </div>
@@ -422,7 +422,7 @@ function TeamFormDialog({
 
         <div className="space-y-3">
           <div>
-            <label className="mb-1 block text-xs font-medium text-muted-foreground">Name</label>
+            <label className="mb-1 block text-caption font-medium text-muted-foreground">Name</label>
             <Input
               value={name}
               onChange={(e) => setName(e.target.value)}
@@ -432,7 +432,7 @@ function TeamFormDialog({
             />
           </div>
           <div>
-            <label className="mb-1 block text-xs font-medium text-muted-foreground">
+            <label className="mb-1 block text-caption font-medium text-muted-foreground">
               Description <span className="font-normal text-muted-foreground/60">(optional)</span>
             </label>
             <Textarea

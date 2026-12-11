@@ -6,7 +6,7 @@ import { Separator } from '@/components/ui/separator'
 import { Spinner } from '@/components/ui/spinner'
 
 const inputClass =
-  'w-full rounded-lg border border-border bg-transparent px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground/50 focus:outline-none focus:ring-1 focus:ring-border'
+  'w-full rounded-lg border border-border bg-transparent px-3 py-2 text-body text-foreground placeholder:text-muted-foreground/50 focus:outline-none focus:ring-1 focus:ring-border'
 
 const CODE_LENGTH = 6
 const RESEND_AFTER_SECONDS = 30
@@ -181,7 +181,7 @@ export function AuthPromptDialog({
   }
 
   const errorBox = error && (
-    <div role="alert" className="rounded-sm bg-destructive/10 px-3 py-2 text-xs text-destructive">{error}</div>
+    <div role="alert" className="rounded-sm bg-destructive/10 px-3 py-2 text-caption text-destructive">{error}</div>
   )
 
   return (
@@ -207,13 +207,13 @@ export function AuthPromptDialog({
               </Button>
               <div className="relative">
                 <Separator />
-                <span className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 bg-white px-2 text-xs text-muted-foreground">
+                <span className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 bg-white px-2 text-caption text-muted-foreground">
                   or
                 </span>
               </div>
               <form onSubmit={handlePasswordSubmit} className="grid gap-4">
                 <div className="grid gap-1.5">
-                  <label htmlFor="auth-prompt-email" className="text-sm font-medium text-foreground">Email</label>
+                  <label htmlFor="auth-prompt-email" className="text-body font-medium text-foreground">Email</label>
                   <input
                     id="auth-prompt-email"
                     type="email"
@@ -226,7 +226,7 @@ export function AuthPromptDialog({
                   />
                 </div>
                 <div className="grid gap-1.5">
-                  <label htmlFor="auth-prompt-password" className="text-sm font-medium text-foreground">Password</label>
+                  <label htmlFor="auth-prompt-password" className="text-body font-medium text-foreground">Password</label>
                   <input
                     id="auth-prompt-password"
                     type="password"
@@ -243,7 +243,7 @@ export function AuthPromptDialog({
                 </Button>
               </form>
             </div>
-            <p className="mt-2 text-center text-xs text-muted-foreground">
+            <p className="mt-2 text-center text-caption text-muted-foreground">
               New here or no password?{' '}
               <button
                 type="button"
@@ -275,7 +275,7 @@ export function AuthPromptDialog({
             >
               {errorBox}
               <div className="grid gap-1.5">
-                <label htmlFor="auth-prompt-code" className="text-sm font-medium text-foreground">Code</label>
+                <label htmlFor="auth-prompt-code" className="text-body font-medium text-foreground">Code</label>
                 <input
                   id="auth-prompt-code"
                   type="text"
@@ -288,7 +288,7 @@ export function AuthPromptDialog({
                   onChange={(e) => handleCodeChange(e.target.value)}
                   required
                   autoFocus
-                  className={`${inputClass} text-center font-mono text-lg tracking-[0.4em]`}
+                  className={`${inputClass} text-center font-mono text-title-sm font-normal`}
                 />
               </div>
               <Button
@@ -301,7 +301,7 @@ export function AuthPromptDialog({
                 Continue
               </Button>
             </form>
-            <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
+            <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-caption text-muted-foreground">
               {resendIn > 0 ? (
                 <span>Resend code in {resendIn}s</span>
               ) : (
@@ -322,7 +322,7 @@ export function AuthPromptDialog({
                 Use a different email
               </button>
             </div>
-            <p className="mt-3 text-center text-xs text-muted-foreground">
+            <p className="mt-3 text-center text-caption text-muted-foreground">
               <button
                 type="button"
                 onClick={() => goTo('email')}
@@ -343,7 +343,7 @@ export function AuthPromptDialog({
             <form onSubmit={handleNameSubmit} className="mt-2 grid gap-4">
               {errorBox}
               <div className="grid gap-1.5">
-                <label htmlFor="auth-prompt-name" className="text-sm font-medium text-foreground">
+                <label htmlFor="auth-prompt-name" className="text-body font-medium text-foreground">
                   Your name, shown on your nods
                 </label>
                 <input

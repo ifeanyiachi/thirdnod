@@ -12,7 +12,6 @@ export type CardTheme = {
   headerGradient: string
   iconBg: string
   footerBg: string
-  fontClass: string
 }
 
 export const CARD_THEMES: Record<string, CardTheme> = {
@@ -28,7 +27,6 @@ export const CARD_THEMES: Record<string, CardTheme> = {
     headerGradient: 'from-pink-100/60 to-rose-50/40',
     iconBg: 'bg-pink-100 text-pink-600',
     footerBg: 'bg-pink-50/50',
-    fontClass: '',
   },
   confetti: {
     slug: 'confetti',
@@ -42,7 +40,6 @@ export const CARD_THEMES: Record<string, CardTheme> = {
     headerGradient: 'from-yellow-100/40 via-pink-100/40 to-purple-100/40',
     iconBg: 'bg-fuchsia-100 text-fuchsia-600',
     footerBg: 'bg-purple-50/40',
-    fontClass: '',
   },
   elegant: {
     slug: 'elegant',
@@ -56,7 +53,6 @@ export const CARD_THEMES: Record<string, CardTheme> = {
     headerGradient: 'from-amber-100/50 to-yellow-50/30',
     iconBg: 'bg-amber-100 text-amber-700',
     footerBg: 'bg-stone-50/60',
-    fontClass: 'font-heading',
   },
   modern: {
     slug: 'modern',
@@ -70,7 +66,6 @@ export const CARD_THEMES: Record<string, CardTheme> = {
     headerGradient: 'from-blue-100/50 to-indigo-50/30',
     iconBg: 'bg-indigo-100 text-indigo-600',
     footerBg: 'bg-indigo-50/40',
-    fontClass: '',
   },
   minimal: {
     slug: 'minimal',
@@ -84,7 +79,6 @@ export const CARD_THEMES: Record<string, CardTheme> = {
     headerGradient: 'from-stone-100/40 to-stone-50/20',
     iconBg: 'bg-stone-100 text-stone-600',
     footerBg: 'bg-stone-50/40',
-    fontClass: '',
   },
 }
 

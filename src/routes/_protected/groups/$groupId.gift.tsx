@@ -48,17 +48,17 @@ function GiftStepPage() {
       data-occasion={occasion ?? undefined}
       style={{ backgroundImage: 'linear-gradient(to bottom, var(--gather-surface), var(--gather-surface-2))' }}
     >
-      <header className="sticky top-0 z-10 flex h-14 items-center gap-3 border-b border-[var(--gather-seat-dim)] bg-[var(--gather-surface)]/85 px-4 backdrop-blur md:px-6">
+      <header className="sticky top-0 z-10 flex h-14 items-center gap-3 border-b border-gather-seat-dim bg-gather-surface/85 px-4 backdrop-blur md:px-6">
         <Link
           to="/groups/$groupId"
           params={{ groupId }}
           aria-label="Go back"
-          className={cn(buttonVariants({ variant: 'outline', size: 'sm' }), 'h-8 gap-1.5 rounded-full border-[var(--gather-seat-dim)] bg-transparent px-3.5 text-xs font-medium text-[var(--gather-ink)]')}
+          className={cn(buttonVariants({ variant: 'outline', size: 'sm' }), 'h-8 gap-1.5 rounded-full border-gather-seat-dim bg-transparent px-3.5 text-caption font-medium text-gather-ink')}
         >
           <ArrowLeft className="size-3.5" />
           <span className="hidden sm:inline">Go back</span>
         </Link>
-        <h1 className="font-heading text-lg font-normal tracking-tight text-[var(--gather-ink)] md:text-xl">
+        <h1 className="text-title-sm text-gather-ink md:text-title">
           Add a gift?
         </h1>
       </header>
@@ -67,14 +67,14 @@ function GiftStepPage() {
         <div className="space-y-6">
           <div>
             <div className="flex items-center gap-2">
-              <h2 className="font-heading text-2xl tracking-tight text-[var(--gather-ink)]">
+              <h2 className="text-title-lg text-gather-ink">
                 Chipping in on a gift?
               </h2>
-              <span className="rounded-full bg-[var(--gather-ink)]/8 px-2.5 py-0.5 text-[11px] font-medium text-[var(--gather-ink-soft)]">
+              <span className="rounded-full bg-gather-ink/8 px-2.5 py-0.5 text-micro font-medium text-gather-ink-soft">
                 Optional
               </span>
             </div>
-            <p className="mt-1 text-sm text-[var(--gather-ink-soft)]">
+            <p className="mt-1 text-body text-gather-ink-soft">
               Chip in together on one gift, let everyone bring their own, or keep
               {recipientName ? ` ${recipientName}'s` : ' the'} card without a gift.
             </p>
@@ -103,7 +103,7 @@ function GiftStepPage() {
           <button
             type="button"
             onClick={goToDashboard}
-            className="w-full text-center text-sm font-medium text-[var(--gather-ink-soft)] underline-offset-4 hover:text-[var(--gather-ink)] hover:underline"
+            className="w-full text-center text-body font-medium text-gather-ink-soft underline-offset-4 hover:text-gather-ink hover:underline"
           >
             Cancel
           </button>

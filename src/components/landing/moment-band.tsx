@@ -7,7 +7,7 @@ export function MomentBand() {
     <section className="bg-brand px-4 py-16 text-white sm:px-10 sm:py-24 lg:py-[110px]">
       <div className="mx-auto grid max-w-[1180px] items-center gap-10 md:grid-cols-2 md:gap-16">
         <Reveal>
-          <p className="text-balance font-heading text-[clamp(34px,4.8vw,62px)] leading-[1.04]">
+          <p className="text-balance text-display">
             Every good thing in your life has someone&apos;s fingerprints on it.
           </p>
         </Reveal>

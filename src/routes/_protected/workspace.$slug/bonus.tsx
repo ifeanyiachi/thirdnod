@@ -125,26 +125,26 @@ function BonusPage() {
         <Card className="mb-6 p-6">
           <div className="grid gap-6 md:grid-cols-[1.4fr_1fr]">
             <div>
-              <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+              <p className="text-eyebrow uppercase text-muted-foreground">
                 Your budget · {periodLabel(budget?.period)}
               </p>
               {budget ? (
                 <>
-                  <p className="mt-1 flex items-baseline gap-2 font-heading text-4xl text-foreground">
+                  <p className="mt-1 flex items-baseline gap-2 text-display text-foreground">
                     <span className="tabular-nums">{budget.remaining}</span>
-                    <span className="text-base font-normal text-muted-foreground">
+                    <span className="text-body-lg font-normal text-muted-foreground">
                       / {budget.allocated} pts left
                     </span>
                   </p>
                   <div className="mt-3 h-2.5 w-full overflow-hidden rounded-full bg-muted">
                     <div
-                      className="h-full rounded-full bg-amber-500 transition-all"
+                      className="h-full rounded-full bg-warning transition-all"
                       style={{
                         width: `${Math.min((budget.used / budget.allocated) * 100, 100)}%`,
                       }}
                     />
                   </div>
-                  <p className="mt-2 text-xs text-muted-foreground">
+                  <p className="mt-2 text-caption text-muted-foreground">
                     Resets in{' '}
                     <span className="font-medium text-foreground">
                       {daysLeft} {daysLeft === 1 ? 'day' : 'days'}
@@ -157,10 +157,10 @@ function BonusPage() {
                   {budget.remaining > 0 && daysLeft <= 7 && (
                     <p
                       className={cn(
-                        'mt-2 flex items-start gap-1.5 text-xs',
+                        'mt-2 flex items-start gap-1.5 text-caption',
                         budget.rolloverEnabled
                           ? 'text-muted-foreground'
-                          : 'text-amber-700',
+                          : 'text-warning-strong',
                       )}
                     >
                       <AlertTriangle className="mt-px size-3.5 shrink-0" />
@@ -182,7 +182,7 @@ function BonusPage() {
                   )}
                 </>
               ) : (
-                <p className="mt-2 text-sm text-muted-foreground">
+                <p className="mt-2 text-body text-muted-foreground">
                   No budget allocated for this period yet.
                 </p>
               )}
@@ -210,7 +210,7 @@ function BonusPage() {
 
             {/* This period */}
             <div className="flex flex-col justify-center gap-3 border-t border-border pt-4 md:border-l md:border-t-0 md:pl-6 md:pt-0">
-              <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+              <p className="text-eyebrow uppercase text-muted-foreground">
                 This period
               </p>
               <div className="flex gap-6">
@@ -225,17 +225,17 @@ function BonusPage() {
         {/* Delegated this period */}
         {delegations.length > 0 && (
           <Card className="mb-6 p-5">
-            <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+            <p className="text-eyebrow uppercase text-muted-foreground">
               Delegated this period
             </p>
             <div className="mt-3 flex flex-col gap-2">
               {delegations.map((d) => (
                 <div
                   key={d.id}
-                  className="flex items-center justify-between text-sm"
+                  className="flex items-center justify-between text-body"
                 >
                   <span className="text-foreground">{d.toName}</span>
-                  <span className="inline-flex items-center gap-1 font-medium text-amber-700">
+                  <span className="inline-flex items-center gap-1 font-medium text-warning-strong">
                     <Coins className="size-3.5" />
                     {d.points} pts
                   </span>
@@ -261,7 +261,7 @@ function BonusPage() {
                 aria-selected={tab === t.id}
                 onClick={() => setTab(t.id)}
                 className={cn(
-                  'whitespace-nowrap border-b-2 px-3.5 py-2.5 text-sm transition-colors',
+                  'whitespace-nowrap border-b-2 px-3.5 py-2.5 text-body transition-colors',
                   tab === t.id
                     ? 'border-brand font-semibold text-foreground'
                     : 'border-transparent text-muted-foreground hover:text-foreground',
@@ -340,10 +340,10 @@ function BonusPage() {
 function Stat({ value, label }: { value: number; label: string }) {
   return (
     <div>
-      <div className="font-heading text-2xl tabular-nums text-foreground">
+      <div className="text-title-lg tabular-nums text-foreground">
         {value}
       </div>
-      <div className="text-xs text-muted-foreground">{label}</div>
+      <div className="text-caption text-muted-foreground">{label}</div>
     </div>
   )
 }
@@ -359,10 +359,10 @@ function rowKeyDown(e: KeyboardEvent, onActivate: () => void) {
 
 function statusMeta(status: string) {
   if (status === 'pending')
-    return { label: 'Pending', cls: 'bg-amber-100 text-amber-700' }
+    return { label: 'Pending', cls: 'bg-warning-soft text-warning-strong' }
   if (status === 'rejected')
-    return { label: 'Rejected', cls: 'bg-red-100 text-red-700' }
-  return { label: 'Given', cls: 'bg-emerald-100 text-emerald-700' }
+    return { label: 'Rejected', cls: 'bg-destructive-soft text-destructive-strong' }
+  return { label: 'Given', cls: 'bg-success-soft text-success-strong' }
 }
 
 function GivenTable({
@@ -384,17 +384,17 @@ function GivenTable({
   return (
     <Card className="overflow-hidden">
       <div className="flex items-center justify-between px-5 pb-2 pt-4">
-        <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+        <p className="text-eyebrow uppercase text-muted-foreground">
           Bonuses you gave
         </p>
-        <span className="text-xs text-muted-foreground">
+        <span className="text-caption text-muted-foreground">
           Click a row for details
         </span>
       </div>
       <div className="overflow-x-auto">
       <table className="w-full min-w-[32rem]">
         <thead>
-          <tr className="text-left text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
+          <tr className="text-left text-eyebrow uppercase text-muted-foreground">
             <th className="px-5 pb-2.5 font-medium">Recipient</th>
             <th className="px-3 pb-2.5 font-medium">Points</th>
             <th className="px-3 pb-2.5 font-medium">Status</th>
@@ -419,13 +419,13 @@ function GivenTable({
                 <td className="px-5 py-3">
                   <div className="flex items-center gap-2.5">
                     <Avatar name={name} size="sm" />
-                    <span className="text-sm font-medium text-foreground">
+                    <span className="text-body font-medium text-foreground">
                       {name}
                     </span>
                   </div>
                 </td>
                 <td className="px-3 py-3">
-                  <span className="inline-flex items-center gap-1 rounded-full border border-amber-200 bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-700">
+                  <span className="inline-flex items-center gap-1 rounded-full border border-warning/30 bg-warning-soft px-2.5 py-0.5 text-caption font-semibold text-warning-strong">
                     <Coins className="size-3" />
                     {b.points}
                   </span>
@@ -433,14 +433,14 @@ function GivenTable({
                 <td className="px-3 py-3">
                   <span
                     className={cn(
-                      'rounded-full px-2 py-0.5 text-[11px] font-medium',
+                      'rounded-full px-2 py-0.5 text-micro font-medium',
                       st.cls,
                     )}
                   >
                     {st.label}
                   </span>
                 </td>
-                <td className="px-3 py-3 text-xs text-muted-foreground">
+                <td className="px-3 py-3 text-caption text-muted-foreground">
                   {b.createdAt
                     ? new Date(b.createdAt).toLocaleDateString('en-US', {
                         month: 'short',
@@ -472,14 +472,14 @@ function RecognizeSoonRail({
 }) {
   return (
     <Card className="self-start p-5">
-      <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+      <p className="text-eyebrow uppercase text-muted-foreground">
         Recognize soon
       </p>
-      <p className="mt-0.5 text-xs text-muted-foreground">
+      <p className="mt-0.5 text-caption text-muted-foreground">
         Haven’t been bonused lately · from engagement signals.
       </p>
       {suggestions.length === 0 ? (
-        <p className="mt-4 text-xs text-muted-foreground">
+        <p className="mt-4 text-caption text-muted-foreground">
           No suggestions right now.
         </p>
       ) : (
@@ -505,12 +505,12 @@ function RecognizeSoonRail({
                 <div className="flex min-w-0 items-center gap-2.5">
                   <Avatar src={s.image} name={s.name} size="sm" />
                   <div className="min-w-0">
-                    <div className="truncate text-sm font-medium text-foreground">
+                    <div className="truncate text-body font-medium text-foreground">
                       {s.name}
                     </div>
-                    <div className="truncate text-xs">
+                    <div className="truncate text-caption">
                       {atRisk ? (
-                        <span className="text-red-600">
+                        <span className="text-destructive-strong">
                           ● {tierLabel} · {days}
                         </span>
                       ) : (
@@ -559,17 +559,17 @@ function ReceivedTable({
   return (
     <Card className="overflow-hidden">
       <div className="flex items-center justify-between px-5 pb-2 pt-4">
-        <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+        <p className="text-eyebrow uppercase text-muted-foreground">
           Bonuses you received
         </p>
-        <span className="text-xs text-muted-foreground">
+        <span className="text-caption text-muted-foreground">
           Click a row for details
         </span>
       </div>
       <div className="overflow-x-auto">
       <table className="w-full min-w-[28rem]">
         <thead>
-          <tr className="text-left text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
+          <tr className="text-left text-eyebrow uppercase text-muted-foreground">
             <th className="px-5 pb-2.5 font-medium">From</th>
             <th className="px-3 pb-2.5 font-medium">Points</th>
             <th className="px-3 pb-2.5 font-medium">When</th>
@@ -592,18 +592,18 @@ function ReceivedTable({
                 <td className="px-5 py-3">
                   <div className="flex items-center gap-2.5">
                     <Avatar src={b.senderImage} name={name} size="sm" />
-                    <span className="text-sm font-medium text-foreground">
+                    <span className="text-body font-medium text-foreground">
                       {name}
                     </span>
                   </div>
                 </td>
                 <td className="px-3 py-3">
-                  <span className="inline-flex items-center gap-1 rounded-full border border-amber-200 bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-700">
+                  <span className="inline-flex items-center gap-1 rounded-full border border-warning/30 bg-warning-soft px-2.5 py-0.5 text-caption font-semibold text-warning-strong">
                     <Coins className="size-3" />
                     {b.points}
                   </span>
                 </td>
-                <td className="px-3 py-3 text-xs text-muted-foreground">
+                <td className="px-3 py-3 text-caption text-muted-foreground">
                   {b.createdAt
                     ? new Date(b.createdAt).toLocaleDateString('en-US', {
                         month: 'short',

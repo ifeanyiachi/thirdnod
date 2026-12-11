@@ -8,9 +8,9 @@ const labelVariants = cva(
   {
     variants: {
       variant: {
-        default: "text-xs",
+        default: "text-caption",
         overline:
-          "text-[11px] font-semibold uppercase tracking-wider text-muted-foreground",
+          "text-eyebrow uppercase text-muted-foreground",
       },
     },
     defaultVariants: {

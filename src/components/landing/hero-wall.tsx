@@ -102,16 +102,16 @@ export function HeroWall({ headline }: { headline: number }) {
   return (
     <header
       ref={sectionRef}
-      className="relative overflow-hidden border-b border-[#f3dcd3] bg-[#fef0ec] text-center"
+      className="relative overflow-hidden border-b border-brand-edge bg-accent text-center"
     >
       <div className="relative z-10 mx-auto flex min-h-[min(820px,88vh)] max-w-[1180px] flex-col items-center justify-center gap-6 px-4 pt-14 sm:px-10 sm:pt-20 lg:pt-24">
-        <p className="text-xs font-bold uppercase tracking-[0.14em] text-[#a8432b]">
+        <p className="text-eyebrow uppercase text-brand-strong">
           Free to send · notes, voice notes, photos and gifts
         </p>
-        <h1 className="max-w-[12em] text-balance font-heading text-[clamp(42px,7vw,84px)] font-normal leading-none tracking-[-0.015em] text-foreground">
+        <h1 className="max-w-[12em] text-balance text-display leading-none text-foreground">
           {h.lead} <span className="italic text-brand">{h.accent}</span>
         </h1>
-        <p className="max-w-[50ch] text-pretty text-lg text-[#4a423c]">
+        <p className="max-w-[50ch] text-pretty text-title-sm text-ink-soft font-normal">
           That favour, that late-night call, the way they showed up. When you
           remember it, send them a nod: a few words, a voice note, maybe a gift.
           They open it from a link and keep it.
@@ -121,7 +121,7 @@ export function HeroWall({ headline }: { headline: number }) {
           placeholder="Who came to mind?"
           className="shadow-[0_18px_40px_-20px_rgba(194,85,58,0.5)]"
         />
-        <p className="-mt-2 text-sm text-muted-foreground">
+        <p className="-mt-2 text-body text-muted-foreground">
           Completely free. No account needed to open one.
         </p>
       </div>
@@ -161,7 +161,7 @@ function TileStrip({ sectionRef }: { sectionRef: React.RefObject<HTMLElement | n
 
   return (
     <>
-      <div className="relative mx-auto mt-7 w-fit max-w-[calc(100%-32px)] rounded-t-[28px] border border-b-0 border-[#ecd9d1] bg-white p-3 text-left sm:p-[18px]">
+      <div className="relative mx-auto mt-7 w-fit max-w-[calc(100%-32px)] rounded-t-[28px] border border-b-0 border-brand-edge bg-white p-3 text-left sm:p-[18px]">
         <div className={cn('grid grid-cols-[repeat(2,140px)] sm:grid-cols-[repeat(2,200px)] lg:grid-cols-[repeat(3,172px)] xl:grid-cols-[repeat(6,172px)]', CELL)}>
           {TILES.map((tile) => (
             <GatherTile
@@ -191,7 +191,7 @@ const TILE_WAVE = [8, 16, 22, 12, 18, 7, 14, 20, 10, 16]
 /** A tag pinned over an image tile. */
 function ArtLabel({ children }: { children: React.ReactNode }) {
   return (
-    <b className="absolute left-2.5 top-2.5 rounded-full bg-white/85 px-2 py-0.5 text-[11px] font-bold text-foreground">
+    <b className="absolute left-2.5 top-2.5 rounded-full bg-white/85 px-2 py-0.5 text-micro font-bold text-foreground">
       {children}
     </b>
   )
@@ -213,7 +213,7 @@ function TileCard({ nod }: { nod: HeroNod }) {
     return (
       <Art tone="blush" className={TILE}>
         <ArtLabel>{nod.label}</ArtLabel>
-        <span className="absolute inset-x-2.5 bottom-2.5 line-clamp-3 rounded-[10px] bg-white/90 px-2 py-1.5 text-[11.5px] leading-[1.35] text-foreground sm:text-[12.5px]">
+        <span className="absolute inset-x-2.5 bottom-2.5 line-clamp-3 rounded-[10px] bg-white/90 px-2 py-1.5 text-micro text-foreground sm:text-body-sm">
           {nod.message}
         </span>
       </Art>
@@ -225,7 +225,7 @@ function TileCard({ nod }: { nod: HeroNod }) {
       className={cn(TILE, 'flex flex-col gap-2 p-3 sm:p-4')}
       style={{ backgroundColor: nod.bg, color: nod.fg }}
     >
-      <b className="text-[11px] font-bold" style={{ color: nod.labelColor }}>
+      <b className="text-micro font-bold" style={{ color: nod.labelColor }}>
         {nod.label}
       </b>
       {nod.kind === 'voice' && (
@@ -237,7 +237,7 @@ function TileCard({ nod }: { nod: HeroNod }) {
       )}
       <span
         className={cn(
-          'text-[12px] leading-[1.4] sm:text-[13.5px]',
+          'text-caption sm:text-body-sm',
           nod.kind === 'voice' ? 'line-clamp-3' : 'line-clamp-5',
         )}
       >
@@ -304,7 +304,7 @@ function GatherTile({
     <>
       <div
         ref={slotRef}
-        className="relative rounded-[20px] border-[1.5px] border-dashed border-[#f0d6cc]"
+        className="relative rounded-[20px] border-[1.5px] border-dashed border-brand-edge"
         style={overlay ? undefined : { transform: `rotate(${tile.restRotate}deg)` }}
       >
         {!overlay && card}

@@ -130,19 +130,19 @@ export function FeaturesSection({ workspace }: { workspace: WorkspaceCtx }) {
   return (
     <div className="space-y-6">
       <div className="rounded-xl border border-border bg-card p-6">
-        <h2 className="flex items-center gap-2 text-sm font-semibold text-foreground">
+        <h2 className="flex items-center gap-2 text-body font-semibold text-foreground">
           <Eye className="size-4" />
           Features
         </h2>
-        <p className="mt-1 text-xs text-muted-foreground">
+        <p className="mt-1 text-caption text-muted-foreground">
           Control which features are visible to workspace members.
         </p>
 
         <div className="mt-5 space-y-4">
           <div className="flex items-center justify-between">
             <div>
-              <p className="text-sm font-medium text-foreground">Recognition Wall</p>
-              <p className="text-xs text-muted-foreground">
+              <p className="text-body font-medium text-foreground">Recognition Wall</p>
+              <p className="text-caption text-muted-foreground">
                 Show the wall where published nods are displayed
               </p>
             </div>
@@ -155,8 +155,8 @@ export function FeaturesSection({ workspace }: { workspace: WorkspaceCtx }) {
 
           <div className="flex items-center justify-between">
             <div>
-              <p className="text-sm font-medium text-foreground">Leaderboard</p>
-              <p className="text-xs text-muted-foreground">
+              <p className="text-body font-medium text-foreground">Leaderboard</p>
+              <p className="text-caption text-muted-foreground">
                 Show member rankings by nods sent and received
               </p>
             </div>
@@ -169,8 +169,8 @@ export function FeaturesSection({ workspace }: { workspace: WorkspaceCtx }) {
 
           <div className="flex items-center justify-between">
             <div>
-              <p className="text-sm font-medium text-foreground">Bonuses</p>
-              <p className="text-xs text-muted-foreground">
+              <p className="text-body font-medium text-foreground">Bonuses</p>
+              <p className="text-caption text-muted-foreground">
                 Allow managers to give instant point bonuses
               </p>
             </div>
@@ -183,8 +183,8 @@ export function FeaturesSection({ workspace }: { workspace: WorkspaceCtx }) {
 
           <div className="flex items-center justify-between">
             <div>
-              <p className="text-sm font-medium text-foreground">Member Card Creation</p>
-              <p className="text-xs text-muted-foreground">
+              <p className="text-body font-medium text-foreground">Member Card Creation</p>
+              <p className="text-caption text-muted-foreground">
                 Allow any member to create cards for colleagues. When off, only admins, managers, and team leads can create cards.
               </p>
             </div>
@@ -198,11 +198,11 @@ export function FeaturesSection({ workspace }: { workspace: WorkspaceCtx }) {
       </div>
 
       <div className="rounded-xl border border-border bg-card p-6">
-        <h2 className="flex items-center gap-2 text-sm font-semibold text-foreground">
+        <h2 className="flex items-center gap-2 text-body font-semibold text-foreground">
           <LayoutDashboard className="size-4" />
           Dashboard Widgets
         </h2>
-        <p className="mt-1 text-xs text-muted-foreground">
+        <p className="mt-1 text-caption text-muted-foreground">
           Choose which stats and widgets are displayed on the member dashboard.
         </p>
 
@@ -210,8 +210,8 @@ export function FeaturesSection({ workspace }: { workspace: WorkspaceCtx }) {
           {DASHBOARD_WIDGETS.map((widget) => (
             <div key={widget.key} className="flex items-center justify-between">
               <div>
-                <p className="text-sm font-medium text-foreground">{widget.label}</p>
-                <p className="text-xs text-muted-foreground">{widget.description}</p>
+                <p className="text-body font-medium text-foreground">{widget.label}</p>
+                <p className="text-caption text-muted-foreground">{widget.description}</p>
               </div>
               <Switch
                 checked={isWidgetEnabled(widget.key)}

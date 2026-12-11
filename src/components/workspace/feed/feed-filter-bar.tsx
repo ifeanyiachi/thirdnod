@@ -205,8 +205,8 @@ export function FeedFilterBar({
               type="button"
               onClick={() => onFilterChange({ sort: undefined })}
               className={cn(
-                'rounded-md px-2.5 py-1 text-xs font-medium transition-colors',
-                currentSort === 'recent' ? 'bg-brand/10 text-brand' : 'text-muted-foreground hover:text-foreground',
+                'rounded-md px-2.5 py-1 text-caption font-medium transition-colors',
+                currentSort === 'recent' ? 'bg-brand/10 text-brand-strong' : 'text-muted-foreground hover:text-foreground',
               )}
             >
               Recent
@@ -215,8 +215,8 @@ export function FeedFilterBar({
               type="button"
               onClick={() => onFilterChange({ sort: 'popular' })}
               className={cn(
-                'rounded-md px-2.5 py-1 text-xs font-medium transition-colors',
-                currentSort === 'popular' ? 'bg-brand/10 text-brand' : 'text-muted-foreground hover:text-foreground',
+                'rounded-md px-2.5 py-1 text-caption font-medium transition-colors',
+                currentSort === 'popular' ? 'bg-brand/10 text-brand-strong' : 'text-muted-foreground hover:text-foreground',
               )}
             >
               Popular
@@ -238,16 +238,16 @@ export function FeedFilterBar({
               type="button"
               onClick={() => setShowAdvanced(!showAdvanced)}
               className={cn(
-                'flex items-center gap-1 rounded-md border px-2.5 py-1.5 text-xs font-medium transition-colors',
+                'flex items-center gap-1 rounded-md border px-2.5 py-1.5 text-caption font-medium transition-colors',
                 hasAdvancedFilters
-                  ? 'border-brand bg-brand/10 text-brand'
+                  ? 'border-brand bg-brand/10 text-brand-strong'
                   : 'border-border text-muted-foreground hover:text-foreground',
               )}
             >
               <SlidersHorizontal className="size-3.5" />
               Filters
               {advancedCount > 0 && (
-                <span className="flex size-4 items-center justify-center rounded-full bg-brand text-[10px] text-white">
+                <span className="flex size-4 items-center justify-center rounded-full bg-brand text-micro text-white">
                   {advancedCount}
                 </span>
               )}
@@ -257,15 +257,15 @@ export function FeedFilterBar({
               <>
                 <div className="fixed inset-0 z-10" onClick={() => setShowAdvanced(false)} />
                 <div className="absolute right-0 top-full z-20 mt-1 w-72 rounded-lg border border-border bg-white p-3 shadow-lg">
-                  <p className="mb-3 text-xs font-semibold text-foreground">Advanced Filters</p>
+                  <p className="mb-3 text-caption font-semibold text-foreground">Advanced Filters</p>
 
                   {/* Person filter */}
                   <div className="mb-3">
-                    <label className="mb-1 block text-[11px] font-medium text-muted-foreground">Person</label>
+                    <label className="mb-1 block text-micro font-medium text-muted-foreground">Person</label>
                     <select aria-label="Person filter type"
                       value={personFilter.type}
                       onChange={(e) => setPersonFilter((p) => ({ ...p, type: e.target.value as 'sender' | 'recipient' }))}
-                      className="mb-1.5 w-full rounded-md border border-border px-2 py-1 text-xs"
+                      className="mb-1.5 w-full rounded-md border border-border px-2 py-1 text-caption"
                     >
                       <option value="sender">Sent by</option>
                       <option value="recipient">Received by</option>
@@ -273,7 +273,7 @@ export function FeedFilterBar({
                     <select aria-label="Filter by person"
                       value={personFilter.userId}
                       onChange={(e) => setPersonFilter((p) => ({ ...p, userId: e.target.value }))}
-                      className="w-full rounded-md border border-border px-2 py-1 text-xs"
+                      className="w-full rounded-md border border-border px-2 py-1 text-caption"
                     >
                       <option value="">All members</option>
                       {members.map((m) => (
@@ -285,11 +285,11 @@ export function FeedFilterBar({
                   {/* Department filter */}
                   {departments.length > 0 && (
                     <div className="mb-3">
-                      <label className="mb-1 block text-[11px] font-medium text-muted-foreground">Department</label>
+                      <label className="mb-1 block text-micro font-medium text-muted-foreground">Department</label>
                       <select aria-label="Filter by department"
                         value={deptFilter}
                         onChange={(e) => setDeptFilter(e.target.value)}
-                        className="w-full rounded-md border border-border px-2 py-1 text-xs"
+                        className="w-full rounded-md border border-border px-2 py-1 text-caption"
                       >
                         <option value="">All departments</option>
                         {departments.map((d) => (
@@ -301,13 +301,13 @@ export function FeedFilterBar({
 
                   {/* Hashtag filter */}
                   <div className="mb-3">
-                    <label className="mb-1 block text-[11px] font-medium text-muted-foreground">Hashtag</label>
+                    <label className="mb-1 block text-micro font-medium text-muted-foreground">Hashtag</label>
                     <input
                       type="text"
                       value={hashtagFilter}
                       onChange={(e) => setHashtagFilter(e.target.value)}
                       placeholder="#teamwork"
-                      className="w-full rounded-md border border-border px-2 py-1 text-xs"
+                      className="w-full rounded-md border border-border px-2 py-1 text-caption"
                     />
                   </div>
 
@@ -316,14 +316,14 @@ export function FeedFilterBar({
                     <button
                       type="button"
                       onClick={handleApplyAdvanced}
-                      className="flex-1 rounded-md bg-brand px-3 py-1.5 text-xs font-medium text-white hover:bg-brand/90"
+                      className="flex-1 rounded-md bg-brand px-3 py-1.5 text-caption font-medium text-white hover:bg-brand/90"
                     >
                       Apply
                     </button>
                     <button
                       type="button"
                       onClick={handleClearAdvanced}
-                      className="flex-1 rounded-md border border-border px-3 py-1.5 text-xs font-medium text-foreground hover:bg-muted"
+                      className="flex-1 rounded-md border border-border px-3 py-1.5 text-caption font-medium text-foreground hover:bg-muted"
                     >
                       Clear all
                     </button>
@@ -340,7 +340,7 @@ export function FeedFilterBar({
               value={searchInput}
               onChange={(e) => setSearchInput(e.target.value)}
               placeholder="Search..."
-              className="h-8 w-36 pl-8 text-xs sm:w-44"
+              className="h-8 w-36 pl-8 text-caption sm:w-44"
             />
           </form>
         </div>
@@ -353,9 +353,9 @@ export function FeedFilterBar({
             type="button"
             onClick={() => onFilterChange({ valueId: undefined })}
             className={cn(
-              'rounded-full border px-2.5 py-1 text-xs font-medium transition-colors',
+              'rounded-full border px-2.5 py-1 text-caption font-medium transition-colors',
               !currentValueId
-                ? 'border-brand bg-brand/10 text-brand'
+                ? 'border-brand bg-brand/10 text-brand-strong'
                 : 'border-border text-muted-foreground hover:text-foreground',
             )}
           >
@@ -371,9 +371,9 @@ export function FeedFilterBar({
                 })
               }
               className={cn(
-                'inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-xs font-medium transition-colors',
+                'inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-caption font-medium transition-colors',
                 currentValueId === v.id
-                  ? 'border-brand bg-brand/10 text-brand'
+                  ? 'border-brand bg-brand/10 text-brand-strong'
                   : 'border-border text-muted-foreground hover:text-foreground',
               )}
             >
@@ -390,7 +390,7 @@ export function FeedFilterBar({
           {activeChips.map((chip) => (
             <span
               key={chip.label}
-              className="inline-flex items-center gap-1 rounded-full bg-muted px-2.5 py-1 text-xs font-medium text-foreground"
+              className="inline-flex items-center gap-1 rounded-full bg-muted px-2.5 py-1 text-caption font-medium text-foreground"
             >
               {chip.label}
               <button

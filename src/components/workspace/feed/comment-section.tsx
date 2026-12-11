@@ -117,15 +117,15 @@ export function CommentSection({
               />
               <div className="min-w-0 flex-1">
                 <div className="rounded-lg bg-muted/60 px-3 py-2">
-                  <span className="text-xs font-semibold text-foreground">
+                  <span className="text-caption font-semibold text-foreground">
                     {comment.user.name}
                   </span>
-                  <p className="mt-0.5 whitespace-pre-wrap break-words text-xs text-foreground">
+                  <p className="mt-0.5 whitespace-pre-wrap break-words text-caption text-foreground">
                     {comment.body}
                   </p>
                 </div>
                 <div className="mt-0.5 flex items-center gap-2 px-1">
-                  <time className="text-[10px] text-muted-foreground">
+                  <time className="text-micro text-muted-foreground">
                     {formatCommentTime(comment.createdAt)}
                   </time>
                   {(comment.user.id === currentUserId || isAdmin) && (
@@ -147,7 +147,7 @@ export function CommentSection({
               type="button"
               onClick={() => loadComments(nextCursor)}
               disabled={loading}
-              className="text-xs font-medium text-brand transition-opacity hover:opacity-80"
+              className="text-caption font-medium text-brand-strong transition-opacity hover:opacity-80"
             >
               {loading ? 'Loading...' : 'Load more comments'}
             </button>
@@ -165,7 +165,7 @@ export function CommentSection({
             onKeyDown={handleKeyDown}
             placeholder="Write a comment..."
             maxLength={2000}
-            className="flex-1 rounded-full border border-border bg-muted/40 px-3.5 py-2 text-xs text-foreground placeholder:text-muted-foreground/50 focus:outline-none focus:ring-1 focus:ring-border"
+            className="flex-1 rounded-full border border-border bg-muted/40 px-3.5 py-2 text-caption text-foreground placeholder:text-muted-foreground/50 focus:outline-none focus:ring-1 focus:ring-border"
           />
           <button
             type="button"
@@ -181,7 +181,7 @@ export function CommentSection({
           </button>
         </div>
         {newComment.length > 1500 && (
-          <div className="text-right text-[10px] tabular-nums text-muted-foreground">
+          <div className="text-right text-micro tabular-nums text-muted-foreground">
             {newComment.length}/2,000
           </div>
         )}

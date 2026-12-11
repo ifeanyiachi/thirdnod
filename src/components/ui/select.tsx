@@ -16,7 +16,7 @@ function SelectTrigger({
     <SelectPrimitive.Trigger
       data-slot="select-trigger"
       className={cn(
-        "flex h-9 w-full min-w-0 items-center justify-between gap-2 rounded-lg border-[1.5px] border-border bg-transparent px-3 py-2 text-sm transition-colors outline-none select-none focus-visible:border-brand focus-visible:ring-1 focus-visible:ring-brand/20 data-[disabled]:pointer-events-none data-[disabled]:cursor-not-allowed data-[disabled]:opacity-50 aria-invalid:border-destructive aria-invalid:ring-1 aria-invalid:ring-destructive/20 [&_svg]:pointer-events-none [&_svg]:shrink-0",
+        "flex h-9 w-full min-w-0 items-center justify-between gap-2 rounded-lg border-[1.5px] border-border bg-transparent px-3 py-2 text-body transition-colors outline-none select-none focus-visible:border-brand focus-visible:ring-1 focus-visible:ring-brand/20 data-[disabled]:pointer-events-none data-[disabled]:cursor-not-allowed data-[disabled]:opacity-50 aria-invalid:border-destructive aria-invalid:ring-1 aria-invalid:ring-destructive/20 [&_svg]:pointer-events-none [&_svg]:shrink-0",
         className
       )}
       {...props}
@@ -73,7 +73,7 @@ function SelectItem({ className, children, ...props }: SelectPrimitive.Item.Prop
     <SelectPrimitive.Item
       data-slot="select-item"
       className={cn(
-        "relative flex cursor-default items-center gap-2 py-2 pr-8 pl-3 text-sm outline-hidden select-none data-[highlighted]:bg-accent data-[highlighted]:text-accent-foreground data-[disabled]:pointer-events-none data-[disabled]:opacity-50",
+        "relative flex cursor-default items-center gap-2 py-2 pr-8 pl-3 text-body outline-hidden select-none data-[highlighted]:bg-accent data-[highlighted]:text-accent-foreground data-[disabled]:pointer-events-none data-[disabled]:opacity-50",
         className
       )}
       {...props}
@@ -97,7 +97,7 @@ function SelectGroupLabel({
   return (
     <SelectPrimitive.GroupLabel
       data-slot="select-group-label"
-      className={cn("px-3 py-2 text-xs text-muted-foreground", className)}
+      className={cn("px-3 py-2 text-caption text-muted-foreground", className)}
       {...props}
     />
   )

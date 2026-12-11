@@ -88,22 +88,21 @@ export function CardSigningLayout({
 
         <h2
           className={cn(
-            'font-heading text-xl text-foreground',
-            theme.fontClass,
-            compact && 'text-base',
+            'text-title text-foreground',
+            compact && 'text-body-lg',
           )}
         >
           {headerText ?? `Happy ${label}, ${celebrantName}!`}
         </h2>
 
         {milestoneType === 'work_anniversary' && yearsOfService != null && (
-          <p className={cn('mt-0.5 text-sm font-medium', theme.accent, compact && 'text-xs')}>
+          <p className={cn('mt-0.5 text-body font-medium', theme.accent, compact && 'text-caption')}>
             {yearsOfService} {yearsOfService === 1 ? 'Year' : 'Years'} of Service
           </p>
         )}
 
         {eventDate && !compact && (
-          <p className="mt-0.5 text-xs text-muted-foreground">
+          <p className="mt-0.5 text-caption text-muted-foreground">
             {new Date(eventDate + 'T00:00:00').toLocaleDateString('en-US', {
               month: 'long',
               day: 'numeric',
@@ -122,7 +121,7 @@ export function CardSigningLayout({
           )}
         >
           {!compact && (
-            <p className="mb-3 text-center text-[10px] font-medium uppercase tracking-widest text-muted-foreground">
+            <p className="mb-3 text-center text-eyebrow uppercase text-muted-foreground">
               Signatures
             </p>
           )}
@@ -188,18 +187,18 @@ function SignatureCard({
     >
       <div className="mb-1.5 flex items-center gap-2">
         <Avatar src={msg.authorAvatarUrl} name={msg.authorName} size="xs" />
-        <span className="text-xs font-medium text-foreground">
+        <span className="text-caption font-medium text-foreground">
           {msg.authorName}
         </span>
         {msg.emojiStamp && (
-          <span className="ml-auto text-base">{msg.emojiStamp}</span>
+          <span className="ml-auto text-body-lg">{msg.emojiStamp}</span>
         )}
       </div>
 
       <p
         className={cn(
-          'text-sm leading-relaxed text-foreground/80',
-          compact && 'text-xs',
+          'text-body leading-relaxed text-foreground/80',
+          compact && 'text-caption',
         )}
       >
         {msg.messageBody.length > 280
@@ -225,7 +224,7 @@ function SignatureCard({
           {reactions.map((r) => (
             <span
               key={r.emoji}
-              className="inline-flex items-center gap-0.5 rounded-full border border-border/50 bg-white px-1.5 py-0.5 text-[10px]"
+              className="inline-flex items-center gap-0.5 rounded-full border border-border/50 bg-white px-1.5 py-0.5 text-micro"
             >
               <span>{r.emoji}</span>
               <span className="text-muted-foreground">{r.count}</span>

@@ -17,11 +17,11 @@ type Recipient = NonNullable<GroupData['recipient']>
 export type ManualReminder = { id: string; name: string; whatsappUrl: string | null }
 
 const inputClass =
-  'h-10 w-full rounded-xl border border-[var(--gather-seat-dim)] bg-[var(--gather-card)] px-3 text-sm text-[var(--gather-ink)] placeholder:text-[var(--gather-ink-soft)]/60 focus:outline-none focus:ring-2 focus:ring-[var(--gather-accent)]/40'
+  'h-10 w-full rounded-xl border border-gather-seat-dim bg-gather-card px-3 text-body text-gather-ink placeholder:text-gather-ink-soft/60 focus:outline-none focus:ring-2 focus:ring-gather-accent/40'
 const smallButton =
-  'inline-flex h-8 items-center justify-center gap-1.5 rounded-full px-3.5 text-xs font-medium transition-colors disabled:opacity-50'
-const primaryButton = cn(smallButton, 'bg-[var(--gather-accent)] text-white hover:bg-[var(--gather-accent)]/90')
-const quietButton = cn(smallButton, 'text-[var(--gather-ink-soft)] hover:bg-[var(--gather-ink)]/5 hover:text-[var(--gather-ink)]')
+  'inline-flex h-8 items-center justify-center gap-1.5 rounded-full px-3.5 text-caption font-medium transition-colors disabled:opacity-50'
+const primaryButton = cn(smallButton, 'bg-gather-accent text-white hover:bg-gather-accent/90')
+const quietButton = cn(smallButton, 'text-gather-ink-soft hover:bg-gather-ink/5 hover:text-gather-ink')
 
 const toDateInput = (d: Date | string | null) => (d ? new Date(d).toISOString().split('T')[0]! : '')
 
@@ -86,15 +86,15 @@ export function GroupSettingsSheet({
       <SheetContent
         side="bottom"
         onClose={() => onOpenChange(false)}
-        className="bg-[var(--gather-surface)] lg:inset-x-auto lg:right-0 lg:top-0 lg:h-full lg:max-h-none lg:w-[420px] lg:rounded-none"
+        className="bg-gather-surface lg:inset-x-auto lg:right-0 lg:top-0 lg:h-full lg:max-h-none lg:w-[420px] lg:rounded-none"
       >
-        <SheetHeader className="border-b border-[var(--gather-seat-dim)] pb-4">
-          <SheetTitle className="font-heading text-xl font-normal text-[var(--gather-ink)]">Card settings</SheetTitle>
+        <SheetHeader className="border-b border-gather-seat-dim pb-4">
+          <SheetTitle className="text-title text-gather-ink">Card settings</SheetTitle>
         </SheetHeader>
 
         <div className="flex-1 space-y-6 overflow-y-auto px-5 py-5">
           {error && (
-            <p role="alert" className="rounded-xl border border-destructive/20 bg-destructive/5 px-3 py-2 text-xs text-destructive">
+            <p role="alert" className="rounded-xl border border-destructive/20 bg-destructive/5 px-3 py-2 text-caption text-destructive">
               {error}
             </p>
           )}
@@ -133,11 +133,11 @@ export function GroupSettingsSheet({
             <Link
               to="/groups/$groupId/gift"
               params={{ groupId: group.id }}
-              className="flex items-center justify-between gap-3 rounded-2xl border border-[var(--gather-seat-dim)] bg-[var(--gather-card)] px-4 py-3 transition-colors hover:border-[var(--gather-accent)]/40"
+              className="flex items-center justify-between gap-3 rounded-2xl border border-gather-seat-dim bg-gather-card px-4 py-3 transition-colors hover:border-gather-accent/40"
             >
               <span className="min-w-0">
-                <span className="block text-sm font-medium text-[var(--gather-ink)]">Gift</span>
-                <span className="block truncate text-xs text-[var(--gather-ink-soft)]">
+                <span className="block text-body font-medium text-gather-ink">Gift</span>
+                <span className="block truncate text-caption text-gather-ink-soft">
                   {group.giftMode === 'collective'
                     ? 'Chip in together'
                     : group.giftMode === 'individual'
@@ -145,7 +145,7 @@ export function GroupSettingsSheet({
                       : 'No gift'}
                 </span>
               </span>
-              <span className="flex shrink-0 items-center gap-1 text-xs font-medium text-[var(--gather-accent)]">
+              <span className="flex shrink-0 items-center gap-1 text-caption font-medium text-gather-accent">
                 {group.giftMode === 'none' ? 'Add a gift' : 'Edit gift'}
                 <ChevronRight className="size-3.5" />
               </span>
@@ -175,8 +175,8 @@ export function GroupSettingsSheet({
           )}
 
           <section ref={peopleRef} className="scroll-mt-4" aria-labelledby="settings-people">
-            <h3 id="settings-people" className="text-sm font-medium text-[var(--gather-ink)]">
-              People on the card <span className="font-normal text-[var(--gather-ink-soft)]">({contributors.length})</span>
+            <h3 id="settings-people" className="text-body font-medium text-gather-ink">
+              People on the card <span className="font-normal text-gather-ink-soft">({contributors.length})</span>
             </h3>
             <PeopleList
               group={group}
@@ -218,8 +218,8 @@ function ToggleRow({
   return (
     <div className="flex items-center justify-between gap-4">
       <div>
-        <p className="text-sm font-medium text-[var(--gather-ink)]">{label}</p>
-        <p className="text-xs text-[var(--gather-ink-soft)]">{hint}</p>
+        <p className="text-body font-medium text-gather-ink">{label}</p>
+        <p className="text-caption text-gather-ink-soft">{hint}</p>
       </div>
       <button
         type="button"
@@ -234,7 +234,7 @@ function ToggleRow({
         }}
         className={cn(
           'relative h-6 w-11 shrink-0 rounded-full transition-colors disabled:opacity-60',
-          checked ? 'bg-[var(--gather-accent)]' : 'bg-[var(--gather-ink-soft)]/30',
+          checked ? 'bg-gather-accent' : 'bg-gather-ink-soft/30',
         )}
       >
         <span
@@ -255,7 +255,7 @@ function DeadlineSection({ group, onGroupChange, run }: { group: Group; onGroupC
 
   return (
     <section>
-      <label htmlFor="settings-deadline" className="text-sm font-medium text-[var(--gather-ink)]">
+      <label htmlFor="settings-deadline" className="text-body font-medium text-gather-ink">
         Sign by
       </label>
       <div className="mt-2 flex items-center gap-2">
@@ -284,7 +284,7 @@ function DeadlineSection({ group, onGroupChange, run }: { group: Group; onGroupC
           </button>
         )}
       </div>
-      {!value && <p className="mt-1 text-xs text-[var(--gather-ink-soft)]">No deadline. You send it when you’re ready.</p>}
+      {!value && <p className="mt-1 text-caption text-gather-ink-soft">No deadline. You send it when you’re ready.</p>}
     </section>
   )
 }
@@ -322,7 +322,7 @@ function CoverSection({
   return (
     <section>
       <div className="flex items-center justify-between">
-        <h3 className="text-sm font-medium text-[var(--gather-ink)]">Cover</h3>
+        <h3 className="text-body font-medium text-gather-ink">Cover</h3>
         {!editing && (
           <button type="button" onClick={startEditing} className={quietButton}>
             Change cover
@@ -406,8 +406,8 @@ function ContactSection({
 
   return (
     <section>
-      <h3 className="text-sm font-medium text-[var(--gather-ink)]">Send to {recipient.recipientName}</h3>
-      <p className="text-xs text-[var(--gather-ink-soft)]">Where the card goes when you send it.</p>
+      <h3 className="text-body font-medium text-gather-ink">Send to {recipient.recipientName}</h3>
+      <p className="text-caption text-gather-ink-soft">Where the card goes when you send it.</p>
       <div className="mt-2 space-y-2">
         <input
           type="email"
@@ -433,7 +433,7 @@ function ContactSection({
         />
       </div>
       <div className="mt-2 flex items-center justify-end gap-2">
-        {saved && !changed && <span className="text-xs text-[var(--gather-ink-soft)]">Saved</span>}
+        {saved && !changed && <span className="text-caption text-gather-ink-soft">Saved</span>}
         {changed && (
           <button
             type="button"
@@ -498,11 +498,11 @@ function PeopleList({
   }
 
   if (contributors.length === 0) {
-    return <p className="mt-2 text-xs text-[var(--gather-ink-soft)]">No one yet.</p>
+    return <p className="mt-2 text-caption text-gather-ink-soft">No one yet.</p>
   }
 
   return (
-    <ul className="mt-2 divide-y divide-[var(--gather-seat-dim)] rounded-2xl border border-[var(--gather-seat-dim)] bg-[var(--gather-card)]">
+    <ul className="mt-2 divide-y divide-gather-seat-dim rounded-2xl border border-gather-seat-dim bg-gather-card">
       {contributors.map((c, index) => {
         const isOrganizer = c.userId === group.organizerId
         const signed = c.nodId !== null
@@ -516,14 +516,14 @@ function PeopleList({
         return (
           <li key={c.id} className="flex items-center gap-2 px-3 py-2.5" data-testid="settings-person">
             <div className="min-w-0 flex-1">
-              <p className="truncate text-sm font-medium text-[var(--gather-ink)]">
+              <p className="truncate text-body font-medium text-gather-ink">
                 {c.contributorName}
-                {isOrganizer && <span className="font-normal text-[var(--gather-ink-soft)]"> (you)</span>}
+                {isOrganizer && <span className="font-normal text-gather-ink-soft"> (you)</span>}
               </p>
               <p
                 className={cn(
-                  'text-xs',
-                  status === 'Needs your ok' ? 'font-medium text-[var(--gather-accent)]' : 'text-[var(--gather-ink-soft)]',
+                  'text-caption',
+                  status === 'Needs your ok' ? 'font-medium text-gather-accent' : 'text-gather-ink-soft',
                 )}
               >
                 {status}
@@ -590,7 +590,7 @@ function PeopleList({
                   aria-label={`Move ${c.contributorName} up`}
                   disabled={index === 0}
                   onClick={() => move(index, -1)}
-                  className="rounded-full p-1.5 text-[var(--gather-ink-soft)] hover:bg-[var(--gather-ink)]/5 disabled:opacity-30"
+                  className="rounded-full p-1.5 text-gather-ink-soft hover:bg-gather-ink/5 disabled:opacity-30"
                 >
                   <ChevronUp className="size-3.5" />
                 </button>
@@ -599,7 +599,7 @@ function PeopleList({
                   aria-label={`Move ${c.contributorName} down`}
                   disabled={index === contributors.length - 1}
                   onClick={() => move(index, 1)}
-                  className="rounded-full p-1.5 text-[var(--gather-ink-soft)] hover:bg-[var(--gather-ink)]/5 disabled:opacity-30"
+                  className="rounded-full p-1.5 text-gather-ink-soft hover:bg-gather-ink/5 disabled:opacity-30"
                 >
                   <ChevronDown className="size-3.5" />
                 </button>
@@ -608,7 +608,7 @@ function PeopleList({
                     type="button"
                     aria-label={`Remove ${c.contributorName}`}
                     onClick={() => setConfirmRemoveId(c.id)}
-                    className="rounded-full p-1.5 text-[var(--gather-ink-soft)] hover:bg-destructive/10 hover:text-destructive"
+                    className="rounded-full p-1.5 text-gather-ink-soft hover:bg-destructive/10 hover:text-destructive"
                   >
                     <Trash2 className="size-3.5" />
                   </button>
@@ -626,19 +626,19 @@ function DeleteSection({ onDelete }: { onDelete: () => Promise<boolean> }) {
   const [confirming, setConfirming] = useState(false)
   const [deleting, setDeleting] = useState(false)
   return (
-    <section className="border-t border-[var(--gather-seat-dim)] pt-5">
+    <section className="border-t border-gather-seat-dim pt-5">
       {!confirming ? (
         <button
           type="button"
           onClick={() => setConfirming(true)}
-          className={cn(smallButton, 'px-0 text-[var(--gather-ink-soft)] hover:text-destructive')}
+          className={cn(smallButton, 'px-0 text-gather-ink-soft hover:text-destructive')}
         >
           <Trash2 className="size-3.5" />
           Delete this card
         </button>
       ) : (
         <div className="space-y-2">
-          <p className="text-xs text-[var(--gather-ink-soft)]">This removes the card and every message on it. It can’t be undone.</p>
+          <p className="text-caption text-gather-ink-soft">This removes the card and every message on it. It can’t be undone.</p>
           <div className="flex gap-2">
             <button
               type="button"

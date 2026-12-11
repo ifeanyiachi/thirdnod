@@ -125,10 +125,10 @@ function ApprovalCard({
             size="md"
           />
           <div className="min-w-0 flex-1">
-            <p className="truncate text-sm font-semibold text-foreground">
+            <p className="truncate text-body font-semibold text-foreground">
               {highlight.senderDisplayName ?? highlight.senderName}
             </p>
-            <div className="flex items-center gap-2 text-xs text-muted-foreground">
+            <div className="flex items-center gap-2 text-caption text-muted-foreground">
               <Clock className="size-3" />
               {highlight.createdAt
                 ? new Date(highlight.createdAt).toLocaleDateString('en-US', {
@@ -144,20 +144,20 @@ function ApprovalCard({
 
         {/* Summary */}
         {highlight.summary && (
-          <p className="mb-1 text-sm font-semibold text-foreground">
+          <p className="mb-1 text-body font-semibold text-foreground">
             {highlight.summary}
           </p>
         )}
 
         {/* Message preview */}
-        <p className="mb-3 text-sm leading-relaxed text-foreground/80">
+        <p className="mb-3 text-body leading-relaxed text-foreground/80">
           {preview}
           {preview.length >= 200 && '…'}
         </p>
 
         {/* Recipients */}
         {highlight.recipients.length > 0 && (
-          <div className="mb-3 flex items-center gap-1.5 text-xs text-muted-foreground">
+          <div className="mb-3 flex items-center gap-1.5 text-caption text-muted-foreground">
             <Users className="size-3.5" />
             <span>
               {highlight.recipients.length} recipient
@@ -176,7 +176,7 @@ function ApprovalCard({
 
         {/* Points */}
         {highlight.pointsPerRecipient != null && highlight.pointsPerRecipient > 0 && (
-          <div className="mb-3 flex items-center gap-1.5 text-xs text-muted-foreground">
+          <div className="mb-3 flex items-center gap-1.5 text-caption text-muted-foreground">
             <Coins className="size-3.5" />
             <span>
               {highlight.pointsPerRecipient} pts
@@ -191,7 +191,7 @@ function ApprovalCard({
 
         {/* Scheduled */}
         {highlight.scheduledAt && (
-          <div className="mb-3 flex items-center gap-1.5 text-xs text-amber-600">
+          <div className="mb-3 flex items-center gap-1.5 text-caption text-warning-strong">
             <Clock className="size-3.5" />
             Scheduled for{' '}
             {new Date(highlight.scheduledAt).toLocaleDateString('en-US', {
@@ -205,7 +205,7 @@ function ApprovalCard({
 
         {/* Error */}
         {error && (
-          <p className="mb-3 rounded bg-destructive/10 px-2 py-1.5 text-xs text-destructive">
+          <p className="mb-3 rounded bg-destructive/10 px-2 py-1.5 text-caption text-destructive">
             {error}
           </p>
         )}

@@ -42,7 +42,7 @@ export const Route = createFileRoute(
 
 type LeaderboardEntry = Awaited<ReturnType<typeof getWorkspaceLeaderboard>>[number]
 
-const MEDAL_COLORS = ['text-amber-500', 'text-gray-400', 'text-amber-700']
+const MEDAL_COLORS = ['text-warning-strong', 'text-muted-foreground', 'text-warning-strong']
 
 const METRIC_COLUMN_LABELS: Record<string, string> = {
   sent: 'Nods Sent',
@@ -141,13 +141,13 @@ function StandardLeaderboard({
       <table className="w-full">
         <thead>
           <tr className="border-b border-border bg-muted/50">
-            <th className="px-4 py-3 text-left text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+            <th className="px-4 py-3 text-left text-eyebrow uppercase text-muted-foreground">
               Rank
             </th>
-            <th className="px-4 py-3 text-left text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+            <th className="px-4 py-3 text-left text-eyebrow uppercase text-muted-foreground">
               Member
             </th>
-            <th className="px-4 py-3 text-right text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+            <th className="px-4 py-3 text-right text-eyebrow uppercase text-muted-foreground">
               {metricLabel}
             </th>
           </tr>
@@ -172,11 +172,11 @@ function LeaderboardRow({ entry }: { entry: LeaderboardEntry }) {
     <tr className="transition-colors hover:bg-muted/30">
       <td className="w-16 px-4 py-3">
         {isTopThree ? (
-          <span className={cn('text-lg font-bold', MEDAL_COLORS[entry.rank - 1])}>
+          <span className={cn('text-title-sm font-bold', MEDAL_COLORS[entry.rank - 1])}>
             {entry.rank === 1 ? '🥇' : entry.rank === 2 ? '🥈' : '🥉'}
           </span>
         ) : (
-          <span className="text-sm font-medium tabular-nums text-muted-foreground">
+          <span className="text-body font-medium tabular-nums text-muted-foreground">
             {entry.rank}
           </span>
         )}
@@ -186,13 +186,13 @@ function LeaderboardRow({ entry }: { entry: LeaderboardEntry }) {
           <Avatar src={entry.userImage} name={entry.userName} size="md" />
           <div className="min-w-0">
             <p className={cn(
-              'truncate text-sm text-foreground',
+              'truncate text-body text-foreground',
               isTopThree && 'font-semibold',
             )}>
               {entry.userName ?? 'Member'}
             </p>
             {entry.department && (
-              <p className="truncate text-xs text-muted-foreground">
+              <p className="truncate text-caption text-muted-foreground">
                 {entry.department}
               </p>
             )}
@@ -202,7 +202,7 @@ function LeaderboardRow({ entry }: { entry: LeaderboardEntry }) {
       <td className="px-4 py-3 text-right">
         <span className={cn(
           'tabular-nums',
-          isTopThree ? 'text-lg font-bold text-foreground' : 'text-sm text-muted-foreground',
+          isTopThree ? 'text-title-sm font-bold text-foreground' : 'text-body text-muted-foreground',
         )}>
           {entry.nodCount}
         </span>
@@ -253,16 +253,16 @@ function StreakLeaderboard({ slug }: { slug: string }) {
       <table className="w-full">
         <thead>
           <tr className="border-b border-border bg-muted/50">
-            <th className="px-4 py-3 text-left text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+            <th className="px-4 py-3 text-left text-eyebrow uppercase text-muted-foreground">
               Rank
             </th>
-            <th className="px-4 py-3 text-left text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+            <th className="px-4 py-3 text-left text-eyebrow uppercase text-muted-foreground">
               Member
             </th>
-            <th className="px-4 py-3 text-right text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+            <th className="px-4 py-3 text-right text-eyebrow uppercase text-muted-foreground">
               Current Streak
             </th>
-            <th className="px-4 py-3 text-right text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+            <th className="px-4 py-3 text-right text-eyebrow uppercase text-muted-foreground">
               Best
             </th>
           </tr>
@@ -277,11 +277,11 @@ function StreakLeaderboard({ slug }: { slug: string }) {
               <tr key={entry.memberId} className="transition-colors hover:bg-muted/30">
                 <td className="w-16 px-4 py-3">
                   {isTopThree ? (
-                    <span className={cn('text-lg font-bold', MEDAL_COLORS[rank - 1])}>
+                    <span className={cn('text-title-sm font-bold', MEDAL_COLORS[rank - 1])}>
                       {rank === 1 ? '🥇' : rank === 2 ? '🥈' : '🥉'}
                     </span>
                   ) : (
-                    <span className="text-sm font-medium tabular-nums text-muted-foreground">
+                    <span className="text-body font-medium tabular-nums text-muted-foreground">
                       {rank}
                     </span>
                   )}
@@ -291,13 +291,13 @@ function StreakLeaderboard({ slug }: { slug: string }) {
                     <Avatar src={entry.userImage} name={name} size="md" />
                     <div className="min-w-0">
                       <p className={cn(
-                        'truncate text-sm text-foreground',
+                        'truncate text-body text-foreground',
                         isTopThree && 'font-semibold',
                       )}>
                         {name}
                       </p>
                       {entry.department && (
-                        <p className="truncate text-xs text-muted-foreground">
+                        <p className="truncate text-caption text-muted-foreground">
                           {entry.department}
                         </p>
                       )}
@@ -307,13 +307,13 @@ function StreakLeaderboard({ slug }: { slug: string }) {
                 <td className="px-4 py-3 text-right">
                   <span className={cn(
                     'tabular-nums',
-                    isTopThree ? 'text-lg font-bold text-foreground' : 'text-sm text-muted-foreground',
+                    isTopThree ? 'text-title-sm font-bold text-foreground' : 'text-body text-muted-foreground',
                   )}>
                     🔥 {entry.currentStreak ?? 0}w
                   </span>
                 </td>
                 <td className="px-4 py-3 text-right">
-                  <span className="text-xs tabular-nums text-muted-foreground">
+                  <span className="text-caption tabular-nums text-muted-foreground">
                     {entry.longestStreak ?? 0}w
                   </span>
                 </td>
