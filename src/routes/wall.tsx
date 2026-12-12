@@ -1,12 +1,21 @@
 import { createFileRoute, Link, useNavigate } from '@tanstack/react-router'
 import { useState, useCallback } from 'react'
-import { Search, Users, Gift } from 'lucide-react'
+import { MessageCircle, Plus, Search } from 'lucide-react'
 import { EmptyState } from '@/components/workspace/empty-state'
 import { getWallNods } from '@/lib/wall.functions'
 import { getDesignDefaults, type ResolvedDefaults } from '@/lib/assets.functions'
-import { PublicNav } from '@/components/layout/public-nav'
+import { CoverBackground, useCoverFont } from '@/components/nods/group-cover'
+import { hasCover } from '@/lib/group-cover'
+import { GiftMark, PinboardPage, StaffPick, Tape } from '@/components/pinboard/board'
+import {
+  backgroundStyle,
+  fontStyle,
+  paperInk,
+  paperStyle,
+  resolvePaper,
+  tiltFor,
+} from '@/components/pinboard/design'
 import { cn } from '@/lib/utils'
-import { FALLBACK_BG_COLOR } from '@/lib/constants'
 
 type WallSearchParams = {
   search?: string
@@ -66,6 +75,18 @@ type WallNod = Awaited<ReturnType<typeof getWallNods>>['items'][number]
 type WallIndividual = Extract<WallNod, { kind: 'individual' }>
 type WallGroup = Extract<WallNod, { kind: 'group' }>
 
+const SORTS = [
+  { value: 'recent', label: 'Most recent' },
+  { value: 'popular', label: 'Most loved' },
+  { value: 'featured', label: 'Featured' },
+] as const
+
+const TIMES = [
+  { value: 'all', label: 'All time' },
+  { value: 'week', label: 'This week' },
+  { value: 'month', label: 'This month' },
+] as const
+
 function WallPage() {
   const initialData = Route.useLoaderData()
   const searchParams = Route.useSearch()
@@ -92,7 +113,7 @@ function WallPage() {
     [searchParams, navigate],
   )
 
-  const handleSearch = (e: React.FormEvent<HTMLFormElement>) => {
+  const handleSearch = (e: React.SyntheticEvent<HTMLFormElement>) => {
     e.preventDefault()
     updateFilters({ search: searchInput.trim() || undefined })
   }
@@ -118,323 +139,265 @@ function WallPage() {
   }
 
   return (
-    <div className="min-h-screen bg-card">
-      <PublicNav activePage="wall" />
-
-      {/* Hero */}
-      <section className="mx-auto max-w-6xl px-6 pb-8 pt-10">
-        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-          <div>
-            <h1 className="font-heading text-3xl font-normal tracking-tight text-foreground">
-              Public wall of gratitude
+    <PinboardPage>
+      <main className="mx-auto max-w-[1240px] px-[clamp(16px,4vw,40px)]">
+        {/* Hero */}
+        <section className="flex flex-wrap items-end justify-between gap-8 pb-9 pt-14">
+          <div className="flex max-w-[640px] flex-col gap-2.5">
+            <h1 className="m-0 text-display-lg font-bold">
+              The wall of <span className="text-brand">gratitude</span>
             </h1>
-            <p className="mt-2 text-muted-foreground">
-              Where appreciation lives. Browse heartfelt nods shared by
-              people around the world.
+            <p className="m-0 text-title-sm leading-relaxed text-ink-soft font-normal">
+              Thank-you notes pinned up for everyone to read. Leave a reaction, write back, or pin one of your own.
             </p>
           </div>
           <Link
-            to="/signup"
-            className="inline-flex shrink-0 items-center rounded-full px-6 py-2.5 text-sm font-medium text-white transition-opacity hover:opacity-90"
-            style={{ backgroundColor: 'var(--brand)' }}
+            to="/nods/new"
+            search={{ draftId: undefined, fromCart: undefined, recipientName: undefined, recipientEmail: undefined }}
+            className="inline-flex -rotate-2 items-center gap-2.5 rounded bg-highlight px-6 py-4 text-body-lg font-semibold text-foreground no-underline shadow-[0_8px_18px_-8px_rgba(60,40,20,0.45)]"
           >
-            Send a nod to someone
+            <Plus className="size-[18px]" />
+            Pin a nod
           </Link>
-        </div>
-      </section>
+        </section>
 
-      {/* Filters */}
-      <div className="mx-auto max-w-6xl px-6 pb-6">
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-          <form onSubmit={handleSearch} className="relative flex-1 sm:max-w-sm">
-            <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+        {/* Filters */}
+        <section
+          aria-label="Filter nods"
+          className="flex flex-wrap items-center justify-between gap-4 rounded-[14px] bg-background px-5 py-[18px] shadow-[0_1px_0_#d8cab9]"
+        >
+          <div className="flex flex-wrap items-center gap-2">
+            {SORTS.map((s) => {
+              const active = currentSort === s.value
+              return (
+                <button
+                  key={s.value}
+                  type="button"
+                  aria-pressed={active}
+                  onClick={() => updateFilters({ sort: s.value })}
+                  className={cn(
+                    'rounded-full px-[18px] py-3 text-body',
+                    active
+                      ? 'bg-foreground font-semibold text-white'
+                      : 'border border-paper-edge bg-white text-foreground',
+                  )}
+                >
+                  {s.label}
+                </button>
+              )
+            })}
+            <span aria-hidden="true" className="mx-1.5 h-6 w-px bg-paper-edge" />
+            {TIMES.map((t) => {
+              const active = currentTime === t.value
+              return (
+                <button
+                  key={t.value}
+                  type="button"
+                  aria-pressed={active}
+                  onClick={() => updateFilters({ time: t.value })}
+                  className={cn(
+                    'rounded-full border px-4 py-3 text-body',
+                    active
+                      ? 'border-brand-edge bg-brand-soft font-semibold text-brand-deep'
+                      : 'border-transparent text-ink-soft',
+                  )}
+                >
+                  {t.label}
+                </button>
+              )
+            })}
+          </div>
+          <form
+            onSubmit={handleSearch}
+            className="flex min-h-[46px] flex-[0_1_300px] items-center gap-2.5 rounded-full border border-paper-edge bg-white px-4"
+          >
+            <Search aria-hidden="true" className="size-[18px] text-ink-soft" />
+            <label htmlFor="wall-search" className="sr-only">
+              Search nods
+            </label>
             <input
+              id="wall-search"
               type="search"
               value={searchInput}
               onChange={(e) => setSearchInput(e.target.value)}
               placeholder="Search nods, tags"
-              className="h-10 w-full rounded-lg border border-border bg-white pl-9 pr-3 text-sm text-foreground placeholder:text-muted-foreground focus:border-ring focus:outline-none focus:ring-1 focus:ring-ring/50"
+              className="min-w-0 flex-1 border-none bg-transparent text-body-lg text-foreground outline-none placeholder:text-muted-foreground"
             />
           </form>
+        </section>
 
-          <div className="flex items-center gap-3">
-            <select
-              aria-label="Sort by"
-              value={currentSort}
-              onChange={(e) =>
-                updateFilters({
-                  sort: e.target.value as WallSearchParams['sort'],
-                })
-              }
-              className="h-10 cursor-pointer rounded-lg border border-border bg-white px-3 pr-8 text-sm text-foreground focus:border-ring focus:outline-none focus:ring-1 focus:ring-ring/50"
-            >
-              <option value="recent">Most recent</option>
-              <option value="popular">Most popular</option>
-              <option value="featured">Featured</option>
-            </select>
-
-            <select
-              aria-label="Time range"
-              value={currentTime}
-              onChange={(e) =>
-                updateFilters({
-                  time: e.target.value as WallSearchParams['time'],
-                })
-              }
-              className="h-10 cursor-pointer rounded-lg border border-border bg-white px-3 pr-8 text-sm text-foreground focus:border-ring focus:outline-none focus:ring-1 focus:ring-ring/50"
-            >
-              <option value="all">All time</option>
-              <option value="week">This week</option>
-              <option value="month">This month</option>
-            </select>
-          </div>
-        </div>
-      </div>
-
-      {/* Nods grid */}
-      <div className="mx-auto max-w-6xl px-6 pb-12">
+        {/* Board */}
         {nods.length === 0 ? (
           <WallEmptyState hasSearch={!!searchParams.search} />
         ) : (
           <>
-            <div className="columns-1 [column-gap:1.25rem] sm:columns-2 lg:columns-4">
-              {nods.map((nod) => (
-                <div
-                  key={`${nod.kind}-${nod.id}`}
-                  className="mb-5 break-inside-avoid"
-                >
-                  {nod.kind === 'group' ? (
-                    <GroupTile group={nod} />
-                  ) : (
-                    <WallCard nod={nod} defaults={defaults} />
-                  )}
-                </div>
-              ))}
-            </div>
+            <section aria-label="Nods" className="columns-1 gap-9 px-2 pb-6 pt-12 sm:columns-2 lg:columns-4">
+              {nods.map((nod) =>
+                nod.kind === 'group' ? (
+                  <GroupNote key={`group-${nod.id}`} group={nod} />
+                ) : (
+                  <NodNote key={`individual-${nod.id}`} nod={nod} defaults={defaults} />
+                ),
+              )}
+            </section>
 
             {hasMore && (
-              <div className="mt-8 flex justify-center">
+              <div className="flex justify-center pb-[88px] pt-2">
                 <button
                   type="button"
                   onClick={loadMore}
                   disabled={loading}
-                  className="rounded-full border border-border bg-white px-8 py-2.5 text-sm font-medium text-foreground transition-colors hover:bg-muted disabled:opacity-50"
+                  className="rounded-full border border-paper-edge bg-background px-8 py-3.5 text-body-lg font-semibold text-foreground shadow-[0_6px_14px_-8px_rgba(60,40,20,0.4)] disabled:opacity-50"
                 >
-                  {loading ? 'Loading...' : 'Load more'}
+                  {loading ? 'Loading…' : 'Show more notes'}
                 </button>
               </div>
             )}
           </>
         )}
-      </div>
+        {!hasMore && <div className="pb-16" />}
+      </main>
+    </PinboardPage>
+  )
+}
+
+/* ─── Note footer: reactions, gift, comments ───────────────────────────── */
+
+function NoteFooter({
+  topEmojis,
+  reactions,
+  comments,
+  gift,
+  soft,
+  rule,
+}: {
+  topEmojis: string[]
+  reactions: number
+  comments: number
+  gift: boolean
+  soft: string
+  rule: string
+}) {
+  return (
+    <div
+      className="mt-3.5 flex items-center justify-between gap-2 border-t border-dashed pt-3 font-sans text-body-sm"
+      style={{ color: soft, borderColor: rule }}
+    >
+      <span className="inline-flex items-center gap-1.5">
+        {topEmojis.length > 0 && (
+          <span aria-hidden="true" className="text-body-lg">
+            {topEmojis.join('')}
+          </span>
+        )}
+        <span aria-label={`${reactions} reactions`}>{reactions}</span>
+      </span>
+      <span className="inline-flex items-center gap-2.5">
+        {gift && <GiftMark />}
+        <span className="inline-flex items-center gap-1" aria-label={`${comments} comments`}>
+          <MessageCircle aria-hidden="true" className="size-3.5" />
+          {comments}
+        </span>
+      </span>
     </div>
   )
 }
 
-/* ─── Wall Card (individual nod) ────────────────────────────────────────── */
+/* ─── Individual nod: its background, its paper, its font ──────────────── */
 
-function getBackgroundStyle(
-  nod: WallIndividual,
-  defaults: ResolvedDefaults,
-): React.CSSProperties {
-  if (nod.backgroundColorHex) return { backgroundColor: nod.backgroundColorHex }
-  if (nod.backgroundFileUrl)
-    return {
-      backgroundImage: `url(${nod.backgroundFileUrl})`,
-      backgroundSize: 'cover',
-      backgroundPosition: 'center',
-    }
-  if (defaults.background?.colorHex)
-    return { backgroundColor: defaults.background.colorHex }
-  if (defaults.background?.fileUrl)
-    return {
-      backgroundImage: `url(${defaults.background.fileUrl})`,
-      backgroundSize: 'cover',
-      backgroundPosition: 'center',
-    }
-  return { backgroundColor: FALLBACK_BG_COLOR }
-}
-
-function getSwatchStyle(
-  nod: WallIndividual,
-  defaults: ResolvedDefaults,
-): React.CSSProperties | undefined {
-  const url = nod.swatchPreviewUrl ?? defaults.swatch?.previewUrl
-  if (!url) return undefined
-  return {
-    backgroundImage: `url(${url})`,
-    backgroundSize: 'cover',
-    backgroundPosition: 'center',
-  }
-}
-
-function WallCard({
-  nod,
-  defaults,
-}: {
-  nod: WallIndividual
-  defaults: ResolvedDefaults
-}) {
-  const bgStyle = getBackgroundStyle(nod, defaults)
-  const swatchStyle = getSwatchStyle(nod, defaults)
-  const hasSwatch = !!swatchStyle
-
-  const clampStyle: React.CSSProperties = {
-    display: '-webkit-box',
-    WebkitBoxOrient: 'vertical',
-    WebkitLineClamp: nod.clampLines,
-    overflow: 'hidden',
-  }
+function NodNote({ nod, defaults }: { nod: WallIndividual; defaults: ResolvedDefaults }) {
+  const font = nod.font ?? defaults.font
+  useCoverFont(font)
+  const tilt = tiltFor(nod.id)
+  const paper = resolvePaper({ colorHex: nod.swatchColorHex, previewUrl: nod.swatchPreviewUrl }, defaults)
+  const { ink, soft, rule } = paperInk(paper)
 
   return (
     <Link
       to="/n/$nodId"
       params={{ nodId: nod.slug || nod.id }}
-      className="block"
+      className="group relative mb-11 block break-inside-avoid rounded-lg p-3 no-underline shadow-[0_10px_20px_-12px_rgba(60,40,20,0.5)] transition-[rotate,translate,box-shadow] duration-200 hover:-translate-y-1 hover:!rotate-0 hover:shadow-[0_18px_30px_-12px_rgba(60,40,20,0.35)]"
+      style={{
+        ...backgroundStyle(
+          { colorHex: nod.backgroundColorHex, fileUrl: nod.backgroundFileUrl },
+          defaults,
+        ),
+        rotate: `${tilt.rotate}deg`,
+      }}
     >
-      <div
-        className={cn(
-          'group overflow-hidden rounded-2xl p-2.5 transition-shadow hover:shadow-lg',
-          nod.featured && 'ring-2 ring-brand',
-        )}
-        style={bgStyle}
-      >
-        <div
-          className={cn(
-            'relative flex flex-col rounded-xl px-5 pb-4 pt-4',
-            !hasSwatch && 'bg-white',
-          )}
-          style={hasSwatch ? swatchStyle : undefined}
+      <Tape rotate={tilt.tape} className="-top-3 h-[26px] w-[88px]" />
+      {nod.featured && <StaffPick className="-right-3.5 -top-4 size-16 text-title-sm font-normal" />}
+      <div className="rounded-[5px] px-5 pb-4 pt-[26px]" style={{ ...paperStyle(paper), color: ink }}>
+        <p
+          className="m-0 text-body-lg leading-relaxed"
+          style={{
+            ...fontStyle(font),
+            display: '-webkit-box',
+            WebkitBoxOrient: 'vertical',
+            WebkitLineClamp: nod.clampLines,
+            overflow: 'hidden',
+          }}
         >
-          {/* Top row: featured / gift */}
-          {(nod.featured || nod.hasGiftCard) && (
-            <div className="mb-2.5 flex items-center gap-2">
-              {nod.featured && (
-                <span className="inline-flex items-center gap-1 rounded-full bg-brand px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-white">
-                  ★ Featured
-                </span>
-              )}
-              {nod.hasGiftCard && (
-                <span className="text-base" role="img" aria-label="Gift attached">
-                  🎁
-                </span>
-              )}
-            </div>
-          )}
-
-          {/* Message preview — clamped by a deterministic per-nod line count */}
-          <div className="relative">
-            <p
-              className="text-sm leading-relaxed text-foreground"
-              style={clampStyle}
-            >
-              {nod.messagePreview}
-            </p>
-            {nod.likelyClamped && (
-              <div className="pointer-events-none absolute inset-x-0 bottom-0 h-7 bg-gradient-to-b from-transparent to-white" />
-            )}
-          </div>
-
-          {nod.likelyClamped && (
-            <span className="mt-2 text-[11px] font-semibold text-brand">
-              Read full nod →
-            </span>
-          )}
-
-          {/* Reactions */}
-          {nod.reactionCount > 0 && (
-            <div className="mt-2.5">
-              <span className="inline-flex items-center gap-1 rounded-full bg-accent px-2 py-0.5 text-[11px] text-accent-foreground">
-                ❤️ {nod.reactionCount}
-              </span>
-            </div>
-          )}
-
-          {/* Bottom: recipient */}
-          <div className="mt-3 rounded-lg bg-muted/60 px-3 py-2">
-            <span className="truncate text-xs text-muted-foreground">
-              To {nod.recipientName ?? 'Someone special'}
-            </span>
-          </div>
-        </div>
+          {nod.messagePreview}
+        </p>
+        <NoteFooter
+          topEmojis={nod.topEmojis}
+          reactions={nod.reactionCount}
+          comments={nod.commentCount}
+          gift={nod.hasGiftCard}
+          soft={soft}
+          rule={rule}
+        />
       </div>
     </Link>
   )
 }
 
-/* ─── Group Tile (collective nod) ───────────────────────────────────────── */
+/* ─── Group card: its cover around a white card ─────────────────────────── */
 
-function initials(name: string): string {
-  return name
-    .trim()
-    .split(/\s+/)
-    .slice(0, 2)
-    .map((p) => p[0]?.toUpperCase() ?? '')
-    .join('')
-}
-
-const AVATAR_COLORS = ['#c2553a', '#6b5cc7', '#2d8a5e', '#b58a2e']
-
-function GroupTile({ group }: { group: WallGroup }) {
-  const shown = group.contributors.slice(0, 3)
-  const remaining = group.contributorCount - shown.length
+function GroupNote({ group }: { group: WallGroup }) {
+  const tilt = tiltFor(group.id)
+  const cover = hasCover(group.cover) ? group.cover : null
+  const names = group.contributors.map((c) => c.name)
+  const more = group.contributorCount - names.length
+  const signatures = names.join(' · ') + (more > 0 ? ` and ${more} more` : '')
+  const accent = cover?.accent ?? null
 
   return (
-    <Link to="/n/group/$groupId" params={{ groupId: group.id }} className="block">
-      <div className="group relative rounded-2xl transition-shadow hover:shadow-lg">
-        {/* Stacked-card edges to signal more than one voice */}
-        <div className="absolute inset-0 -z-10 translate-y-1 rotate-2 rounded-2xl border border-border bg-white" />
-        <div className="absolute inset-0 -z-10 translate-y-0.5 -rotate-2 rounded-2xl border border-border bg-white" />
-
-        <div className="rounded-2xl border border-border bg-white p-4">
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-[#f0ecfe] px-2.5 py-1 text-[10.5px] font-bold uppercase tracking-wide text-[#6b5cc7]">
-            <Users className="size-3" />
-            Group nod
+    <Link
+      to="/n/group/$groupId"
+      params={{ groupId: group.id }}
+      className="gathering-surface relative isolate mb-11 block break-inside-avoid overflow-visible rounded-lg p-3 no-underline shadow-[0_10px_20px_-12px_rgba(60,40,20,0.5)] transition-[rotate,translate,box-shadow] duration-200 hover:-translate-y-1 hover:!rotate-0"
+      data-occasion={group.occasion ?? undefined}
+      style={{
+        rotate: `${tilt.rotate}deg`,
+        ...(accent ? ({ '--cover-accent': accent } as React.CSSProperties) : {}),
+      }}
+    >
+      <span aria-hidden="true" className="absolute inset-0 -z-10 overflow-hidden rounded-lg">
+        <CoverBackground cover={cover} />
+      </span>
+      <Tape rotate={tilt.tape} className="-top-3 h-[26px] w-[88px]" />
+      <div className="rounded-[5px] bg-white px-5 pb-4 pt-[26px] text-foreground">
+        <div className="flex flex-col gap-3">
+          <span
+            className="self-start rounded-full bg-gather-accent px-2.5 py-[5px] text-eyebrow uppercase text-white"
+            style={accent ? { backgroundColor: `color-mix(in srgb, ${accent} 70%, #1e1a17)` } : undefined}
+          >
+            Group card · {group.contributorCount} signed
           </span>
-
-          <p className="mt-3 font-heading text-[15px] font-normal leading-snug text-foreground">
-            {group.title ??
-              `Thank you, ${group.recipientName ?? 'someone special'}`}
+          <p className="m-0 text-title-lg">
+            {group.title ?? `Thank you, ${group.recipientName ?? 'someone special'}`}
           </p>
-
-          {/* Contributor avatar cluster */}
-          <div className="mt-3 flex items-center">
-            {shown.map((c, i) => (
-              <span
-                key={i}
-                className="-ml-2 flex size-7 items-center justify-center rounded-full border-2 border-white text-[10px] font-bold text-white first:ml-0"
-                style={{
-                  backgroundColor: AVATAR_COLORS[i % AVATAR_COLORS.length],
-                  backgroundImage: c.photoUrl ? `url(${c.photoUrl})` : undefined,
-                  backgroundSize: 'cover',
-                  backgroundPosition: 'center',
-                }}
-              >
-                {c.photoUrl ? '' : initials(c.name)}
-              </span>
-            ))}
-            {remaining > 0 && (
-              <span className="-ml-2 flex size-7 items-center justify-center rounded-full border-2 border-white bg-muted text-[10px] font-bold text-muted-foreground">
-                +{remaining}
-              </span>
-            )}
-          </div>
-
-          <div className="mt-2 flex items-center gap-1.5 text-[11.5px] font-semibold text-[#6b5cc7]">
-            <span>
-              {group.contributorCount}{' '}
-              {group.contributorCount === 1 ? 'person signed' : 'people signed'}
-            </span>
-            {group.hasGift && (
-              <>
-                <span className="text-muted-foreground/50">·</span>
-                <span className="inline-flex items-center gap-1 text-muted-foreground">
-                  <Gift className="size-3" /> gift
-                </span>
-              </>
-            )}
-          </div>
+          {signatures && <p className="m-0 text-title-lg text-ink-soft">{signatures}</p>}
         </div>
+        <NoteFooter
+          topEmojis={group.topEmojis}
+          reactions={group.reactionCount}
+          comments={group.commentCount}
+          gift={group.hasGift}
+          soft="#4d443c"
+          rule="rgba(30,26,23,.25)"
+        />
       </div>
     </Link>
   )
@@ -457,7 +420,7 @@ function WallEmptyState({ hasSearch }: { hasSearch: boolean }) {
         !hasSearch && (
           <Link
             to="/signup"
-            className="inline-flex rounded-full px-6 py-2.5 text-sm font-medium text-white transition-opacity hover:opacity-90"
+            className="inline-flex rounded-full px-6 py-2.5 text-body font-medium text-white transition-opacity hover:opacity-90"
             style={{ backgroundColor: 'var(--brand)' }}
           >
             Send your first nod

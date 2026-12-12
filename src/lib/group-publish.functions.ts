@@ -137,10 +137,16 @@ async function loadGroupCardView(groupId: string, status: 'draft' | 'published')
 
     if (!group) return null
 
-    const [recipient] = await db
-      .select({ recipientName: nodRecipients.recipientName })
-      .from(nodRecipients)
-      .where(eq(nodRecipients.groupNodId, groupId))
+    const [[recipient], [organizer]] = await Promise.all([
+      db
+        .select({ recipientName: nodRecipients.recipientName })
+        .from(nodRecipients)
+        .where(eq(nodRecipients.groupNodId, groupId)),
+      db
+        .select({ name: users.name, displayName: users.displayName })
+        .from(users)
+        .where(eq(users.id, group.organizerId)),
+    ])
 
     const contributorRows = await db
       .select({
@@ -276,6 +282,9 @@ async function loadGroupCardView(groupId: string, status: 'draft' | 'published')
       group,
       occasion: resolveOccasionKey(group.occasion),
       recipientName: recipient?.recipientName ?? null,
+      organizerName: organizer?.displayName || organizer?.name || null,
+      // Only that a gift exists is shown publicly.
+      hasGift: (group.giftMode != null && group.giftMode !== 'none') || validCards.some((c) => c.gift || c.ownGiftNote),
       cards: validCards,
       collectiveGift,
       totalPledged,

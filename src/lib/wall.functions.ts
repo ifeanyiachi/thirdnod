@@ -1,21 +1,27 @@
 import { z } from 'zod/v4'
 import { createServerFn } from '@tanstack/react-start'
 import { getRequestHeaders } from '@tanstack/react-start/server'
-import { and, asc, desc, eq, gte, inArray, isNull, sql, or, ilike, lt } from 'drizzle-orm'
+import { and, asc, count, desc, eq, gte, inArray, isNull, sql, or, ilike, lt } from 'drizzle-orm'
 import { unionAll } from 'drizzle-orm/pg-core'
 import { db } from './db'
 import { rateLimitByHeaders } from './rate-limit'
 import { getOrSetCached } from './cache'
 import { decodeCursor, encodeCursor } from './cursor-pagination'
 import { timeFilterCondition, reactionCountSubquery } from './db/query-helpers'
+import { resolveGroupCovers } from './services/group-cover'
+import type { GroupCoverData } from './group-cover'
 import {
   nods,
   nodRecipients,
+  nodReactions,
   designAssets,
   nodSwatches,
+  fonts,
   users,
   groupNods,
   groupNodContributors,
+  groupNodReactions,
+  groupNodResponses,
 } from './db/schema'
 
 const PAGE_SIZE = 24
@@ -111,6 +117,23 @@ function clampLinesFromId(
   return lines
 }
 
+/** The three most-used reaction emojis per nod (or group), most used first. */
+function topEmojisById(rows: { id: string | null; emoji: string; count: number }[]): Map<string, string[]> {
+  const byId = new Map<string, { emoji: string; count: number }[]>()
+  for (const r of rows) {
+    if (!r.id) continue
+    const list = byId.get(r.id) ?? []
+    list.push({ emoji: r.emoji, count: Number(r.count) })
+    byId.set(r.id, list)
+  }
+  return new Map(
+    [...byId].map(([id, list]) => [
+      id,
+      list.sort((a, b) => b.count - a.count).slice(0, 3).map((x) => x.emoji),
+    ]),
+  )
+}
+
 export const getWallNods = createServerFn({ method: 'GET' })
   .inputValidator((data: unknown) => wallFiltersSchema.parse(data))
   .handler(async ({ data: filters }) => {
@@ -199,7 +222,10 @@ export const getWallNods = createServerFn({ method: 'GET' })
         kind: sql<'individual' | 'group'>`'group'`.as('kind'),
         publishedAt: groupNods.publishedAt,
         featured: sql<boolean>`false`.as('featured'),
-        reactionCount: sql<number>`0`.as('reactionCount'),
+        reactionCount: sql<number>`(
+          SELECT count(*)::int FROM group_nod_reactions
+          WHERE group_nod_reactions.group_nod_id = ${groupNods.id}
+        )`.as('reactionCount'),
       })
       .from(groupNods)
       .where(and(...groupConditions))
@@ -299,15 +325,20 @@ export const getWallNods = createServerFn({ method: 'GET' })
       backgroundColorHex: string | null
       backgroundFileUrl: string | null
       swatchPreviewUrl: string | null
+      swatchColorHex: string | null
+      font: { id: string; familyName: string; fileUrl: string } | null
       hasGiftCard: boolean
       reactionCount: number
+      commentCount: number
+      topEmojis: string[]
       featured: boolean
     }
     const individualMap = new Map<string, IndividualItem>()
 
     if (individualIds.length) {
       const rcDetail = reactionCountSubquery()
-      const rows = await db
+      const [rows, emojiRows] = await Promise.all([
+        db
         .select({
           id: nods.id,
           slug: nods.slug,
@@ -319,11 +350,19 @@ export const getWallNods = createServerFn({ method: 'GET' })
           backgroundColorHex: designAssets.colorHex,
           backgroundFileUrl: designAssets.fileUrl,
           swatchPreviewUrl: nodSwatches.previewUrl,
+          swatchColorHex: nodSwatches.colorHex,
+          fontId: fonts.id,
+          fontFamilyName: fonts.familyName,
+          fontFileUrl: fonts.fileUrl,
           hasGiftCard: sql<boolean>`EXISTS (
             SELECT 1 FROM gift_card_transactions
             WHERE gift_card_transactions.nod_id = ${nods.id}
           )`,
           reactionCount: sql<number>`coalesce(${rcDetail.count}, 0)`,
+          commentCount: sql<number>`(
+            SELECT count(*)::int FROM nod_responses
+            WHERE nod_responses.nod_id = ${nods.id}
+          )`,
         })
         .from(nods)
         .leftJoin(nodRecipients, eq(nodRecipients.nodId, nods.id))
@@ -336,8 +375,19 @@ export const getWallNods = createServerFn({ method: 'GET' })
           nodSwatches,
           eq(nodSwatches.id, sql`(${nods.customization}->>'swatchId')::uuid`),
         )
+        .leftJoin(
+          fonts,
+          eq(fonts.id, sql`(${nods.customization}->>'fontId')::uuid`),
+        )
         .leftJoin(rcDetail, eq(rcDetail.nodId, nods.id))
-        .where(inArray(nods.id, individualIds))
+        .where(inArray(nods.id, individualIds)),
+        db
+          .select({ id: nodReactions.nodId, emoji: nodReactions.emoji, count: count() })
+          .from(nodReactions)
+          .where(inArray(nodReactions.nodId, individualIds))
+          .groupBy(nodReactions.nodId, nodReactions.emoji),
+      ])
+      const topEmojis = topEmojisById(emojiRows)
 
       for (const row of rows) {
         const preview = normalizeAndPreview(row.messageBody)
@@ -358,8 +408,15 @@ export const getWallNods = createServerFn({ method: 'GET' })
           backgroundColorHex: row.backgroundColorHex ?? null,
           backgroundFileUrl: row.backgroundFileUrl ?? null,
           swatchPreviewUrl: row.swatchPreviewUrl ?? null,
+          swatchColorHex: row.swatchColorHex ?? null,
+          font:
+            row.fontId && row.fontFamilyName && row.fontFileUrl
+              ? { id: row.fontId, familyName: row.fontFamilyName, fileUrl: row.fontFileUrl }
+              : null,
           hasGiftCard: row.hasGiftCard ?? false,
           reactionCount,
+          commentCount: Number(row.commentCount) || 0,
+          topEmojis: topEmojis.get(row.id) ?? [],
           featured,
         })
       }
@@ -375,17 +432,27 @@ export const getWallNods = createServerFn({ method: 'GET' })
       contributors: { name: string; photoUrl: string | null }[]
       hasGift: boolean
       publishedAt: Date | null
+      occasion: string | null
+      cover: GroupCoverData | null
+      reactionCount: number
+      commentCount: number
+      topEmojis: string[]
     }
     const groupMap = new Map<string, GroupItem>()
 
     if (groupIds.length) {
-      const [groupRows, recipientRows, contributorRows] = await Promise.all([
+      const [groupRows, recipientRows, contributorRows, groupEmojiRows, groupCommentRows] = await Promise.all([
         db
           .select({
             id: groupNods.id,
             title: groupNods.title,
             publishedAt: groupNods.publishedAt,
             giftMode: groupNods.giftMode,
+            occasion: groupNods.occasion,
+            coverDesignId: groupNods.coverDesignId,
+            coverAccent: groupNods.coverAccent,
+            coverFontId: groupNods.coverFontId,
+            coverPhotoUrl: groupNods.coverPhotoUrl,
           })
           .from(groupNods)
           .where(inArray(groupNods.id, groupIds)),
@@ -410,7 +477,24 @@ export const getWallNods = createServerFn({ method: 'GET' })
             ),
           )
           .orderBy(asc(groupNodContributors.displayOrder)),
+        db
+          .select({ id: groupNodReactions.groupNodId, emoji: groupNodReactions.emoji, count: count() })
+          .from(groupNodReactions)
+          .where(inArray(groupNodReactions.groupNodId, groupIds))
+          .groupBy(groupNodReactions.groupNodId, groupNodReactions.emoji),
+        db
+          .select({ id: groupNodResponses.groupNodId, count: count() })
+          .from(groupNodResponses)
+          .where(inArray(groupNodResponses.groupNodId, groupIds))
+          .groupBy(groupNodResponses.groupNodId),
       ])
+      const groupTopEmojis = topEmojisById(groupEmojiRows)
+      const groupReactionTotals = new Map<string, number>()
+      for (const r of groupEmojiRows) {
+        groupReactionTotals.set(r.id, (groupReactionTotals.get(r.id) ?? 0) + Number(r.count))
+      }
+      const groupCommentCounts = new Map(groupCommentRows.map((r) => [r.id, Number(r.count)]))
+      const covers = await resolveGroupCovers(groupRows)
 
       const recipientByGroup = new Map<string, string>()
       for (const r of recipientRows) {
@@ -447,6 +531,11 @@ export const getWallNods = createServerFn({ method: 'GET' })
           contributors: entry.contributors,
           hasGift: g.giftMode != null && g.giftMode !== 'none',
           publishedAt: g.publishedAt,
+          occasion: g.occasion ?? null,
+          cover: covers.get(g.id) ?? null,
+          reactionCount: groupReactionTotals.get(g.id) ?? 0,
+          commentCount: groupCommentCounts.get(g.id) ?? 0,
+          topEmojis: groupTopEmojis.get(g.id) ?? [],
         })
       }
     }

@@ -7,7 +7,7 @@ import type { CoverFont } from '../group-cover'
 /** How one signed card looks: the contributor's background, swatch and font. */
 export type CardStyle = {
   background: { colorHex: string | null; fileUrl: string | null } | null
-  swatch: { previewUrl: string | null } | null
+  swatch: { previewUrl: string | null; colorHex: string | null } | null
   font: CoverFont | null
 }
 
@@ -32,7 +32,7 @@ export async function resolveCardStyles(
       : [],
     swatchIds.length
       ? db
-          .select({ id: nodSwatches.id, previewUrl: nodSwatches.previewUrl })
+          .select({ id: nodSwatches.id, previewUrl: nodSwatches.previewUrl, colorHex: nodSwatches.colorHex })
           .from(nodSwatches)
           .where(inArray(nodSwatches.id, swatchIds))
       : [],
@@ -45,7 +45,7 @@ export async function resolveCardStyles(
   ])
 
   const bgMap = new Map(bgRows.map((r) => [r.id, { colorHex: r.colorHex, fileUrl: r.fileUrl }]))
-  const swatchMap = new Map(swatchRows.map((r) => [r.id, { previewUrl: r.previewUrl }]))
+  const swatchMap = new Map(swatchRows.map((r) => [r.id, { previewUrl: r.previewUrl, colorHex: r.colorHex }]))
   const fontMap = new Map(fontRows.map((r) => [r.id, r]))
 
   return new Map(

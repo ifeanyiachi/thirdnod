@@ -9,13 +9,16 @@ import { rateLimitByHeaders } from './rate-limit'
 import {
   nods,
   nodRecipients,
+  nodTags,
   designAssets,
   fonts,
   nodSwatches,
+  users,
   giftCardTransactions,
   giftCardProducts,
   orders,
   orderItems,
+  flagReports,
 } from './db/schema'
 
 import { readNodCustomization } from './nod.types'
@@ -41,8 +44,17 @@ export const getPublicNod = createServerFn({ method: 'GET' })
         customization: nods.customization,
         publishedAt: nods.publishedAt,
         senderId: nods.senderId,
+        featured: nods.featuredOnWall,
+        senderName: users.name,
+        senderDisplayName: users.displayName,
+        // Only that a gift exists is public; what it is stays with the sender.
+        hasGift: sql<boolean>`EXISTS (
+          SELECT 1 FROM gift_card_transactions
+          WHERE gift_card_transactions.nod_id = ${nods.id}
+        )`,
       })
       .from(nods)
+      .leftJoin(users, eq(users.id, nods.senderId))
       .where(
         and(
           identifierFilter,
@@ -53,12 +65,15 @@ export const getPublicNod = createServerFn({ method: 'GET' })
 
     if (!nod) return null
 
-    const [recipient] = await db
-      .select({
-        recipientName: nodRecipients.recipientName,
-      })
-      .from(nodRecipients)
-      .where(eq(nodRecipients.nodId, nod.id))
+    const [[recipient], tagRows] = await Promise.all([
+      db
+        .select({
+          recipientName: nodRecipients.recipientName,
+        })
+        .from(nodRecipients)
+        .where(eq(nodRecipients.nodId, nod.id)),
+      db.select({ tag: nodTags.tag }).from(nodTags).where(eq(nodTags.nodId, nod.id)),
+    ])
 
     const cust = readNodCustomization(nod.customization)
 
@@ -77,6 +92,7 @@ export const getPublicNod = createServerFn({ method: 'GET' })
         ? db
             .select({
               previewUrl: nodSwatches.previewUrl,
+              colorHex: nodSwatches.colorHex,
             })
             .from(nodSwatches)
             .where(eq(nodSwatches.id, cust.swatchId))
@@ -85,6 +101,7 @@ export const getPublicNod = createServerFn({ method: 'GET' })
       cust.fontId
         ? db
             .select({
+              id: fonts.id,
               familyName: fonts.familyName,
               fileUrl: fonts.fileUrl,
             })
@@ -103,12 +120,48 @@ export const getPublicNod = createServerFn({ method: 'GET' })
       audioUrl: nod.audioUrl,
       audioDurationSecs: nod.audioDurationSecs,
       recipientName: recipient?.recipientName ?? null,
+      senderName: nod.senderDisplayName || nod.senderName || null,
+      featured: nod.featured ?? false,
+      hasGift: nod.hasGift ?? false,
+      tags: tagRows.map((t) => t.tag),
       publishedAt: nod.publishedAt,
       background: bg,
       swatch: swatch,
       font: font,
       appUrl,
     }
+  })
+
+const reportPublicNodSchema = z.object({
+  nodId: z.uuid(),
+  reason: z.enum(['inappropriate', 'harassment', 'spam', 'other']),
+})
+
+/** Flags a public nod for the moderation queue (one report per person). */
+export const reportPublicNod = createServerFn({ method: 'POST' })
+  .inputValidator((data: unknown) => reportPublicNodSchema.parse(data))
+  .handler(async ({ data }) => {
+    const session = await ensureSession()
+
+    const [nod] = await db
+      .select({ id: nods.id })
+      .from(nods)
+      .where(and(eq(nods.id, data.nodId), eq(nods.status, 'published'), isNull(nods.deletedAt)))
+    if (!nod) throw new Error('Nod not found')
+
+    const [existing] = await db
+      .select({ id: flagReports.id })
+      .from(flagReports)
+      .where(and(eq(flagReports.nodId, data.nodId), eq(flagReports.reportedByUserId, session.user.id)))
+      .limit(1)
+    if (existing) return { reported: true }
+
+    await db.insert(flagReports).values({
+      nodId: data.nodId,
+      reportedByUserId: session.user.id,
+      reason: data.reason,
+    })
+    return { reported: true }
   })
 
 export const getSenderNod = createServerFn({ method: 'GET' })

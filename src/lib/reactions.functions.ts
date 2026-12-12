@@ -8,7 +8,7 @@ import { rateLimitByHeaders } from './rate-limit'
 import { nodReactions, nodResponses, users, nods, nodRecipients, workspaceMembers } from './db/schema'
 import { checkAndAwardBadges } from './workspace-badges.functions'
 
-const ALLOWED_EMOJIS = ['❤️', '😊', '🎉', '👏', '🙏', '😍'] as const
+export const ALLOWED_EMOJIS = ['❤️', '😊', '🎉', '👏', '🙏', '😍'] as const
 
 export type ReactionSummary = {
   emoji: string
@@ -20,6 +20,9 @@ export type NodResponse = {
   id: string
   userId: string | null
   userName: string | null
+  userImage: string | null
+  /** The commenter is the person the nod was for. */
+  isRecipient: boolean
   responseBody: string
   createdAt: Date | null
 }
@@ -59,18 +62,31 @@ export const getNodInteractions = createServerFn({ method: 'GET' })
       userReacted: userEmojis.includes(r.emoji),
     }))
 
-    const responses = await db
-      .select({
-        id: nodResponses.id,
-        userId: nodResponses.userId,
-        userName: users.name,
-        responseBody: nodResponses.responseBody,
-        createdAt: nodResponses.createdAt,
-      })
-      .from(nodResponses)
-      .leftJoin(users, eq(users.id, nodResponses.userId))
-      .where(eq(nodResponses.nodId, nodId))
-      .orderBy(nodResponses.createdAt)
+    const [rows, recipientRows] = await Promise.all([
+      db
+        .select({
+          id: nodResponses.id,
+          userId: nodResponses.userId,
+          userName: users.name,
+          userImage: users.image,
+          responseBody: nodResponses.responseBody,
+          createdAt: nodResponses.createdAt,
+        })
+        .from(nodResponses)
+        .leftJoin(users, eq(users.id, nodResponses.userId))
+        .where(eq(nodResponses.nodId, nodId))
+        .orderBy(nodResponses.createdAt),
+      db
+        .select({ claimedByUserId: nodRecipients.claimedByUserId })
+        .from(nodRecipients)
+        .where(eq(nodRecipients.nodId, nodId)),
+    ])
+
+    const recipientIds = new Set(recipientRows.map((r) => r.claimedByUserId).filter(Boolean))
+    const responses: NodResponse[] = rows.map((r) => ({
+      ...r,
+      isRecipient: !!r.userId && recipientIds.has(r.userId),
+    }))
 
     return { reactions, responses, currentUserId: userId }
   })

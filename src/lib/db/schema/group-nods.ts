@@ -6,6 +6,7 @@ import {
   integer,
   timestamp,
   index,
+  uniqueIndex,
   jsonb,
   text,
 } from 'drizzle-orm/pg-core'
@@ -119,4 +120,37 @@ export const groupNodContributors = pgTable(
     index('idx_group_contributors_nod_id').on(t.nodId),
     index('idx_group_contributors_email_hash').on(t.groupNodId, t.contributorEmailHash),
   ],
+)
+
+// The public group page's own reactions and comments (migration 0051).
+export const groupNodReactions = pgTable(
+  'group_nod_reactions',
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    groupNodId: uuid('group_nod_id')
+      .notNull()
+      .references(() => groupNods.id, { onDelete: 'cascade' }),
+    userId: uuid('user_id').references(() => users.id, { onDelete: 'set null' }),
+    emoji: varchar({ length: 10 }).notNull(),
+    createdAt: timestamp('created_at').defaultNow(),
+  },
+  (t) => [
+    index('idx_group_nod_reactions_group_id').on(t.groupNodId),
+    uniqueIndex('uq_group_nod_reactions').on(t.groupNodId, t.userId, t.emoji),
+  ],
+)
+
+export const groupNodResponses = pgTable(
+  'group_nod_responses',
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    groupNodId: uuid('group_nod_id')
+      .notNull()
+      .references(() => groupNods.id, { onDelete: 'cascade' }),
+    userId: uuid('user_id').references(() => users.id, { onDelete: 'set null' }),
+    responseBody: text('response_body').notNull(),
+    createdAt: timestamp('created_at').defaultNow(),
+    updatedAt: timestamp('updated_at').defaultNow(),
+  },
+  (t) => [index('idx_group_nod_responses_group_id').on(t.groupNodId)],
 )

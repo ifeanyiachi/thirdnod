@@ -1,27 +1,18 @@
-import { FALLBACK_BG_COLOR } from '@/lib/constants'
 import { createFileRoute, Link } from '@tanstack/react-router'
-import { useEffect, useRef, useState, useCallback } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { Play, Pause } from 'lucide-react'
 import {
-  Heart,
-  Play,
-  Pause,
-  Trash2,
-  MessageCircle,
-  Share2,
-  Check,
-  ArrowLeft,
-} from 'lucide-react'
-import {
+  addNodResponse,
+  deleteNodResponse,
   getNodInteractions,
   toggleReaction,
-  deleteNodResponse,
-  type ReactionSummary,
-  type NodResponse,
 } from '@/lib/reactions.functions'
-import { ResponseForm } from '@/components/nods/response-form'
-import { getPublicNod } from '@/lib/nod-view.functions'
-import { getDesignDefaults, type ResolvedDefaults } from '@/lib/assets.functions'
-import { cn } from '@/lib/utils'
+import { getPublicNod, reportPublicNod } from '@/lib/nod-view.functions'
+import { getDesignDefaults } from '@/lib/assets.functions'
+import { useCoverFont } from '@/components/nods/group-cover'
+import { GiftMark, PinboardPage, StaffPick, Tape } from '@/components/pinboard/board'
+import { backgroundStyle, fontStyle, paperInk, paperStyle, resolvePaper } from '@/components/pinboard/design'
+import { CommentThread, PinANodCard, ReactionsPanel, useInteractions } from '@/components/pinboard/interactions'
 
 export const Route = createFileRoute('/n/$nodId')({
   loader: async ({ params }) => {
@@ -70,47 +61,23 @@ export const Route = createFileRoute('/n/$nodId')({
   },
 })
 
-const FALLBACK_SWATCH_COLOR = '#f7f5f2'
+type PublicNod = NonNullable<ReturnType<typeof Route.useLoaderData>['nod']>
 
 function NoteViewPage() {
   const { nod, defaults } = Route.useLoaderData()
-  const [linkCopied, setLinkCopied] = useState(false)
-
-  useEffect(() => {
-    if (!nod?.font) return
-    const id = `font-public-${nod.id}`
-    if (document.getElementById(id)) return
-
-    const safeName = nod.font.familyName.replace(/[^a-zA-Z0-9 _-]/g, '')
-    if (nod.font.fileUrl.startsWith('google:')) {
-      const family = nod.font.fileUrl.slice('google:'.length).replace(/[^a-zA-Z0-9+ -]/g, '')
-      const link = document.createElement('link')
-      link.id = id
-      link.rel = 'stylesheet'
-      link.href = `https://fonts.googleapis.com/css2?family=${encodeURIComponent(family)}:wght@300;400;500;600;700&display=swap`
-      document.head.appendChild(link)
-    } else {
-      try {
-        const parsed = new URL(nod.font.fileUrl)
-        if (parsed.protocol !== 'https:') return
-      } catch { return }
-      const style = document.createElement('style')
-      style.id = id
-      style.textContent = `@font-face { font-family: '${safeName}'; src: url('${CSS.escape(nod.font.fileUrl)}'); font-display: swap; }`
-      document.head.appendChild(style)
-    }
-  }, [nod?.font, nod?.id])
+  const font = nod ? (nod.font ?? defaults.font) : null
+  useCoverFont(font)
 
   if (!nod) {
     return (
       <div className="flex min-h-screen flex-col items-center justify-center bg-background">
-        <h1 className="font-heading text-2xl font-normal text-foreground">Nod not found</h1>
-        <p className="mt-2 text-sm text-muted-foreground">
+        <h1 className="text-title-lg text-foreground">Nod not found</h1>
+        <p className="mt-2 text-body text-muted-foreground">
           This nod may have been deleted or doesn't exist.
         </p>
         <Link
           to="/"
-          className="mt-6 rounded-full bg-foreground px-6 py-2 text-sm font-medium text-background hover:opacity-90"
+          className="mt-6 rounded-full bg-foreground px-6 py-2 text-body font-medium text-background hover:opacity-90"
         >
           Go home
         </Link>
@@ -118,307 +85,203 @@ function NoteViewPage() {
     )
   }
 
-  const bgStyle: React.CSSProperties = nod.background
-    ? nod.background.colorHex
-      ? { backgroundColor: nod.background.colorHex }
-      : {
-          backgroundImage: `url(${nod.background.fileUrl})`,
-          backgroundSize: 'cover',
-          backgroundPosition: 'center',
-        }
-    : resolveDefaultBg(defaults)
-
-  const fontStyle: React.CSSProperties = nod.font
-    ? { fontFamily: nod.font.familyName }
-    : defaults.font
-      ? { fontFamily: defaults.font.familyName }
-      : {}
-
-  const swatchStyle: React.CSSProperties = nod.swatch?.previewUrl
-    ? {
-        backgroundImage: `url(${nod.swatch.previewUrl})`,
-        backgroundSize: 'cover',
-        backgroundPosition: 'center',
-      }
-    : resolveDefaultSwatch(defaults)
-
-  const publishDate = nod.publishedAt
-    ? new Date(nod.publishedAt).toLocaleDateString('en-GB', {
-        day: '2-digit',
-        month: '2-digit',
-        year: 'numeric',
-      })
+  const paper = resolvePaper(nod.swatch, defaults)
+  const { ink, soft, rule, chip } = paperInk(paper)
+  const recipient = nod.recipientName || 'someone special'
+  const pinnedOn = nod.publishedAt
+    ? new Date(nod.publishedAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })
     : null
 
-  function handleCopyLink() {
-    const url = `${window.location.origin}/n/${nod!.id}`
-    navigator.clipboard.writeText(url)
-    setLinkCopied(true)
-    setTimeout(() => setLinkCopied(false), 2000)
-  }
-
   return (
-    <div className="flex h-screen flex-col overflow-hidden">
-      {/* Top bar */}
-      <div className="flex shrink-0 items-center justify-between border-b border-border bg-white px-6 py-3">
-        <div className="flex items-center gap-3">
-          <Link
-            to="/"
-            className="inline-flex h-8 items-center gap-1.5 rounded-full border border-border bg-background px-3 text-sm font-medium text-foreground transition-colors hover:bg-muted"
-          >
-            <ArrowLeft className="size-3.5" />
-            Home
-          </Link>
-          <h1 className="font-heading text-lg font-normal tracking-tight text-foreground">
-            To {nod.recipientName || 'Someone'}
-          </h1>
-        </div>
-        <div className="flex items-center gap-2">
-          <button
-            type="button"
-            className="flex size-9 items-center justify-center rounded-full border border-border transition-colors hover:bg-muted"
-          >
-            <Heart className="size-4 text-foreground" />
-          </button>
-
-          <button
-            type="button"
-            onClick={handleCopyLink}
-            className="inline-flex h-8 items-center gap-1.5 rounded-full border border-border bg-background px-3 text-xs font-medium text-foreground transition-colors hover:bg-muted"
-          >
-            {linkCopied ? <Check className="size-3.5" /> : <Share2 className="size-3.5" />}
-            {linkCopied ? 'Copied!' : 'Share nod'}
-          </button>
-        </div>
-      </div>
-
-      {/* Full-bleed background with centered nod card */}
-      <div
-        className="flex-1 overflow-auto px-8 pb-8 pt-[40px]"
-        style={bgStyle}
+    <PinboardPage>
+      {/* The nod, on the background the sender chose */}
+      <section
+        aria-label={`Nod for ${recipient}`}
+        className="px-[clamp(16px,4vw,40px)] pb-[72px] pt-6"
+        style={backgroundStyle(nod.background, defaults)}
       >
-        <div
-          className="mx-auto w-full max-w-lg rounded-2xl p-10 shadow-lg"
-          style={{ ...swatchStyle, ...fontStyle }}
-        >
-          <p className="whitespace-pre-wrap break-words text-sm leading-relaxed text-foreground">
-            {nod.messageBody}
-          </p>
+        <div className="mx-auto flex max-w-[1160px] flex-col gap-9">
+          <Link
+            to="/wall"
+            className="self-start rounded-full bg-background px-4 py-2.5 text-body font-semibold text-foreground no-underline"
+          >
+            ← Back to the wall
+          </Link>
 
-          {nod.audioUrl && (
-            <div className="mt-6">
-              <NoteAudioPlayer
-                src={nod.audioUrl}
-                durationSecs={nod.audioDurationSecs ?? 0}
-              />
-            </div>
-          )}
+          <article
+            className="relative w-full max-w-[720px] -rotate-[0.6deg] self-center rounded-2xl px-[clamp(24px,5vw,60px)] pb-8 pt-[52px] shadow-[0_30px_50px_-24px_rgba(60,30,10,0.5)]"
+            style={{ ...paperStyle(paper), color: ink, ...fontStyle(font) }}
+          >
+            <Tape rotate={-3} className="-top-3.5 h-8 w-[140px]" />
+            {nod.featured && <StaffPick className="-left-[30px] -top-[30px] size-20 -rotate-12 text-title-lg font-normal" />}
+            {nod.hasGift && (
+              <span
+                className="absolute right-[18px] top-[18px] inline-flex size-10 items-center justify-center rounded-full"
+                style={{ backgroundColor: chip }}
+              >
+                <GiftMark size={20} />
+              </span>
+            )}
+            <h1 className="sr-only">A nod for {recipient}</h1>
+            <p className="m-0 whitespace-pre-wrap break-words text-title-sm font-normal">{nod.messageBody}</p>
 
-          {publishDate && (
-            <p className="mt-8 text-center text-xs text-foreground/40">
-              {publishDate}
-            </p>
-          )}
+            {nod.audioUrl && (
+              <div className="mt-6 font-sans">
+                <NoteAudioPlayer src={nod.audioUrl} durationSecs={nod.audioDurationSecs ?? 0} />
+              </div>
+            )}
+
+            {(pinnedOn || nod.tags.length > 0) && (
+              <div
+                className="mt-6 flex flex-wrap items-center gap-2.5 border-t border-dashed pt-4 font-sans text-body-sm"
+                style={{ color: soft, borderColor: rule }}
+              >
+                {pinnedOn && <span>Pinned {pinnedOn}</span>}
+                {pinnedOn && nod.tags.length > 0 && <span aria-hidden="true">·</span>}
+                {nod.tags.map((tag) => (
+                  <Link
+                    key={tag}
+                    to="/wall"
+                    search={{ search: tag }}
+                    className="rounded-full px-2.5 py-1.5 no-underline"
+                    style={{ color: soft, backgroundColor: chip }}
+                  >
+                    #{tag}
+                  </Link>
+                ))}
+              </div>
+            )}
+          </article>
         </div>
+      </section>
 
-        <NodInteractions nodId={nod.id} />
-
-        <div className="mx-auto mt-6 flex w-full max-w-lg justify-center">
-          <p className="flex items-center gap-1.5 text-xs text-foreground/50">
-            Sent with <Heart className="size-3 fill-current text-red-400" /> via{' '}
-            <Link to="/" className="font-semibold text-foreground/70 hover:underline">
-              Thirdnod
-            </Link>
-          </p>
-        </div>
-      </div>
-    </div>
+      <NodConversation nod={nod} />
+    </PinboardPage>
   )
 }
 
-function resolveDefaultBg(defaults: ResolvedDefaults): React.CSSProperties {
-  const d = defaults.background
-  if (d?.colorHex) return { backgroundColor: d.colorHex }
-  if (d?.fileUrl) return { backgroundImage: `url(${d.fileUrl})`, backgroundSize: 'cover', backgroundPosition: 'center' }
-  return { backgroundColor: FALLBACK_BG_COLOR }
+function NodConversation({ nod }: { nod: PublicNod }) {
+  const [api] = useState(() => ({
+    load: () => getNodInteractions({ data: nod.id }),
+    toggle: (emoji: string) => toggleReaction({ data: { nodId: nod.id, emoji } }),
+    add: (responseBody: string) => addNodResponse({ data: { nodId: nod.id, responseBody } }),
+    remove: (id: string) => deleteNodResponse({ data: id }),
+  }))
+  const { reactions, responses, currentUserId, loaded, toggleReaction: toggle, post, deleteResponse } =
+    useInteractions(api)
+
+  const names = [nod.recipientName, nod.senderName].filter(Boolean).join(' and ')
+
+  return (
+    <main className="mx-auto max-w-[1240px] px-[clamp(16px,4vw,40px)] pb-[88px] pt-12">
+      <div className="flex flex-wrap items-start gap-10">
+        {loaded ? (
+          <CommentThread
+            responses={responses}
+            currentUserId={currentUserId}
+            placeholder={names ? `Write a comment to ${names}…` : 'Write a comment…'}
+            onPost={post}
+            onDelete={deleteResponse}
+            className="min-w-0 flex-[999_1_560px]"
+          />
+        ) : (
+          <div className="min-h-[200px] min-w-0 flex-[999_1_560px] rounded-[22px] border border-border bg-white" />
+        )}
+
+        <aside className="flex flex-[1_1_300px] flex-col gap-6">
+          {loaded && <ReactionsPanel reactions={reactions} signedIn={!!currentUserId} onToggle={toggle} />}
+          <ShareActions nodId={nod.id} signedIn={!!currentUserId} />
+          <PinANodCard />
+        </aside>
+      </div>
+    </main>
+  )
 }
 
-function resolveDefaultSwatch(defaults: ResolvedDefaults): React.CSSProperties {
-  const d = defaults.swatch
-  if (d?.previewUrl) return { backgroundImage: `url(${d.previewUrl})`, backgroundSize: 'cover', backgroundPosition: 'center' }
-  return { backgroundColor: FALLBACK_SWATCH_COLOR }
-}
+const REPORT_REASONS = [
+  { value: 'inappropriate', label: 'Inappropriate' },
+  { value: 'harassment', label: 'Harassment' },
+  { value: 'spam', label: 'Spam' },
+  { value: 'other', label: 'Something else' },
+] as const
 
-const EMOJI_OPTIONS = ['❤️', '😊', '🎉', '👏', '🙏', '😍']
+function ShareActions({ nodId, signedIn }: { nodId: string; signedIn: boolean }) {
+  const [copied, setCopied] = useState(false)
+  const [reporting, setReporting] = useState(false)
+  const [reported, setReported] = useState(false)
 
-function NodInteractions({ nodId }: { nodId: string }) {
-  const [reactions, setReactions] = useState<ReactionSummary[]>([])
-  const [responses, setResponses] = useState<NodResponse[]>([])
-  const [currentUserId, setCurrentUserId] = useState<string | null>(null)
-  const [loaded, setLoaded] = useState(false)
-  const [toggling, setToggling] = useState<string | null>(null)
+  const url = () => `${window.location.origin}/n/${nodId}`
 
-  const loadInteractions = useCallback(async () => {
-    try {
-      const data = await getNodInteractions({ data: nodId })
-      setReactions(data.reactions)
-      setResponses(data.responses)
-      setCurrentUserId(data.currentUserId)
-    } catch {
-      // interactions are non-critical
-    } finally {
-      setLoaded(true)
-    }
-  }, [nodId])
+  const copy = async () => {
+    await navigator.clipboard.writeText(url())
+    setCopied(true)
+    setTimeout(() => setCopied(false), 2000)
+  }
 
-  useEffect(() => {
-    loadInteractions()
-  }, [loadInteractions])
-
-  const handleToggleReaction = async (emoji: string) => {
-    if (!currentUserId || toggling) return
-    setToggling(emoji)
-
-    setReactions((prev) => {
-      const existing = prev.find((r) => r.emoji === emoji)
-      if (existing?.userReacted) {
-        const newCount = existing.count - 1
-        return newCount <= 0
-          ? prev.filter((r) => r.emoji !== emoji)
-          : prev.map((r) => (r.emoji === emoji ? { ...r, count: newCount, userReacted: false } : r))
+  const share = async () => {
+    if (navigator.share) {
+      try {
+        await navigator.share({ url: url() })
+      } catch {
+        // dismissed
       }
-      if (existing) {
-        return prev.map((r) => (r.emoji === emoji ? { ...r, count: r.count + 1, userReacted: true } : r))
-      }
-      return [...prev, { emoji, count: 1, userReacted: true }]
-    })
-
-    try {
-      await toggleReaction({ data: { nodId, emoji } })
-    } catch {
-      loadInteractions()
-    } finally {
-      setToggling(null)
+    } else {
+      await copy()
     }
   }
 
-  if (!loaded) return null
+  const report = async (reason: (typeof REPORT_REASONS)[number]['value']) => {
+    try {
+      await reportPublicNod({ data: { nodId, reason } })
+      setReported(true)
+    } finally {
+      setReporting(false)
+    }
+  }
+
+  const pill =
+    'rounded-full border border-paper-edge bg-background px-[18px] py-3 text-body font-semibold text-foreground'
 
   return (
-    <div className="mx-auto mt-6 w-full max-w-lg">
-      {/* White card for reactions row */}
-      <div className="flex items-center justify-between rounded-2xl bg-white px-5 py-4 shadow-sm">
-        <div className="flex flex-wrap items-center gap-2">
-          {EMOJI_OPTIONS.map((emoji) => {
-            const reaction = reactions.find((r) => r.emoji === emoji)
-            const active = reaction?.userReacted ?? false
-            const count = reaction?.count ?? 0
-
-            return (
-              <button
-                key={emoji}
-                type="button"
-                onClick={() => handleToggleReaction(emoji)}
-                disabled={!currentUserId}
-                title={currentUserId ? (active ? 'Remove reaction' : 'React') : 'Sign in to react'}
-                className={cn(
-                  'flex items-center gap-1 rounded-full border px-3 py-1.5 text-sm transition-all',
-                  active
-                    ? 'border-brand/40 bg-brand/10'
-                    : 'border-border bg-background hover:border-brand/30 hover:bg-brand/5',
-                  !currentUserId && 'cursor-default opacity-60',
-                )}
-              >
-                <span>{emoji}</span>
-                {count > 0 && (
-                  <span className="text-xs tabular-nums text-muted-foreground">{count}</span>
-                )}
-              </button>
-            )
-          })}
-        </div>
+    <div className="flex flex-col gap-3">
+      <div className="flex flex-wrap gap-2.5">
+        <button type="button" onClick={copy} className={pill}>
+          {copied ? 'Link copied' : 'Copy link'}
+        </button>
+        <button type="button" onClick={share} className={pill}>
+          Share
+        </button>
+        {signedIn && !reported && (
+          <button
+            type="button"
+            aria-expanded={reporting}
+            onClick={() => setReporting((v) => !v)}
+            className="px-2 py-3 text-body text-ink-soft underline"
+          >
+            Report
+          </button>
+        )}
       </div>
-
-      {/* Responses */}
-      {responses.length > 0 && (
-        <div className="mt-4 space-y-3">
-          <p className="flex items-center gap-1.5 text-xs font-medium text-foreground/70">
-            <MessageCircle className="size-3.5" />
-            {responses.length} {responses.length === 1 ? 'response' : 'responses'}
-          </p>
-          {responses.map((resp) => (
-            <div
-              key={resp.id}
-              className="rounded-xl bg-white px-4 py-3 shadow-sm"
+      {reporting && (
+        <div role="group" aria-label="Why are you reporting this nod?" className="flex flex-wrap gap-2">
+          {REPORT_REASONS.map((r) => (
+            <button
+              key={r.value}
+              type="button"
+              onClick={() => report(r.value)}
+              className="rounded-full border border-paper-edge bg-white px-3.5 py-2.5 text-body-sm text-foreground"
             >
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-medium text-foreground">
-                  {resp.userName ?? 'Someone'}
-                </span>
-                <div className="flex items-center gap-2">
-                  {resp.createdAt && (
-                    <span className="text-[10px] text-muted-foreground">
-                      {new Date(resp.createdAt).toLocaleDateString()}
-                    </span>
-                  )}
-                  {currentUserId && resp.userId === currentUserId && (
-                    <DeleteResponseButton
-                      responseId={resp.id}
-                      onDeleted={loadInteractions}
-                    />
-                  )}
-                </div>
-              </div>
-              <p className="mt-1.5 whitespace-pre-wrap text-sm text-foreground/80">
-                {resp.responseBody}
-              </p>
-            </div>
+              {r.label}
+            </button>
           ))}
         </div>
       )}
-
-      {/* Add response form */}
-      {currentUserId && (
-        <div className="mt-4 flex justify-center">
-          <ResponseForm nodId={nodId} onSubmitted={loadInteractions} variant="pill" />
-        </div>
+      {reported && (
+        <p role="status" className="m-0 text-body-sm text-ink-soft">
+          Thanks. Our team will take a look.
+        </p>
       )}
     </div>
-  )
-}
-
-
-function DeleteResponseButton({
-  responseId,
-  onDeleted,
-}: {
-  responseId: string
-  onDeleted: () => void
-}) {
-  const [deleting, setDeleting] = useState(false)
-
-  const handleDelete = async () => {
-    setDeleting(true)
-    try {
-      await deleteNodResponse({ data: responseId })
-      onDeleted()
-    } catch {
-      // ignore
-    } finally {
-      setDeleting(false)
-    }
-  }
-
-  return (
-    <button
-      type="button"
-      onClick={handleDelete}
-      disabled={deleting}
-      className="text-muted-foreground transition-colors hover:text-red-500"
-      title="Delete response"
-    >
-      <Trash2 className="size-3" />
-    </button>
   )
 }
 
@@ -461,6 +324,7 @@ function NoteAudioPlayer({ src, durationSecs }: { src: string; durationSecs: num
       <button
         type="button"
         onClick={toggle}
+        aria-label={playing ? 'Pause voice note' : 'Play voice note'}
         className="flex size-9 shrink-0 items-center justify-center rounded-full bg-brand text-white transition-transform hover:scale-105"
       >
         {playing ? <Pause className="size-3.5" /> : <Play className="ml-0.5 size-3.5" />}
@@ -475,8 +339,8 @@ function NoteAudioPlayer({ src, durationSecs }: { src: string; durationSecs: num
           />
         </div>
         <div className="flex justify-between">
-          <span className="text-[10px] tabular-nums text-foreground/60">{fmt(currentTime)}</span>
-          <span className="text-[10px] tabular-nums text-foreground/60">{fmt(durationSecs)}</span>
+          <span className="text-micro tabular-nums text-foreground/60">{fmt(currentTime)}</span>
+          <span className="text-micro tabular-nums text-foreground/60">{fmt(durationSecs)}</span>
         </div>
       </div>
     </div>
