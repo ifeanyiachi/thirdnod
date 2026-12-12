@@ -2,6 +2,7 @@
   "arbitrary-text-size": 0,
   "arbitrary-leading": 0,
   "arbitrary-tracking": 0,
+  "leading-override": 0,
   "default-text-size": 0,
   "font-heading": 0,
   "font-hand": 0,

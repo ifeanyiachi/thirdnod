@@ -76,7 +76,7 @@ export function GroupCover({
           className={cn(
             'mt-1',
             // Handwriting faces run small; give them more room.
-            cover?.font?.familyName === COVER_FONT_NAMES.handwritten ? 'text-headline leading-tight' : 'text-title-lg',
+            cover?.font?.familyName === COVER_FONT_NAMES.handwritten ? 'text-headline' : 'text-title-lg',
             // The default name style is the brand face at the role's bold; a user-picked face stays regular.
             cover?.font && 'font-normal',
             onPhoto ? 'text-white' : 'text-gather-ink',

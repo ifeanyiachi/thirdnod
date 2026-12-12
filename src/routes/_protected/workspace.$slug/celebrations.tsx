@@ -851,7 +851,7 @@ function FeaturedMoment({
           <div className="flex items-center gap-4">
             <Avatar src={image} name={name} className="size-16 border-[3px] border-white/40 text-title font-normal" />
             <div>
-              <h2 className="text-title-lg leading-tight">
+              <h2 className="text-title-lg">
                 {event.type === 'birthday' ? `Happy birthday, ${firstName}!` : `Cheers to ${firstName}!`}
               </h2>
               <p className="mt-1 text-body text-white/85">
@@ -1618,7 +1618,7 @@ function CardPreview({
           <OccasionIcon className="size-3.5" />
           {OCCASION_LABEL[card.occasionType] ?? 'Card'}
         </div>
-        <h3 className="mt-2 line-clamp-2 text-title-sm leading-snug text-foreground">{card.title}</h3>
+        <h3 className="mt-2 line-clamp-2 text-title-sm text-foreground">{card.title}</h3>
         <p className="mt-1 text-caption text-muted-foreground">For {recipientLabel}</p>
       </div>
       <div className="flex flex-1 flex-col gap-3 px-4 pb-4 pt-3">
@@ -1818,7 +1818,7 @@ function CardDrawerBody({
           <OccasionIcon className="size-3.5" />
           {OCCASION_LABEL[card.occasionType] ?? 'Card'}
         </div>
-        <h2 className="mt-2 pr-6 text-title leading-snug text-foreground">{card.title}</h2>
+        <h2 className="mt-2 pr-6 text-title text-foreground">{card.title}</h2>
         <p className="mt-1 text-caption text-muted-foreground">For {recipientLabel}</p>
         <div className="mt-3 flex flex-wrap items-center gap-2 text-micro">
           <span className={cn('inline-flex items-center gap-1 rounded-full px-2 py-0.5 font-semibold', statusConfig.color)}>

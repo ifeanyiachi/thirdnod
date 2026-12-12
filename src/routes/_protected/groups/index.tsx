@@ -96,7 +96,7 @@ function GroupNodsEmptyState({ hasSearch }: { hasSearch: boolean }) {
   return (
     <div className="flex min-h-[480px] flex-col items-center justify-center rounded-2xl bg-muted/50 px-8 py-16 text-center">
       <GroupIllustration />
-      <h2 className="mt-6 text-title-lg leading-tight text-foreground">
+      <h2 className="mt-6 text-title-lg text-foreground">
         {hasSearch ? 'No matching group cards' : 'No group cards yet'}
       </h2>
       <p className="mt-2.5 text-body text-muted-foreground">

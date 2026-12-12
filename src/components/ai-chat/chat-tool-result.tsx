@@ -95,7 +95,7 @@ function ProductMiniCard({
           </div>
         )}
       </div>
-      <p className="text-caption font-semibold leading-tight text-foreground line-clamp-2 mb-1">
+      <p className="text-caption font-semibold text-foreground line-clamp-2 mb-1">
         {product.name}
       </p>
       <p className="text-caption font-medium text-brand-strong">

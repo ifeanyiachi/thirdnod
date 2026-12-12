@@ -204,7 +204,7 @@ function GroupCardDashboard() {
                   <Heart className="size-3.5 fill-current" />
                   {name ? `${name} says thank you` : 'A thank you'}
                 </h2>
-                <p className="mt-2 whitespace-pre-wrap break-words text-title-sm leading-snug text-gather-ink">
+                <p className="mt-2 whitespace-pre-wrap break-words text-title-sm text-gather-ink">
                   {group.thankYouNote}
                 </p>
               </section>

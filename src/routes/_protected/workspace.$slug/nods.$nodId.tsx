@@ -74,7 +74,7 @@ function WorkspaceNoteDetailPage() {
 
             <div className="w-full max-w-sm rounded-2xl bg-white/90 p-8 shadow-md backdrop-blur-sm">
               {nod.summary && (
-                <p className="mb-3 text-title-sm font-bold leading-tight text-foreground">
+                <p className="mb-3 text-title-sm font-bold text-foreground">
                   {nod.summary}
                 </p>
               )}

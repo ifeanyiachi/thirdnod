@@ -79,7 +79,7 @@ export function MobileDrawer({
               {copied ? <Check className="size-3" /> : <Copy className="size-3" />}
               {copied ? 'Link copied!' : 'Copy profile link'}
             </Button>
-            <p className="mt-2 text-micro leading-snug text-muted-foreground">
+            <p className="mt-2 text-micro text-muted-foreground">
               Share this link so others can thank you
             </p>
           </div>

@@ -89,7 +89,7 @@ export function GiftModeToggle({
             aria-checked={active}
             onClick={() => onChange(mode)}
             className={cn(
-              'rounded-xl px-2 py-2.5 text-caption font-medium leading-tight transition-all sm:text-body',
+              'rounded-xl px-2 py-2.5 text-caption font-medium transition-all sm:text-body',
               active
                 ? 'bg-gather-card text-gather-ink shadow-[0_2px_10px_rgba(30,26,23,0.08)] ring-1 ring-gather-accent/40'
                 : 'text-gather-ink-soft hover:text-gather-ink',

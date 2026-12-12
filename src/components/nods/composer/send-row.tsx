@@ -57,7 +57,7 @@ export function SendRow({
                   </span>
                 </span>
                 <span className="block px-2 pb-2 pt-1.5">
-                  <span className="line-clamp-1 block text-micro leading-tight text-foreground">{gift.name}</span>
+                  <span className="line-clamp-1 block text-micro text-foreground">{gift.name}</span>
                   <span className="mt-0.5 block text-micro font-semibold text-foreground">{price}</span>
                 </span>
               </button>

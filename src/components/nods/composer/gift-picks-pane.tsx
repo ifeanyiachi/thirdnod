@@ -92,7 +92,7 @@ export function GiftPicksPane({
                     )}
                   </span>
                   <span className="min-w-0 flex-1">
-                    <span className="line-clamp-2 block text-body font-medium leading-snug text-foreground">{item.productName}</span>
+                    <span className="line-clamp-2 block text-body font-medium text-foreground">{item.productName}</span>
                     {item.variantName && <span className="block text-caption text-muted-foreground">{item.variantName}</span>}
                     <span className="mt-1 block text-body-sm font-semibold text-foreground">
                       {formatPrice(item.unitPrice, item.currencyCode)}{item.quantity > 1 && ` × ${item.quantity}`}
@@ -156,7 +156,7 @@ export function GiftPicksPane({
                       )}
                     </span>
                     <span className="min-w-0 flex-1">
-                      <span className="line-clamp-2 block text-body leading-snug text-foreground">{gift.name}</span>
+                      <span className="line-clamp-2 block text-body text-foreground">{gift.name}</span>
                       <span className="mt-0.5 block text-body-sm font-semibold text-foreground">{price}</span>
                     </span>
                     <button

@@ -62,7 +62,9 @@ titles, emphasis) · **700** bold (large titles, display). No `font-light`, `fon
 
 Each role is a Tailwind v4 `--text-*` token with `--line-height`, `--letter-spacing` and `--font-weight`
 sub-properties, so a single class sets all four. A weight class (`font-medium`) may still override the
-default weight; line-height and tracking should not be overridden.
+default weight. Tracking is never overridden. Line-height has exactly two sanctioned overrides: `leading-none`
+for single-line elements (numerals, badges, icons) and `leading-relaxed` for multi-line prose (messages,
+descriptions); `design:check` blocks every other `leading-*`.
 
 The steps deliberately sit on the sizes the app already clusters around (12/13/14/16/18/20/24/30px), so
 migrating is mostly a rename, not a visual change.

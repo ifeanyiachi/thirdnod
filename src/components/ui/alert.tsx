@@ -43,7 +43,7 @@ function AlertTitle({ className, ...props }: React.ComponentProps<"div">) {
   return (
     <div
       data-slot="alert-title"
-      className={cn("font-medium leading-snug", className)}
+      className={cn("font-medium", className)}
       {...props}
     />
   )

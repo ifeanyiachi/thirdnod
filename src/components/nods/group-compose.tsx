@@ -820,7 +820,7 @@ function SignedScreen({
         >
           <div className="rounded-lg bg-gather-card/92 p-2.5 text-left">
             <p
-              className="line-clamp-4 text-caption leading-snug text-gather-ink"
+              className="line-clamp-4 text-caption text-gather-ink"
               style={font ? { fontFamily: fontStack(font) } : undefined}
             >
               {message}

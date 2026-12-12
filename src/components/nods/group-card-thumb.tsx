@@ -67,7 +67,7 @@ export function GroupCardThumb({
         )}
         {excerpt && (
           <p
-            className="line-clamp-3 text-caption leading-snug text-gather-ink"
+            className="line-clamp-3 text-caption text-gather-ink"
             style={style?.font ? { fontFamily: fontStack(style.font) } : undefined}
           >
             {excerpt}
@@ -122,7 +122,7 @@ export function PendingTile({
   const body = (
     <>
       <span className="text-headline text-gather-ink">+{waiting}</span>
-      <span className="mt-1 text-micro leading-snug text-gather-ink-soft">
+      <span className="mt-1 text-micro text-gather-ink-soft">
         {[opened > 0 && `${opened} opened`, invited > 0 && `${invited} invited`].filter(Boolean).join(' · ')}
       </span>
     </>

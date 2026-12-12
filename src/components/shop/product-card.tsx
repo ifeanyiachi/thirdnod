@@ -102,7 +102,7 @@ export const ProductCard = memo(function ProductCard({
       </button>
 
       <div className="mt-3 flex items-baseline justify-between gap-2">
-        <p className="text-body font-semibold leading-tight text-foreground">{name}</p>
+        <p className="text-body font-semibold text-foreground">{name}</p>
         <span className="shrink-0 text-body font-bold text-brand-strong">
           {isCustomAmount
             ? 'Custom amount'

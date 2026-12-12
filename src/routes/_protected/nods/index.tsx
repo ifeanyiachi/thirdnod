@@ -350,7 +350,7 @@ function NotesEmptyState({ filter }: { filter: NoteFilter }) {
   return (
     <div className="flex min-h-[480px] flex-col items-center justify-center rounded-2xl bg-muted/50 px-8 py-16 text-center">
       <EmptyNodIllustration />
-      <h2 className="mt-6 text-title-lg leading-tight text-foreground">
+      <h2 className="mt-6 text-title-lg text-foreground">
         {msg.title}
       </h2>
       <p className="mt-2.5 text-body text-muted-foreground">

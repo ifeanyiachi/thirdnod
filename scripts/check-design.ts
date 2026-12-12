@@ -18,6 +18,10 @@ const RULES: Record<string, { re: RegExp; fix: string }> = {
   'arbitrary-text-size': { re: /\btext-\[(?:\d|clamp\(|calc\()/g, fix: 'use a type role (text-body, text-title, …)' },
   'arbitrary-leading': { re: /\bleading-\[/g, fix: 'line-height comes from the type role' },
   'arbitrary-tracking': { re: /\btracking-\[/g, fix: 'letter-spacing comes from the type role' },
+  'leading-override': {
+    re: /\bleading-(?:tight|snug|normal|loose|\d+)\b/g,
+    fix: 'line-height comes from the type role; only leading-none (single-line) and leading-relaxed (prose) may override it',
+  },
   'default-text-size': { re: /\btext-(?:xs|sm|base|lg|xl|[2-9]xl)\b/g, fix: 'use a type role' },
   'font-heading': { re: /\bfont-heading\b/g, fix: 'use a title/headline/display role' },
   'font-hand': { re: /\bfont-hand\b/g, fix: 'Caveat is dropped; use a type role' },
