@@ -47,7 +47,8 @@ jobs:
 
   e2e-tests:
     name: E2E Tests
-    runs-on: ubuntu-latest
+    # Playwright has no Chromium build for ubuntu-latest (26.04) yet.
+    runs-on: ubuntu-24.04
     needs: [lint-typecheck, unit-tests]
     # The app, drizzle-kit and the specs all use @neondatabase/serverless (WebSocket/HTTP, no TCP),
     # so Postgres sits behind Neon's local proxy, reached via db.localtest.me (= 127.0.0.1).
