@@ -317,7 +317,8 @@ function DeleteButton({ onDelete }: { onDelete: () => Promise<void> }) {
 }
 
 /** The dark "Got someone to thank?" card. */
-export function PinANodCard() {
+/** `fromNodId`: the nod page this sits on, recorded as the new nod's source. */
+export function PinANodCard({ fromNodId }: { fromNodId?: string } = {}) {
   return (
     <section className="flex flex-col gap-3 rounded-2xl bg-foreground p-6 text-background">
       <p className="m-0 text-headline font-bold">Got someone to thank?</p>
@@ -326,7 +327,13 @@ export function PinANodCard() {
       </p>
       <Link
         to="/nods/new"
-        search={{ draftId: undefined, fromCart: undefined, recipientName: undefined, recipientEmail: undefined }}
+        search={{
+          draftId: undefined,
+          fromCart: undefined,
+          recipientName: undefined,
+          recipientEmail: undefined,
+          ...(fromNodId ? { fromNod: fromNodId } : {}),
+        }}
         className="self-start rounded-full bg-highlight px-[22px] py-[13px] text-body-lg font-semibold text-foreground no-underline"
       >
         Pin a nod

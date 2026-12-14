@@ -50,6 +50,8 @@ import {
   type GuestNodDraft,
 } from '@/lib/guest-nod-draft'
 
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+
 // Public on purpose: guests can compose a nod and are asked to sign in only
 // when they send, pay, or save (see AuthPromptDialog). Until then their draft
 // autosaves to the device. Resuming a saved draft or a cart still needs an
@@ -62,6 +64,8 @@ export const Route = createFileRoute('/nods/new')({
     recipientEmail: typeof search.recipientEmail === 'string' ? search.recipientEmail : undefined,
     // Optional key so existing links to /nods/new needn't pass it.
     ...(search.resume === 1 || search.resume === '1' || search.resume === true ? { resume: true as const } : {}),
+    // Opened from a nod's page; saveNod records it as the new nod's source.
+    ...(UUID_RE.test(String(search.fromNod ?? '')) ? { fromNod: String(search.fromNod) } : {}),
   }),
   beforeLoad: async ({ location, search }) => {
     const session = await getSession()
@@ -102,7 +106,10 @@ const AI_SEND_ROW_DELAY_MS = 1500
 
 function NewNotePage() {
   const { backgrounds, swatches, fonts: fontList, draft, cartData, successHeadings, defaults, signedIn: loaderSignedIn } = Route.useLoaderData()
-  const { recipientName: prefillName, recipientEmail: prefillEmail, resume } = Route.useSearch()
+  const { recipientName: prefillName, recipientEmail: prefillEmail, resume, fromNod } = Route.useSearch()
+  // State, not the search param: the resume redirect clears the URL, and a
+  // parked guest draft carries its own source.
+  const [sourceNodId, setSourceNodId] = useState<string | null>(fromNod ?? null)
 
   const initBg = draft?.nod.customization.backgroundId
     ? backgrounds.find((b) => b.id === draft.nod.customization.backgroundId) ?? null
@@ -226,6 +233,7 @@ function NewNotePage() {
     setSelectedFont(fontList.find((f) => f.id === parked.fontId) ?? initFont)
     setRecipient(parked.recipient)
     setGiftItems(parked.giftItems)
+    setSourceNodId(parked.sourceNodId ?? null)
     if (parked.audioDataUrl) {
       void fetch(parked.audioDataUrl)
         .then((r) => r.blob())
@@ -390,6 +398,7 @@ ${message.trim()}`
           },
           recipient,
           publish,
+          sourceNodId: sourceNodId ?? undefined,
         },
       })
 
@@ -536,6 +545,7 @@ ${message.trim()}`
       giftItems,
       audioDataUrl,
       audioDuration: audioDataUrl ? audioDuration : null,
+      sourceNodId,
     })
     return savedFully && (!audioBlob || !!audioDataUrl)
   }

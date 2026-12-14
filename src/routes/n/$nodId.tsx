@@ -191,7 +191,7 @@ function NodConversation({ nod }: { nod: PublicNod }) {
         <aside className="flex flex-[1_1_300px] flex-col gap-6">
           {loaded && <ReactionsPanel reactions={reactions} signedIn={!!currentUserId} onToggle={toggle} />}
           <ShareActions nodId={nod.id} signedIn={!!currentUserId} />
-          <PinANodCard />
+          <PinANodCard fromNodId={nod.id} />
         </aside>
       </div>
     </main>

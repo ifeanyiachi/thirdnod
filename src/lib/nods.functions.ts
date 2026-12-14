@@ -1,6 +1,6 @@
 import { z } from 'zod/v4'
 import { createServerFn } from '@tanstack/react-start'
-import { eq, and, isNull } from 'drizzle-orm'
+import { eq, and, isNull, or, sql } from 'drizzle-orm'
 import { physicalDeliveryTypeSchema, customizationSchema } from '@/lib/schemas'
 import { ensureSession } from './auth.functions'
 import { db } from './db'
@@ -40,7 +40,47 @@ const saveNodSchema = z.object({
   customization: customizationSchema,
   recipient: recipientSchema,
   publish: z.boolean(),
+  // The nod whose page the composer was opened from (/nods/new?fromNod=).
+  sourceNodId: z.uuid().optional(),
 })
+
+/**
+ * Where a nod came from, kept in its metadata so we can count how often a
+ * nod leads to another one. `byRecipient` is whether the new sender is the
+ * one the source nod was sent to. Null when the source isn't a published
+ * nod or is the sender's own.
+ */
+async function resolveNodSource(
+  sourceNodId: string,
+  user: { id: string; email: string; emailVerified: boolean },
+) {
+  const [source] = await db
+    .select({ senderId: nods.senderId })
+    .from(nods)
+    .where(
+      and(
+        eq(nods.id, sourceNodId),
+        eq(nods.status, 'published'),
+        isNull(nods.deletedAt),
+      ),
+    )
+  if (!source || source.senderId === user.id) return null
+
+  const isRecipient = or(
+    eq(nodRecipients.recipientUserId, user.id),
+    eq(nodRecipients.claimedByUserId, user.id),
+    user.emailVerified
+      ? sql`lower(${nodRecipients.email}) = lower(${user.email})`
+      : undefined,
+  )
+  const [match] = await db
+    .select({ id: nodRecipients.id })
+    .from(nodRecipients)
+    .where(and(eq(nodRecipients.nodId, sourceNodId), isRecipient))
+    .limit(1)
+
+  return { nodId: sourceNodId, byRecipient: !!match }
+}
 
 export type SaveNodInput = z.infer<typeof saveNodSchema>
 
@@ -61,6 +101,10 @@ export const saveNod = createServerFn({ method: 'POST' })
           throw new Error('Physical delivery type is required')
       }
     }
+
+    const source = data.sourceNodId
+      ? await resolveNodSource(data.sourceNodId, session.user)
+      : null
 
     const status = data.publish ? ('published' as const) : ('draft' as const)
     const now = new Date()
@@ -115,7 +159,17 @@ export const saveNod = createServerFn({ method: 'POST' })
 
         if (!existing) throw new Error('Draft not found')
 
-        await tx.update(nods).set(nodData).where(eq(nods.id, data.nodId))
+        await tx
+          .update(nods)
+          .set({
+            ...nodData,
+            ...(source
+              ? {
+                  metadata: sql`coalesce(${nods.metadata}, '{}'::jsonb) || ${JSON.stringify({ source })}::jsonb`,
+                }
+              : {}),
+          })
+          .where(eq(nods.id, data.nodId))
 
         await tx
           .delete(nodRecipients)
@@ -128,7 +182,7 @@ export const saveNod = createServerFn({ method: 'POST' })
       } else {
         const [nod] = await tx
           .insert(nods)
-          .values({ ...nodData, createdAt: now })
+          .values({ ...nodData, ...(source ? { metadata: { source } } : {}), createdAt: now })
           .returning({ id: nods.id })
 
         await tx.insert(nodRecipients).values({ nodId: nod!.id, ...recipientData })

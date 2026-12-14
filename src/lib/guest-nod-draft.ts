@@ -17,6 +17,8 @@ export type GuestNodDraft = {
   giftItems: GiftItem[]
   audioDataUrl: string | null
   audioDuration: number | null
+  /** The nod whose page this was started from. Absent in older drafts. */
+  sourceNodId?: string | null
 }
 
 const KEY = 'thirdnod:guest-nod-draft'
