@@ -20,6 +20,8 @@ if (!url || new URL(url).hostname !== 'db.localtest.me') {
 neonConfig.webSocketConstructor = ws
 useLocalNeonProxy(url)
 
+const ADD_ENUM_VALUE = /ALTER\s+TYPE\s+[^;]+?\s+ADD\s+VALUE\s+[^;]+;/gi
+
 const pool = new Pool({ connectionString: url })
 const client = await pool.connect()
 try {
@@ -33,9 +35,17 @@ try {
   let count = 0
   for (const m of readMigrationFiles({ migrationsFolder: './drizzle' })) {
     if (applied.has(m.hash)) continue
+    // Some files add an enum value and use it in the same statement block (e.g. 0024), which no
+    // transaction allows: commit the ADD VALUEs first, then run the rest transactionally.
+    const statements = m.sql.flatMap((block) => {
+      const adds = block.match(ADD_ENUM_VALUE) ?? []
+      for (const add of adds) block = block.replace(add, '')
+      return [...adds.map((sql) => ({ sql, ownTx: true })), { sql: block, ownTx: false }]
+    })
+    for (const s of statements) if (s.ownTx) await client.query(s.sql)
     await client.query('BEGIN')
     try {
-      for (const stmt of m.sql) if (stmt.trim()) await client.query(stmt)
+      for (const s of statements) if (!s.ownTx && s.sql.replace(/--.*$/gm, '').trim()) await client.query(s.sql)
       await client.query('INSERT INTO drizzle.__drizzle_migrations (hash, created_at) VALUES ($1, $2)', [m.hash, m.folderMillis])
       await client.query('COMMIT')
       count++
