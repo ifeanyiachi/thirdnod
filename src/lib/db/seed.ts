@@ -1,5 +1,6 @@
 import { neon } from '@neondatabase/serverless'
 import { drizzle } from 'drizzle-orm/neon-http'
+import { useLocalNeonProxy } from './local-proxy'
 import {
   platformSettings,
   featureFlags,
@@ -133,6 +134,7 @@ async function seed() {
     process.exit(1)
   }
 
+  useLocalNeonProxy(url)
   const sql = neon(url)
   const db = drizzle({ client: sql })
 

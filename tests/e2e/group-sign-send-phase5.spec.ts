@@ -10,7 +10,7 @@
  * environment.
  */
 import { test, expect, type Locator, type Page } from '@playwright/test'
-import { neon } from '@neondatabase/serverless'
+import { neon } from './db'
 import { randomBytes, randomUUID } from 'node:crypto'
 
 const databaseUrl = process.env.DATABASE_URL ?? ''

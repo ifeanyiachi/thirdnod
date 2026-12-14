@@ -9,7 +9,7 @@
  * WhatsApp number or no contact at all.
  */
 import { test, expect, type Page } from '@playwright/test'
-import { neon } from '@neondatabase/serverless'
+import { neon } from './db'
 import { randomBytes, randomUUID } from 'node:crypto'
 import { encrypt } from '../../src/lib/crypto'
 

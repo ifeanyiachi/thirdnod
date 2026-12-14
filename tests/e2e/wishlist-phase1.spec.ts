@@ -7,7 +7,7 @@
  * adds one custom item and deletes it afterwards, and restores the user's shipping address.
  */
 import { test, expect, type Page } from '@playwright/test'
-import { neon } from '@neondatabase/serverless'
+import { neon } from './db'
 import { randomBytes } from 'node:crypto'
 
 const databaseUrl = process.env.DATABASE_URL ?? ''

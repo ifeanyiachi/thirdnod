@@ -1,5 +1,18 @@
 import { defineConfig, devices } from '@playwright/test'
 
+// CI covers the personal product only. Workspace specs (and one-off debug specs) need staging
+// data CI doesn't seed; they still run locally when pointed at staging.
+const CI_SKIP = process.env.CI
+  ? [
+      /milestone-extensions\.spec\.ts/,
+      /milestone-smoke\.spec\.ts/,
+      /open-workspace\.spec\.ts/,
+      /phase2-points-voting\.spec\.ts/,
+      /phase2-team-lead-sidebar\.spec\.ts/,
+      /debug-[a-z-]+\.spec\.ts/,
+    ]
+  : []
+
 export default defineConfig({
   testDir: './tests/e2e',
   fullyParallel: true,
@@ -12,21 +25,24 @@ export default defineConfig({
     trace: 'on-first-retry',
   },
   webServer: {
-    command: 'pnpm run dev',
+    // CI runs the production build: the dev server intermittently fails to hydrate (see auth.setup.ts).
+    command: process.env.CI ? 'pnpm build && pnpm start' : 'pnpm run dev',
     port: 3100,
     reuseExistingServer: !process.env.CI,
+    timeout: process.env.CI ? 300_000 : 60_000,
+    env: process.env.CI ? { PORT: '3100' } : undefined,
   },
   projects: [
     { name: 'setup', testMatch: /auth\.setup\.ts/ },
     {
       name: 'chromium',
       use: { ...devices['Desktop Chrome'] },
-      testIgnore: [/auth\.setup\.ts/, /a11y-auth\.spec\.ts/],
+      testIgnore: [/auth\.setup\.ts/, /a11y-auth\.spec\.ts/, ...CI_SKIP],
     },
     {
       name: 'mobile',
       use: { ...devices['Pixel 5'] },
-      testIgnore: [/auth\.setup\.ts/, /a11y-auth\.spec\.ts/],
+      testIgnore: [/auth\.setup\.ts/, /a11y-auth\.spec\.ts/, ...CI_SKIP],
     },
     {
       name: 'a11y-auth',

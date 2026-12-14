@@ -9,7 +9,7 @@
  */
 import { test, expect, type Page } from '@playwright/test'
 import AxeBuilder from '@axe-core/playwright'
-import { neon } from '@neondatabase/serverless'
+import { neon } from './db'
 import { randomBytes, randomUUID } from 'node:crypto'
 import { backdropTone, parseHex, relativeLuminance } from '../../src/lib/group-reveal'
 

@@ -8,7 +8,7 @@
  * shared staging test user and deletes every group it creates afterwards.
  */
 import { test, expect, type Page } from '@playwright/test'
-import { neon } from '@neondatabase/serverless'
+import { neon } from './db'
 import { randomBytes } from 'node:crypto'
 
 const databaseUrl = process.env.DATABASE_URL ?? ''

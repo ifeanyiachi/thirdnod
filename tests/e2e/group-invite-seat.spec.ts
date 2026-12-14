@@ -7,7 +7,7 @@
  * Requires DATABASE_URL and ENCRYPTION_KEY in the environment (same as the app).
  */
 import { test, expect } from '@playwright/test'
-import { neon } from '@neondatabase/serverless'
+import { neon } from './db'
 import { randomBytes, randomUUID } from 'node:crypto'
 import { encrypt } from '../../src/lib/crypto'
 import { hashContributorEmail } from '../../src/lib/contributor-email-hash'
