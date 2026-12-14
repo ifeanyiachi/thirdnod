@@ -80,7 +80,7 @@ jobs:
       BETTER_AUTH_SECRET: test-secret-that-is-at-least-32-characters-long
       BETTER_AUTH_URL: http://localhost:3100
       # Required by src/lib/env.ts; dummies, nothing in the E2E scope calls R2 or crons.
-      ENCRYPTION_KEY: 0000000000000000000000000000000000000000000000000000000000000000
+      ENCRYPTION_KEY: "0000000000000000000000000000000000000000000000000000000000000000"
       CRON_SECRET: ci-cron-secret-that-is-at-least-32-chars
       R2_ACCOUNT_ID: ci
       R2_ACCESS_KEY_ID: ci
@@ -99,7 +99,7 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm exec playwright install --with-deps chromium
       # Hand-written SQL migrations are the source of truth (CLAUDE.md); db:push is not used.
-      - run: pnpm run db:migrate
+      - run: pnpm exec tsx scripts/migrate-e2e.ts
       - run: pnpm exec tsx src/lib/db/seed.ts
       - run: pnpm exec tsx scripts/seed-e2e.ts
       - run: pnpm run test:e2e
