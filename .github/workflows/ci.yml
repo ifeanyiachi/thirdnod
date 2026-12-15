@@ -87,6 +87,10 @@ jobs:
       R2_SECRET_ACCESS_KEY: ci
       R2_BUCKET: ci
       R2_PUBLIC_URL: http://localhost:3100/r2
+      # Required outside development (PAYMENT_PROVIDER defaults to bachs); no E2E spec pays.
+      BACHS_API_KEY: sk_ci_dummy
+      BACHS_WEBHOOK_SECRET: ci-webhook-secret
+      ADMIN_PAYMENT_API_SECRET: ci-admin-payment-secret-at-least-32-chars
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
