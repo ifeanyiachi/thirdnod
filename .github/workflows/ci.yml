@@ -106,6 +106,10 @@ jobs:
       - run: pnpm exec tsx scripts/migrate-e2e.ts
       - run: pnpm exec tsx src/lib/db/seed.ts
       - run: pnpm exec tsx scripts/seed-e2e.ts
+      # Build for production; only the running server uses NODE_ENV=test (it enables /api/test/last-otp).
+      - run: pnpm build
+        env:
+          NODE_ENV: production
       - run: pnpm run test:e2e
       - uses: actions/upload-artifact@v4
         if: failure()

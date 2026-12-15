@@ -19,17 +19,20 @@ export default defineConfig({
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 2 : 0,
   workers: process.env.CI ? 1 : undefined,
-  reporter: 'html',
+  // CI logs each test as it runs; the html report is uploaded as an artifact on failure.
+  reporter: process.env.CI ? [['list'], ['html', { open: 'never' }]] : 'html',
   use: {
     baseURL: 'http://localhost:3100',
     trace: 'on-first-retry',
   },
   webServer: {
-    // CI runs the production build: the dev server intermittently fails to hydrate (see auth.setup.ts).
-    command: process.env.CI ? 'pnpm build && pnpm start' : 'pnpm run dev',
+    // CI serves the production build (built in its own CI step with NODE_ENV=production; a build
+    // under NODE_ENV=test emits jsxDEV calls that crash SSR). The dev server intermittently fails to
+    // hydrate (see auth.setup.ts).
+    command: process.env.CI ? 'pnpm start' : 'pnpm run dev',
     port: 3100,
     reuseExistingServer: !process.env.CI,
-    timeout: process.env.CI ? 300_000 : 60_000,
+    timeout: 60_000,
     env: process.env.CI ? { PORT: '3100' } : undefined,
   },
   projects: [
