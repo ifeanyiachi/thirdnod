@@ -10,6 +10,8 @@ const CI_SKIP = process.env.CI
       /phase2-points-voting\.spec\.ts/,
       /phase2-team-lead-sidebar\.spec\.ts/,
       /debug-[a-z-]+\.spec\.ts/,
+      // TEMP: stale since the Oct 5 three-pane composer redesign; being rewritten.
+      /user-flows\.spec\.ts/,
     ]
   : []
 

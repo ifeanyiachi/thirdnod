@@ -8,7 +8,7 @@
  * staging DATABASE_URL). Seeds its own groups and deletes them afterwards.
  */
 import { test, expect, type Page } from '@playwright/test'
-import { neon } from './db'
+import { neon, TEST_DB_HOSTS } from './db'
 import { randomBytes, randomUUID } from 'node:crypto'
 
 const databaseUrl = process.env.DATABASE_URL ?? ''
@@ -28,7 +28,7 @@ test.describe.configure({ mode: 'serial' })
 test.use({ permissions: ['clipboard-read', 'clipboard-write'] })
 
 test.beforeAll(async () => {
-  expect(new URL(databaseUrl).hostname, 'must run against staging').toContain('ep-dry-snow')
+  expect(new URL(databaseUrl).hostname, 'must run against staging or the local CI database').toMatch(TEST_DB_HOSTS)
   await sql`delete from rate_limit_buckets where name = 'anon-contribute' and key = 'unknown'`
 
   const [organizer] = await sql`select id, name from users where email = ${ORGANIZER_EMAIL}`

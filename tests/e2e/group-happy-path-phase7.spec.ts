@@ -14,7 +14,7 @@
  */
 import { test, expect, type Locator, type Page } from '@playwright/test'
 import AxeBuilder from '@axe-core/playwright'
-import { neon } from './db'
+import { neon, TEST_DB_HOSTS } from './db'
 import { randomBytes } from 'node:crypto'
 
 const databaseUrl = process.env.DATABASE_URL ?? ''
@@ -33,7 +33,7 @@ let inviteCode = ''
 test.describe.configure({ mode: 'serial', timeout: 240_000 })
 
 test.beforeAll(async () => {
-  expect(new URL(databaseUrl).hostname, 'must run against staging').toContain('ep-dry-snow')
+  expect(new URL(databaseUrl).hostname, 'must run against staging or the local CI database').toMatch(TEST_DB_HOSTS)
   await sql`delete from rate_limit_buckets where (name = 'anon-contribute' or name like 'group-reveal-%') and key = 'unknown'`
 })
 

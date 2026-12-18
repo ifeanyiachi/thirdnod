@@ -7,7 +7,7 @@
  * adds one custom item and deletes it afterwards, and restores the user's shipping address.
  */
 import { test, expect, type Page } from '@playwright/test'
-import { neon } from './db'
+import { neon, TEST_DB_HOSTS } from './db'
 import { randomBytes } from 'node:crypto'
 
 const databaseUrl = process.env.DATABASE_URL ?? ''
@@ -23,7 +23,7 @@ let originalAddress: unknown = null
 test.describe.configure({ mode: 'serial' })
 
 test.beforeAll(async () => {
-  expect(new URL(databaseUrl).hostname, 'must run against staging').toContain('ep-dry-snow')
+  expect(new URL(databaseUrl).hostname, 'must run against staging or the local CI database').toMatch(TEST_DB_HOSTS)
   const [user] = await sql`select id, shipping_address from users where email = ${EMAIL}`
   expect(user, 'staging test user missing').toBeTruthy()
   userId = user!.id as string

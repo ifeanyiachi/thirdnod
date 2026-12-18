@@ -9,7 +9,7 @@
  * every group it creates afterwards.
  */
 import { test, expect, type Page } from '@playwright/test'
-import { neon } from './db'
+import { neon, TEST_DB_HOSTS } from './db'
 import { randomBytes, randomUUID } from 'node:crypto'
 
 const databaseUrl = process.env.DATABASE_URL ?? ''
@@ -32,7 +32,7 @@ async function groupsFor(name: string) {
 }
 
 test.beforeAll(async () => {
-  expect(new URL(databaseUrl).hostname, 'must run against staging').toContain('ep-dry-snow')
+  expect(new URL(databaseUrl).hostname, 'must run against staging or the local CI database').toMatch(TEST_DB_HOSTS)
   const [organizer] = await sql`select id from users where email = ${ORGANIZER_EMAIL}`
   expect(organizer, 'staging test user missing').toBeTruthy()
 

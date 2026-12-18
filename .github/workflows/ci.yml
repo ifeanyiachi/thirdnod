@@ -79,14 +79,16 @@ jobs:
       APP_URL: http://localhost:3100
       BETTER_AUTH_SECRET: test-secret-that-is-at-least-32-characters-long
       BETTER_AUTH_URL: http://localhost:3100
-      # Required by src/lib/env.ts; dummies, nothing in the E2E scope calls R2 or crons.
+      # Required by src/lib/env.ts; dummies.
       ENCRYPTION_KEY: "0000000000000000000000000000000000000000000000000000000000000000"
       CRON_SECRET: ci-cron-secret-that-is-at-least-32-chars
+      # Uploads (voice notes, cover photos) go to MinIO, started below, via R2_ENDPOINT.
       R2_ACCOUNT_ID: ci
-      R2_ACCESS_KEY_ID: ci
-      R2_SECRET_ACCESS_KEY: ci
+      R2_ACCESS_KEY_ID: ci-access-key
+      R2_SECRET_ACCESS_KEY: ci-secret-key-1234
       R2_BUCKET: ci
-      R2_PUBLIC_URL: http://localhost:3100/r2
+      R2_ENDPOINT: http://localhost:9000
+      R2_PUBLIC_URL: http://localhost:9000/ci
       # Required outside development (PAYMENT_PROVIDER defaults to bachs); no E2E spec pays.
       BACHS_API_KEY: sk_ci_dummy
       BACHS_WEBHOOK_SECRET: ci-webhook-secret
@@ -102,6 +104,17 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm exec playwright install --with-deps chromium
+      # S3-compatible stand-in for R2 (service containers can't pass MinIO's `server` command).
+      - name: Start MinIO and create a public bucket
+        env:
+          AWS_ACCESS_KEY_ID: ci-access-key
+          AWS_SECRET_ACCESS_KEY: ci-secret-key-1234
+          AWS_DEFAULT_REGION: us-east-1
+        run: |
+          docker run -d --name minio -p 9000:9000 -e MINIO_ROOT_USER=ci-access-key -e MINIO_ROOT_PASSWORD=ci-secret-key-1234 minio/minio server /data
+          until curl -sf http://localhost:9000/minio/health/live; do sleep 1; done
+          aws --endpoint-url http://localhost:9000 s3 mb s3://ci
+          aws --endpoint-url http://localhost:9000 s3api put-bucket-policy --bucket ci --policy '{"Version":"2012-10-17","Statement":[{"Effect":"Allow","Principal":"*","Action":"s3:GetObject","Resource":"arn:aws:s3:::ci/*"}]}'
       # Hand-written SQL migrations are the source of truth (CLAUDE.md); db:push is not used.
       - run: pnpm exec tsx scripts/migrate-e2e.ts
       - run: pnpm exec tsx src/lib/db/seed.ts

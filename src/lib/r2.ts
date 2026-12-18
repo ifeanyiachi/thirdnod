@@ -11,9 +11,12 @@ function createR2Client() {
     )
   }
 
+  // R2_ENDPOINT points at an S3-compatible stand-in (MinIO in CI); unset in real environments.
+  const endpoint = process.env.R2_ENDPOINT
   return new S3Client({
     region: 'auto',
-    endpoint: `https://${accountId}.r2.cloudflarestorage.com`,
+    endpoint: endpoint ?? `https://${accountId}.r2.cloudflarestorage.com`,
+    forcePathStyle: Boolean(endpoint),
     credentials: { accessKeyId, secretAccessKey },
   })
 }

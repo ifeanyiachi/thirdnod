@@ -10,7 +10,7 @@
  * environment.
  */
 import { test, expect, type Locator, type Page } from '@playwright/test'
-import { neon } from './db'
+import { neon, TEST_DB_HOSTS } from './db'
 import { randomBytes, randomUUID } from 'node:crypto'
 
 const databaseUrl = process.env.DATABASE_URL ?? ''
@@ -47,7 +47,7 @@ async function signedRow(groupId: string, name: string, order: number, opts: { a
 }
 
 test.beforeAll(async () => {
-  expect(new URL(databaseUrl).hostname, 'must run against staging').toContain('ep-dry-snow')
+  expect(new URL(databaseUrl).hostname, 'must run against staging or the local CI database').toMatch(TEST_DB_HOSTS)
   expect(cronSecret, 'CRON_SECRET must be set').not.toBe('')
   await sql`delete from rate_limit_buckets where name = 'anon-contribute' and key = 'unknown'`
   const [organizer] = await sql`select id from users where email = ${ORGANIZER_EMAIL}`

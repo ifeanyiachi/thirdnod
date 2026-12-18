@@ -8,7 +8,7 @@
  * shared staging test user and deletes every group it creates afterwards.
  */
 import { test, expect, type Page } from '@playwright/test'
-import { neon } from './db'
+import { neon, TEST_DB_HOSTS } from './db'
 import { randomBytes } from 'node:crypto'
 
 const databaseUrl = process.env.DATABASE_URL ?? ''
@@ -35,7 +35,7 @@ async function groupFor(name: string) {
 }
 
 test.beforeAll(() => {
-  expect(new URL(databaseUrl).hostname, 'must run against staging').toContain('ep-dry-snow')
+  expect(new URL(databaseUrl).hostname, 'must run against staging or the local CI database').toMatch(TEST_DB_HOSTS)
 })
 
 test.afterAll(async () => {
