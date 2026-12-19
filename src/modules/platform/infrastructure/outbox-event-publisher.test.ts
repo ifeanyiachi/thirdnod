@@ -4,6 +4,8 @@ import type { VersionedEventEnvelope } from '../../shared/events'
 
 const enqueueOutboxEvent = vi.fn(async () => 'outbox-row-1')
 vi.mock('@/lib/outbox', () => ({ enqueueOutboxEvent }))
+const kickQueue = vi.fn()
+vi.mock('@/lib/queue-kick', () => ({ kickQueue }))
 
 const { createOutboxEventPublisher } = await import('./outbox-event-publisher')
 
@@ -26,7 +28,10 @@ const envelope: VersionedEventEnvelope<'recognition.published.v1'> = {
 }
 
 describe('createOutboxEventPublisher', () => {
-  beforeEach(() => enqueueOutboxEvent.mockClear())
+  beforeEach(() => {
+    enqueueOutboxEvent.mockClear()
+    kickQueue.mockClear()
+  })
 
   it('enqueues the envelope with flattened metadata for flat handlers', async () => {
     await createOutboxEventPublisher().publish(envelope)
@@ -47,5 +52,12 @@ describe('createOutboxEventPublisher', () => {
         occurredAt: '2026-10-01T12:00:00.000Z',
       },
     })
+  })
+
+  it('starts processing the queue once the event is stored', async () => {
+    await createOutboxEventPublisher().publish(envelope)
+
+    expect(kickQueue).toHaveBeenCalledTimes(1)
+    expect(enqueueOutboxEvent.mock.invocationCallOrder[0]).toBeLessThan(kickQueue.mock.invocationCallOrder[0]!)
   })
 })
