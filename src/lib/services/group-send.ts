@@ -1,6 +1,6 @@
 import { and, count, eq, isNotNull, lte } from 'drizzle-orm'
 import { db } from '../db'
-import { groupNodContributors, groupNods, nodRecipients } from '../db/schema'
+import { groupNodContributors, groupNods, nodRecipients, users } from '../db/schema'
 import { deliverGroupNodEmail, notifyContributorsOfPublish } from './email-dispatch'
 
 /** Approved cards with a message: the ones the recipient will see. */
@@ -34,7 +34,7 @@ export async function publishGroup(
     organizerName: string
     /** Email the card to the recipient's address on file. */
     emailRecipient: boolean
-    /** Cron only: publish just when its scheduled time is at or before this. */
+    /** Scheduled sends only: publish just when its scheduled time is at or before this. */
     dueBy?: Date
   },
 ): Promise<boolean> {
@@ -62,4 +62,35 @@ export async function publishGroup(
   }
   notifyContributorsOfPublish(groupId, recipient?.recipientName ?? 'someone special', organizerName).catch(console.error)
   return true
+}
+
+/**
+ * Send one scheduled group card if it is still a draft and its time has come.
+ * The group_scheduled_send event and the group-scheduled-sends backup cron both
+ * call this, so a cancelled or rescheduled card is left alone.
+ */
+export async function sendScheduledGroup(groupId: string, now = new Date()): Promise<'sent' | 'skipped' | 'not_due'> {
+  const [group] = await db
+    .select({ id: groupNods.id, organizerName: users.name })
+    .from(groupNods)
+    .innerJoin(users, eq(users.id, groupNods.organizerId))
+    .where(
+      and(
+        eq(groupNods.id, groupId),
+        eq(groupNods.status, 'draft'),
+        isNotNull(groupNods.scheduledPublishAt),
+        lte(groupNods.scheduledPublishAt, now),
+      ),
+    )
+  if (!group) return 'not_due'
+
+  // Every card was removed after scheduling: don't send an empty card. Clear
+  // the schedule so the organizer sees it's no longer set.
+  if ((await countSendableCards(groupId)) === 0) {
+    await db.update(groupNods).set({ scheduledPublishAt: null, updatedAt: now }).where(eq(groupNods.id, groupId))
+    return 'skipped'
+  }
+  // Scheduling always delivers by email (see sendProblem).
+  const sent = await publishGroup(groupId, { organizerName: group.organizerName, emailRecipient: true, dueBy: now })
+  return sent ? 'sent' : 'skipped'
 }
