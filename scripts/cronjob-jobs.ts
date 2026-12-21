@@ -9,10 +9,9 @@
 
 const EVERY = -1 // cron-job.org wildcard
 // Neon's Free plan suspends the database after 5 idle minutes. Anything polled every
-// 5 minutes keeps it awake 24/7 (over the 100 CU-hour budget), so the frequent jobs
-// run every 15 and the rest share minute :00. The highlight, stale-order, expiry and
-// group jobs are backups: process-queue runs the scheduled_events that do the real work.
-const every15 = [0, 15, 30, 45]
+// 5 minutes keeps it awake 24/7 (over the 100 CU-hour budget), so jobs run hourly or
+// daily and share minute :00. QStash wakes process-queue when queued work is due
+// (src/lib/queue-wake.ts); the hourly run and the other sweeps are backups.
 
 export type Sched = {
   minutes: number[]
@@ -38,7 +37,7 @@ const WORKSPACE = { enabled: false } as const
 
 // title -> { path, crontab (for reference/inventory), schedule (cron-job.org shape) }
 export const CRON_JOBS: CronJob[] = [
-  { title: 'process-queue', path: '/api/cron/process-queue', crontab: '*/15 * * * *', schedule: s({ minutes: every15 }) },
+  { title: 'process-queue', path: '/api/cron/process-queue', crontab: '0 * * * *', schedule: s({ minutes: [0] }) },
   { title: 'stale-orders', path: '/api/cron/stale-orders', crontab: '0 * * * *', schedule: s({ minutes: [0] }) },
   { title: 'gift-link-expiry', path: '/api/cron/gift-link-expiry', crontab: '0 * * * *', schedule: s({ minutes: [0] }) },
   { title: 'credit-expiry', path: '/api/cron/credit-expiry', crontab: '0 * * * *', schedule: s({ minutes: [0] }) },
