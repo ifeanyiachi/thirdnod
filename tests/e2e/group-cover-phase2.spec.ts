@@ -35,7 +35,7 @@ async function groupFor(name: string) {
 }
 
 test.beforeAll(() => {
-  expect(new URL(databaseUrl).hostname, 'must run against staging').toContain('ep-dry-snow')
+  expect(new URL(databaseUrl).hostname, 'must run against staging').toContain('ep-proud-rain')
 })
 
 test.afterAll(async () => {

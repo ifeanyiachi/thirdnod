@@ -24,7 +24,7 @@ const IFE_EMAIL = 'ife.e2e.phase0@example.com'
 test.describe.configure({ mode: 'serial' })
 
 test.beforeAll(async () => {
-  expect(new URL(databaseUrl).hostname, 'must run against staging').toContain('ep-dry-snow')
+  expect(new URL(databaseUrl).hostname, 'must run against staging').toContain('ep-proud-rain')
 
   // Locally every request shares the 'unknown' IP bucket of the anonymous
   // contribution limit (10 / 15 min), so repeated runs would trip it.

@@ -23,7 +23,7 @@ let originalAddress: unknown = null
 test.describe.configure({ mode: 'serial' })
 
 test.beforeAll(async () => {
-  expect(new URL(databaseUrl).hostname, 'must run against staging').toContain('ep-dry-snow')
+  expect(new URL(databaseUrl).hostname, 'must run against staging').toContain('ep-proud-rain')
   const [user] = await sql`select id, shipping_address from users where email = ${EMAIL}`
   expect(user, 'staging test user missing').toBeTruthy()
   userId = user!.id as string

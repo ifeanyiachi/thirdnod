@@ -47,7 +47,7 @@ async function signedRow(groupId: string, name: string, order: number, opts: { a
 }
 
 test.beforeAll(async () => {
-  expect(new URL(databaseUrl).hostname, 'must run against staging').toContain('ep-dry-snow')
+  expect(new URL(databaseUrl).hostname, 'must run against staging').toContain('ep-proud-rain')
   expect(cronSecret, 'CRON_SECRET must be set').not.toBe('')
   await sql`delete from rate_limit_buckets where name = 'anon-contribute' and key = 'unknown'`
   const [organizer] = await sql`select id from users where email = ${ORGANIZER_EMAIL}`

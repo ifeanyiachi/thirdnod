@@ -25,6 +25,7 @@ import { isCoverDesign, loadCoverOptions, resolveGroupCover, resolveGroupCovers 
 import { resolveCardStyles } from './services/group-card-style'
 import { getR2PublicUrl } from './r2'
 import { validateThemeSelection } from './theme-validation'
+import { scheduleGroupNudges } from './services/group-nudges'
 
 function generateInviteCode(): string {
   return randomBytes(10).toString('base64url').slice(0, 12).toLowerCase()
@@ -124,6 +125,7 @@ export const createGroupNod = createServerFn({ method: 'POST' })
       .returning({ id: groupNods.id })
 
     const groupId = group!.id
+    await scheduleGroupNudges(groupId, data.submissionDeadline ? new Date(data.submissionDeadline) : null)
 
     await db.insert(nodRecipients).values({
       groupNodId: groupId,
@@ -303,6 +305,7 @@ export const updateGroupNod = createServerFn({ method: 'POST' })
     }
 
     await db.update(groupNods).set(updates).where(eq(groupNods.id, data.groupId))
+    if (data.submissionDeadline) await scheduleGroupNudges(data.groupId, new Date(data.submissionDeadline))
 
     const recipientUpdates: { email?: string | null; phoneNumber?: string | null } = {}
     if (data.recipientEmail !== undefined) recipientUpdates.email = data.recipientEmail?.trim() || null

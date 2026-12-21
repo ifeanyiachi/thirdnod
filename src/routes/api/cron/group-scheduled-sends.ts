@@ -1,21 +1,19 @@
 import { createFileRoute } from '@tanstack/react-router'
 import { and, eq, isNotNull, lte } from 'drizzle-orm'
 import { db } from '@/lib/db'
-import { groupNods, users } from '@/lib/db/schema'
-import { countSendableCards, publishGroup } from '@/lib/services/group-send'
+import { groupNods } from '@/lib/db/schema'
+import { sendScheduledGroup } from '@/lib/services/group-send'
+import { verifyCronSecret } from '@/lib/cron-auth'
 
 // Group card redo Phase 5: publishes cards whose scheduled send time has come.
-// Runs every 5 minutes on cron-job.org (scripts/cronjob-jobs.ts).
+// Daily backup for the group_scheduled_send event that process-queue runs; on
+// cron-job.org (scripts/cronjob-jobs.ts).
 export const Route = createFileRoute('/api/cron/group-scheduled-sends')({
   server: {
     handlers: {
       GET: async ({ request }: { request: Request }) => {
-        const cronSecret = process.env.CRON_SECRET
-        if (cronSecret) {
-          const authHeader = request.headers.get('authorization')
-          if (authHeader !== `Bearer ${cronSecret}`) {
-            return new Response('Unauthorized', { status: 401 })
-          }
+        if (!verifyCronSecret(request)) {
+          return new Response('Unauthorized', { status: 401 })
         }
 
         try {
@@ -32,9 +30,8 @@ export const Route = createFileRoute('/api/cron/group-scheduled-sends')({
 async function processScheduledSends() {
   const now = new Date()
   const due = await db
-    .select({ id: groupNods.id, organizerName: users.name })
+    .select({ id: groupNods.id })
     .from(groupNods)
-    .innerJoin(users, eq(users.id, groupNods.organizerId))
     .where(
       and(eq(groupNods.status, 'draft'), isNotNull(groupNods.scheduledPublishAt), lte(groupNods.scheduledPublishAt, now)),
     )
@@ -42,15 +39,7 @@ async function processScheduledSends() {
   let sent = 0
   let skipped = 0
   for (const group of due) {
-    // Every card was removed after scheduling: don't send an empty card. Clear
-    // the schedule so the organizer sees it's no longer set, and move on.
-    if ((await countSendableCards(group.id)) === 0) {
-      await db.update(groupNods).set({ scheduledPublishAt: null, updatedAt: now }).where(eq(groupNods.id, group.id))
-      skipped++
-      continue
-    }
-    // Scheduling always delivers by email (see sendProblem).
-    if (await publishGroup(group.id, { organizerName: group.organizerName, emailRecipient: true, dueBy: now })) sent++
+    if ((await sendScheduledGroup(group.id, now)) === 'sent') sent++
     else skipped++
   }
 

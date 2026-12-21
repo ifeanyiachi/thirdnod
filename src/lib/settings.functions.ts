@@ -13,6 +13,7 @@ import {
 import { ALLOWED_AVATAR_TYPES, MAX_AVATAR_SIZE_MB } from './constants'
 import { sanitizeFilename, replaceExtension, resizeSquare, storeInR2 } from './services/storage'
 import { enqueueCacheInvalidation } from './cache-events'
+import { kickQueue } from './queue-kick'
 
 const NOTIFICATION_EVENTS = [
   'nod_received',
@@ -160,6 +161,7 @@ export const updateProfile = createServerFn({ method: 'POST' })
         aggregateId: userId,
       }, tx)
     })
+    kickQueue()
 
     return { ok: true }
   })
@@ -221,6 +223,7 @@ export const uploadProfileImage = createServerFn({ method: 'POST' })
         aggregateId: session.user.id,
       }, tx)
     })
+    kickQueue()
 
     return { publicUrl }
   })
@@ -257,6 +260,7 @@ export const updatePrivacySetting = createServerFn({ method: 'POST' })
         aggregateId: userId,
       }, tx)
     })
+    kickQueue()
 
     return { ok: true }
   })

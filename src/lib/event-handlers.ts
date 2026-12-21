@@ -22,6 +22,8 @@ import { creditWallet, debitWallet } from './store-credit.functions'
 import { createNotification } from './notification.functions'
 import { sendHighlightReceivedEmail } from './services/email-dispatch'
 import { expireGiftLinks } from './gift-link.functions'
+import { sendScheduledGroup } from './services/group-send'
+import { sendGroupNudge, type NudgeType } from './services/group-nudges'
 import { registerEventHandler } from './event-queue'
 
 registerEventHandler('stale_order_check', async (payload) => {
@@ -348,4 +350,20 @@ registerEventHandler('credit_expiry', async (payload) => {
 
 registerEventHandler('gift_link_expiry', async (_payload) => {
   await expireGiftLinks()
+})
+
+// Queued by sendGroupCard; a cancelled or rescheduled card makes this a no-op.
+registerEventHandler('group_scheduled_send', async (payload) => {
+  const groupId = payload.groupId as string
+  if (!groupId) return
+  await sendScheduledGroup(groupId)
+})
+
+// Queued by scheduleGroupNudges; a changed deadline or auto-nudge turned off makes this a no-op.
+registerEventHandler('group_nudge', async (payload) => {
+  const groupId = payload.groupId as string
+  const nudgeType = payload.nudgeType as NudgeType
+  const deadline = payload.deadline as string
+  if (!groupId || !nudgeType || !deadline) return
+  await sendGroupNudge(groupId, nudgeType, deadline)
 })

@@ -1,4 +1,5 @@
 import { enqueueOutboxEvent } from '@/lib/outbox'
+import { kickQueue } from '@/lib/queue-kick'
 import type { EventEnvelope } from '../../shared/events'
 import type { EventPublisher } from '../../shared/ports'
 
@@ -33,6 +34,7 @@ export function createOutboxEventPublisher(): EventPublisher {
           occurredAt: event.occurredAt.toISOString(),
         },
       })
+      kickQueue()
     },
   }
 }

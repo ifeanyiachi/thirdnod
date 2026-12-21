@@ -28,7 +28,7 @@ test.describe.configure({ mode: 'serial' })
 test.use({ permissions: ['clipboard-read', 'clipboard-write'] })
 
 test.beforeAll(async () => {
-  expect(new URL(databaseUrl).hostname, 'must run against staging').toContain('ep-dry-snow')
+  expect(new URL(databaseUrl).hostname, 'must run against staging').toContain('ep-proud-rain')
   await sql`delete from rate_limit_buckets where name = 'anon-contribute' and key = 'unknown'`
 
   const [organizer] = await sql`select id, name from users where email = ${ORGANIZER_EMAIL}`

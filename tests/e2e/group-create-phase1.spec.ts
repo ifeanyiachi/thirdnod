@@ -32,7 +32,7 @@ async function groupsFor(name: string) {
 }
 
 test.beforeAll(async () => {
-  expect(new URL(databaseUrl).hostname, 'must run against staging').toContain('ep-dry-snow')
+  expect(new URL(databaseUrl).hostname, 'must run against staging').toContain('ep-proud-rain')
   const [organizer] = await sql`select id from users where email = ${ORGANIZER_EMAIL}`
   expect(organizer, 'staging test user missing').toBeTruthy()
 

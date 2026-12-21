@@ -9,6 +9,7 @@ import { writeAuditLog } from '@/lib/audit'
 import { getRequestId } from '@/lib/api-v1'
 import { recordOperationalMetric } from '@/lib/operational-metrics'
 import { publishNodForPaidOrder } from '@/lib/nod-publish'
+import { kickQueue } from '@/lib/queue-kick'
 
 export const Route = createFileRoute('/api/webhooks/paystack')({
   server: {
@@ -40,6 +41,8 @@ export const Route = createFileRoute('/api/webhooks/paystack')({
           await publishNodForPaidOrder(result.orderId).catch((err) =>
             console.error('[paystack webhook] Publishing the paid nod failed:', err),
           )
+          // Run the committed payment.completed.v1 now, not at the next process-queue.
+          kickQueue()
         }
 
         await writeAuditLog({

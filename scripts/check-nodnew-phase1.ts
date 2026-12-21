@@ -8,7 +8,7 @@ const databaseUrl = process.env.DATABASE_URL
 if (!databaseUrl) throw new Error('DATABASE_URL is required')
 
 const endpoint = new URL(databaseUrl)
-if (!endpoint.hostname.includes('ep-dry-snow')) {
+if (!endpoint.hostname.includes('ep-proud-rain')) {
   throw new Error(`Refusing Phase 1 reconciliation outside staging: ${endpoint.hostname}`)
 }
 

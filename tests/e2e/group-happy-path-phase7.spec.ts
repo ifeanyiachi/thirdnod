@@ -33,7 +33,7 @@ let inviteCode = ''
 test.describe.configure({ mode: 'serial', timeout: 240_000 })
 
 test.beforeAll(async () => {
-  expect(new URL(databaseUrl).hostname, 'must run against staging').toContain('ep-dry-snow')
+  expect(new URL(databaseUrl).hostname, 'must run against staging').toContain('ep-proud-rain')
   await sql`delete from rate_limit_buckets where (name = 'anon-contribute' or name like 'group-reveal-%') and key = 'unknown'`
 })
 

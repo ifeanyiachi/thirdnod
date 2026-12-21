@@ -37,7 +37,7 @@ function jobBody(job: CronJob) {
   return {
     job: {
       url: `${base}${job.path}`,
-      enabled: true,
+      enabled: job.enabled ?? true,
       title: job.title,
       saveResponses: true,
       requestMethod: 0, // GET
