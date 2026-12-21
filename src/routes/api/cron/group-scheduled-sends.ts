@@ -3,20 +3,17 @@ import { and, eq, isNotNull, lte } from 'drizzle-orm'
 import { db } from '@/lib/db'
 import { groupNods } from '@/lib/db/schema'
 import { sendScheduledGroup } from '@/lib/services/group-send'
+import { verifyCronSecret } from '@/lib/cron-auth'
 
 // Group card redo Phase 5: publishes cards whose scheduled send time has come.
-// Backup for the group_scheduled_send event that process-queue runs; on
+// Daily backup for the group_scheduled_send event that process-queue runs; on
 // cron-job.org (scripts/cronjob-jobs.ts).
 export const Route = createFileRoute('/api/cron/group-scheduled-sends')({
   server: {
     handlers: {
       GET: async ({ request }: { request: Request }) => {
-        const cronSecret = process.env.CRON_SECRET
-        if (cronSecret) {
-          const authHeader = request.headers.get('authorization')
-          if (authHeader !== `Bearer ${cronSecret}`) {
-            return new Response('Unauthorized', { status: 401 })
-          }
+        if (!verifyCronSecret(request)) {
+          return new Response('Unauthorized', { status: 401 })
         }
 
         try {

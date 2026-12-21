@@ -74,12 +74,13 @@ export const sendGroupCard = createServerFn({ method: 'POST' })
 
     if (data.when === 'scheduled') {
       const scheduledAt = new Date(data.scheduledAt!)
+      // Queue the event before saving the time, so a card is never scheduled without
+      // one. One event per scheduled time; an event left from an earlier time does nothing.
+      await scheduleEventIfNotExists('group_scheduled_send', scheduledAt, { groupId: data.groupId }, `${data.groupId}:${scheduledAt.toISOString()}`)
       await db
         .update(groupNods)
         .set({ scheduledPublishAt: scheduledAt, updatedAt: new Date() })
         .where(and(eq(groupNods.id, data.groupId), eq(groupNods.status, 'draft')))
-      // One event per scheduled time; an event left from an earlier time does nothing.
-      await scheduleEventIfNotExists('group_scheduled_send', scheduledAt, { groupId: data.groupId }, `${data.groupId}:${scheduledAt.toISOString()}`)
       return { status: 'scheduled' as const, scheduledAt: scheduledAt.toISOString(), revealUrl: null, whatsappUrl: null }
     }
 
