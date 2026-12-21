@@ -57,7 +57,7 @@ async function seedGroup({ label, status = 'draft', organizerSigned = false, gue
 test.describe.configure({ mode: 'serial' })
 
 test.beforeAll(async () => {
-  expect(new URL(databaseUrl).hostname, 'must run against staging').toContain('ep-dry-snow')
+  expect(new URL(databaseUrl).hostname, 'must run against staging').toContain('ep-proud-rain')
   const [organizer] = await sql`select id, name from users where email = ${ORGANIZER_EMAIL}`
   expect(organizer, 'staging test user missing').toBeTruthy()
   organizerId = organizer!.id
