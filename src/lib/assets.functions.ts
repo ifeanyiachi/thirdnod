@@ -1,11 +1,12 @@
 import { z } from 'zod/v4'
 import { createServerFn } from '@tanstack/react-start'
-import { and, eq, isNotNull, sql } from 'drizzle-orm'
+import { and, eq } from 'drizzle-orm'
 import { ensureSession } from './auth.functions'
 import { getR2PublicUrl } from './r2'
 import { db } from './db'
 import { designAssets, fonts, nodSwatches, platformSettings } from './db/schema'
-import { isValidPaperColorHex } from './theme-validation.rules'
+import { usableBackground, usablePaper } from './theme-asset-filters'
+import { THEME_PRESETS_KEY, usablePresets } from './theme-presets'
 
 export type DefaultDesignConfig = {
   backgroundId?: string
@@ -50,15 +51,7 @@ async function resolveDefaultDesign(): Promise<ResolvedDefaults> {
       ? db
           .select({ id: designAssets.id, colorHex: designAssets.colorHex, fileUrl: designAssets.fileUrl })
           .from(designAssets)
-          .where(
-            and(
-              eq(designAssets.id, config.backgroundId),
-              eq(designAssets.type, 'background'),
-              eq(designAssets.isActive, true),
-              isNotNull(designAssets.fileUrl),
-              sql`not coalesce(${designAssets.metadata} @> '{"groupCover": true}'::jsonb, false)`,
-            ),
-          )
+          .where(and(eq(designAssets.id, config.backgroundId), usableBackground))
           .then((r) => r[0] ?? null)
       : null,
     paperId
@@ -66,25 +59,14 @@ async function resolveDefaultDesign(): Promise<ResolvedDefaults> {
           .select({
             id: nodSwatches.id,
             name: nodSwatches.name,
-            paperType: nodSwatches.paperType,
             colorHex: nodSwatches.colorHex,
             previewUrl: nodSwatches.previewUrl,
           })
           .from(nodSwatches)
-          .where(
-            and(
-              eq(nodSwatches.id, paperId),
-              eq(nodSwatches.isActive, true),
-              isNotNull(nodSwatches.paperType),
-              sql`(${nodSwatches.paperType} <> 'solid_color' OR ${nodSwatches.colorHex} ~ '^#[0-9A-Fa-f]{6}$')`,
-            ),
+          .where(and(eq(nodSwatches.id, paperId), usablePaper))
+          .then((r) =>
+            r[0] ? { ...r[0], paperType: r[0].previewUrl ? ('texture' as const) : ('solid_color' as const) } : null,
           )
-          .then((r) => {
-            const row = r[0]
-            return row && row.paperType && (row.paperType === 'texture' || isValidPaperColorHex(row.colorHex))
-              ? { ...row, paperType: row.paperType }
-              : null
-          })
       : null,
     config.fontId
       ? db
@@ -100,7 +82,7 @@ async function resolveDefaultDesign(): Promise<ResolvedDefaults> {
 
 export const getActiveAssets = createServerFn({ method: 'GET' }).handler(
   async () => {
-    const [backgrounds, papers, fontList, defaults] = await Promise.all([
+    const [backgrounds, papers, fontList, defaults, presetRow] = await Promise.all([
       db
         .select({
           id: designAssets.id,
@@ -112,15 +94,7 @@ export const getActiveAssets = createServerFn({ method: 'GET' }).handler(
           displayOrder: designAssets.displayOrder,
         })
         .from(designAssets)
-        // Group card covers (metadata.groupCover) aren't card backgrounds.
-        .where(
-          and(
-            eq(designAssets.isActive, true),
-            eq(designAssets.type, 'background'),
-            isNotNull(designAssets.fileUrl),
-            sql`not coalesce(${designAssets.metadata} @> '{"groupCover": true}'::jsonb, false)`,
-          ),
-        )
+        .where(usableBackground)
         .orderBy(designAssets.displayOrder),
       db
         .select({
@@ -132,13 +106,7 @@ export const getActiveAssets = createServerFn({ method: 'GET' }).handler(
           displayOrder: nodSwatches.displayOrder,
         })
         .from(nodSwatches)
-        .where(
-          and(
-            eq(nodSwatches.isActive, true),
-            isNotNull(nodSwatches.paperType),
-            sql`(${nodSwatches.paperType} <> 'solid_color' OR ${nodSwatches.colorHex} ~ '^#[0-9A-Fa-f]{6}$')`,
-          ),
-        )
+        .where(usablePaper)
         .orderBy(nodSwatches.displayOrder),
       db
         .select({
@@ -153,9 +121,15 @@ export const getActiveAssets = createServerFn({ method: 'GET' }).handler(
         .where(eq(fonts.isActive, true))
         .orderBy(fonts.displayOrder),
       resolveDefaultDesign(),
+      db
+        .select({ value: platformSettings.value })
+        .from(platformSettings)
+        .where(eq(platformSettings.key, THEME_PRESETS_KEY))
+        .limit(1),
     ])
 
-    return { backgrounds, papers, swatches: papers, fonts: fontList, defaults }
+    const presets = usablePresets(presetRow[0]?.value, { backgrounds, papers, fonts: fontList })
+    return { backgrounds, papers, swatches: papers, fonts: fontList, defaults, presets }
   },
 )
 

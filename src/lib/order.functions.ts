@@ -9,6 +9,8 @@ import { db } from './db'
 import {
   carts,
   cartItems,
+  nods,
+  nodRecipients,
   orders,
   orderItems,
   payments,
@@ -25,6 +27,8 @@ import {
   storeCreditWallets,
 } from './db/schema'
 import { storeCreditTransactions } from './db/schema'
+import { getPlatformSettingValue } from './services/platform-settings'
+import { PHYSICAL_COPY_CURRENCY, PHYSICAL_COPY_LABELS, PHYSICAL_COPY_PRICES_KEY, copyNote, copyTypeFromNote, parseCopyPrices } from './physical-copy'
 import {
   configuredPaymentProviderId,
   initializePaymentCheckout,
@@ -252,6 +256,43 @@ const createOrderSchema = z.object({
   useStoreCredit: z.boolean().optional(),
 })
 
+/** The printed or handwritten copy asked for on a draft nod, at today's price. */
+async function resolvePhysicalCopy(userId: string, nodId: string) {
+  const [recipient] = await db
+    .select({ sendPhysicalCopy: nodRecipients.sendPhysicalCopy, physicalType: nodRecipients.physicalType })
+    .from(nodRecipients)
+    .innerJoin(nods, eq(nods.id, nodRecipients.nodId))
+    .where(and(eq(nods.id, nodId), eq(nods.senderId, userId), eq(nods.status, 'draft'), isNull(nods.deletedAt)))
+    .limit(1)
+  if (!recipient?.sendPhysicalCopy || !recipient.physicalType) return null
+
+  const price = parseCopyPrices(await getPlatformSettingValue(PHYSICAL_COPY_PRICES_KEY))[recipient.physicalType]
+  if (price === null) {
+    throw new Error(`${PHYSICAL_COPY_LABELS[recipient.physicalType]} copies aren't available right now`)
+  }
+  return { type: recipient.physicalType, price }
+}
+
+/** A rate that delivers to this country, so a copy is never posted unpaid or underpaid. */
+async function findDeliveryRate(rateId: string | null | undefined, countryCode: string | undefined) {
+  if (!rateId || !countryCode) return null
+  const [rate] = await db
+    .select({ price: shippingRates.price })
+    .from(shippingRates)
+    .innerJoin(shippingZones, eq(shippingZones.id, shippingRates.zoneId))
+    .innerJoin(shippingZoneCountries, eq(shippingZoneCountries.zoneId, shippingZones.id))
+    .where(
+      and(
+        eq(shippingRates.id, rateId),
+        eq(shippingRates.isActive, true),
+        eq(shippingZones.isActive, true),
+        eq(shippingZoneCountries.countryCode, countryCode),
+      ),
+    )
+    .limit(1)
+  return rate ?? null
+}
+
 async function processOrder(
   userId: string,
   userEmail: string,
@@ -265,12 +306,17 @@ async function processOrder(
   },
 ) {
   const cart = await findActiveCart(userId, data.nodId)
-  if (!cart) throw new Error('No active cart found')
+  const physicalCopy = data.nodId ? await resolvePhysicalCopy(userId, data.nodId) : null
+  // A copy can be ordered on its own; its nod then has no gift cart.
+  if (!cart && !physicalCopy) throw new Error('No active cart found')
+  if (physicalCopy && !(await findDeliveryRate(data.shippingRateId, data.shippingAddress?.country))) {
+    throw new Error('Choose a delivery option for the physical copy')
+  }
 
   const orderNumber = generateOrderNumber()
 
   const result = await db.transaction(async (tx) => {
-    const rows = await tx
+    const rows = !cart ? [] : await tx
       .select({
         cartItemId: cartItems.id,
         itemType: cartItems.itemType,
@@ -296,9 +342,12 @@ async function processOrder(
       .where(eq(cartItems.cartId, cart.id))
       .for('update', { of: [cartItems, products] })
 
-    if (rows.length === 0) throw new Error('Cart is empty')
+    if (rows.length === 0 && !physicalCopy) throw new Error('Cart is empty')
 
-    const currencyCode = rows[0]!.currencyCode
+    const currencyCode = rows[0]?.currencyCode ?? PHYSICAL_COPY_CURRENCY
+    if (physicalCopy && currencyCode !== PHYSICAL_COPY_CURRENCY) {
+      throw new Error(`A physical copy can't be ordered with gifts priced in ${currencyCode}`)
+    }
     const rowsWithPrice = rows.map((r) => {
       if (r.itemType === 'store_credit' || r.productType === 'store_credit') {
         const price = r.storeCreditAmount ?? r.basePrice
@@ -310,10 +359,11 @@ async function processOrder(
       const adj = Number(r.variantPriceAdj ?? 0)
       return { ...r, unitPrice: (base + adj).toFixed(2) }
     })
-    const subtotal = rowsWithPrice.reduce(
+    const giftSubtotal = rowsWithPrice.reduce(
       (sum, r) => sum + Number(r.unitPrice) * r.quantity,
       0,
     )
+    const subtotal = giftSubtotal + (physicalCopy?.price ?? 0)
 
     let shippingCost = 0
     if (data.shippingRateId) {
@@ -327,8 +377,9 @@ async function processOrder(
 
     let discountAmount = 0
     let discountCodeId: string | null = null
-    if (data.discountCode) {
-      const result = await checkDiscountCode(userId, data.discountCode, subtotal, tx)
+    // Codes apply to gifts, not to the copy (as in validateDiscountCode).
+    if (data.discountCode && giftSubtotal > 0) {
+      const result = await checkDiscountCode(userId, data.discountCode, giftSubtotal, tx)
       if (result.valid) {
         discountAmount = Number(result.discountAmount)
         discountCodeId = result.discountId
@@ -427,6 +478,7 @@ async function processOrder(
         currencyCode,
         discountCodeId,
         shippingAddress: data.shippingAddress ?? null,
+        notesInternal: physicalCopy ? copyNote(physicalCopy.type) : null,
         status: fullyCoveredByCredit ? 'confirmed' : 'pending',
         paymentStatus: fullyCoveredByCredit ? 'completed' : 'pending',
       })
@@ -448,7 +500,16 @@ async function processOrder(
       fulfillmentStatus: 'pending' as const,
     }))
 
-    await tx.insert(orderItems).values(itemValues)
+    if (itemValues.length > 0) await tx.insert(orderItems).values(itemValues)
+    if (physicalCopy) {
+      await tx.insert(orderItems).values({
+        orderId: order.id,
+        itemType: 'physical_nod',
+        quantity: 1,
+        unitPrice: physicalCopy.price.toFixed(2),
+        totalPrice: physicalCopy.price.toFixed(2),
+      })
+    }
 
     if (storeCreditApplied > 0) {
       await tx.insert(payments).values({
@@ -506,8 +567,10 @@ async function processOrder(
         .where(eq(discountCodes.id, discountCodeId))
     }
 
-    await tx.delete(cartItems).where(eq(cartItems.cartId, cart.id))
-    await tx.delete(carts).where(eq(carts.id, cart.id))
+    if (cart) {
+      await tx.delete(cartItems).where(eq(cartItems.cartId, cart.id))
+      await tx.delete(carts).where(eq(carts.id, cart.id))
+    }
 
     return {
       orderId: order.id,
@@ -598,6 +661,7 @@ export const getOrder = createServerFn({ method: 'GET' })
         paymentStatus: orders.paymentStatus,
         storeCreditApplied: orders.storeCreditApplied,
         shippingAddress: orders.shippingAddress,
+        notesInternal: orders.notesInternal,
         createdAt: orders.createdAt,
       })
       .from(orders)
@@ -606,8 +670,11 @@ export const getOrder = createServerFn({ method: 'GET' })
 
     if (!row) throw new Error('Order not found')
 
+    // Staff notes stay out of the response; only the kind of copy is read from them.
+    const { notesInternal, ...publicRow } = row
+    const copyType = copyTypeFromNote(notesInternal)
     const order = {
-      ...row,
+      ...publicRow,
       shippingAddress: row.shippingAddress as ShippingAddress,
     }
 
@@ -650,7 +717,12 @@ export const getOrder = createServerFn({ method: 'GET' })
         .limit(1),
     ])
 
-    return { order, items, payment: paymentRows[0] ?? null }
+    const namedItems = items.map((item) =>
+      item.itemType === 'physical_nod'
+        ? { ...item, productName: `${copyType ? PHYSICAL_COPY_LABELS[copyType] : 'Physical'} copy of your nod` }
+        : item,
+    )
+    return { order, items: namedItems, payment: paymentRows[0] ?? null }
   })
 
 export async function refundOrderStoreCredit(orderId: string) {

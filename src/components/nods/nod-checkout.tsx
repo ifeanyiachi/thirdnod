@@ -3,6 +3,7 @@ import {
   ArrowLeft,
   ArrowRight,
   Check,
+  Mail,
   MapPin,
   Tag,
   Package,
@@ -45,9 +46,13 @@ type DiscountResult =
       description: string | null
     }
 
+/** The printed or handwritten copy being paid for, at its price before delivery. */
+export type CheckoutCopy = { label: string; price: number }
+
 export function NodCheckout({
   nodId,
   giftItems,
+  physicalCopy,
   recipient,
   onBack,
   onOrderPlaced,
@@ -55,6 +60,7 @@ export function NodCheckout({
 }: {
   nodId: string
   giftItems: GiftItem[]
+  physicalCopy: CheckoutCopy | null
   recipient: RecipientDetails
   onBack: () => void
   onOrderPlaced: (checkoutUrl?: string) => void
@@ -62,7 +68,7 @@ export function NodCheckout({
 }) {
   const subtotal = giftItems.reduce(
     (sum, item) => sum + Number(item.unitPrice) * item.quantity,
-    0,
+    physicalCopy?.price ?? 0,
   )
 
   // A physical copy already has a full address: offer it instead of the form.
@@ -193,8 +199,11 @@ export function NodCheckout({
     shippingAddress.state.trim().length > 0 &&
     shippingAddress.country.trim().length > 0
 
+  // The server refuses to post a copy without a delivery rate.
+  const canPlaceOrder = addressValid && (!physicalCopy || !!selectedRate)
+
   const handlePlaceOrder = async () => {
-    if (!addressValid) return
+    if (!canPlaceOrder) return
     setPlacing(true)
     setError(null)
 
@@ -232,7 +241,7 @@ export function NodCheckout({
         <div>
           <h2 className="text-title-sm font-semibold text-foreground">Checkout</h2>
           <p className="text-caption text-muted-foreground">
-            Complete your purchase to send your nod with gifts
+            Your nod is sent once this is paid
           </p>
         </div>
       </div>
@@ -363,8 +372,8 @@ export function NodCheckout({
           )}
         </section>
 
-        {/* Discount code */}
-        <section className="rounded-xl border border-border bg-card p-4">
+        {/* Discount code: for gifts only */}
+        {giftItems.length > 0 && <section className="rounded-xl border border-border bg-card p-4">
           <div className="flex items-center gap-2 text-body font-semibold text-foreground">
             <Tag className="size-4" />
             Discount Code
@@ -405,17 +414,20 @@ export function NodCheckout({
           {discountResult && !discountResult.valid && (
             <p className="mt-2 text-caption text-destructive">{discountResult.message}</p>
           )}
-        </section>
+        </section>}
 
         {error && (
           <p className="text-caption text-destructive">{error}</p>
         )}
 
+        {physicalCopy && addressValid && !selectedRate && shippingResult?.available && (
+          <p className="text-caption text-muted-foreground">Choose a shipping option to continue</p>
+        )}
         <Button
           variant="brand"
           className="w-full gap-2 rounded-full"
           onClick={handlePlaceOrder}
-          disabled={!addressValid || placing}
+          disabled={!canPlaceOrder || placing}
         >
           {placing ? (
             <><Spinner size="sm" />Placing order...</>
@@ -433,17 +445,19 @@ export function NodCheckout({
 
 export function CheckoutSummary({
   giftItems,
+  physicalCopy,
   shippingCost,
   discountAmount,
 }: {
   giftItems: GiftItem[]
+  physicalCopy: CheckoutCopy | null
   shippingCost: number
   discountAmount: number
 }) {
   const currencyCode = giftItems[0]?.currencyCode ?? 'NGN'
   const subtotal = giftItems.reduce(
     (sum, item) => sum + Number(item.unitPrice) * item.quantity,
-    0,
+    physicalCopy?.price ?? 0,
   )
   const total = Math.max(0, subtotal + shippingCost - discountAmount)
 
@@ -483,6 +497,15 @@ export function CheckoutSummary({
             </div>
           )
         })}
+        {physicalCopy && (
+          <div className="flex items-center gap-3">
+            <div className="flex size-14 shrink-0 items-center justify-center rounded-xl bg-muted">
+              <Mail className="size-5 text-muted-foreground" />
+            </div>
+            <p className="flex-1 text-body font-medium text-foreground">{physicalCopy.label} copy of your nod</p>
+            <p className="text-body font-semibold text-foreground">{formatPrice(String(physicalCopy.price), currencyCode)}</p>
+          </div>
+        )}
       </div>
 
       <div className="mt-4 space-y-2 border-t border-border pt-4 text-body">

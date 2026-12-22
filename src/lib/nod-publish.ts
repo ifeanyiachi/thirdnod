@@ -1,6 +1,7 @@
 import { and, eq, isNull } from 'drizzle-orm'
 import { db } from './db'
-import { contacts, nodRecipients, nods, orders } from './db/schema'
+import { contacts, nodRecipients, nods, orderItems, orders } from './db/schema'
+import { copyTypeFromNote } from './physical-copy'
 import { generateSlug } from './slug'
 import { contactFillUpdate, findMatchingContact, newContactValues, type RecipientForContact } from './contact-match'
 import { deliverNodEmail } from './services/email-dispatch'
@@ -44,7 +45,7 @@ export async function saveRecipientAsContact(userId: string, recipient: Recipien
  */
 export async function publishNodForPaidOrder(orderId: string): Promise<boolean> {
   const [order] = await db
-    .select({ nodId: orders.nodId })
+    .select({ nodId: orders.nodId, notesInternal: orders.notesInternal })
     .from(orders)
     .where(eq(orders.id, orderId))
     .limit(1)
@@ -65,6 +66,21 @@ export async function publishNodForPaidOrder(orderId: string): Promise<boolean> 
     .where(and(eq(nods.id, order.nodId), eq(nods.status, 'draft')))
     .returning({ id: nods.id })
   if (!published) return false
+
+  // The draft could have been edited after checkout: the copy is what was paid for.
+  const [copyItem] = await db
+    .select({ id: orderItems.id })
+    .from(orderItems)
+    .where(and(eq(orderItems.orderId, orderId), eq(orderItems.itemType, 'physical_nod')))
+    .limit(1)
+  const paidType = copyItem ? copyTypeFromNote(order.notesInternal) : null
+  if (!copyItem || paidType) {
+    await db
+      .update(nodRecipients)
+      .set({ sendPhysicalCopy: !!copyItem, physicalType: paidType })
+      .where(eq(nodRecipients.nodId, published.id))
+  }
+
   // Checkout needs a signed-in sender, so this is only a type guard.
   const senderId = nod.senderId
   if (!senderId) return true

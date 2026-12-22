@@ -1,7 +1,7 @@
-import { and, eq, isNotNull, sql } from 'drizzle-orm'
+import { and, eq } from 'drizzle-orm'
 import { db } from './db'
 import { designAssets, nodSwatches } from './db/schema'
-import { isValidPaperColorHex } from './theme-validation.rules'
+import { usableBackground, usablePaper } from './theme-asset-filters'
 
 export { isValidPaperColorHex } from './theme-validation.rules'
 
@@ -21,43 +21,25 @@ export async function validateThemeSelection(selection: ThemeSelection): Promise
       ? db
           .select({ id: designAssets.id })
           .from(designAssets)
-          .where(
-            and(
-              eq(designAssets.id, selection.backgroundId),
-              eq(designAssets.type, 'background'),
-              eq(designAssets.isActive, true),
-              isNotNull(designAssets.fileUrl),
-              sql`not coalesce(${designAssets.metadata} @> '{"groupCover": true}'::jsonb, false)`,
-            ),
-          )
+          .where(and(eq(designAssets.id, selection.backgroundId), usableBackground))
           .limit(1)
           .then((rows) => rows[0] ?? null)
       : null,
     selection.swatchId
       ? db
-          .select({ id: nodSwatches.id, paperType: nodSwatches.paperType, colorHex: nodSwatches.colorHex })
+          .select({ id: nodSwatches.id })
           .from(nodSwatches)
-          .where(
-            and(
-              eq(nodSwatches.id, selection.swatchId),
-              eq(nodSwatches.isActive, true),
-              isNotNull(nodSwatches.paperType),
-            ),
-          )
+          .where(and(eq(nodSwatches.id, selection.swatchId), usablePaper))
           .limit(1)
           .then((rows) => rows[0] ?? null)
       : null,
   ])
 
   if (selection.backgroundId && !background) {
-    throw new Error('Selected background is not an active image background')
+    throw new Error('Selected background is not an active background')
   }
 
   if (selection.swatchId && !paper) {
     throw new Error('Selected paper is not an active paper')
-  }
-
-  if (paper?.paperType === 'solid_color' && !isValidPaperColorHex(paper.colorHex)) {
-    throw new Error('Selected solid-color paper has an invalid hex value')
   }
 }

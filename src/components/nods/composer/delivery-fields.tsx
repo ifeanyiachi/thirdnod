@@ -1,15 +1,16 @@
 import { useEffect, useRef } from 'react'
 import { Printer, PenLine } from 'lucide-react'
-import { cn } from '@/lib/utils'
+import { cn, formatPrice } from '@/lib/utils'
+import { PHYSICAL_COPY_CURRENCY, PHYSICAL_COPY_LABELS, type PhysicalCopyPrices } from '@/lib/physical-copy'
 import { PhoneWithCountryCode } from '@/components/ui/phone-input'
 import type { RecipientDetails, DeliveryAddress, PhysicalDeliveryType } from '@/lib/recipient.types'
 
 const inputClass =
   'h-10 w-full rounded-lg border border-border bg-white px-3 text-body text-foreground placeholder:text-muted-foreground/60 focus:outline-none focus:ring-1 focus:ring-brand/40'
 
-const PHYSICAL_TYPES: { value: PhysicalDeliveryType; label: string; icon: typeof Printer }[] = [
-  { value: 'printed', label: 'Printed', icon: Printer },
-  { value: 'handwritten', label: 'Handwritten', icon: PenLine },
+const PHYSICAL_TYPES: { value: PhysicalDeliveryType; icon: typeof Printer }[] = [
+  { value: 'printed', icon: Printer },
+  { value: 'handwritten', icon: PenLine },
 ]
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
@@ -20,18 +21,22 @@ export function deliveryEmailValid(email: string) {
 }
 
 /**
- * How the recipient gets the nod: WhatsApp number, optional email, and a free
+ * How the recipient gets the nod: WhatsApp number, optional email, and a
  * physical copy (printed or handwritten) with its address.
  */
 export function DeliveryFields({
   recipient,
+  copyPrices,
   onChange,
   onAddressChange,
 }: {
   recipient: RecipientDetails
+  /** A copy without a price isn't offered. */
+  copyPrices: PhysicalCopyPrices
   onChange: (update: Partial<RecipientDetails>) => void
   onAddressChange: (update: Partial<DeliveryAddress>) => void
 }) {
+  const offered = PHYSICAL_TYPES.filter(({ value }) => copyPrices[value] !== null)
   const emailInvalid = !deliveryEmailValid(recipient.email)
   const physicalFieldsRef = useRef<HTMLDivElement>(null)
   const wasPhysicalCopy = useRef(recipient.sendPhysicalCopy)
@@ -46,8 +51,9 @@ export function DeliveryFields({
   return (
     <div className="space-y-4">
       <div>
-        <label className="text-body font-medium text-foreground">WhatsApp number</label>
+        <label htmlFor="delivery-phone" className="text-body font-medium text-foreground">WhatsApp number</label>
         <PhoneWithCountryCode
+          id="delivery-phone"
           value={recipient.phoneNumber}
           onChange={(fullNumber) => onChange({ phoneNumber: fullNumber, isWhatsApp: !!fullNumber })}
           defaultCountryCode="NG"
@@ -76,56 +82,42 @@ export function DeliveryFields({
         )}
       </div>
 
-      <div className="rounded-xl border border-border bg-white p-3">
-        <label className="flex cursor-pointer items-center justify-between gap-3">
-          <span className="text-body font-medium text-foreground">
-            Send a physical copy <span className="ml-1 rounded-full bg-brand/10 px-2 py-0.5 text-micro font-semibold text-brand-strong">Free</span>
-          </span>
-          <input
-            type="checkbox"
-            role="switch"
-            checked={recipient.sendPhysicalCopy}
-            onChange={(e) => onChange({ sendPhysicalCopy: e.target.checked })}
-            className="peer sr-only"
-          />
-          <span
-            aria-hidden="true"
-            className={cn(
-              'relative h-5 w-9 shrink-0 rounded-full transition-colors peer-focus-visible:ring-2 peer-focus-visible:ring-brand/40',
-              recipient.sendPhysicalCopy ? 'bg-brand' : 'bg-muted-foreground/30',
-            )}
-          >
-            <span
-              className={cn(
-                'absolute top-0.5 size-4 rounded-full bg-white shadow transition-transform',
-                recipient.sendPhysicalCopy ? 'translate-x-4' : 'translate-x-0.5',
-              )}
-            />
-          </span>
-        </label>
+      {offered.length > 0 && <fieldset>
+        <legend className="text-body font-medium text-foreground">
+          Send a physical copy <span className="font-normal text-muted-foreground">(optional)</span>
+        </legend>
+        <div className="mt-1.5 space-y-2">
+          {offered.map(({ value, icon: Icon }) => {
+            const checked = recipient.sendPhysicalCopy && recipient.physicalType === value
+            return (
+              <label
+                key={value}
+                className={cn(
+                  'flex h-11 cursor-pointer items-center gap-2.5 rounded-lg border px-3 text-body font-medium text-foreground transition-colors',
+                  checked ? 'border-brand bg-brand/5' : 'border-border bg-white hover:border-brand/40',
+                )}
+              >
+                <input
+                  type="checkbox"
+                  checked={checked}
+                  onChange={(e) =>
+                    onChange({ sendPhysicalCopy: e.target.checked, physicalType: e.target.checked ? value : null })
+                  }
+                  className="size-4 shrink-0 accent-brand"
+                />
+                <Icon className="size-4 text-muted-foreground" />
+                {PHYSICAL_COPY_LABELS[value]}
+                <span className="ml-auto text-body-sm font-semibold tabular-nums">
+                  {formatPrice(String(copyPrices[value]), PHYSICAL_COPY_CURRENCY)}
+                </span>
+              </label>
+            )
+          })}
+        </div>
+        <p className="mt-1.5 text-caption text-muted-foreground">One copy per nod. Delivery is added at checkout.</p>
 
         {recipient.sendPhysicalCopy && (
-          <div ref={physicalFieldsRef} className="mt-3 space-y-3">
-            <div role="radiogroup" aria-label="Kind of copy" className="flex rounded-full bg-muted p-1">
-              {PHYSICAL_TYPES.map(({ value, label, icon: Icon }) => (
-                <button
-                  key={value}
-                  type="button"
-                  role="radio"
-                  aria-checked={recipient.physicalType === value}
-                  onClick={() => onChange({ physicalType: value })}
-                  className={cn(
-                    'flex h-8 flex-1 items-center justify-center gap-1.5 rounded-full text-caption font-medium transition-colors',
-                    recipient.physicalType === value
-                      ? 'bg-white text-foreground shadow-sm'
-                      : 'text-muted-foreground hover:text-foreground',
-                  )}
-                >
-                  <Icon className="size-3.5" />
-                  {label}
-                </button>
-              ))}
-            </div>
+          <div ref={physicalFieldsRef} className="mt-3 space-y-2">
             <input
               type="text"
               aria-label="Street address"
@@ -154,7 +146,7 @@ export function DeliveryFields({
             </div>
           </div>
         )}
-      </div>
+      </fieldset>}
     </div>
   )
 }

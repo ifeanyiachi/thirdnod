@@ -1,10 +1,11 @@
 import { useEffect, useState, useCallback, useRef, useLayoutEffect } from 'react'
-import { Search, Package, ChevronDown, X, Truck } from 'lucide-react'
-import { getShopProducts, getShopCategories } from '@/lib/shop.functions'
+import { Search, Package, ChevronDown, X, Truck, Maximize2 } from 'lucide-react'
+import { getShopProducts, getShopProductsPage, getShopCategories } from '@/lib/shop.functions'
 import { getUserCountry, saveUserCountry } from '@/lib/country.functions'
 import { getCurrencyForCountry } from '@/lib/country'
 import { ProductCard, type ProductCardItem } from './product-card'
 import { ProductRow } from './product-row'
+import { Pagination } from './pagination'
 import { ProductDetail } from './product-detail'
 import { CountryPicker } from './country-picker'
 import { Dialog, DialogContent } from '@/components/ui/dialog'
@@ -15,6 +16,8 @@ import type { GiftItem } from '@/lib/gift-cart.types'
 
 type ShopProduct = Awaited<ReturnType<typeof getShopProducts>>[number]
 type ShopCategory = Awaited<ReturnType<typeof getShopCategories>>[number]
+
+const PAGE_SIZES = [30, 50] as const
 
 export function GiftStoreModal({
   onClose,
@@ -35,13 +38,23 @@ export function GiftStoreModal({
   hideCartSummary?: boolean
   excludeProductIds?: string[]
   excludeStoreCredits?: boolean
-  /** 'drawer': full-screen on mobile, a 560px right drawer on desktop, with a running total. */
+  /**
+   * 'drawer': full-screen on mobile, a 560px right drawer on desktop, with
+   * pages, a running total, and a button that opens the shop in full.
+   */
   layout?: 'fullscreen' | 'drawer'
   /** Open straight on this product (e.g. one that needs a variant chosen). */
   initialSlug?: string
   recipientFirstName?: string | null
 }) {
   const drawer = layout === 'drawer'
+  // Desktop: the drawer swapped for a shop that fills the screen. Search, category and page carry over.
+  const [full, setFull] = useState(false)
+  const [page, setPage] = useState(1)
+  const [pageSize, setPageSize] = useState<number>(PAGE_SIZES[0])
+  const [total, setTotal] = useState(0)
+  const listRef = useRef<HTMLDivElement>(null)
+  const latestFetch = useRef(0)
   const [view, setView] = useState<'grid' | 'detail'>(initialSlug ? 'detail' : 'grid')
   const [selectedSlug, setSelectedSlug] = useState<string | null>(initialSlug ?? null)
 
@@ -161,21 +174,23 @@ export function GiftStoreModal({
 
   const fetchProducts = useCallback(
     async (s: string, catId: string | null, country: string | null) => {
+      const fetchId = ++latestFetch.current
+      const filters = { search: s || undefined, categoryId: catId ?? undefined, country: country ?? undefined }
       setLoading(true)
       try {
-        const data = await getShopProducts({
-          data: {
-            search: s || undefined,
-            categoryId: catId ?? undefined,
-            country: country ?? undefined,
-          },
-        })
-        setProducts(data)
+        const result = drawer
+          ? await getShopProductsPage({ data: { ...filters, page, pageSize } })
+          : { items: await getShopProducts({ data: filters }), total: 0 }
+        // A slower, older request must not replace a newer page.
+        if (fetchId !== latestFetch.current) return
+        setProducts(result.items)
+        setTotal(result.total)
+        listRef.current?.scrollTo({ top: 0 })
       } finally {
-        setLoading(false)
+        if (fetchId === latestFetch.current) setLoading(false)
       }
     },
-    [],
+    [drawer, page, pageSize],
   )
 
   useEffect(() => {
@@ -183,14 +198,17 @@ export function GiftStoreModal({
     getShopCategories({ data: { country: countryCode ?? undefined } }).then(
       setCategories,
     )
-    fetchProducts('', null, countryCode)
-  }, [countryResolved, countryCode, fetchProducts])
+  }, [countryResolved, countryCode])
 
+  // Only typing waits; a page or category change loads straight away.
+  const lastSearch = useRef(search)
   useEffect(() => {
     if (!countryResolved) return
+    const delay = lastSearch.current === search ? 0 : 300
     const timeout = setTimeout(() => {
+      lastSearch.current = search
       fetchProducts(search, activeCategoryId, countryCode)
-    }, 300)
+    }, delay)
     return () => clearTimeout(timeout)
   }, [search, activeCategoryId, countryCode, countryResolved, fetchProducts])
 
@@ -251,7 +269,10 @@ export function GiftStoreModal({
         placeholder="Search gifts..."
         aria-label="Search gifts"
         value={search}
-        onChange={(e) => setSearch(e.target.value)}
+        onChange={(e) => {
+          setSearch(e.target.value)
+          setPage(1)
+        }}
         className="w-full rounded-lg border border-border bg-transparent py-2 pl-9 pr-3 text-body text-foreground placeholder:text-muted-foreground/50 focus:outline-none focus:ring-1 focus:ring-border"
       />
     </>
@@ -345,7 +366,7 @@ export function GiftStoreModal({
       <DialogContent
         className={cn(
           'mx-0 flex h-[100dvh] w-full max-w-none flex-col overflow-hidden rounded-none bg-background p-0 shadow-2xl',
-          drawer && 'md:ml-auto md:max-w-[560px]',
+          drawer && !full && 'md:ml-auto md:max-w-[560px]',
         )}
       >
         {view === 'grid' && (
@@ -363,17 +384,52 @@ export function GiftStoreModal({
                       Arrives with your nod.
                     </p>
                   </div>
-                  <button
-                    type="button"
-                    onClick={onClose}
-                    aria-label="Close"
-                    className="rounded-md p-1.5 text-muted-foreground transition-colors hover:text-foreground"
-                  >
-                    <X className="size-5" />
-                  </button>
+                  <div className="flex shrink-0 items-center gap-1.5">
+                    {!full && (
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => setFull(true)}
+                        className="hidden h-9 gap-1.5 rounded-full px-3.5 text-caption font-medium md:inline-flex"
+                      >
+                        <Maximize2 className="size-3.5" />
+                        Open full shop
+                      </Button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={onClose}
+                      aria-label="Close"
+                      className="rounded-md p-1.5 text-muted-foreground transition-colors hover:text-foreground"
+                    >
+                      <X className="size-5" />
+                    </button>
+                  </div>
                 </div>
                 <div className="relative">{searchInput}</div>
-                {chipRow && <div className="flex">{chipRow}</div>}
+                {categories.length > 0 && (
+                  <div role="group" aria-label="Gift categories" className="-mx-5 flex gap-2 overflow-x-auto px-5 pb-1">
+                    {allChips.map((chip) => (
+                      <button
+                        key={chip.id ?? '_all'}
+                        type="button"
+                        aria-pressed={activeCategoryId === chip.id}
+                        onClick={() => {
+                          setActiveCategoryId(chip.id)
+                          setPage(1)
+                        }}
+                        className={cn(
+                          'h-9 shrink-0 rounded-full border px-4 text-caption font-medium transition-colors',
+                          activeCategoryId === chip.id
+                            ? 'border-foreground bg-foreground text-background'
+                            : 'border-border text-muted-foreground hover:border-foreground/30 hover:text-foreground',
+                        )}
+                      >
+                        {chip.name}
+                      </button>
+                    ))}
+                  </div>
+                )}
               </div>
             ) : (
             <div className="flex shrink-0 items-center gap-4 border-b px-6 py-3.5">
@@ -415,18 +471,18 @@ export function GiftStoreModal({
             )}
 
             {/* Product grid */}
-            <div className={cn('flex-1 overflow-y-auto py-6', drawer ? 'px-5' : 'px-6')}>
+            <div ref={listRef} className={cn('flex-1 overflow-y-auto', drawer && !full ? 'px-2.5 py-3' : 'px-6 py-6')}>
               {loading ? (
-                drawer ? (
+                drawer && !full ? (
                   <div>
                     {Array.from({ length: 6 }).map((_, i) => (
-                      <div key={i} className="flex items-center gap-4 border-b border-border/60 py-3.5">
+                      <div key={i} className="flex items-center gap-4 p-2.5">
+                        <Skeleton className="size-24 rounded-xl" />
                         <div className="flex-1 space-y-2">
                           <Skeleton className="h-4 w-1/2" />
                           <Skeleton className="h-3 w-full" />
                           <Skeleton className="h-4 w-1/4" />
                         </div>
-                        <Skeleton className="size-[92px] rounded-[14px]" />
                       </div>
                     ))}
                   </div>
@@ -455,12 +511,11 @@ export function GiftStoreModal({
                   </p>
                 </div>
               ) : (
-                drawer ? (
+                drawer && !full ? (
                   <div>
                     {filteredProducts.map((product) => (
                       <ProductRow
                         key={product.id}
-                        id={product.id}
                         slug={product.slug}
                         name={product.name}
                         description={product.description}
@@ -468,17 +523,15 @@ export function GiftStoreModal({
                         basePrice={product.basePrice}
                         salePrice={product.salePrice}
                         currencyCode={product.currencyCode}
-                        variantCount={product.variantCount}
                         productType={product.productType}
                         isCustomAmount={product.isCustomAmount}
                         inCart={giftItems.some((i) => i.productId === product.id)}
                         onSelect={handleSelectProduct}
-                        onAddToCart={handleDirectAdd}
                       />
                     ))}
                   </div>
                 ) : (
-                <div className="grid grid-cols-2 gap-x-5 gap-y-0 sm:grid-cols-3 lg:grid-cols-4">
+                <div className={cn('grid grid-cols-2 gap-x-5 gap-y-0 sm:grid-cols-3 lg:grid-cols-4', full && 'xl:grid-cols-5 2xl:grid-cols-6')}>
                   {filteredProducts.map((product) => (
                     <div key={product.id} className="border-b border-border/40 py-5">
                       <ProductCard
@@ -495,7 +548,7 @@ export function GiftStoreModal({
                         isCustomAmount={product.isCustomAmount}
                         onSelect={handleSelectProduct}
                         onAddToCart={handleDirectAdd}
-                        addLabel={addLabel}
+                        addLabel={addLabel ?? (drawer ? 'Add gift' : undefined)}
                       />
                     </div>
                   ))}
@@ -503,6 +556,21 @@ export function GiftStoreModal({
                 )
               )}
             </div>
+            {drawer && total > 0 && (
+              <div className="shrink-0 border-t border-border px-5 py-2.5">
+                <Pagination
+                  page={page}
+                  pageSize={pageSize}
+                  pageSizes={PAGE_SIZES}
+                  total={total}
+                  onPageChange={setPage}
+                  onPageSizeChange={(size) => {
+                    setPageSize(size)
+                    setPage(1)
+                  }}
+                />
+              </div>
+            )}
           </>
         )}
 
@@ -515,7 +583,7 @@ export function GiftStoreModal({
               onAddItem={onAddItem}
               country={countryCode ?? undefined}
               addLabel={addLabel}
-              stacked={drawer}
+              stacked={drawer && !full}
             />
           </div>
         )}

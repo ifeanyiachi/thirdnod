@@ -1,5 +1,6 @@
 import { Gift, Package } from 'lucide-react'
 import { cn, formatPrice } from '@/lib/utils'
+import { GiftLine } from '@/components/nods/composer/gift-line'
 import type { SendRowGift } from '@/components/nods/composer/send-row'
 import type { GiftItem } from '@/lib/gift-cart.types'
 
@@ -20,6 +21,7 @@ export function GiftPicksPane({
   onAdd,
   onRemove,
   onRemoveItem,
+  onQuantityChange,
   onChoose,
   onBrowse,
 }: {
@@ -34,6 +36,7 @@ export function GiftPicksPane({
   onAdd: (gift: SendRowGift) => void
   onRemove: (gift: SendRowGift) => void
   onRemoveItem: (id: string) => void
+  onQuantityChange: (id: string, quantity: number) => void
   onChoose: (gift: SendRowGift) => void
   onBrowse: () => void
 }) {
@@ -81,32 +84,7 @@ export function GiftPicksPane({
             </div>
             <ul aria-label="Selected gifts" className="flex flex-col gap-3">
               {items.map((item) => (
-                <li key={item.id} className="flex gap-3 rounded-2xl border border-border bg-white p-3">
-                  <span className="size-16 shrink-0 overflow-hidden rounded-xl bg-muted/50">
-                    {item.imageUrl ? (
-                      <img src={item.imageUrl} alt="" loading="lazy" decoding="async" className="h-full w-full object-cover" />
-                    ) : (
-                      <span className="flex h-full w-full items-center justify-center">
-                        <Package className="size-5 text-muted-foreground/40" />
-                      </span>
-                    )}
-                  </span>
-                  <span className="min-w-0 flex-1">
-                    <span className="line-clamp-2 block text-body font-medium text-foreground">{item.productName}</span>
-                    {item.variantName && <span className="block text-caption text-muted-foreground">{item.variantName}</span>}
-                    <span className="mt-1 block text-body-sm font-semibold text-foreground">
-                      {formatPrice(item.unitPrice, item.currencyCode)}{item.quantity > 1 && ` × ${item.quantity}`}
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => onRemoveItem(item.id)}
-                      aria-label={`Remove ${item.productName}`}
-                      className="mt-1 text-caption font-medium text-muted-foreground hover:text-brand-strong"
-                    >
-                      Remove
-                    </button>
-                  </span>
-                </li>
+                <GiftLine key={item.id} item={item} onQuantityChange={onQuantityChange} onRemove={onRemoveItem} />
               ))}
             </ul>
             <button
@@ -114,11 +92,11 @@ export function GiftPicksPane({
               onClick={onBrowse}
               className="h-11 rounded-full border border-border bg-white px-5 text-body font-medium text-foreground transition-colors hover:border-brand/40"
             >
-              Browse more gifts
+              Add another gift
             </button>
           </div>
         ) : (
-        <div className="flex flex-1 flex-col justify-center gap-6 overflow-y-auto px-7 py-7">
+        <div className="flex flex-1 flex-col justify-center-safe gap-6 overflow-y-auto px-7 py-7">
           <div className="flex flex-col items-center gap-2.5 text-center">
             <span className="flex size-14 items-center justify-center rounded-full bg-brand/10">
               <Gift className="size-6 text-brand" />

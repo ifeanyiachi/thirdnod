@@ -1,5 +1,5 @@
 import { createServerFn } from '@tanstack/react-start'
-import { eq, and, desc, lt, gt, sql } from 'drizzle-orm'
+import { eq, and, desc, lt, gt, ne, sql } from 'drizzle-orm'
 import { db } from './db'
 import {
   giftLinks,
@@ -195,7 +195,7 @@ export const getGiftLink = createServerFn({ method: 'GET' })
           eq(productImages.isPrimary, true),
         ),
       )
-      .where(eq(orderItems.orderId, link.orderId))
+      .where(and(eq(orderItems.orderId, link.orderId), ne(orderItems.itemType, 'physical_nod')))
 
     const [order] = await db
       .select({
@@ -301,7 +301,8 @@ export const claimGiftLink = createServerFn({ method: 'POST' })
         (i) => i.itemType === 'store_credit' || i.productType === 'store_credit',
       )
       const physicalItems = items.filter(
-        (i) => i.itemType !== 'store_credit' && i.productType !== 'store_credit',
+        // The copy of the nod goes to its own address; it isn't part of the gift.
+        (i) => i.itemType !== 'store_credit' && i.itemType !== 'physical_nod' && i.productType !== 'store_credit',
       )
 
       for (const item of storeCreditItems) {
@@ -408,7 +409,7 @@ export async function claimGiftLinkInternal(params: {
       }
     }
 
-    if (items.some((i) => i.itemType !== 'store_credit' && i.productType !== 'store_credit') && params.shippingAddress) {
+    if (items.some((i) => i.itemType !== 'store_credit' && i.itemType !== 'physical_nod' && i.productType !== 'store_credit') && params.shippingAddress) {
       await tx
         .update(orders)
         .set({ shippingAddress: params.shippingAddress, updatedAt: new Date() })

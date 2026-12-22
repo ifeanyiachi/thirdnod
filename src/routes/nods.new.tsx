@@ -12,7 +12,7 @@ import {
 import { FloatingChatButton } from '@/components/ai-chat/floating-chat-button'
 import { useAiAgentVisibility } from '@/lib/hooks/use-ai-agent'
 import { getActiveAssets } from '@/lib/assets.functions'
-import { saveNod, getNod, getSuccessHeadings } from '@/lib/nods.functions'
+import { saveNod, getNod, getPhysicalCopyPrices, getSuccessHeadings } from '@/lib/nods.functions'
 import { uploadNodAudio } from '@/lib/upload.functions'
 import { Button } from '@/components/ui/button'
 import { GiftStoreModal } from '@/components/shop/gift-store-modal'
@@ -25,10 +25,9 @@ import { VoiceNotePanel } from '@/components/nods/composer/voice-note-panel'
 import { HelpMeWrite } from '@/components/nods/composer/help-me-write'
 import { NodCheckout, CheckoutSummary } from '@/components/nods/nod-checkout'
 import { SuccessModal } from '@/components/nods/success-modal'
-import { ThemePicker, sameTheme, type CardTheme } from '@/components/nods/composer/theme-picker'
+import { ThemeCustomizer, ThemeList, sameTheme, type CardTheme, type ThemeOption } from '@/components/nods/composer/theme-picker'
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet'
 import { CardEditor } from '@/components/nods/composer/card-editor'
-import type { Background, Swatch, AppFont } from '@/components/nods/nod-editor.types'
 import { Spinner } from '@/components/ui/spinner'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { cn } from '@/lib/utils'
@@ -39,6 +38,7 @@ import {
   type RecipientDetails,
   type DeliveryAddress,
 } from '@/lib/recipient.types'
+import { PHYSICAL_COPY_LABELS, type PhysicalCopyPrices } from '@/lib/physical-copy'
 import { getSession } from '@/lib/auth.functions'
 import { AuthPromptDialog } from '@/components/nods/auth-prompt-dialog'
 import {
@@ -76,14 +76,22 @@ export const Route = createFileRoute('/nods/new')({
   },
   loaderDeps: ({ search }) => ({ draftId: search.draftId, fromCart: search.fromCart }),
   loader: async ({ deps, context }) => {
-    const [assets, draft, cartData, successHeadings] = await Promise.all([
+    const [assets, draft, cartData, successHeadings, copyPrices] = await Promise.all([
       getActiveAssets(),
       deps.draftId ? getNod({ data: deps.draftId }) : null,
       deps.fromCart ? getActiveCart() : null,
       getSuccessHeadings(),
+      getPhysicalCopyPrices(),
     ])
-    return { ...assets, draft, cartData, successHeadings, signedIn: context.signedIn }
+    // A new nod opens on a random admin preset. Picked here, not in the
+    // component, so the server and the browser render the same one.
+    const startPresetId = draft
+      ? null
+      : (assets.presets[Math.floor(Math.random() * assets.presets.length)]?.id ?? null)
+    return { ...assets, draft, cartData, successHeadings, copyPrices, startPresetId, signedIn: context.signedIn }
   },
+  // Each visit loads fresh, so each new nod gets its own pick.
+  gcTime: 0,
   component: NewNotePage,
 })
 
@@ -104,34 +112,39 @@ const SEND_ROW_DELAY_MS = 1000
 /** On desktop, the AI picks gifts this long after typing stops. */
 const AI_SEND_ROW_DELAY_MS = 1500
 
+/** Drops a copy a draft asked for that's no longer offered; its checkbox isn't there to untick. */
+function withOfferedCopy(recipient: RecipientDetails, prices: PhysicalCopyPrices): RecipientDetails {
+  if (!recipient.sendPhysicalCopy || !recipient.physicalType || prices[recipient.physicalType] !== null) return recipient
+  return { ...recipient, sendPhysicalCopy: false, physicalType: null }
+}
+
 function NewNotePage() {
-  const { backgrounds, swatches, fonts: fontList, draft, cartData, successHeadings, defaults, signedIn: loaderSignedIn } = Route.useLoaderData()
+  const { backgrounds, swatches, fonts: fontList, draft, cartData, successHeadings, defaults, presets, startPresetId, copyPrices, signedIn: loaderSignedIn } = Route.useLoaderData()
   const { recipientName: prefillName, recipientEmail: prefillEmail, resume, fromNod } = Route.useSearch()
   // State, not the search param: the resume redirect clears the URL, and a
   // parked guest draft carries its own source.
   const [sourceNodId, setSourceNodId] = useState<string | null>(fromNod ?? null)
 
-  const initBg = draft?.nod.customization.backgroundId
-    ? backgrounds.find((b) => b.id === draft.nod.customization.backgroundId) ?? null
-    : defaults.background
-      ? backgrounds.find((b) => b.id === defaults.background!.id) ?? null
-      : null
-  const initSwatch = draft?.nod.customization.swatchId
-    ? swatches.find((s) => s.id === draft.nod.customization.swatchId) ?? null
-    : defaults.swatch
-      ? swatches.find((s) => s.id === defaults.swatch!.id) ?? null
-      : null
-  const initFont = draft?.nod.customization.fontId
-    ? fontList.find((f) => f.id === draft.nod.customization.fontId) ?? null
-    : defaults.font
-      ? fontList.find((f) => f.id === defaults.font!.id) ?? null
-      : null
-  // The "Default" theme preset: the admin defaults (D3).
+  // The admin defaults (D3): fill any part a theme leaves unset.
   const defaultTheme: CardTheme = {
     background: defaults.background ? backgrounds.find((b) => b.id === defaults.background!.id) ?? null : null,
     swatch: defaults.swatch ? swatches.find((s) => s.id === defaults.swatch!.id) ?? null : null,
     font: defaults.font ? fontList.find((f) => f.id === defaults.font!.id) ?? null : null,
   }
+  const themeFromIds = (ids: { backgroundId?: string | null; swatchId?: string | null; fontId?: string | null }): CardTheme => ({
+    background: backgrounds.find((b) => b.id === ids.backgroundId) ?? defaultTheme.background,
+    swatch: swatches.find((s) => s.id === ids.swatchId) ?? defaultTheme.swatch,
+    font: fontList.find((f) => f.id === ids.fontId) ?? defaultTheme.font,
+  })
+  const presetOptions: ThemeOption[] = presets.length > 0
+    ? presets.map((p) => ({ id: p.id, name: p.name, theme: themeFromIds(p) }))
+    : [{ id: 'default', name: 'Default', theme: defaultTheme }]
+  // Where the composer opens: a draft's own theme, else the picked preset.
+  const initTheme: ThemeOption = (() => {
+    if (!draft) return presetOptions.find((o) => o.id === startPresetId) ?? presetOptions[0]!
+    const theme = themeFromIds(draft.nod.customization)
+    return presetOptions.find((o) => sameTheme(o.theme, theme)) ?? { id: crypto.randomUUID(), name: 'Custom', theme }
+  })()
   const initRecipient: RecipientDetails = draft?.recipient
     ? {
         recipientName: draft.recipient.recipientName ?? '',
@@ -164,9 +177,13 @@ function NewNotePage() {
       : EMPTY_RECIPIENT
 
   const [message, setMessage] = useState(draft?.nod.messageBody ?? '')
-  const [selectedBg, setSelectedBg] = useState<Background | null>(initBg)
-  const [selectedSwatch, setSelectedSwatch] = useState<Swatch | null>(initSwatch)
-  const [selectedFont, setSelectedFont] = useState<AppFont | null>(initFont)
+  const [selectedTheme, setSelectedTheme] = useState<ThemeOption>(initTheme)
+  const { background: selectedBg, swatch: selectedSwatch, font: selectedFont } = selectedTheme.theme
+  // Themes the sender made. Kept while they try others, for as long as the composer is open.
+  const [customThemes, setCustomThemes] = useState<ThemeOption[]>(() =>
+    presetOptions.some((o) => o.id === initTheme.id) ? [] : [initTheme],
+  )
+  const [customizing, setCustomizing] = useState(false)
 
   // The gift shop, optionally opened straight on one product.
   const [giftStore, setGiftStore] = useState<{ initialSlug?: string } | null>(null)
@@ -180,7 +197,7 @@ function NewNotePage() {
     cartData?.items?.length ? 'cart' : 'recommended',
   )
   const [hasCart] = useState(!!cartData?.cartId)
-  const [recipient, setRecipient] = useState<RecipientDetails>(initRecipient)
+  const [recipient, setRecipient] = useState<RecipientDetails>(() => withOfferedCopy(initRecipient, copyPrices))
 
   const [audioBlob, setAudioBlob] = useState<Blob | null>(null)
   const [audioUrl, setAudioUrl] = useState<string | null>(draft?.nod.audioUrl ?? null)
@@ -228,10 +245,12 @@ function NewNotePage() {
 
   const restoreGuestDraft = (parked: GuestNodDraft) => {
     setMessage(parked.message)
-    setSelectedBg(backgrounds.find((b) => b.id === parked.backgroundId) ?? initBg)
-    setSelectedSwatch(swatches.find((s) => s.id === parked.swatchId) ?? initSwatch)
-    setSelectedFont(fontList.find((f) => f.id === parked.fontId) ?? initFont)
-    setRecipient(parked.recipient)
+    const parkedTheme = themeFromIds(parked)
+    const preset = presetOptions.find((o) => sameTheme(o.theme, parkedTheme))
+    const restored = preset ?? { id: crypto.randomUUID(), name: 'Custom', theme: parkedTheme }
+    setSelectedTheme(restored)
+    if (!preset) setCustomThemes([restored])
+    setRecipient(withOfferedCopy(parked.recipient, copyPrices))
     setGiftItems(parked.giftItems)
     setSourceNodId(parked.sourceNodId ?? null)
     if (parked.audioDataUrl) {
@@ -288,6 +307,10 @@ function NewNotePage() {
 
   const handleAddGiftItem = (item: GiftItem) => {
     setGiftPaneTab('cart')
+    addGiftItem(item)
+  }
+
+  const addGiftItem = (item: GiftItem) => {
     setGiftItems((prev) => {
       const existing = prev.find(
         (i) => i.productId === item.productId && i.variantId === item.variantId,
@@ -303,6 +326,25 @@ function NewNotePage() {
 
   const handleRemoveGiftItem = (id: string) => {
     setGiftItems((prev) => prev.filter((i) => i.id !== id))
+  }
+
+  const handleGiftQuantity = (id: string, quantity: number) => {
+    setGiftItems((prev) => prev.map((i) => (i.id === id ? { ...i, quantity } : i)))
+  }
+
+  // Changing a preset makes a new custom theme beside it; changing a custom theme updates that one.
+  const handleCustomize = (update: Partial<CardTheme>) => {
+    const theme = { ...selectedTheme.theme, ...update }
+    const existing = customThemes.find((o) => o.id === selectedTheme.id)
+    const next: ThemeOption = existing
+      ? { ...existing, theme }
+      : { id: crypto.randomUUID(), name: customThemes.length ? `Custom ${customThemes.length + 1}` : 'Custom', theme }
+    setCustomThemes((prev) => (existing ? prev.map((o) => (o.id === next.id ? next : o)) : [...prev, next]))
+    setSelectedTheme(next)
+  }
+
+  const handleRemoveGiftProduct = (productId: string) => {
+    setGiftItems((prev) => prev.filter((i) => i.productId !== productId))
   }
 
   // Suggestions follow the message (admin keyword rules), a moment after typing stops.
@@ -342,7 +384,8 @@ ${message.trim()}`
 
   const handleAddFromSendRow = (gift: SendRowGift) => {
     const id = crypto.randomUUID()
-    handleAddGiftItem({
+    // Stays on Recommended, so the pick shows as Added and can be taken back.
+    addGiftItem({
       id,
       productId: gift.id,
       productName: gift.name,
@@ -510,10 +553,15 @@ ${message.trim()}`
       ? 'Finish the physical copy details to send'
       : null
   const sendHint = writeHint ?? deliveryHint
-  const sendLabel = giftItems.length > 0 ? 'Continue to payment' : 'Send nod'
+  const copyPrice = recipient.sendPhysicalCopy && recipient.physicalType ? copyPrices[recipient.physicalType] : null
+  const physicalCopy = copyPrice !== null && recipient.physicalType
+    ? { label: PHYSICAL_COPY_LABELS[recipient.physicalType], price: copyPrice }
+    : null
+  const needsPayment = giftItems.length > 0 || physicalCopy !== null
+  const sendLabel = needsPayment ? 'Continue to payment' : 'Send nod'
 
   const handleSend = () => {
-    if (giftItems.length > 0) handleContinueToPayment()
+    if (needsPayment) handleContinueToPayment()
     else handleSave(true)
   }
 
@@ -603,6 +651,11 @@ ${message.trim()}`
   const recipientFirstName = recipientName ? recipientName.split(/\s+/)[0] : null
   const voicePreviewUrl = audioUrl ?? localAudio?.previewUrl ?? null
 
+  const closeTool = () => {
+    setOpenTool(null)
+    setCustomizing(false)
+  }
+
   const voicePanel = (
     <VoiceNotePanel
       previewUrl={voicePreviewUrl}
@@ -624,22 +677,22 @@ ${message.trim()}`
     />
   )
 
-  const theme: CardTheme = { background: selectedBg, swatch: selectedSwatch, font: selectedFont }
-  const themeLabel = sameTheme(theme, defaultTheme) ? 'Default' : 'Custom'
-
-  const themePicker = (
-    <ThemePicker
+  const themePicker = customizing ? (
+    <ThemeCustomizer
       backgrounds={backgrounds}
       swatches={swatches}
       fonts={fontList}
-      theme={theme}
+      theme={selectedTheme.theme}
       defaultTheme={defaultTheme}
-      onChange={(update) => {
-        if ('background' in update) setSelectedBg(update.background ?? null)
-        if ('swatch' in update) setSelectedSwatch(update.swatch ?? null)
-        if ('font' in update) setSelectedFont(update.font ?? null)
-      }}
-      onDone={() => setOpenTool(null)}
+      onChange={handleCustomize}
+      onBack={() => setCustomizing(false)}
+    />
+  ) : (
+    <ThemeList
+      options={[...presetOptions, ...customThemes]}
+      activeId={selectedTheme.id}
+      onSelect={setSelectedTheme}
+      onCustomize={() => setCustomizing(true)}
     />
   )
 
@@ -661,6 +714,7 @@ ${message.trim()}`
   const deliveryFields = (
     <DeliveryFields
       recipient={recipient}
+      copyPrices={copyPrices}
       onChange={handleRecipientChange}
       onAddressChange={handleAddressChange}
     />
@@ -732,8 +786,9 @@ ${message.trim()}`
       recipientFirstName={recipientFirstName}
       addedProductIds={new Set(giftItems.map((i) => i.productId))}
       onAdd={handleAddFromSendRow}
-      onRemove={(gift) => setGiftItems((prev) => prev.filter((i) => i.productId !== gift.id))}
+      onRemove={(gift) => handleRemoveGiftProduct(gift.id)}
       onRemoveItem={handleRemoveGiftItem}
+      onQuantityChange={handleGiftQuantity}
       onChoose={(gift) => openGiftStore(gift.slug)}
       onBrowse={() => openGiftStore()}
     />
@@ -845,6 +900,7 @@ ${message.trim()}`
             <NodCheckout
               nodId={savedNodId!}
               giftItems={giftItems}
+              physicalCopy={physicalCopy}
               recipient={recipient}
               onBack={() => setShowCheckout(false)}
               onOrderPlaced={async (checkoutUrl) => {
@@ -870,6 +926,7 @@ ${message.trim()}`
           <div className="hidden flex-1 items-center justify-center overflow-hidden bg-muted/40 p-5 md:flex">
             <CheckoutSummary
               giftItems={giftItems}
+              physicalCopy={physicalCopy}
               shippingCost={checkoutTotals.shippingCost}
               discountAmount={checkoutTotals.discountAmount}
             />
@@ -878,7 +935,7 @@ ${message.trim()}`
       ) : (
         <div className="flex min-h-0 flex-1">
           {/* The card */}
-          <main className="min-h-0 flex-1 overflow-y-auto bg-muted/40">
+          <main className="relative min-h-0 flex-1 overflow-y-auto bg-muted/40">
             <div className="mx-auto flex max-w-[440px] flex-col items-center gap-4 px-4 py-5 md:py-10">
               <CardEditor
                 recipient={recipient}
@@ -923,25 +980,29 @@ ${message.trim()}`
                   recipientFirstName={recipientFirstName}
                   fromPrice={sendRow?.fromPrice ?? null}
                   onOpenStore={() => openGiftStore()}
+                  onQuantityChange={handleGiftQuantity}
                   onRemove={handleRemoveGiftItem}
                 />
               </div>
             </div>
           </main>
 
+          {/* Scroll areas are `relative` so hidden (sr-only) inputs stay inside them and never make the page scroll. */}
           {/* Desktop panel: right of the card, or left of it when the gifts pane shows */}
           <aside className="hidden min-h-0 w-[300px] shrink-0 flex-col border-l border-border bg-background md:flex xl:order-first xl:border-l-0 xl:border-r">
             <div className="min-h-[240px] flex-1 overflow-hidden border-b border-border xl:hidden">
               {giftsPane('medium-gifts')}
             </div>
-            <div className="min-h-0 flex-1 space-y-6 overflow-y-auto px-5 py-5">
+            <div className="relative min-h-0 flex-1 space-y-6 overflow-y-auto px-5 py-5">
               <section>
                 <h2 className="text-eyebrow uppercase text-muted-foreground">
-                  Theme <span className="font-normal normal-case tracking-normal">· {themeLabel}</span>
+                  Theme <span className="font-normal normal-case tracking-normal">· {selectedTheme.name}</span>
                 </h2>
                 <div className="mt-3">{isDesktop && themePicker}</div>
               </section>
 
+              {/* Customizing takes over the panel, so the card stays in full view beside it. */}
+              {!customizing && (<>
               <section className="space-y-3">
                 <h2 className="text-eyebrow uppercase text-muted-foreground">Add to it</h2>
                 {isDesktop && (
@@ -972,6 +1033,7 @@ ${message.trim()}`
                 <h2 className="text-eyebrow uppercase text-muted-foreground">{deliveryHeading}</h2>
                 <div className="mt-3">{isDesktop && deliveryFields}</div>
               </section>
+              </>)}
             </div>
             <div className="shrink-0 space-y-2 border-t border-border px-5 py-4">
               {readyForDelivery && sendRowBlock && <div className="xl:hidden">{sendRowBlock}</div>}
@@ -1007,12 +1069,21 @@ ${message.trim()}`
         </div>
       )}
 
-      <Sheet open={openTool !== null && !isDesktop} onOpenChange={(open) => { if (!open) setOpenTool(null) }}>
-        <SheetContent side="bottom" onClose={() => setOpenTool(null)}>
+      {/* Theme leaves the card clear and in view, so each choice can be seen on it. */}
+      <Sheet
+        open={openTool !== null && !isDesktop}
+        onOpenChange={(open) => { if (!open) closeTool() }}
+        overlayClassName={openTool === 'theme' ? 'bg-transparent' : undefined}
+      >
+        <SheetContent
+          side="bottom"
+          onClose={closeTool}
+          className={openTool === 'theme' ? 'max-h-[50dvh] border-t border-border' : undefined}
+        >
           <SheetHeader>
             <SheetTitle className="text-title">
               {openTool && TOOL_TITLES[openTool]}
-              {openTool === 'theme' && <span className="font-sans text-body text-muted-foreground"> · {themeLabel}</span>}
+              {openTool === 'theme' && <span className="font-sans text-body text-muted-foreground"> · {selectedTheme.name}</span>}
             </SheetTitle>
           </SheetHeader>
           <div className="flex min-h-0 flex-col overflow-y-auto px-5 pb-5 pt-1">

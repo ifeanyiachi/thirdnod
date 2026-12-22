@@ -22,6 +22,8 @@ import {
 } from './db/schema'
 
 import { readNodCustomization } from './nod.types'
+import { copyTypeFromNote } from './physical-copy'
+import type { PhysicalDeliveryType } from './schemas/enums'
 
 export const getPublicNod = createServerFn({ method: 'GET' })
   .inputValidator((data: unknown) => z.string().min(1).parse(data))
@@ -298,6 +300,8 @@ export const getNodAttachments = createServerFn({ method: 'GET' })
     let physicalNods: {
       id: string
       quantity: number
+      type: PhysicalDeliveryType | null
+      currencyCode: string
       unitPrice: string
       totalPrice: string
       fulfillmentStatus: string | null
@@ -309,10 +313,12 @@ export const getNodAttachments = createServerFn({ method: 'GET' })
 
     if (nodOrders.length > 0) {
       const orderIds = nodOrders.map((o) => o.id)
-      physicalNods = await db
+      const rows = await db
         .select({
           id: orderItems.id,
           quantity: orderItems.quantity,
+          note: orders.notesInternal,
+          currencyCode: orders.currencyCode,
           unitPrice: orderItems.unitPrice,
           totalPrice: orderItems.totalPrice,
           fulfillmentStatus: orderItems.fulfillmentStatus,
@@ -322,12 +328,14 @@ export const getNodAttachments = createServerFn({ method: 'GET' })
           deliveredAt: orderItems.deliveredAt,
         })
         .from(orderItems)
+        .innerJoin(orders, eq(orders.id, orderItems.orderId))
         .where(
           and(
             inArray(orderItems.orderId, orderIds),
             eq(orderItems.itemType, 'physical_nod'),
           ),
         )
+      physicalNods = rows.map(({ note, ...row }) => ({ ...row, type: copyTypeFromNote(note) }))
     }
 
     return { giftCards, physicalNods }

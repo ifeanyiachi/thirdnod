@@ -13,15 +13,17 @@ export function cardBackgroundStyle(
   return { backgroundColor: FALLBACK_BG_COLOR }
 }
 
-/** The card itself: the paper swatch and the chosen font. */
+/** The card itself: the paper swatch (an image or a solid colour) and the chosen font. */
 export function cardPaperStyle(
-  swatch: { previewUrl: string | null } | null,
+  swatch: { previewUrl: string | null; colorHex?: string | null } | null,
   font: { familyName: string } | null,
 ): CSSProperties {
   return {
     ...(font ? { fontFamily: fontStack(font) } : {}),
     ...(swatch?.previewUrl
       ? { backgroundImage: `url(${swatch.previewUrl})`, backgroundSize: 'cover', backgroundPosition: 'center' }
-      : {}),
+      : swatch?.colorHex
+        ? { backgroundColor: swatch.colorHex }
+        : {}),
   }
 }

@@ -40,9 +40,9 @@ async function expectContinueToPayment(page: Page, firstName: string) {
   await expect(page.getByRole('button', { name: 'Continue to payment' })).toBeVisible()
 }
 
-/** Open the gift drawer from the gift space under the card. */
+/** Open the gift drawer from the gift space under the card (mobile) or the gifts pane (desktop). */
 async function openGiftDrawer(page: Page, firstName: string) {
-  await page.getByRole('button', { name: new RegExp(`^Add a gift for ${firstName}`) }).click()
+  await page.getByRole('button', { name: new RegExp(`^(Add a gift for ${firstName}|Browse all gifts$)`) }).click()
   await expect(page.getByRole('button', { name: 'Back to the card' })).toBeVisible({ timeout: 10_000 })
 }
 
@@ -56,12 +56,15 @@ test.describe('User flows', () => {
 
     await openGiftDrawer(page, 'Jane')
     await page.getByRole('textbox', { name: 'Search gifts' }).fill('Mug')
-    await page.getByRole('button', { name: /^Add Custom Name Mug, / }).click()
-    await expect(page.getByRole('button', { name: 'Custom Name Mug added' })).toBeVisible()
+    await page.getByRole('button', { name: 'View Custom Name Mug' }).click()
+    await page.getByRole('button', { name: 'Add to gift' }).click()
+    await expect(page.getByRole('button', { name: 'Added!' })).toBeVisible()
+    await page.getByRole('button', { name: 'Back to gifts' }).click()
+    await expect(page.getByRole('button', { name: 'View Custom Name Mug, added' })).toBeVisible()
     await page.getByRole('button', { name: 'Back to the card' }).click()
 
-    // The gift space now shows the gift, with Change and Remove.
-    await expect(page.getByRole('button', { name: 'Change' })).toBeVisible()
+    // The gift now shows, with Remove and a way to add another.
+    await expect(page.getByRole('button', { name: 'Add another gift' })).toBeVisible()
     await expect(page.getByRole('button', { name: /^Remove / })).toBeVisible()
     await expectContinueToPayment(page, 'Jane')
   })
@@ -81,7 +84,7 @@ test.describe('User flows', () => {
 
     // The cart's gifts come along into the gift space.
     await openComposer(page, 'A gift from the shop, just for you!', page.url())
-    await expect(page.getByRole('button', { name: 'Change' })).toBeVisible({ timeout: 15_000 })
+    await expect(page.getByRole('button', { name: 'Add another gift' })).toBeVisible({ timeout: 15_000 })
     await page.getByRole('textbox', { name: 'Who is this nod for?' }).fill('John Smith')
     await expectContinueToPayment(page, 'John')
   })
@@ -93,7 +96,7 @@ test.describe('User flows', () => {
 
     await openGiftDrawer(page, 'Sarah')
     await page.getByRole('textbox', { name: 'Search gifts' }).fill('credit')
-    const selectAmount = page.getByRole('button', { name: /^Select amount for / }).first()
+    const selectAmount = page.getByRole('button', { name: /^View .*credit/i }).first()
     await expect(selectAmount.or(page.getByText(/no gifts/i)).first()).toBeVisible({ timeout: 15_000 })
     test.skip(!(await selectAmount.isVisible()), 'No store credit product in this database')
 
@@ -105,7 +108,7 @@ test.describe('User flows', () => {
 
     await page.getByRole('button', { name: 'Back to gifts' }).click()
     await page.getByRole('button', { name: 'Back to the card' }).click()
-    await expect(page.getByRole('button', { name: 'Change' })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Add another gift' })).toBeVisible()
     await expectContinueToPayment(page, 'Sarah')
   })
 
