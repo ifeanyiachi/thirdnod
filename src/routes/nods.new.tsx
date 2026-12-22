@@ -72,7 +72,9 @@ export const Route = createFileRoute('/nods/new')({
     if (!session && (search.draftId || search.fromCart)) {
       throw redirect({ to: '/login', search: { redirect: location.href }, replace: true })
     }
-    return { signedIn: !!session }
+    // Picks the preset a new nod opens on. Drawn here because this runs on every
+    // visit, and the browser reuses the server's value, so both render the same one.
+    return { signedIn: !!session, themeSeed: Math.random() }
   },
   loaderDeps: ({ search }) => ({ draftId: search.draftId, fromCart: search.fromCart }),
   loader: async ({ deps, context }) => {
@@ -83,15 +85,8 @@ export const Route = createFileRoute('/nods/new')({
       getSuccessHeadings(),
       getPhysicalCopyPrices(),
     ])
-    // A new nod opens on a random admin preset. Picked here, not in the
-    // component, so the server and the browser render the same one.
-    const startPresetId = draft
-      ? null
-      : (assets.presets[Math.floor(Math.random() * assets.presets.length)]?.id ?? null)
-    return { ...assets, draft, cartData, successHeadings, copyPrices, startPresetId, signedIn: context.signedIn }
+    return { ...assets, draft, cartData, successHeadings, copyPrices, signedIn: context.signedIn }
   },
-  // Each visit loads fresh, so each new nod gets its own pick.
-  gcTime: 0,
   component: NewNotePage,
 })
 
@@ -119,7 +114,8 @@ function withOfferedCopy(recipient: RecipientDetails, prices: PhysicalCopyPrices
 }
 
 function NewNotePage() {
-  const { backgrounds, swatches, fonts: fontList, draft, cartData, successHeadings, defaults, presets, startPresetId, copyPrices, signedIn: loaderSignedIn } = Route.useLoaderData()
+  const { backgrounds, swatches, fonts: fontList, draft, cartData, successHeadings, defaults, presets, copyPrices, signedIn: loaderSignedIn } = Route.useLoaderData()
+  const { themeSeed } = Route.useRouteContext()
   const { recipientName: prefillName, recipientEmail: prefillEmail, resume, fromNod } = Route.useSearch()
   // State, not the search param: the resume redirect clears the URL, and a
   // parked guest draft carries its own source.
@@ -141,7 +137,7 @@ function NewNotePage() {
     : [{ id: 'default', name: 'Default', theme: defaultTheme }]
   // Where the composer opens: a draft's own theme, else the picked preset.
   const initTheme: ThemeOption = (() => {
-    if (!draft) return presetOptions.find((o) => o.id === startPresetId) ?? presetOptions[0]!
+    if (!draft) return presetOptions[Math.floor(themeSeed * presetOptions.length)]!
     const theme = themeFromIds(draft.nod.customization)
     return presetOptions.find((o) => sameTheme(o.theme, theme)) ?? { id: crypto.randomUUID(), name: 'Custom', theme }
   })()
