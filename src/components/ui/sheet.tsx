@@ -58,10 +58,13 @@ const SheetContext = React.createContext<{
 function Sheet({
   open,
   onOpenChange,
+  overlayClassName,
   children,
 }: {
   open: boolean
   onOpenChange: (open: boolean) => void
+  /** e.g. `bg-transparent`, when what's behind the sheet should stay clear. */
+  overlayClassName?: string
   children: React.ReactNode
 }) {
   const id = React.useId()
@@ -90,7 +93,7 @@ function Sheet({
       <div
         ref={overlayRef}
         data-slot="sheet"
-        className="fixed inset-0 z-50 bg-black/40"
+        className={cn('fixed inset-0 z-50 bg-black/40', overlayClassName)}
         onClick={(e) => {
           if (e.target === e.currentTarget) onOpenChange(false)
         }}

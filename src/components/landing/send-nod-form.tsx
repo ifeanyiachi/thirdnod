@@ -10,10 +10,14 @@ export function SendNodForm({
   id,
   placeholder,
   className,
+  inputRef,
+  onNameChange,
 }: {
   id: string
   placeholder: string
   className?: string
+  inputRef?: React.Ref<HTMLInputElement>
+  onNameChange?: (name: string) => void
 }) {
   const navigate = useNavigate()
   const [name, setName] = useState('')
@@ -38,13 +42,17 @@ export function SendNodForm({
         Who do you want to thank?
       </label>
       <input
+        ref={inputRef}
         id={id}
         type="text"
         maxLength={255}
         autoComplete="off"
         placeholder={placeholder}
         value={name}
-        onChange={(e) => setName(e.target.value)}
+        onChange={(e) => {
+          setName(e.target.value)
+          onNameChange?.(e.target.value)
+        }}
         className="h-[52px] min-w-0 flex-[1_1_200px] rounded-full bg-transparent px-[18px] text-body-lg text-foreground placeholder:text-muted-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-brand/45"
       />
       <button

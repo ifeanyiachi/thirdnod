@@ -2,10 +2,11 @@ import { useState, useEffect } from 'react'
 import { cn } from '@/lib/utils'
 import { DIALING_CODES, countryFlag, findDialCodeForValue } from '@/lib/dialing-codes'
 
-const selectClass =
-  'rounded-l-lg border border-r-0 border-border bg-transparent px-2 py-2 text-body text-foreground focus:outline-none focus:ring-1 focus:ring-border'
+const boxClass =
+  'flex h-10 w-full items-center overflow-hidden rounded-lg border border-border bg-white text-body text-foreground focus-within:ring-1 focus-within:ring-brand/40'
+const selectClass = 'h-full shrink-0 cursor-pointer bg-transparent pl-3 pr-1 focus:outline-none focus-visible:bg-muted'
 const inputClass =
-  'w-full rounded-r-lg border border-border bg-transparent px-3 py-2 text-body text-foreground placeholder:text-muted-foreground/50 focus:outline-none focus:ring-1 focus:ring-border'
+  'h-full min-w-0 flex-1 bg-transparent px-3 placeholder:text-muted-foreground/60 focus:outline-none'
 
 export function PhoneWithCountryCode({
   value,
@@ -14,6 +15,7 @@ export function PhoneWithCountryCode({
   placeholder,
   className,
   disabled,
+  id,
 }: {
   value: string
   onChange: (fullNumber: string) => void
@@ -21,6 +23,8 @@ export function PhoneWithCountryCode({
   placeholder?: string
   className?: string
   disabled?: boolean
+  /** The number field's id, for a label. */
+  id?: string
 }) {
   const defaultDial =
     DIALING_CODES.find((c) => c.code === defaultCountryCode)?.dial ??
@@ -64,7 +68,7 @@ export function PhoneWithCountryCode({
   }
 
   return (
-    <div className={cn('flex', className)}>
+    <div className={cn(boxClass, disabled && 'opacity-60', className)}>
       <select
         value={dialCode}
         onChange={(e) => handleDialChange(e.target.value)}
@@ -78,7 +82,9 @@ export function PhoneWithCountryCode({
           </option>
         ))}
       </select>
+      <span aria-hidden="true" className="h-5 w-px shrink-0 bg-border" />
       <input
+        id={id}
         type="tel"
         value={localNumber}
         onChange={(e) => handleNumberChange(e.target.value)}

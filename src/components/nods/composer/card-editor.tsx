@@ -3,6 +3,7 @@ import { fontStack } from '@/lib/hooks/use-load-fonts'
 import { Mic } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { cardBackgroundStyle, cardPaperStyle } from '@/components/nods/card-styles'
+import { paperInk } from '@/components/pinboard/design'
 import { RecipientNameInput } from './recipient-name-input'
 import type { Background, Swatch, AppFont } from '@/components/nods/nod-editor.types'
 import type { RecipientDetails, DeliveryAddress } from '@/lib/recipient.types'
@@ -38,6 +39,8 @@ export function CardEditor({
   hasAudio: boolean
   audioDuration: number | null
 }) {
+  // Light ink on a dark paper, as the recipient will see it.
+  const { ink, soft } = paperInk(selectedSwatch)
   const textareaRef = useRef<HTMLTextAreaElement>(null)
 
   useEffect(() => {
@@ -80,8 +83,8 @@ export function CardEditor({
             rows={6}
             aria-label="Your message"
             placeholder={'What do you want to say?\nWhat made you think of them?\nWhat do you wish you said sooner?'}
-            className="w-full flex-1 resize-none overflow-hidden bg-transparent text-body-lg leading-relaxed text-foreground placeholder:text-foreground/35 focus:outline-none"
-            style={selectedFont ? { fontFamily: fontStack(selectedFont) } : undefined}
+            className="w-full flex-1 resize-none overflow-hidden bg-transparent text-body-lg leading-relaxed placeholder:text-current placeholder:opacity-50 focus:outline-none"
+            style={{ color: ink, ...(selectedFont ? { fontFamily: fontStack(selectedFont) } : {}) }}
           />
 
           <div className="mt-4 flex items-end justify-between gap-3">
@@ -101,9 +104,10 @@ export function CardEditor({
             <span
               className={cn(
                 'font-sans text-micro tabular-nums transition-colors',
-                message.length > MESSAGE_MAX_LENGTH * 0.9 ? 'text-warning-strong' : 'text-foreground/65',
+                message.length > MESSAGE_MAX_LENGTH * 0.9 && 'text-warning-strong',
                 message.length === 0 && 'invisible',
               )}
+              style={message.length > MESSAGE_MAX_LENGTH * 0.9 ? undefined : { color: soft }}
             >
               {message.length.toLocaleString()} / {MESSAGE_MAX_LENGTH.toLocaleString()}
             </span>

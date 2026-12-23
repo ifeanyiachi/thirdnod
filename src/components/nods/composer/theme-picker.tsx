@@ -1,12 +1,10 @@
 import { useState } from 'react'
 import { ArrowLeft, Check, SlidersHorizontal } from 'lucide-react'
 import { cn } from '@/lib/utils'
-import { Button } from '@/components/ui/button'
-import { AssetCategoryGrid } from '@/components/nods/asset-category-grid'
-import { SwatchGrid } from '@/components/nods/swatch-grid'
-import { FontList } from '@/components/nods/font-picker'
+import { fontStack } from '@/lib/hooks/use-load-fonts'
 import { cardBackgroundStyle, cardPaperStyle } from '@/components/nods/card-styles'
-import type { Background, Swatch, AppFont, AssetCategory } from '@/components/nods/nod-editor.types'
+import { paperInk } from '@/components/pinboard/design'
+import type { Background, Swatch, AppFont } from '@/components/nods/nod-editor.types'
 
 export type CardTheme = {
   background: Background | null
@@ -22,27 +20,92 @@ export function sameTheme(a: CardTheme, b: CardTheme) {
   )
 }
 
-type CustomizeTab = 'background' | 'paper' | 'font'
-
-const CUSTOMIZE_TABS: { value: CustomizeTab; label: string }[] = [
-  { value: 'background', label: 'Background' },
-  { value: 'paper', label: 'Paper' },
-  { value: 'font', label: 'Font' },
-]
+/** A theme the sender can tap: an admin preset, or one they customized. */
+export type ThemeOption = { id: string; name: string; theme: CardTheme }
 
 /**
- * Pick the card's look: the "Default" preset (the admin defaults) or
- * Customize, with Background, Paper and Font tabs. Every choice applies to
- * the card straight away.
+ * The themes to choose from. Customized themes stay in the list when another
+ * is picked, so the sender can go back and forth. Customize opens
+ * `ThemeCustomizer`, starting from the selected theme.
  */
-export function ThemePicker({
+export function ThemeList({
+  options,
+  activeId,
+  onSelect,
+  onCustomize,
+}: {
+  options: ThemeOption[]
+  activeId: string
+  onSelect: (option: ThemeOption) => void
+  onCustomize: () => void
+}) {
+  return (
+    <div className="space-y-3">
+      <div role="group" aria-label="Themes" className="grid grid-cols-3 gap-3">
+        {options.map((option) => {
+          const { background, swatch, font } = option.theme
+          const selected = option.id === activeId
+          return (
+            <button
+              key={option.id}
+              type="button"
+              onClick={() => onSelect(option)}
+              aria-pressed={selected}
+              className="flex min-w-0 flex-col items-center gap-1.5 text-caption text-foreground"
+            >
+              <span
+                className={cn(
+                  'relative block w-full rounded-lg p-2 ring-offset-2 ring-offset-background transition-shadow',
+                  selected ? 'ring-2 ring-brand' : 'ring-1 ring-border hover:ring-foreground/30',
+                )}
+                style={cardBackgroundStyle(
+                  background && { colorHex: background.colorHex, fileUrl: background.thumbnailUrl ?? background.fileUrl },
+                )}
+              >
+                <span
+                  className={cn('flex h-11 items-center justify-center rounded text-body-lg', !swatch && 'bg-paper')}
+                  style={{ ...cardPaperStyle(swatch, font), color: paperInk(swatch).ink }}
+                >
+                  Aa
+                </span>
+                {selected && (
+                  <span className="absolute -right-1.5 -top-1.5 flex size-4 items-center justify-center rounded-full bg-brand">
+                    <Check className="size-2.5 text-white" />
+                  </span>
+                )}
+              </span>
+              <span className={cn('w-full truncate text-center', selected && 'font-semibold')}>{option.name}</span>
+            </button>
+          )
+        })}
+      </div>
+      <button
+        type="button"
+        onClick={onCustomize}
+        className="flex h-11 w-full items-center gap-2.5 rounded-xl border border-border bg-white px-3 text-left text-body font-medium text-foreground transition-colors hover:bg-muted"
+      >
+        <SlidersHorizontal className="size-4 text-brand" />
+        Customize
+      </button>
+    </div>
+  )
+}
+
+/** Options shown before "Show all": two rows. */
+const COLLAPSED_COUNT = 8
+
+/**
+ * Choose the background, paper and font. Every choice applies to the card
+ * straight away. A group with nothing to choose from is left out.
+ */
+export function ThemeCustomizer({
   backgrounds,
   swatches,
   fonts,
   theme,
   defaultTheme,
   onChange,
-  onDone,
+  onBack,
 }: {
   backgrounds: Background[]
   swatches: Swatch[]
@@ -50,174 +113,121 @@ export function ThemePicker({
   theme: CardTheme
   defaultTheme: CardTheme
   onChange: (update: Partial<CardTheme>) => void
-  /** Called by Done; the sheet closes, the panel goes back to Themes. */
-  onDone?: () => void
+  onBack: () => void
 }) {
-  const [view, setView] = useState<'themes' | 'customize'>('themes')
-  const [tab, setTab] = useState<CustomizeTab>('background')
-  const [bgCategory, setBgCategory] = useState<AssetCategory>(
-    () => (theme.background?.type as AssetCategory | undefined) ?? 'solid_color',
-  )
-  const isDefault = sameTheme(theme, defaultTheme)
-
-  if (view === 'themes') {
-    return (
-      <div className="space-y-3">
-        <div className="grid grid-cols-3 gap-3">
-          <ThemeTile
-            label="Default"
-            theme={defaultTheme}
-            selected={isDefault}
-            onSelect={() => onChange(defaultTheme)}
-          />
-          {!isDefault && <ThemeTile label="Custom" theme={theme} selected onSelect={() => setView('customize')} />}
-        </div>
-        <button
-          type="button"
-          onClick={() => setView('customize')}
-          className="flex w-full items-center gap-2.5 rounded-xl border border-border bg-white px-3 py-2.5 text-left text-body font-medium text-foreground transition-colors hover:bg-muted"
-        >
-          <SlidersHorizontal className="size-4 text-muted-foreground" />
-          Customize
-          <span className="ml-auto text-caption font-normal text-muted-foreground">Background, paper, font</span>
-        </button>
-      </div>
-    )
-  }
-
   return (
-    <div className="flex min-h-0 flex-col gap-3">
-      <div className="flex items-center justify-between">
-        <button
-          type="button"
-          onClick={() => setView('themes')}
-          className="flex items-center gap-1 text-body text-muted-foreground hover:text-foreground"
-        >
-          <ArrowLeft className="size-3.5" />
-          Themes
-        </button>
-        <span className="text-body font-semibold text-foreground">Customize</span>
-      </div>
-
-      <div role="tablist" aria-label="Customize" className="flex rounded-full bg-muted p-1">
-        {CUSTOMIZE_TABS.map((t) => (
-          <button
-            key={t.value}
-            type="button"
-            role="tab"
-            id={`theme-tab-${t.value}`}
-            aria-selected={tab === t.value}
-            aria-controls="theme-tabpanel"
-            onClick={() => setTab(t.value)}
-            className={cn(
-              'h-8 flex-1 rounded-full text-caption font-medium transition-colors',
-              tab === t.value ? 'bg-white text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground',
-            )}
-          >
-            {t.label}
-          </button>
-        ))}
-      </div>
-
-      <div
-        role="tabpanel"
-        id="theme-tabpanel"
-        aria-labelledby={`theme-tab-${tab}`}
-        className="-mx-4 min-h-0 overflow-y-auto"
+    <div className="space-y-5">
+      <button
+        type="button"
+        onClick={onBack}
+        className="flex h-9 items-center gap-1.5 text-body font-medium text-foreground hover:text-brand-strong"
       >
-        {tab === 'background' && (
-          <AssetCategoryGrid
-            category={bgCategory}
-            onCategoryChange={setBgCategory}
-            items={backgrounds.filter((b) => b.type === bgCategory)}
-            selectedId={theme.background?.id ?? null}
-            onSelect={(bg) => onChange({ background: bg as Background })}
-            renderItem={(bg) =>
-              (bg as Background).colorHex ? (
-                <span className="block h-full w-full rounded-full" style={{ backgroundColor: (bg as Background).colorHex! }} />
-              ) : (
-                <img src={(bg as Background).fileUrl ?? ''} alt={(bg as Background).name} className="h-full w-full rounded-lg object-cover" />
-              )
-            }
-            isCircle={(bg) => !!(bg as Background).colorHex}
-          />
-        )}
-        {tab === 'paper' && (
-          <SwatchGrid
-            swatches={swatches}
-            selectedId={theme.swatch?.id ?? null}
-            onSelect={(swatch) => onChange({ swatch })}
-          />
-        )}
-        {tab === 'font' && (
-          <div className="p-4">
-            <FontList fonts={fonts} selectedFont={theme.font} onSelect={(font) => onChange({ font })} />
-          </div>
-        )}
-      </div>
-
-      <div className="flex gap-2">
-        <Button
-          variant="outline"
-          className="h-10 flex-1 rounded-full"
-          disabled={isDefault}
-          onClick={() => onChange(defaultTheme)}
-        >
-          Reset
-        </Button>
-        <Button
-          variant="brand"
-          className="h-10 flex-1 rounded-full"
-          onClick={() => {
-            setView('themes')
-            onDone?.()
-          }}
-        >
-          Done
-        </Button>
-      </div>
+        <ArrowLeft className="size-4" />
+        All themes
+      </button>
+      <OptionGroup
+        label="Background"
+        options={backgrounds}
+        selected={theme.background}
+        hasDefault={!!defaultTheme.background}
+        onSelect={(background) => onChange({ background })}
+        tileStyle={(bg) =>
+          cardBackgroundStyle(bg && { colorHex: bg.colorHex, fileUrl: bg.thumbnailUrl ?? bg.fileUrl })
+        }
+      />
+      <OptionGroup
+        label="Paper"
+        options={swatches}
+        selected={theme.swatch}
+        hasDefault={!!defaultTheme.swatch}
+        onSelect={(swatch) => onChange({ swatch })}
+        tileStyle={(swatch) => (swatch ? cardPaperStyle(swatch, null) : { backgroundColor: 'var(--paper)' })}
+      />
+      <OptionGroup
+        label="Font"
+        options={fonts}
+        selected={theme.font}
+        hasDefault={!!defaultTheme.font}
+        onSelect={(font) => onChange({ font })}
+        tileStyle={(font) => (font ? { fontFamily: fontStack(font) } : {})}
+        sample="Aa"
+      />
     </div>
   )
 }
 
-function ThemeTile({
+function OptionGroup<T extends { id: string; name: string }>({
   label,
-  theme,
+  options,
   selected,
+  hasDefault,
   onSelect,
+  tileStyle,
+  sample,
 }: {
   label: string
-  theme: CardTheme
-  selected: boolean
-  onSelect: () => void
+  options: T[]
+  selected: T | null
+  /** The admin default is one of the options; otherwise a "Default" tile stands for "none". */
+  hasDefault: boolean
+  onSelect: (option: T | null) => void
+  tileStyle: (option: T | null) => React.CSSProperties
+  /** Text shown on each tile. */
+  sample?: string
 }) {
+  const all: (T | null)[] = hasDefault ? options : [null, ...options]
+  const [expanded, setExpanded] = useState(
+    () => all.findIndex((o) => (o?.id ?? null) === (selected?.id ?? null)) >= COLLAPSED_COUNT,
+  )
+  if (options.length === 0) return null
+
+  const shown = expanded ? all : all.slice(0, COLLAPSED_COUNT)
+
   return (
-    <button
-      type="button"
-      onClick={onSelect}
-      aria-pressed={selected}
-      className="flex flex-col items-center gap-1.5 text-caption text-foreground"
-    >
-      <span
-        className={cn(
-          'relative block w-full rounded-lg p-1.5 ring-offset-2 transition-shadow',
-          selected ? 'ring-2 ring-brand' : 'ring-1 ring-border hover:ring-foreground/30',
+    <div role="group" aria-label={label}>
+      <div className="flex items-baseline justify-between gap-2">
+        <p className="text-caption font-medium text-foreground">
+          {label}<span className="ml-1.5 font-normal text-muted-foreground">{selected?.name ?? 'Default'}</span>
+        </p>
+        {all.length > COLLAPSED_COUNT && (
+          <button
+            type="button"
+            aria-expanded={expanded}
+            onClick={() => setExpanded((v) => !v)}
+            className="shrink-0 text-caption font-medium text-brand-strong hover:underline"
+          >
+            {expanded ? 'Show fewer' : `Show all ${all.length}`}
+          </button>
         )}
-        style={cardBackgroundStyle(theme.background)}
-      >
-        <span
-          className={cn('flex h-10 items-center justify-center rounded text-body', !theme.swatch && 'bg-paper')}
-          style={cardPaperStyle(theme.swatch, theme.font)}
-        >
-          Aa
-        </span>
-        {selected && (
-          <span className="absolute -right-1.5 -top-1.5 flex size-4 items-center justify-center rounded-full bg-brand">
-            <Check className="size-2.5 text-white" />
-          </span>
-        )}
-      </span>
-      <span className={cn(selected && 'font-semibold')}>{label}</span>
-    </button>
+      </div>
+      <div className="mt-2.5 grid grid-cols-4 gap-2.5">
+        {shown.map((option) => {
+          const isSelected = (option?.id ?? null) === (selected?.id ?? null)
+          const name = option?.name ?? 'Default'
+          return (
+            <button
+              key={option?.id ?? 'default'}
+              type="button"
+              aria-pressed={isSelected}
+              aria-label={`${label}: ${name}`}
+              title={name}
+              onClick={() => onSelect(option)}
+              className={cn(
+                'relative flex h-12 items-center justify-center rounded-lg bg-white text-title-sm font-normal text-foreground ring-offset-2 ring-offset-background transition-shadow',
+                isSelected ? 'ring-2 ring-brand' : 'ring-1 ring-border hover:ring-foreground/30',
+              )}
+              style={tileStyle(option)}
+            >
+              {sample}
+              {isSelected && (
+                <span className="absolute -right-1.5 -top-1.5 flex size-4 items-center justify-center rounded-full bg-brand">
+                  <Check className="size-2.5 text-white" />
+                </span>
+              )}
+            </button>
+          )
+        })}
+      </div>
+    </div>
   )
 }

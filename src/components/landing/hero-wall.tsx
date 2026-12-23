@@ -11,6 +11,7 @@ import {
 import { Play } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { Art } from './art'
+import { HeroBackdrop } from './hero-backdrop'
 import { HERO_HEADLINES, HERO_NODS, type HeroNod } from './landing-data'
 import { SendNodForm } from './send-nod-form'
 
@@ -83,7 +84,7 @@ const TILES: HeroTile[] = [
     scale: 0.6,
     restRotate: 2,
     className:
-      'top-0 -right-10 lg:top-5 lg:right-[calc(50%-min(50vw,800px)+52px)] lg:translate-x-1/2',
+      'top-24 -right-10 lg:top-28 lg:right-[calc(50%-min(50vw,800px)+52px)] lg:translate-x-1/2',
   },
   {
     nod: nod('kunle'),
@@ -104,11 +105,12 @@ export function HeroWall({ headline }: { headline: number }) {
       ref={sectionRef}
       className="relative overflow-hidden border-b border-brand-edge bg-accent text-center"
     >
-      <div className="relative z-10 mx-auto flex min-h-[min(820px,88vh)] max-w-[1180px] flex-col items-center justify-center gap-6 px-4 pt-14 sm:px-10 sm:pt-20 lg:pt-24">
+      <HeroBackdrop />
+      <div className="relative z-10 mx-auto flex min-h-[min(820px,88vh)] max-w-[1180px] flex-col items-center justify-center gap-6 px-4 pt-28 sm:px-10 sm:pt-32 lg:pt-36">
         <p className="text-eyebrow uppercase text-brand-strong">
           Free to send · notes, voice notes, photos and gifts
         </p>
-        <h1 className="max-w-[12em] text-balance text-display leading-none text-foreground">
+        <h1 className="max-w-[12em] text-balance text-display-hero leading-none text-foreground">
           {h.lead} <span className="italic text-brand">{h.accent}</span>
         </h1>
         <p className="max-w-[50ch] text-pretty text-title-sm text-ink-soft font-normal">

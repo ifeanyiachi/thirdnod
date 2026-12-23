@@ -3,10 +3,16 @@ import { motion } from 'motion/react'
 import { Play } from 'lucide-react'
 import { useSession } from '@/lib/auth-client'
 import { cn } from '@/lib/utils'
-import { ArtSlideshow } from './art'
+import { GiftArt } from './gift-art'
+import { WishItem, type WishItemArt } from './wishlist-art'
 import { Reveal } from './reveal'
 
-const AVATARS = ['#c2553a', '#6b5cc7', '#2d8a5e', '#b58a2e']
+const AVATARS = [
+  ['#6b5cc7', 'NA'],
+  ['#c2553a', 'EO'],
+  ['#2d8a5e', 'KB'],
+  ['#b58a2e', '+38'],
+] as const
 
 /* ─── Shared bits ───────────────────────────────────────────────────────── */
 
@@ -71,220 +77,137 @@ function SplitSection({
   )
 }
 
-/* ─── 1. Nod by text, voice or video ────────────────────────────────────── */
+/* ─── 1. Attach a gift ──────────────────────────────────────────────────── */
 
-const WAVE = [12, 22, 30, 16, 26, 10, 20, 28, 14, 24, 8, 18]
-
-function FormatCard({
-  title,
-  preview,
-  children,
-}: {
-  title: string
-  preview: React.ReactNode
-  children: React.ReactNode
-}) {
-  return (
-    <div className="flex h-full flex-col gap-3.5 rounded-[22px] border border-border bg-background p-6">
-      {preview}
-      <h3 className="text-title-sm font-semibold text-foreground">{title}</h3>
-      <p className="text-body-lg text-ink-soft">{children}</p>
-    </div>
-  )
-}
-
-function FormatsSection() {
-  return (
-    <section id="formats" className="border-y border-border bg-white px-4 py-16 sm:px-10 sm:py-24">
-      <div className="mx-auto max-w-[1100px]">
-        <Reveal className="max-w-[640px]">
-          <Eyebrow>Nod by text, voice or video</Eyebrow>
-          <Heading>Say it however it comes out.</Heading>
-          <p className="mt-3 max-w-[52ch] text-body-lg text-ink-soft">
-            Some people write beautifully. Some people ramble into their phone. Both count.
-          </p>
-        </Reveal>
-
-        <div className="mt-10 grid gap-5 md:grid-cols-3">
-          <Reveal y={24} scale={0.97} delay={0.1}>
-            <FormatCard
-              title="Text"
-              preview={
-                <div className="flex h-[132px] flex-col gap-2 rounded-2xl bg-brand-soft p-[18px]">
-                  <p className="text-title-sm text-foreground">
-                    Seyi, you fixed my CV for free and I got the job.
-                  </p>
-                  <span className="text-caption font-semibold text-brand-strong">Written nod</span>
-                </div>
-              }
-            >
-              Write it in your own words, then pick a colour and look that suits them. Add
-              photos or a GIF if you like.
-            </FormatCard>
-          </Reveal>
-
-          <Reveal y={24} scale={0.97} delay={0.2}>
-            <FormatCard
-              title="Voice"
-              preview={
-                <div
-                  aria-hidden="true"
-                  className="flex h-[132px] flex-col justify-between rounded-2xl bg-brand p-[18px] text-white"
-                >
-                  <span className="flex items-center gap-2 text-body-sm font-semibold">
-                    <span className="flex size-[30px] items-center justify-center rounded-full bg-white">
-                      <Play className="ml-0.5 size-2.5 fill-brand text-brand" />
-                    </span>
-                    0:24
-                  </span>
-                  <span className="flex h-8 items-center gap-[3px]">
-                    {WAVE.map((h, i) => (
-                      <span
-                        key={i}
-                        className="wave-bar w-1 rounded-sm bg-white/75"
-                        style={{ height: h, animationDelay: `${(i % 7) * 90}ms` }}
-                      />
-                    ))}
-                  </span>
-                </div>
-              }
-            >
-              Record a voice note. Hearing you say it, pauses and all, lands differently than
-              reading it.
-            </FormatCard>
-          </Reveal>
-
-          <Reveal y={24} scale={0.97} delay={0.3}>
-            <FormatCard
-              title="Video"
-              preview={
-                <div className="relative flex h-[132px] items-center justify-center rounded-2xl bg-[linear-gradient(135deg,#b6d7cd_0%,#f5ddc8_50%,#cc9a83_100%)]">
-                  <span
-                    aria-hidden="true"
-                    className="flex size-12 items-center justify-center rounded-full bg-white/90"
-                  >
-                    <Play className="ml-0.5 size-4 fill-foreground text-foreground" />
-                  </span>
-                  <span className="absolute right-2.5 top-2.5 rounded-full bg-foreground px-2.5 py-[3px] text-micro font-bold text-white">
-                    Coming soon
-                  </span>
-                </div>
-              }
-            >
-              Look them in the eye and say it. A short video nod they can replay whenever they
-              need it.
-            </FormatCard>
-          </Reveal>
-        </div>
-      </div>
-    </section>
-  )
-}
-
-/* ─── 2. Attach a gift ──────────────────────────────────────────────────── */
-
-/** Rotating scenes with the gift box and gift card laid over them. */
+/** The gift illustration with a gift card laid over it. */
 function GiftVisual() {
   return (
     <div aria-hidden="true" className="mx-auto w-full max-w-[520px]">
-      <ArtSlideshow tones={['peach', 'sand', 'blush']} className="aspect-[5/4] rounded-[28px]">
-        <svg
-          viewBox="0 0 220 200"
-          className="absolute left-5 top-5 w-[110px] drop-shadow-[0_18px_24px_rgba(60,20,10,0.35)] sm:w-[150px]"
-        >
-          <g transform="rotate(-6 110 100)">
-            <rect x="40" y="78" width="140" height="104" rx="14" fill="#c2553a" />
-            <rect x="30" y="56" width="160" height="34" rx="10" fill="#d9694c" />
-            <rect x="100" y="56" width="20" height="126" fill="#f6dcc8" />
-            <path d="M110 56 C 82 20, 52 34, 74 56 Z" fill="none" stroke="#f6dcc8" strokeWidth="10" strokeLinejoin="round" />
-            <path d="M110 56 C 138 20, 168 34, 146 56 Z" fill="none" stroke="#f6dcc8" strokeWidth="10" strokeLinejoin="round" />
-          </g>
-        </svg>
+      <div className="relative aspect-[5/4] overflow-hidden rounded-[28px]">
+        <GiftArt />
         <div className="absolute bottom-5 right-5 flex w-[190px] rotate-[4deg] flex-col gap-3 rounded-[22px] bg-[linear-gradient(135deg,#c2553a,#8f3420)] p-[18px] text-white shadow-[0_30px_60px_-30px_rgba(143,52,32,0.7)] sm:w-[220px]">
           <span className="text-eyebrow uppercase opacity-85">Gift card</span>
           <span className="text-headline leading-none sm:text-display">₦10,000</span>
           <span className="text-body-sm opacity-90">Inside your nod for Kunle</span>
         </div>
-      </ArtSlideshow>
+      </div>
     </div>
   )
 }
 
-/* ─── 3. Group nods ─────────────────────────────────────────────────────── */
+/* ─── 2. Group nods ─────────────────────────────────────────────────────── */
 
+type PileCard = { rotate: number; className?: string; children: React.ReactNode }
+
+const PILE: PileCard[] = [
+  {
+    rotate: -1,
+    className: 'flex flex-col gap-3 px-[22px] py-5',
+    children: (
+      <>
+        <span className="self-start rounded-full bg-contributor-soft px-3 py-1 text-caption font-bold text-contributor-strong">
+          Group nod
+        </span>
+        <p className="text-title-lg text-foreground">Happy retirement, Mrs. Okafor. 31 years of us.</p>
+        <div className="flex items-center">
+          {AVATARS.map(([c, initials]) => (
+            <span
+              key={c}
+              className="-ml-2.5 flex size-[34px] items-center justify-center rounded-full border-2 border-white text-micro font-bold text-white first:ml-0"
+              style={{ backgroundColor: c }}
+            >
+              {initials}
+            </span>
+          ))}
+          <span className="ml-2.5 text-body text-ink-soft">41 people signed</span>
+        </div>
+        <div className="flex flex-wrap justify-between gap-3 text-body font-semibold text-foreground">
+          <span>Group gift</span>
+          <span className="text-success-strong">Goal reached · ₦312,000</span>
+        </div>
+      </>
+    ),
+  },
+  {
+    rotate: 2.5,
+    className: 'ml-8 -mr-2',
+    children: (
+      <>
+        <b className="block text-caption font-bold text-contributor-strong">Ngozi · SS3 class of 2011</b>
+        You made chemistry feel like magic. I&apos;m a pharmacist now because of you.
+      </>
+    ),
+  },
+  {
+    rotate: -2,
+    className: 'mr-7',
+    children: (
+      <>
+        <b className="block text-caption font-bold text-contributor-strong">Emeka</b>
+        Thank you for never giving up on the back row. We heard every word.
+      </>
+    ),
+  },
+  {
+    rotate: 1.5,
+    className: 'ml-5 flex items-center gap-3',
+    children: (
+      <>
+        <span className="flex size-[30px] shrink-0 items-center justify-center rounded-full bg-brand-soft">
+          <Play className="ml-0.5 size-3 fill-brand text-brand" />
+        </span>
+        <span>
+          <b className="block text-caption font-bold text-contributor-strong">Halima · voice note, 0:41</b>
+          &ldquo;Mrs. Okafor, it&apos;s Halima from the front row&hellip;&rdquo;
+        </span>
+      </>
+    ),
+  },
+]
+
+/** The group card and its messages drop in one after another each time it scrolls into view. */
 function GroupVisual() {
   return (
-    <div
+    <motion.div
       aria-hidden="true"
-      className="mx-auto flex w-full max-w-[460px] flex-col gap-3.5 rounded-3xl bg-white p-[26px] shadow-[0_24px_50px_-30px_rgba(75,63,153,0.45)]"
+      className="mx-auto flex w-full max-w-[460px] flex-col"
+      initial="up"
+      whileInView="down"
+      viewport={{ amount: 0.35 }}
     >
-      <span className="self-start rounded-full bg-contributor-soft px-3 py-1 text-caption font-bold text-contributor-strong">
-        Group nod
-      </span>
-      <p className="text-title-lg text-foreground">
-        Farewell from all of us, Mr. Bello.
-      </p>
-      <div className="flex items-center">
-        {AVATARS.map((c) => (
-          <span
-            key={c}
-            className="-ml-2.5 size-9 rounded-full border-2 border-white first:ml-0"
-            style={{ backgroundColor: c }}
-          />
-        ))}
-        <span className="ml-2.5 text-body text-ink-soft">23 people signed</span>
-      </div>
-      <div className="flex justify-between text-body font-semibold text-foreground">
-        <span>Group gift</span>
-        <span className="text-muted-foreground">₦184,000 of ₦200,000</span>
-      </div>
-      <div className="h-2.5 overflow-hidden rounded-full bg-contributor-soft">
+      {PILE.map((card, i) => (
         <motion.div
-          className="h-full rounded-full bg-contributor"
-          initial={{ width: '0%' }}
-          whileInView={{ width: '92%' }}
-          viewport={{ once: true }}
-          transition={{ duration: 1.1, delay: 0.3, ease: [0.16, 1, 0.3, 1] }}
-        />
-      </div>
-    </div>
-  )
-}
-
-/* ─── 4. Wishlist ───────────────────────────────────────────────────────── */
-
-function WishlistVisual() {
-  const items = [
-    { name: 'A good espresso grinder', price: '₦48,000' },
-    { name: 'That novel I keep mentioning', price: '₦9,500' },
-    { name: 'Weekend away fund', price: 'Any amount' },
-  ]
-  return (
-    <div
-      aria-hidden="true"
-      className="mx-auto flex w-full max-w-[440px] flex-col gap-3 rounded-3xl border border-border bg-white p-6"
-    >
-      <div className="flex items-center gap-3">
-        <span className="flex size-11 items-center justify-center rounded-full bg-brand text-body-lg font-bold text-white">
-          ZA
-        </span>
-        <div className="flex flex-col">
-          <strong className="text-body-lg text-foreground">Zainab&apos;s wishlist</strong>
-          <span className="text-body-sm text-muted-foreground">thirdnod.com/u/zainab</span>
-        </div>
-      </div>
-      {items.map((it) => (
-        <div
-          key={it.name}
-          className="flex justify-between gap-3 rounded-[14px] bg-background px-3.5 py-3 text-body text-foreground"
+          key={i}
+          variants={{
+            up: { opacity: 0, y: -180, rotate: card.rotate * -3 },
+            down: {
+              opacity: 1,
+              y: 0,
+              rotate: card.rotate,
+              transition: { type: 'spring', stiffness: 260, damping: 17, delay: i * 0.32 },
+            },
+          }}
+          className={cn(
+            'relative rounded-[18px] bg-white px-[18px] py-4 text-body-lg text-foreground shadow-[0_18px_40px_-26px_rgba(75,63,153,0.6)]',
+            i > 0 && '-mt-2.5',
+            card.className,
+          )}
         >
-          <span>{it.name}</span>
-          <strong className="shrink-0">{it.price}</strong>
-        </div>
+          {card.children}
+        </motion.div>
       ))}
-    </div>
+    </motion.div>
   )
 }
+
+/* ─── 3. Wishlist ───────────────────────────────────────────────────────── */
+
+const WISHES: { item: WishItemArt; bg: string; name: string; price: string; giftedBy?: string }[] = [
+  { item: 'grinder', bg: '#fbe8e2', name: 'A good espresso grinder', price: '₦48,000', giftedBy: 'Tolu' },
+  { item: 'book', bg: '#f0ecfe', name: 'That novel I keep mentioning', price: '₦9,500' },
+  { item: 'suitcase', bg: '#dceee7', name: 'Weekend away fund', price: 'Any amount' },
+  { item: 'plant', bg: '#f7ecd6', name: 'A big leafy plant', price: '₦15,000' },
+]
 
 /** Send a nod, or start a wishlist (guests sign up first, then land on it). */
 function WishlistActions() {
@@ -316,56 +239,85 @@ const SECONDARY_BUTTON =
 
 /* ─── Exported composition ──────────────────────────────────────────────── */
 
+function GiftSection() {
+  return (
+    <SplitSection
+      id="gift"
+      eyebrow="Attach a gift"
+      title="Put something behind the words."
+      visual={<GiftVisual />}
+    >
+      <p>
+        Tuck a gift card or something from the shop inside your nod. Or skip the note and
+        send a gift link on its own. They claim it from the link in seconds.
+      </p>
+      <p>The nod is always free. A gift is completely optional.</p>
+    </SplitSection>
+  )
+}
+
+function GroupSection() {
+  return (
+    <SplitSection
+      id="group"
+      eyebrow="Group nods"
+      eyebrowClassName="text-contributor-strong"
+      title="When everyone has something to say."
+      visual={<GroupVisual />}
+      className="bg-contributor-soft"
+      visualFirst
+    >
+      <p>
+        Share one link. Everyone adds their own message to the same card, and can chip in
+        towards one gift.
+      </p>
+    </SplitSection>
+  )
+}
+
+const HANG = ['lg:mt-3 -rotate-2', 'lg:mt-11 rotate-2', 'lg:mt-11 -rotate-1', 'lg:mt-3 rotate-3']
+
+/** The wishlist pegged out on a washing line. */
+function WishlistSection() {
+  return (
+    <section id="wishlist" className="overflow-hidden bg-[color-mix(in_srgb,var(--info)_24%,white)] py-16 sm:py-24">
+      <div className="mx-auto max-w-[760px] px-4 text-center">
+        <h2 className="text-balance text-display text-foreground">
+          Not sure what to get them? Check their wishlist.
+        </h2>
+        <p className="mx-auto mt-4 max-w-[54ch] text-body-lg text-ink-soft">
+          Everyone on Thirdnod can keep a wishlist on their profile, with shop items and their own ideas. Gift
+          something from it and you know it&apos;ll land.
+        </p>
+      </div>
+      <div className="relative mt-14">
+        <svg aria-hidden="true" viewBox="0 0 1440 70" preserveAspectRatio="none" className="absolute inset-x-0 top-0 hidden h-[70px] w-full lg:block">
+          <path d="M0 0 Q720 110 1440 0" fill="none" stroke="#1e1a17" strokeWidth="3" vectorEffect="non-scaling-stroke" />
+        </svg>
+        <ul className="mx-auto grid max-w-6xl grid-cols-2 gap-x-4 gap-y-9 px-4 sm:px-10 lg:grid-cols-4 lg:gap-x-8">
+          {WISHES.map((w, i) => (
+            <li key={w.name} className={cn('relative origin-top rounded-md bg-white p-3 pb-5 shadow-[0_24px_40px_-28px_rgba(30,26,23,0.6)] sm:p-4 sm:pb-6 lg:top-6', HANG[i])}>
+              <span aria-hidden="true" className="absolute -top-5 left-1/2 h-10 w-3.5 -translate-x-1/2 rounded-sm bg-warning" />
+              <div className="aspect-square"><WishItem item={w.item} bg={w.bg} /></div>
+              <p className="mt-3 text-body-lg font-semibold text-foreground">{w.name}</p>
+              <p className={cn('text-body-lg', w.giftedBy ? 'font-semibold text-success-strong' : 'text-ink-soft')}>
+                {w.giftedBy ? `Gifted by ${w.giftedBy}` : w.price}
+              </p>
+            </li>
+          ))}
+        </ul>
+      </div>
+      <div className="mt-12 flex justify-center px-4 lg:mt-20"><WishlistActions /></div>
+    </section>
+  )
+}
+
 export function FeatureSections() {
   return (
     <>
-      <FormatsSection />
-
-      <SplitSection
-        id="gift"
-        eyebrow="Attach a gift"
-        title="Put something behind the words."
-        visual={<GiftVisual />}
-      >
-        <p>
-          Tuck a gift card or something from the shop inside your nod. Or skip the note and
-          send a gift link on its own. They claim it from the link in seconds.
-        </p>
-        <p>The nod is always free. A gift is completely optional.</p>
-      </SplitSection>
-
-      <SplitSection
-        id="group"
-        eyebrow="Group nods"
-        eyebrowClassName="text-contributor-strong"
-        title="When a whole group owes someone a thank-you."
-        visual={<GroupVisual />}
-        className="bg-contributor-soft"
-        visualFirst
-      >
-        <p>
-          Share one link and everyone adds their own message to the same card. Chip in
-          towards one big gift, or let each person bring their own. Made for farewells, big
-          birthdays and the coach who got you through the season.
-        </p>
-      </SplitSection>
-
-      <SplitSection
-        id="wishlist"
-        eyebrow="Wishlist"
-        title="Not sure what to get them? Check their wishlist."
-        visual={<WishlistVisual />}
-      >
-        <p>
-          Everyone on Thirdnod can keep a wishlist on their profile, with shop items and
-          their own ideas. Gift something from it and you know it&apos;ll land.
-        </p>
-        <p>
-          Make your own and share your link, so the people who want to thank you get it
-          right too.
-        </p>
-        <WishlistActions />
-      </SplitSection>
+      <GiftSection />
+      <GroupSection />
+      <WishlistSection />
     </>
   )
 }

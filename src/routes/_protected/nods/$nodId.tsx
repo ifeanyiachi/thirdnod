@@ -42,6 +42,7 @@ import {
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { cn } from '@/lib/utils'
 import { FALLBACK_BG_COLOR } from '@/lib/constants'
+import { PHYSICAL_COPY_LABELS } from '@/lib/physical-copy'
 const FALLBACK_SWATCH_COLOR = color.paper
 
 export const Route = createFileRoute('/_protected/nods/$nodId')({
@@ -748,10 +749,10 @@ function AttachmentsModal({
                     >
                       <div className="flex items-center justify-between">
                         <p className="text-body font-medium text-foreground">
-                          Printed Nod × {pn.quantity}
+                          {pn.type ? PHYSICAL_COPY_LABELS[pn.type] : 'Physical'} copy{pn.quantity > 1 && ` × ${pn.quantity}`}
                         </p>
                         <p className="text-body text-muted-foreground">
-                          {formatCurrency(pn.totalPrice, 'USD')}
+                          {formatCurrency(pn.totalPrice, pn.currencyCode)}
                         </p>
                       </div>
                       <div className="mt-2 flex items-center gap-2">

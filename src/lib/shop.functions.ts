@@ -40,129 +40,159 @@ const getShopProductsSchema = z.object({
   occasion: z.string().max(32).optional(),
 })
 
+type ShopProductFilters = z.infer<typeof getShopProductsSchema>
+
+function shopCacheKey(data: ShopProductFilters) {
+  return JSON.stringify({
+    search: data.search ?? null,
+    categoryId: data.categoryId ?? null,
+    country: data.country ?? null,
+    occasion: data.occasion ?? null,
+  })
+}
+
+/** The filters as SQL conditions, or null when nothing can match. */
+async function shopProductConditions(data: ShopProductFilters) {
+  const conditions: ReturnType<typeof eq>[] = [
+    isNull(products.deletedAt),
+    eq(products.status, 'active'),
+    sql`${products.stockQuantity} > 0`,
+    or(eq(vendors.isActive, true), isNull(products.vendorId))!,
+  ]
+
+  if (data.search) {
+    const escaped = data.search.replace(/[%_\\]/g, '\\$&')
+    conditions.push(ilike(products.name, `%${escaped}%`))
+  }
+
+  if (data.country) {
+    conditions.push(or(eq(vendors.countryCode, data.country), isNull(products.vendorId))!)
+  }
+
+  if (data.occasion) {
+    const rules = await getOrSetCached({
+      namespace: 'catalog',
+      key: 'gift-suggestion-rules',
+      ttlMs: 30_000,
+      loader: loadGiftSuggestionRules,
+    })
+    const occasionIds = [
+      ...new Set(rules.filter((r) => r.occasion === data.occasion).flatMap((r) => r.productIds)),
+    ]
+    if (occasionIds.length > 0) conditions.push(inArray(products.id, occasionIds))
+  }
+
+  if (data.categoryId) {
+    const assignments = await db
+      .select({ productId: productCategoryAssignments.productId })
+      .from(productCategoryAssignments)
+      .where(eq(productCategoryAssignments.categoryId, data.categoryId))
+    const productIds = assignments.map((a) => a.productId)
+    if (productIds.length === 0) return null
+    conditions.push(inArray(products.id, productIds))
+  }
+
+  return conditions
+}
+
+async function loadShopProducts(
+  conditions: ReturnType<typeof eq>[],
+  { limit, offset }: { limit: number; offset: number },
+) {
+  const rows = await db
+    .select({
+      id: products.id,
+      name: products.name,
+      description: products.description,
+      slug: products.slug,
+      basePrice: products.basePrice,
+      salePrice: products.salePrice,
+      currencyCode: sql<string>`coalesce(${vendors.currencyCode}, 'NGN')`,
+      stockQuantity: products.stockQuantity,
+      isFeatured: products.isFeatured,
+      productType: products.productType,
+      isCustomAmount: products.isCustomAmount,
+      customAmountMax: products.customAmountMax,
+    })
+    .from(products)
+    .leftJoin(vendors, eq(products.vendorId, vendors.id))
+    .where(and(...conditions))
+    .orderBy(
+      desc(products.isFeatured),
+      asc(products.displayOrder),
+      desc(products.createdAt),
+      // Ties would otherwise repeat or skip products between pages.
+      asc(products.id),
+    )
+    .limit(limit)
+    .offset(offset)
+
+  const ids = rows.map((r) => r.id)
+  if (ids.length === 0) return []
+
+  const [images, variantCounts] = await Promise.all([
+    db
+      .select({ productId: productImages.productId, imageUrl: productImages.imageUrl })
+      .from(productImages)
+      .where(and(inArray(productImages.productId, ids), eq(productImages.isPrimary, true))),
+    db
+      .select({ productId: productVariants.productId, count: count() })
+      .from(productVariants)
+      .where(and(inArray(productVariants.productId, ids), eq(productVariants.isActive, true)))
+      .groupBy(productVariants.productId),
+  ])
+
+  const imageMap = new Map(images.map((i) => [i.productId, i.imageUrl]))
+  const variantMap = new Map(variantCounts.map((v) => [v.productId, v.count]))
+
+  return rows.map((r) => ({
+    ...r,
+    primaryImageUrl: imageMap.get(r.id) ?? null,
+    variantCount: variantMap.get(r.id) ?? 0,
+  }))
+}
+
 export const getShopProducts = createServerFn({ method: 'GET' })
   .inputValidator((data: unknown) => getShopProductsSchema.parse(data))
-  .handler(async ({ data }) => {
-    return getOrSetCached({
+  .handler(async ({ data }) =>
+    getOrSetCached({
       namespace: 'catalog',
-      key: `products:${JSON.stringify({
-        search: data.search ?? null,
-        categoryId: data.categoryId ?? null,
-        country: data.country ?? null,
-        occasion: data.occasion ?? null,
-      })}`,
+      key: `products:${shopCacheKey(data)}`,
       ttlMs: 30_000,
       loader: async () => {
-        const conditions: ReturnType<typeof eq>[] = [
-      isNull(products.deletedAt),
-      eq(products.status, 'active'),
-      sql`${products.stockQuantity} > 0`,
-      or(eq(vendors.isActive, true), isNull(products.vendorId))!,
-        ]
-
-        if (data.search) {
-      const escaped = data.search.replace(/[%_\\]/g, '\\$&')
-      conditions.push(ilike(products.name, `%${escaped}%`))
-    }
-
-        if (data.country) {
-      conditions.push(
-        or(eq(vendors.countryCode, data.country), isNull(products.vendorId))!,
-      )
-    }
-
-        if (data.occasion) {
-          const rules = await getOrSetCached({
-            namespace: 'catalog',
-            key: 'gift-suggestion-rules',
-            ttlMs: 30_000,
-            loader: loadGiftSuggestionRules,
-          })
-          const occasionIds = [
-            ...new Set(rules.filter((r) => r.occasion === data.occasion).flatMap((r) => r.productIds)),
-          ]
-          if (occasionIds.length > 0) conditions.push(inArray(products.id, occasionIds))
-        }
-
-        if (data.categoryId) {
-      const assignments = await db
-        .select({ productId: productCategoryAssignments.productId })
-        .from(productCategoryAssignments)
-        .where(eq(productCategoryAssignments.categoryId, data.categoryId))
-      const productIds = assignments.map((a) => a.productId)
-          if (productIds.length === 0) return []
-      conditions.push(inArray(products.id, productIds))
-    }
-
-        const rows = await db
-      .select({
-        id: products.id,
-        name: products.name,
-        description: products.description,
-        slug: products.slug,
-        basePrice: products.basePrice,
-        salePrice: products.salePrice,
-        currencyCode: sql<string>`coalesce(${vendors.currencyCode}, 'NGN')`,
-        stockQuantity: products.stockQuantity,
-        isFeatured: products.isFeatured,
-        productType: products.productType,
-        isCustomAmount: products.isCustomAmount,
-        customAmountMax: products.customAmountMax,
-      })
-      .from(products)
-      .leftJoin(vendors, eq(products.vendorId, vendors.id))
-      .where(and(...conditions))
-      .orderBy(
-        desc(products.isFeatured),
-        asc(products.displayOrder),
-        desc(products.createdAt),
-      )
-      .limit(60)
-
-        const ids = rows.map((r) => r.id)
-        if (ids.length === 0) return []
-
-    const [images, variantCounts] = await Promise.all([
-      db
-        .select({
-          productId: productImages.productId,
-          imageUrl: productImages.imageUrl,
-        })
-        .from(productImages)
-        .where(
-          and(
-            inArray(productImages.productId, ids),
-            eq(productImages.isPrimary, true),
-          ),
-        ),
-      db
-        .select({
-          productId: productVariants.productId,
-          count: count(),
-        })
-        .from(productVariants)
-        .where(
-          and(
-            inArray(productVariants.productId, ids),
-            eq(productVariants.isActive, true),
-          ),
-        )
-        .groupBy(productVariants.productId),
-    ])
-
-    const imageMap = new Map(images.map((i) => [i.productId, i.imageUrl]))
-    const variantMap = new Map(
-      variantCounts.map((v) => [v.productId, v.count]),
-    )
-
-        return rows.map((r) => ({
-      ...r,
-      primaryImageUrl: imageMap.get(r.id) ?? null,
-      variantCount: variantMap.get(r.id) ?? 0,
-        }))
+        const conditions = await shopProductConditions(data)
+        return conditions ? loadShopProducts(conditions, { limit: 60, offset: 0 }) : []
       },
-    })
-  })
+    }),
+  )
+
+/** One numbered page of the shop, with the total for the page count. */
+export const getShopProductsPage = createServerFn({ method: 'GET' })
+  .inputValidator((data: unknown) =>
+    getShopProductsSchema
+      .extend({ page: z.number().int().min(1), pageSize: z.number().int().min(1).max(50) })
+      .parse(data),
+  )
+  .handler(async ({ data }) =>
+    getOrSetCached({
+      namespace: 'catalog',
+      key: `products-page:${data.page}:${data.pageSize}:${shopCacheKey(data)}`,
+      ttlMs: 30_000,
+      loader: async () => {
+        const conditions = await shopProductConditions(data)
+        if (!conditions) return { items: [], total: 0 }
+        const [items, [totals]] = await Promise.all([
+          loadShopProducts(conditions, { limit: data.pageSize, offset: (data.page - 1) * data.pageSize }),
+          db
+            .select({ total: count() })
+            .from(products)
+            .leftJoin(vendors, eq(products.vendorId, vendors.id))
+            .where(and(...conditions)),
+        ])
+        return { items, total: totals?.total ?? 0 }
+      },
+    }),
+  )
 
 const getShopProductSchema = z.object({
   slug: z.string(),
