@@ -12,7 +12,7 @@ import {
 import { FloatingChatButton } from '@/components/ai-chat/floating-chat-button'
 import { useAiAgentVisibility } from '@/lib/hooks/use-ai-agent'
 import { getActiveAssets } from '@/lib/assets.functions'
-import { saveNod, getNod, getSuccessHeadings } from '@/lib/nods.functions'
+import { saveNod, getNod, getPhysicalCopyPrices } from '@/lib/nods.functions'
 import { uploadNodAudio } from '@/lib/upload.functions'
 import { Button } from '@/components/ui/button'
 import { GiftStoreModal } from '@/components/shop/gift-store-modal'
@@ -20,15 +20,15 @@ import { GiftSpace } from '@/components/nods/composer/gift-space'
 import { SendRow, type SendRowGift } from '@/components/nods/composer/send-row'
 import { GiftPicksPane } from '@/components/nods/composer/gift-picks-pane'
 import { getSendRowGifts } from '@/lib/shop.functions'
+import { getUnpaidNodOrder } from '@/lib/nod-order.functions'
 import { DeliveryFields, deliveryEmailValid } from '@/components/nods/composer/delivery-fields'
 import { VoiceNotePanel } from '@/components/nods/composer/voice-note-panel'
 import { HelpMeWrite } from '@/components/nods/composer/help-me-write'
-import { NodCheckout, CheckoutSummary } from '@/components/nods/nod-checkout'
+import { NodCheckout } from '@/components/nods/nod-checkout'
 import { SuccessModal } from '@/components/nods/success-modal'
-import { ThemePicker, sameTheme, type CardTheme } from '@/components/nods/composer/theme-picker'
+import { ThemeCustomizer, ThemeList, sameTheme, type CardTheme, type ThemeOption } from '@/components/nods/composer/theme-picker'
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet'
 import { CardEditor } from '@/components/nods/composer/card-editor'
-import type { Background, Swatch, AppFont } from '@/components/nods/nod-editor.types'
 import { Spinner } from '@/components/ui/spinner'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { cn } from '@/lib/utils'
@@ -39,6 +39,7 @@ import {
   type RecipientDetails,
   type DeliveryAddress,
 } from '@/lib/recipient.types'
+import { PHYSICAL_COPY_LABELS, type PhysicalCopyPrices } from '@/lib/physical-copy'
 import { getSession } from '@/lib/auth.functions'
 import { AuthPromptDialog } from '@/components/nods/auth-prompt-dialog'
 import {
@@ -64,6 +65,8 @@ export const Route = createFileRoute('/nods/new')({
     recipientEmail: typeof search.recipientEmail === 'string' ? search.recipientEmail : undefined,
     // Optional key so existing links to /nods/new needn't pass it.
     ...(search.resume === 1 || search.resume === '1' || search.resume === true ? { resume: true as const } : {}),
+    // Back from a payment that wasn't completed: reopens checkout with the same gifts.
+    ...(search.payment === 'cancelled' ? { payment: 'cancelled' as const } : {}),
     // Opened from a nod's page; saveNod records it as the new nod's source.
     ...(UUID_RE.test(String(search.fromNod ?? '')) ? { fromNod: String(search.fromNod) } : {}),
   }),
@@ -72,17 +75,24 @@ export const Route = createFileRoute('/nods/new')({
     if (!session && (search.draftId || search.fromCart)) {
       throw redirect({ to: '/login', search: { redirect: location.href }, replace: true })
     }
-    return { signedIn: !!session }
+    // Picks the preset a new nod opens on. Drawn here because this runs on every
+    // visit, and the browser reuses the server's value, so both render the same one.
+    return { signedIn: !!session, themeSeed: Math.random() }
   },
-  loaderDeps: ({ search }) => ({ draftId: search.draftId, fromCart: search.fromCart }),
+  loaderDeps: ({ search }) => ({ draftId: search.draftId, fromCart: search.fromCart, payment: search.payment }),
   loader: async ({ deps, context }) => {
-    const [assets, draft, cartData, successHeadings] = await Promise.all([
+    const [assets, draft, cartData, copyPrices, unpaidOrder] = await Promise.all([
       getActiveAssets(),
       deps.draftId ? getNod({ data: deps.draftId }) : null,
       deps.fromCart ? getActiveCart() : null,
-      getSuccessHeadings(),
+      getPhysicalCopyPrices(),
+      deps.payment && deps.draftId ? getUnpaidNodOrder({ data: deps.draftId }) : null,
     ])
-    return { ...assets, draft, cartData, successHeadings, signedIn: context.signedIn }
+    // The payment went through after all, and the nod is out.
+    if (deps.payment && draft?.nod.status === 'published') {
+      throw redirect({ to: '/nods/$nodId', params: { nodId: draft.nod.id }, replace: true })
+    }
+    return { ...assets, draft, cartData, copyPrices, unpaidOrder, signedIn: context.signedIn }
   },
   component: NewNotePage,
 })
@@ -104,34 +114,40 @@ const SEND_ROW_DELAY_MS = 1000
 /** On desktop, the AI picks gifts this long after typing stops. */
 const AI_SEND_ROW_DELAY_MS = 1500
 
+/** Drops a copy a draft asked for that's no longer offered; its checkbox isn't there to untick. */
+function withOfferedCopy(recipient: RecipientDetails, prices: PhysicalCopyPrices): RecipientDetails {
+  if (!recipient.sendPhysicalCopy || !recipient.physicalType || prices[recipient.physicalType] !== null) return recipient
+  return { ...recipient, sendPhysicalCopy: false, physicalType: null }
+}
+
 function NewNotePage() {
-  const { backgrounds, swatches, fonts: fontList, draft, cartData, successHeadings, defaults, signedIn: loaderSignedIn } = Route.useLoaderData()
-  const { recipientName: prefillName, recipientEmail: prefillEmail, resume, fromNod } = Route.useSearch()
+  const { backgrounds, swatches, fonts: fontList, draft, cartData, unpaidOrder, defaults, presets, copyPrices, signedIn: loaderSignedIn } = Route.useLoaderData()
+  const { themeSeed } = Route.useRouteContext()
+  const { recipientName: prefillName, recipientEmail: prefillEmail, resume, fromNod, payment } = Route.useSearch()
   // State, not the search param: the resume redirect clears the URL, and a
   // parked guest draft carries its own source.
   const [sourceNodId, setSourceNodId] = useState<string | null>(fromNod ?? null)
 
-  const initBg = draft?.nod.customization.backgroundId
-    ? backgrounds.find((b) => b.id === draft.nod.customization.backgroundId) ?? null
-    : defaults.background
-      ? backgrounds.find((b) => b.id === defaults.background!.id) ?? null
-      : null
-  const initSwatch = draft?.nod.customization.swatchId
-    ? swatches.find((s) => s.id === draft.nod.customization.swatchId) ?? null
-    : defaults.swatch
-      ? swatches.find((s) => s.id === defaults.swatch!.id) ?? null
-      : null
-  const initFont = draft?.nod.customization.fontId
-    ? fontList.find((f) => f.id === draft.nod.customization.fontId) ?? null
-    : defaults.font
-      ? fontList.find((f) => f.id === defaults.font!.id) ?? null
-      : null
-  // The "Default" theme preset: the admin defaults (D3).
+  // The admin defaults (D3): fill any part a theme leaves unset.
   const defaultTheme: CardTheme = {
     background: defaults.background ? backgrounds.find((b) => b.id === defaults.background!.id) ?? null : null,
     swatch: defaults.swatch ? swatches.find((s) => s.id === defaults.swatch!.id) ?? null : null,
     font: defaults.font ? fontList.find((f) => f.id === defaults.font!.id) ?? null : null,
   }
+  const themeFromIds = (ids: { backgroundId?: string | null; swatchId?: string | null; fontId?: string | null }): CardTheme => ({
+    background: backgrounds.find((b) => b.id === ids.backgroundId) ?? defaultTheme.background,
+    swatch: swatches.find((s) => s.id === ids.swatchId) ?? defaultTheme.swatch,
+    font: fontList.find((f) => f.id === ids.fontId) ?? defaultTheme.font,
+  })
+  const presetOptions: ThemeOption[] = presets.length > 0
+    ? presets.map((p) => ({ id: p.id, name: p.name, theme: themeFromIds(p) }))
+    : [{ id: 'default', name: 'Default', theme: defaultTheme }]
+  // Where the composer opens: a draft's own theme, else the picked preset.
+  const initTheme: ThemeOption = (() => {
+    if (!draft) return presetOptions[Math.floor(themeSeed * presetOptions.length)]!
+    const theme = themeFromIds(draft.nod.customization)
+    return presetOptions.find((o) => sameTheme(o.theme, theme)) ?? { id: crypto.randomUUID(), name: 'Custom', theme }
+  })()
   const initRecipient: RecipientDetails = draft?.recipient
     ? {
         recipientName: draft.recipient.recipientName ?? '',
@@ -164,9 +180,13 @@ function NewNotePage() {
       : EMPTY_RECIPIENT
 
   const [message, setMessage] = useState(draft?.nod.messageBody ?? '')
-  const [selectedBg, setSelectedBg] = useState<Background | null>(initBg)
-  const [selectedSwatch, setSelectedSwatch] = useState<Swatch | null>(initSwatch)
-  const [selectedFont, setSelectedFont] = useState<AppFont | null>(initFont)
+  const [selectedTheme, setSelectedTheme] = useState<ThemeOption>(initTheme)
+  const { background: selectedBg, swatch: selectedSwatch, font: selectedFont } = selectedTheme.theme
+  // Themes the sender made. Kept while they try others, for as long as the composer is open.
+  const [customThemes, setCustomThemes] = useState<ThemeOption[]>(() =>
+    presetOptions.some((o) => o.id === initTheme.id) ? [] : [initTheme],
+  )
+  const [customizing, setCustomizing] = useState(false)
 
   // The gift shop, optionally opened straight on one product.
   const [giftStore, setGiftStore] = useState<{ initialSlug?: string } | null>(null)
@@ -175,12 +195,12 @@ function NewNotePage() {
   const [sendRowAdded, setSendRowAdded] = useState<{ id: string; name: string } | null>(null)
   // Send rows with the AI's picks, by recipient name and message.
   const [aiSendRows, setAiSendRows] = useState<Record<string, Awaited<ReturnType<typeof getSendRowGifts>>>>({})
-  const [giftItems, setGiftItems] = useState<GiftItem[]>(cartData?.items ?? [])
+  const [giftItems, setGiftItems] = useState<GiftItem[]>(cartData?.items ?? unpaidOrder?.gifts ?? [])
   const [giftPaneTab, setGiftPaneTab] = useState<'recommended' | 'cart'>(
-    cartData?.items?.length ? 'cart' : 'recommended',
+    cartData?.items?.length || unpaidOrder?.gifts.length ? 'cart' : 'recommended',
   )
   const [hasCart] = useState(!!cartData?.cartId)
-  const [recipient, setRecipient] = useState<RecipientDetails>(initRecipient)
+  const [recipient, setRecipient] = useState<RecipientDetails>(() => withOfferedCopy(initRecipient, copyPrices))
 
   const [audioBlob, setAudioBlob] = useState<Blob | null>(null)
   const [audioUrl, setAudioUrl] = useState<string | null>(draft?.nod.audioUrl ?? null)
@@ -195,15 +215,13 @@ function NewNotePage() {
   const [draftSavedFlash, setDraftSavedFlash] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [showCheckout, setShowCheckout] = useState(false)
-  const [checkoutTotals, setCheckoutTotals] = useState({ shippingCost: 0, discountAmount: 0 })
+  const [needsDelivery, setNeedsDelivery] = useState(true)
+  // True from a cancelled payment until its checkout is open again.
+  const [reopeningCheckout, setReopeningCheckout] = useState(payment === 'cancelled')
   const [successData, setSuccessData] = useState<{
     slug: string
-    recipientName: string
-    heading: string
-    channels: string[]
     contactSaved: boolean
   } | null>(null)
-  const [linkCopied, setLinkCopied] = useState(false)
   const navigate = useNavigate()
 
   const [chatOpen, setChatOpen] = useState(false)
@@ -228,10 +246,12 @@ function NewNotePage() {
 
   const restoreGuestDraft = (parked: GuestNodDraft) => {
     setMessage(parked.message)
-    setSelectedBg(backgrounds.find((b) => b.id === parked.backgroundId) ?? initBg)
-    setSelectedSwatch(swatches.find((s) => s.id === parked.swatchId) ?? initSwatch)
-    setSelectedFont(fontList.find((f) => f.id === parked.fontId) ?? initFont)
-    setRecipient(parked.recipient)
+    const parkedTheme = themeFromIds(parked)
+    const preset = presetOptions.find((o) => sameTheme(o.theme, parkedTheme))
+    const restored = preset ?? { id: crypto.randomUUID(), name: 'Custom', theme: parkedTheme }
+    setSelectedTheme(restored)
+    if (!preset) setCustomThemes([restored])
+    setRecipient(withOfferedCopy(parked.recipient, copyPrices))
     setGiftItems(parked.giftItems)
     setSourceNodId(parked.sourceNodId ?? null)
     if (parked.audioDataUrl) {
@@ -279,15 +299,12 @@ function NewNotePage() {
     }))
   }
 
-  function handleCopyNoteLink() {
-    if (!successData) return
-    navigator.clipboard.writeText(`${window.location.origin}/n/${successData.slug}`)
-    setLinkCopied(true)
-    setTimeout(() => setLinkCopied(false), 2000)
-  }
-
   const handleAddGiftItem = (item: GiftItem) => {
     setGiftPaneTab('cart')
+    addGiftItem(item)
+  }
+
+  const addGiftItem = (item: GiftItem) => {
     setGiftItems((prev) => {
       const existing = prev.find(
         (i) => i.productId === item.productId && i.variantId === item.variantId,
@@ -303,6 +320,25 @@ function NewNotePage() {
 
   const handleRemoveGiftItem = (id: string) => {
     setGiftItems((prev) => prev.filter((i) => i.id !== id))
+  }
+
+  const handleGiftQuantity = (id: string, quantity: number) => {
+    setGiftItems((prev) => prev.map((i) => (i.id === id ? { ...i, quantity } : i)))
+  }
+
+  // Changing a preset makes a new custom theme beside it; changing a custom theme updates that one.
+  const handleCustomize = (update: Partial<CardTheme>) => {
+    const theme = { ...selectedTheme.theme, ...update }
+    const existing = customThemes.find((o) => o.id === selectedTheme.id)
+    const next: ThemeOption = existing
+      ? { ...existing, theme }
+      : { id: crypto.randomUUID(), name: customThemes.length ? `Custom ${customThemes.length + 1}` : 'Custom', theme }
+    setCustomThemes((prev) => (existing ? prev.map((o) => (o.id === next.id ? next : o)) : [...prev, next]))
+    setSelectedTheme(next)
+  }
+
+  const handleRemoveGiftProduct = (productId: string) => {
+    setGiftItems((prev) => prev.filter((i) => i.productId !== productId))
   }
 
   // Suggestions follow the message (admin keyword rules), a moment after typing stops.
@@ -342,7 +378,8 @@ ${message.trim()}`
 
   const handleAddFromSendRow = (gift: SendRowGift) => {
     const id = crypto.randomUUID()
-    handleAddGiftItem({
+    // Stays on Recommended, so the pick shows as Added and can be taken back.
+    addGiftItem({
       id,
       productId: gift.id,
       productName: gift.name,
@@ -413,7 +450,7 @@ ${message.trim()}`
     return next
   }
 
-  const handleSave = async (publish: boolean) => {
+  const handleSave = async (publish: boolean, paidOrderId?: string) => {
     setError(null)
     if (publish) {
       setPublishing(true)
@@ -425,22 +462,10 @@ ${message.trim()}`
 
       if (publish) {
         if (hasCart) clearCart()
-        if (giftItems.length > 0) {
-          navigate({ to: '/n/$nodId', params: { nodId: result.slug ?? result.nodId } })
+        if (paidOrderId) {
+          navigate({ to: '/nods/sent/$orderId', params: { orderId: paidOrderId } })
         } else {
-          const headings = successHeadings.length > 0 ? successHeadings : ['Thank you for being kind & loving']
-          const channels: string[] = []
-          if (recipient.email.trim()) channels.push(`Emailed to ${recipient.email.trim()}`)
-          if (recipient.sendPhysicalCopy && recipient.physicalType) {
-            channels.push(`A ${recipient.physicalType} copy is on its way to ${recipient.deliveryAddress.state.trim() || recipient.deliveryAddress.country.trim()}`)
-          }
-          setSuccessData({
-            slug: result.slug ?? result.nodId,
-            recipientName: recipient.recipientName.trim(),
-            heading: headings[Math.floor(Math.random() * headings.length)],
-            channels,
-            contactSaved: result.contactSaved,
-          })
+          setSuccessData({ slug: result.slug ?? result.nodId, contactSaved: result.contactSaved })
         }
       } else {
         lastAutosaveKey.current = autosaveKey
@@ -457,6 +482,18 @@ ${message.trim()}`
     }
   }
 
+  const syncGifts = (nodId: string) =>
+    syncNodGiftCart({
+      data: {
+        nodId,
+        items: giftItems.map((item) => ({
+          productId: item.productId,
+          variantId: item.variantId,
+          quantity: item.quantity,
+        })),
+      },
+    })
+
   const handleContinueToPayment = async () => {
     setError(null)
     setSaving(true)
@@ -464,17 +501,8 @@ ${message.trim()}`
     try {
       const result = await persist({ publish: false, includeAudio: true })
 
-      await syncNodGiftCart({
-        data: {
-          nodId: result.nodId,
-          items: giftItems.map((item) => ({
-            productId: item.productId,
-            variantId: item.variantId,
-            quantity: item.quantity,
-          })),
-        },
-      })
-
+      const cart = await syncGifts(result.nodId)
+      setNeedsDelivery(cart.needsDelivery || physicalCopy !== null)
       setShowCheckout(true)
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to prepare checkout')
@@ -510,10 +538,23 @@ ${message.trim()}`
       ? 'Finish the physical copy details to send'
       : null
   const sendHint = writeHint ?? deliveryHint
-  const sendLabel = giftItems.length > 0 ? 'Continue to payment' : 'Send nod'
+  const copyPrice = recipient.sendPhysicalCopy && recipient.physicalType ? copyPrices[recipient.physicalType] : null
+  const physicalCopy = copyPrice !== null && recipient.physicalType
+    ? { label: PHYSICAL_COPY_LABELS[recipient.physicalType], price: copyPrice }
+    : null
+  const needsPayment = giftItems.length > 0 || physicalCopy !== null
+  const sendLabel = needsPayment ? 'Continue to payment' : 'Send nod'
+
+  useEffect(() => {
+    if (!reopeningCheckout) return
+    void (async () => {
+      if (needsPayment) await handleContinueToPayment()
+      setReopeningCheckout(false)
+    })()
+  }, [])
 
   const handleSend = () => {
-    if (giftItems.length > 0) handleContinueToPayment()
+    if (needsPayment) handleContinueToPayment()
     else handleSave(true)
   }
 
@@ -603,6 +644,11 @@ ${message.trim()}`
   const recipientFirstName = recipientName ? recipientName.split(/\s+/)[0] : null
   const voicePreviewUrl = audioUrl ?? localAudio?.previewUrl ?? null
 
+  const closeTool = () => {
+    setOpenTool(null)
+    setCustomizing(false)
+  }
+
   const voicePanel = (
     <VoiceNotePanel
       previewUrl={voicePreviewUrl}
@@ -624,22 +670,22 @@ ${message.trim()}`
     />
   )
 
-  const theme: CardTheme = { background: selectedBg, swatch: selectedSwatch, font: selectedFont }
-  const themeLabel = sameTheme(theme, defaultTheme) ? 'Default' : 'Custom'
-
-  const themePicker = (
-    <ThemePicker
+  const themePicker = customizing ? (
+    <ThemeCustomizer
       backgrounds={backgrounds}
       swatches={swatches}
       fonts={fontList}
-      theme={theme}
+      theme={selectedTheme.theme}
       defaultTheme={defaultTheme}
-      onChange={(update) => {
-        if ('background' in update) setSelectedBg(update.background ?? null)
-        if ('swatch' in update) setSelectedSwatch(update.swatch ?? null)
-        if ('font' in update) setSelectedFont(update.font ?? null)
-      }}
-      onDone={() => setOpenTool(null)}
+      onChange={handleCustomize}
+      onBack={() => setCustomizing(false)}
+    />
+  ) : (
+    <ThemeList
+      options={[...presetOptions, ...customThemes]}
+      activeId={selectedTheme.id}
+      onSelect={setSelectedTheme}
+      onCustomize={() => setCustomizing(true)}
     />
   )
 
@@ -661,6 +707,7 @@ ${message.trim()}`
   const deliveryFields = (
     <DeliveryFields
       recipient={recipient}
+      copyPrices={copyPrices}
       onChange={handleRecipientChange}
       onAddressChange={handleAddressChange}
     />
@@ -732,16 +779,27 @@ ${message.trim()}`
       recipientFirstName={recipientFirstName}
       addedProductIds={new Set(giftItems.map((i) => i.productId))}
       onAdd={handleAddFromSendRow}
-      onRemove={(gift) => setGiftItems((prev) => prev.filter((i) => i.productId !== gift.id))}
+      onRemove={(gift) => handleRemoveGiftProduct(gift.id)}
       onRemoveItem={handleRemoveGiftItem}
+      onQuantityChange={handleGiftQuantity}
       onChoose={(gift) => openGiftStore(gift.slug)}
       onBrowse={() => openGiftStore()}
     />
   )
 
+  if (reopeningCheckout) {
+    return (
+      <div role="status" className="flex h-dvh items-center justify-center gap-2.5 text-body text-muted-foreground">
+        <Spinner size="sm" />
+        Opening your checkout…
+      </div>
+    )
+  }
+
   return (
     <div className="flex h-dvh flex-col overflow-hidden">
-      {/* Header */}
+      {/* Header (checkout has its own) */}
+      {!showCheckout && (
       <div className="flex h-14 shrink-0 items-center justify-between gap-3 border-b border-border px-4 md:px-6">
         <div className="flex min-w-0 items-center gap-3 md:gap-4">
           <Link to={signedIn ? '/nods' : '/'}>
@@ -777,25 +835,24 @@ ${message.trim()}`
               <span className={cn(saveStatus !== 'error' && 'sr-only sm:not-sr-only')}>{saveStatusText}</span>
             </span>
           )}
-          {!showCheckout && (
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => requireAccount('draft')}
-              disabled={saving || publishing}
-              className="h-8 rounded-full px-3 text-caption font-medium md:h-9 md:px-5 md:text-body"
-            >
-              {saving ? (
-                <><Spinner size="sm" className="mr-1.5" />Saving...</>
-              ) : draftSavedFlash ? (
-                <><Check className="mr-1.5 size-3.5" />Draft saved</>
-              ) : (
-                'Save draft'
-              )}
-            </Button>
-          )}
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => requireAccount('draft')}
+            disabled={saving || publishing}
+            className="h-8 rounded-full px-3 text-caption font-medium md:h-9 md:px-5 md:text-body"
+          >
+            {saving ? (
+              <><Spinner size="sm" className="mr-1.5" />Saving...</>
+            ) : draftSavedFlash ? (
+              <><Check className="mr-1.5 size-3.5" />Draft saved</>
+            ) : (
+              'Save draft'
+            )}
+          </Button>
         </div>
       </div>
+      )}
 
       {restoredNotice && (
         <div className="flex shrink-0 items-center justify-between gap-3 border-b border-border bg-brand/5 px-4 py-2 text-body text-foreground md:px-6">
@@ -840,46 +897,34 @@ ${message.trim()}`
       )}
 
       {showCheckout ? (
-        <div className="flex flex-1 overflow-hidden">
-          <div className="flex w-full min-h-0 flex-col overflow-hidden px-4 pt-5 pb-4 md:w-[44%] md:shrink-0 md:px-8 md:pt-7">
-            <NodCheckout
-              nodId={savedNodId!}
-              giftItems={giftItems}
-              recipient={recipient}
-              onBack={() => setShowCheckout(false)}
-              onOrderPlaced={async (checkoutUrl) => {
-                if (checkoutUrl) {
-                  // The nod stays a draft through payment; the payment webhook
-                  // publishes it once the payment succeeds.
-                  try {
-                    await persist({ publish: false, includeAudio: true })
-                  } catch (err) {
-                    setError(err instanceof Error ? err.message : 'Failed to save nod')
-                    return
-                  }
-                  if (hasCart) clearCart()
-                  window.location.href = checkoutUrl
-                } else {
-                  // Fully paid with store credit: nothing to wait for.
-                  handleSave(true)
-                }
-              }}
-              onCheckoutUpdate={setCheckoutTotals}
-            />
-          </div>
-          <div className="hidden flex-1 items-center justify-center overflow-hidden bg-muted/40 p-5 md:flex">
-            <CheckoutSummary
-              giftItems={giftItems}
-              shippingCost={checkoutTotals.shippingCost}
-              discountAmount={checkoutTotals.discountAmount}
-            />
-          </div>
-        </div>
+        <NodCheckout
+          nodId={savedNodId!}
+          giftItems={giftItems}
+          physicalCopy={physicalCopy}
+          needsDelivery={needsDelivery}
+          recipient={recipient}
+          initialAddress={unpaidOrder?.address}
+          paymentFailed={payment === 'cancelled'}
+          onBack={() => setShowCheckout(false)}
+          onBeforeOrder={() => syncGifts(savedNodId!)}
+          onOrderPlaced={async ({ orderId, checkoutUrl }) => {
+            if (!checkoutUrl) {
+              // Nothing left to pay, so nothing to wait for.
+              await handleSave(true, orderId)
+              return
+            }
+            // The nod stays a draft through payment; the payment webhook
+            // publishes it once the payment succeeds.
+            await persist({ publish: false, includeAudio: true })
+            if (hasCart) clearCart()
+            window.location.href = checkoutUrl
+          }}
+        />
       ) : (
         <div className="flex min-h-0 flex-1">
           {/* The card */}
-          <main className="min-h-0 flex-1 overflow-y-auto bg-muted/40">
-            <div className="mx-auto flex max-w-[440px] flex-col items-center gap-4 px-4 py-5 md:py-10">
+          <main className="relative min-h-0 flex-1 overflow-y-auto bg-muted/40">
+            <div className="mx-auto flex max-w-[440px] flex-col items-center gap-4 px-4 pt-5 pb-24 md:py-10">
               <CardEditor
                 recipient={recipient}
                 onRecipientChange={handleRecipientChange}
@@ -923,25 +968,29 @@ ${message.trim()}`
                   recipientFirstName={recipientFirstName}
                   fromPrice={sendRow?.fromPrice ?? null}
                   onOpenStore={() => openGiftStore()}
+                  onQuantityChange={handleGiftQuantity}
                   onRemove={handleRemoveGiftItem}
                 />
               </div>
             </div>
           </main>
 
+          {/* Scroll areas are `relative` so hidden (sr-only) inputs stay inside them and never make the page scroll. */}
           {/* Desktop panel: right of the card, or left of it when the gifts pane shows */}
           <aside className="hidden min-h-0 w-[300px] shrink-0 flex-col border-l border-border bg-background md:flex xl:order-first xl:border-l-0 xl:border-r">
             <div className="min-h-[240px] flex-1 overflow-hidden border-b border-border xl:hidden">
               {giftsPane('medium-gifts')}
             </div>
-            <div className="min-h-0 flex-1 space-y-6 overflow-y-auto px-5 py-5">
+            <div className="relative min-h-0 flex-1 space-y-6 overflow-y-auto px-5 py-5">
               <section>
                 <h2 className="text-eyebrow uppercase text-muted-foreground">
-                  Theme <span className="font-normal normal-case tracking-normal">· {themeLabel}</span>
+                  Theme <span className="font-normal normal-case tracking-normal">· {selectedTheme.name}</span>
                 </h2>
                 <div className="mt-3">{isDesktop && themePicker}</div>
               </section>
 
+              {/* Customizing takes over the panel, so the card stays in full view beside it. */}
+              {!customizing && (<>
               <section className="space-y-3">
                 <h2 className="text-eyebrow uppercase text-muted-foreground">Add to it</h2>
                 {isDesktop && (
@@ -972,6 +1021,7 @@ ${message.trim()}`
                 <h2 className="text-eyebrow uppercase text-muted-foreground">{deliveryHeading}</h2>
                 <div className="mt-3">{isDesktop && deliveryFields}</div>
               </section>
+              </>)}
             </div>
             <div className="shrink-0 space-y-2 border-t border-border px-5 py-4">
               {readyForDelivery && sendRowBlock && <div className="xl:hidden">{sendRowBlock}</div>}
@@ -1007,12 +1057,21 @@ ${message.trim()}`
         </div>
       )}
 
-      <Sheet open={openTool !== null && !isDesktop} onOpenChange={(open) => { if (!open) setOpenTool(null) }}>
-        <SheetContent side="bottom" onClose={() => setOpenTool(null)}>
+      {/* Theme leaves the card clear and in view, so each choice can be seen on it. */}
+      <Sheet
+        open={openTool !== null && !isDesktop}
+        onOpenChange={(open) => { if (!open) closeTool() }}
+        overlayClassName={openTool === 'theme' ? 'bg-transparent' : undefined}
+      >
+        <SheetContent
+          side="bottom"
+          onClose={closeTool}
+          className={openTool === 'theme' ? 'max-h-[50dvh] border-t border-border' : undefined}
+        >
           <SheetHeader>
             <SheetTitle className="text-title">
               {openTool && TOOL_TITLES[openTool]}
-              {openTool === 'theme' && <span className="font-sans text-body text-muted-foreground"> · {themeLabel}</span>}
+              {openTool === 'theme' && <span className="font-sans text-body text-muted-foreground"> · {selectedTheme.name}</span>}
             </SheetTitle>
           </SheetHeader>
           <div className="flex min-h-0 flex-col overflow-y-auto px-5 pb-5 pt-1">
@@ -1052,13 +1111,16 @@ ${message.trim()}`
 
       {successData && (
         <SuccessModal
-          heading={successData.heading}
-          recipientName={successData.recipientName}
-          channels={successData.channels}
+          recipientName={recipientName}
+          message={message}
+          theme={{ background: selectedBg, swatch: selectedSwatch, font: selectedFont }}
+          email={recipient.email}
+          phoneNumber={recipient.phoneNumber}
           contactSaved={successData.contactSaved}
+          copyNote={recipient.sendPhysicalCopy && recipient.physicalType
+            ? `A ${recipient.physicalType} copy is on its way to ${recipient.deliveryAddress.state.trim() || recipient.deliveryAddress.country.trim()}`
+            : null}
           noteUrl={`${typeof window !== 'undefined' ? window.location.origin : ''}/n/${successData.slug}`}
-          linkCopied={linkCopied}
-          onCopyLink={handleCopyNoteLink}
           onSendAnother={() => { window.location.href = '/nods/new' }}
           onGoHome={() => navigate({ to: '/dashboard' })}
         />
@@ -1090,7 +1152,9 @@ ${message.trim()}`
         }}
         onApplyMessage={setMessage}
         onAddGiftItem={handleAddGiftItem}
-        hideLauncher
+        hideLauncher={showCheckout}
+        // Over the card: above the mobile Send bar, left of the desktop panels, and under open sheets.
+        launcherClassName="bottom-28 right-4 z-40 md:bottom-6 md:right-[324px] xl:right-[364px]"
         prompt={chatPrompt}
       />
     </div>

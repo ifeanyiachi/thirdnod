@@ -4,7 +4,10 @@ import { eq, and, isNull, or, sql } from 'drizzle-orm'
 import { physicalDeliveryTypeSchema, customizationSchema } from '@/lib/schemas'
 import { ensureSession } from './auth.functions'
 import { db } from './db'
-import { nods, nodRecipients, platformSettings } from './db/schema'
+import { nods, nodRecipients, orderItems, orders } from './db/schema'
+import { PHYSICAL_COPY_PRICES_KEY, copyTypeFromNote, parseCopyPrices } from './physical-copy'
+import { getPlatformSettingValue } from './services/platform-settings'
+import type { PhysicalDeliveryType } from './schemas/enums'
 import { generateSlug } from './slug'
 import { saveRecipientAsContact } from './nod-publish'
 import { deliverNodEmail } from './services/email-dispatch'
@@ -82,6 +85,25 @@ async function resolveNodSource(
   return { nodId: sourceNodId, byRecipient: !!match }
 }
 
+/** A nod with a physical copy goes out only once an order for that copy is paid. */
+async function assertPhysicalCopyPaid(userId: string, nodId: string | undefined, type: PhysicalDeliveryType) {
+  const paid = nodId
+    ? await db
+        .select({ note: orders.notesInternal })
+        .from(orders)
+        .innerJoin(orderItems, and(eq(orderItems.orderId, orders.id), eq(orderItems.itemType, 'physical_nod')))
+        .where(and(eq(orders.nodId, nodId), eq(orders.userId, userId), eq(orders.paymentStatus, 'completed')))
+    : []
+  if (!paid.some((o) => copyTypeFromNote(o.note) === type)) {
+    throw new Error('Pay for the physical copy before sending')
+  }
+}
+
+/** What each physical copy costs, before delivery. Public: guests compose too. */
+export const getPhysicalCopyPrices = createServerFn({ method: 'GET' }).handler(async () =>
+  parseCopyPrices(await getPlatformSettingValue(PHYSICAL_COPY_PRICES_KEY)),
+)
+
 export type SaveNodInput = z.infer<typeof saveNodSchema>
 
 export const saveNod = createServerFn({ method: 'POST' })
@@ -99,6 +121,7 @@ export const saveNod = createServerFn({ method: 'POST' })
       if (data.recipient.sendPhysicalCopy) {
         if (!data.recipient.physicalType)
           throw new Error('Physical delivery type is required')
+        await assertPhysicalCopyPaid(userId, data.nodId, data.recipient.physicalType)
       }
     }
 
@@ -276,14 +299,3 @@ export const getNod = createServerFn({ method: 'GET' })
         : null,
     }
   })
-
-export const getSuccessHeadings = createServerFn({ method: 'GET' }).handler(
-  async () => {
-    const [row] = await db
-      .select({ value: platformSettings.value })
-      .from(platformSettings)
-      .where(eq(platformSettings.key, 'success_headings'))
-      .limit(1)
-    return (row?.value as string[]) ?? ['Thank you for being kind & loving']
-  },
-)

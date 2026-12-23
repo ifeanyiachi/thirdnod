@@ -6,6 +6,8 @@ export type DeliveryAddress = {
   address: string
   state: string
   country: string
+  /** Set on orders to a state priced by area. */
+  area?: string
 }
 
 export type RecipientDetails = {

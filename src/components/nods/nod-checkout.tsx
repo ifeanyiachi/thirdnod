@@ -1,510 +1,352 @@
 import { useEffect, useState } from 'react'
-import {
-  ArrowLeft,
-  ArrowRight,
-  Check,
-  MapPin,
-  Tag,
-  Package,
-  ShoppingBag,
-  X,
-} from 'lucide-react'
+import { AlertCircle, ArrowLeft, Mail, ShoppingBag, Truck } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Spinner } from '@/components/ui/spinner'
 import { cn, formatPrice } from '@/lib/utils'
-import {
-  calculateShipping,
-  validateDiscountCode,
-  createOrder,
-} from '@/lib/order.functions'
+import { useDeliveryOptions } from '@/lib/hooks/use-delivery-options'
+import { createOrder } from '@/lib/order.functions'
 import type { ICountry, IState } from 'country-state-city'
 import type { GiftItem } from '@/lib/gift-cart.types'
-import type { RecipientDetails } from '@/lib/recipient.types'
+import type { DeliveryAddress, RecipientDetails } from '@/lib/recipient.types'
 
-type ShippingRate = {
-  id: string
-  name: string
-  price: string
-  currencyCode: string
-  estimatedDaysMin: number | null
-  estimatedDaysMax: number | null
-}
+/** The printed or handwritten copy being paid for, at its price before delivery. */
+export type CheckoutCopy = { label: string; price: number }
 
-type ShippingResult =
-  | { available: false; message: string }
-  | { available: true; zoneName: string; rates: ShippingRate[] }
+const controlClass =
+  'h-11 w-full rounded-lg border border-border bg-card px-3 text-body text-foreground placeholder:text-muted-foreground/60 focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand'
+const labelClass = 'mb-1.5 block text-body-sm font-medium text-ink-soft'
 
-type DiscountResult =
-  | { valid: false; message: string }
-  | {
-      valid: true
-      discountId: string
-      discountType: string
-      discountValue: string
-      discountAmount: string
-      description: string | null
-    }
-
+/** One page: where it goes, what it costs, and Pay. Delivery has no price until a state is chosen. */
 export function NodCheckout({
   nodId,
   giftItems,
+  physicalCopy,
+  needsDelivery,
   recipient,
+  initialAddress,
+  paymentFailed = false,
   onBack,
+  onBeforeOrder,
   onOrderPlaced,
-  onCheckoutUpdate,
 }: {
   nodId: string
   giftItems: GiftItem[]
+  physicalCopy: CheckoutCopy | null
+  /** False when there is nothing to post, e.g. only store credit. */
+  needsDelivery: boolean
   recipient: RecipientDetails
+  /** The address from an earlier, unpaid try. */
+  initialAddress?: DeliveryAddress | null
+  /** Back from a payment that didn't go through. */
+  paymentFailed?: boolean
   onBack: () => void
-  onOrderPlaced: (checkoutUrl?: string) => void
-  onCheckoutUpdate: (totals: { shippingCost: number; discountAmount: number }) => void
+  /** Saves the gifts to the nod's cart, which an earlier unpaid order may have emptied. */
+  onBeforeOrder: () => Promise<unknown>
+  onOrderPlaced: (order: { orderId: string; checkoutUrl: string | null }) => Promise<void>
 }) {
-  const subtotal = giftItems.reduce(
-    (sum, item) => sum + Number(item.unitPrice) * item.quantity,
-    0,
-  )
+  const typed = recipient.deliveryAddress
+  const start = initialAddress ?? typed
+  const [address, setAddress] = useState(start.address)
+  const [region, setRegion] = useState(start.state)
+  const [area, setArea] = useState(start.area ?? '')
+  // A physical copy's country is typed freely; it is resolved to an ISO code below.
+  const [country, setCountry] = useState(start.country && start.country.length !== 2 ? '' : start.country || 'NG')
 
-  // A physical copy already has a full address: offer it instead of the form.
-  const physicalAddress =
-    recipient.sendPhysicalCopy &&
-    recipient.deliveryAddress.address.trim() &&
-    recipient.deliveryAddress.state.trim() &&
-    recipient.deliveryAddress.country.trim()
-      ? recipient.deliveryAddress
-      : null
-  const [sameAsPhysical, setSameAsPhysical] = useState(!!physicalAddress)
-
-  // A physical-copy country is free text: leave it unset (so the order can't be
-  // placed) until the country list loads and resolves it to an ISO code.
-  const initCountry = physicalAddress ? '' : recipient.deliveryAddress.country || 'NG'
-  const [shippingAddress, setShippingAddress] = useState({
-    address: recipient.deliveryAddress.address || '',
-    state: recipient.deliveryAddress.state || '',
-    country: initCountry,
-  })
-  const [shippingResult, setShippingResult] = useState<ShippingResult | null>(null)
-  const [selectedRateId, setSelectedRateId] = useState<string | null>(null)
-  const [shippingLoading, setShippingLoading] = useState(false)
-
-  const [discountInput, setDiscountInput] = useState('')
-  const [discountResult, setDiscountResult] = useState<DiscountResult | null>(null)
-  const [discountLoading, setDiscountLoading] = useState(false)
-  const [appliedCode, setAppliedCode] = useState<string | null>(null)
-
+  const [countries, setCountries] = useState<ICountry[]>([])
+  // Null while the list loads. Some countries have none, so their state is typed.
+  const [states, setStates] = useState<IState[] | null>(null)
   const [placing, setPlacing] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
-  const [countries, setCountries] = useState<ICountry[]>([])
-  const [states, setStates] = useState<IState[]>([])
-
   useEffect(() => {
-    import('country-state-city').then(({ Country }) => {
+    void import('country-state-city').then(({ Country }) => {
       const all = Country.getAllCountries()
       setCountries(all)
-      if (!physicalAddress) return
-      // The physical copy's country is typed freely; shipping needs its ISO code.
-      const typed = physicalAddress.country.trim().toLowerCase()
-      const match = all.find((c) => c.name.toLowerCase() === typed || c.isoCode.toLowerCase() === typed)
-      if (!match) {
-        setSameAsPhysical(false)
-        return
-      }
-      setShippingAddress({ address: physicalAddress.address, state: physicalAddress.state, country: match.isoCode })
-      setSelectedRateId(null)
-      fetchShipping(match.isoCode)
+      const name = start.country.trim().toLowerCase()
+      setCountry((current) => current || (all.find((c) => c.name.toLowerCase() === name)?.isoCode ?? 'NG'))
     })
   }, [])
 
   useEffect(() => {
-    if (!shippingAddress.country) { setStates([]); return }
-    import('country-state-city').then(({ State }) => {
-      setStates(State.getStatesOfCountry(shippingAddress.country))
-    })
-  }, [shippingAddress.country])
-
-  const fetchShipping = async (countryCode: string) => {
-    if (!countryCode) return
-    setShippingLoading(true)
-    try {
-      const result = await calculateShipping({ data: { countryCode } })
-      setShippingResult(result)
-      if (result.available && result.rates.length === 1) {
-        setSelectedRateId(result.rates[0]!.id)
-      }
-    } catch {
-      setShippingResult({ available: false, message: 'Failed to calculate shipping' })
-    } finally {
-      setShippingLoading(false)
-    }
-  }
-
-  useEffect(() => {
-    // With a physical-copy address, shipping is fetched once its country resolves.
-    if (!physicalAddress) fetchShipping(initCountry)
-  }, [])
-
-  const handleCountryChange = (countryCode: string) => {
-    setShippingAddress((prev) => ({ ...prev, country: countryCode, state: '' }))
-    setSelectedRateId(null)
-    setShippingResult(null)
-    fetchShipping(countryCode)
-  }
-
-  const handleApplyDiscount = async () => {
-    if (!discountInput.trim()) return
-    setDiscountLoading(true)
-    try {
-      const result = await validateDiscountCode({
-        data: { code: discountInput.trim(), nodId },
+    if (!country) return
+    let current = true
+    setStates(null)
+    void import('country-state-city').then(({ State }) => {
+      if (!current) return
+      const list = State.getStatesOfCountry(country)
+      setStates(list)
+      // "lagos" or "Lagos State", typed for a physical copy, is the list's "Lagos".
+      setRegion((value) => {
+        const key = value.trim().toLowerCase().replace(/\s+state$/, '')
+        return list.length > 0 ? list.find((s) => s.name.toLowerCase() === key)?.name ?? '' : value
       })
-      setDiscountResult(result)
-      if (result.valid) {
-        setAppliedCode(discountInput.trim().toUpperCase())
-      }
-    } catch {
-      setDiscountResult({ valid: false, message: 'Failed to validate code' })
-    } finally {
-      setDiscountLoading(false)
-    }
-  }
+    })
+    return () => { current = false }
+  }, [country])
 
-  const handleRemoveDiscount = () => {
-    setDiscountResult(null)
-    setAppliedCode(null)
-    setDiscountInput('')
-  }
+  const regionReady = country !== '' && region.trim() !== ''
 
-  const selectedRate =
-    shippingResult?.available
-      ? shippingResult.rates.find((r) => r.id === selectedRateId) ?? null
-      : null
-  const shippingCost = selectedRate ? Number(selectedRate.price) : 0
-  const discountAmount =
-    discountResult?.valid ? Number(discountResult.discountAmount) : 0
-  const total = Math.max(0, subtotal + shippingCost - discountAmount)
+  const { areas, rates, rate, setRateId, loading, message } = useDeliveryOptions({
+    country,
+    state: region,
+    area,
+    typedState: states?.length === 0,
+    enabled: needsDelivery,
+  })
+  const areaMissing = areas.length > 0 && !areas.includes(area)
+  const subtotal = giftItems.reduce((sum, item) => sum + Number(item.unitPrice) * item.quantity, physicalCopy?.price ?? 0)
+  const total = subtotal + Number(rate?.price ?? 0)
+  const currencyCode = giftItems[0]?.currencyCode ?? 'NGN'
+  const canPay = !needsDelivery || (!!rate && address.trim() !== '')
+  const what = giftItems.length === 0 ? 'copy' : giftItems.length > 1 ? 'gifts' : 'gift'
+  const subtotalLabel = giftItems.length > 0 && physicalCopy ? 'Gifts and copy' : what[0]!.toUpperCase() + what.slice(1)
+  const hint = !regionReady
+    ? 'Choose a state and add the address to continue'
+    : areaMissing
+      ? 'Choose an area and add the address to continue'
+    : !rate
+      ? null
+      : 'Add the address to continue'
 
-  useEffect(() => {
-    onCheckoutUpdate({ shippingCost, discountAmount })
-  }, [shippingCost, discountAmount, onCheckoutUpdate])
-
-  const addressValid =
-    shippingAddress.address.trim().length > 0 &&
-    shippingAddress.state.trim().length > 0 &&
-    shippingAddress.country.trim().length > 0
-
-  const handlePlaceOrder = async () => {
-    if (!addressValid) return
+  const handlePay = async () => {
+    if (!canPay || placing) return
     setPlacing(true)
     setError(null)
-
     try {
-      const result = await createOrder({
+      await onBeforeOrder()
+      const order = await createOrder({
         data: {
           nodId,
-          shippingRateId: selectedRateId,
-          shippingAddress: addressValid ? shippingAddress : null,
-          discountCode: appliedCode,
+          shippingRateId: rate?.id ?? null,
+          shippingAddress: needsDelivery ? { address: address.trim(), state: region.trim(), country, ...(areas.length > 0 ? { area } : {}) } : null,
         },
       })
-
-      onOrderPlaced(result.checkoutUrl ?? undefined)
+      await onOrderPlaced(order)
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to place order')
+      setError(err instanceof Error ? err.message : "We couldn't start the payment. Please try again.")
     } finally {
       setPlacing(false)
     }
   }
 
-  const inputCls = 'w-full rounded-lg border border-border bg-background px-3 py-2 text-body text-foreground placeholder:text-muted-foreground/50 focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand'
-  const currencyCode = giftItems[0]?.currencyCode ?? 'NGN'
-
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <div className="mb-4 flex items-center gap-3">
+      {paymentFailed && (
+        <div role="alert" className="flex shrink-0 gap-3 border-b border-warning/30 bg-warning-soft px-4 py-3 text-body text-foreground md:px-6">
+          <AlertCircle className="mt-0.5 size-4 shrink-0 text-warning-strong" />
+          <p>
+            <strong className="font-semibold">Your payment didn’t go through.</strong>{' '}
+            Your nod is saved and hasn’t been sent. You can try again.
+          </p>
+        </div>
+      )}
+      <header className="flex h-14 shrink-0 items-center gap-2 border-b border-border px-2 md:px-4">
         <button
           type="button"
           onClick={onBack}
-          className="flex size-8 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+          aria-label="Back to the card"
+          className="flex size-11 items-center justify-center rounded-full text-foreground transition-colors hover:bg-muted"
         >
           <ArrowLeft className="size-4" />
         </button>
-        <div>
-          <h2 className="text-title-sm font-semibold text-foreground">Checkout</h2>
-          <p className="text-caption text-muted-foreground">
-            Complete your purchase to send your nod with gifts
-          </p>
-        </div>
-      </div>
+        <h1 className="text-body-lg font-semibold text-foreground md:text-title">Checkout</h1>
+      </header>
 
-      <div className="flex-1 space-y-5 overflow-y-auto pb-4">
-        {/* Shipping address */}
-        <section className="rounded-xl border border-border bg-card p-4">
-          <div className="flex items-center gap-2 text-body font-semibold text-foreground">
-            <MapPin className="size-4" />
-            Shipping Address
-          </div>
-          {sameAsPhysical && physicalAddress ? (
-            <div className="mt-3 flex items-start justify-between gap-3 text-body">
-              <div className="min-w-0">
-                <p className="font-medium text-foreground">Same address as the physical copy</p>
-                <p className="mt-0.5 truncate text-muted-foreground">
-                  {physicalAddress.address}, {physicalAddress.state}, {physicalAddress.country}
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => setSameAsPhysical(false)}
-                className="shrink-0 text-body font-medium text-brand-strong hover:underline"
-              >
-                Change
-              </button>
-            </div>
-          ) : (
-          <div className="mt-3 space-y-3">
-            <div>
-              <label className="mb-1 block text-caption font-medium text-muted-foreground">Country</label>
-              <select aria-label="Country"
-                value={shippingAddress.country}
-                onChange={(e) => handleCountryChange(e.target.value)}
-                className={inputCls}
-              >
-                <option value="">Select country</option>
-                {countries.map((c) => (
-                  <option key={c.isoCode} value={c.isoCode}>{c.name}</option>
-                ))}
-              </select>
-            </div>
-            <div>
-              <label className="mb-1 block text-caption font-medium text-muted-foreground">State / Region</label>
-              {states.length > 0 ? (
-                <select aria-label="State"
-                  value={shippingAddress.state}
-                  onChange={(e) => setShippingAddress((p) => ({ ...p, state: e.target.value }))}
-                  className={inputCls}
-                >
-                  <option value="">Select state</option>
-                  {states.map((s) => (
-                    <option key={s.isoCode} value={s.name}>{s.name}</option>
-                  ))}
-                </select>
-              ) : (
-                <input
-                  type="text"
-                  value={shippingAddress.state}
-                  onChange={(e) => setShippingAddress((p) => ({ ...p, state: e.target.value }))}
-                  placeholder="Enter state or region"
-                  className={inputCls}
-                />
-              )}
-            </div>
-            <div>
-              <label className="mb-1 block text-caption font-medium text-muted-foreground">Address</label>
-              <input
-                type="text"
-                value={shippingAddress.address}
-                onChange={(e) => setShippingAddress((p) => ({ ...p, address: e.target.value }))}
-                placeholder="123 Main Street, Apt 4, Lagos 100001"
-                className={inputCls}
-              />
-            </div>
-          </div>
+      <div className="min-h-0 flex-1 overflow-y-auto">
+        <div
+          className={cn(
+            'mx-auto grid max-w-[560px] items-start gap-6 px-4 py-5 md:py-10 lg:gap-16 lg:py-14',
+            needsDelivery ? 'lg:max-w-[1104px] lg:grid-cols-[minmax(0,560px)_400px]' : 'lg:max-w-[480px]',
           )}
-
-          {shippingLoading && (
-            <div className="mt-3 flex items-center gap-2 text-caption text-muted-foreground">
-              <Spinner size="sm" />
-              Calculating shipping...
-            </div>
-          )}
-          {shippingResult && !shippingResult.available && (
-            <p className="mt-3 text-caption text-warning-strong">{shippingResult.message}</p>
-          )}
-          {shippingResult?.available && shippingResult.rates.length > 0 && (
-            <div className="mt-3 space-y-2">
-              <p className="text-caption font-medium text-muted-foreground">Shipping options</p>
-              {shippingResult.rates.map((rate) => (
-                <label
-                  key={rate.id}
-                  className={cn(
-                    'flex cursor-pointer items-center justify-between rounded-lg border p-3 transition-colors',
-                    selectedRateId === rate.id
-                      ? 'border-brand bg-brand/5'
-                      : 'border-border hover:border-brand/40',
-                  )}
-                >
-                  <div className="flex items-center gap-3">
-                    <input
-                      type="radio"
-                      name="shipping-rate"
-                      checked={selectedRateId === rate.id}
-                      onChange={() => setSelectedRateId(rate.id)}
-                      className="accent-brand"
-                    />
-                    <div>
-                      <p className="text-body font-medium text-foreground">{rate.name}</p>
-                      {rate.estimatedDaysMin != null && (
-                        <p className="text-caption text-muted-foreground">
-                          {rate.estimatedDaysMin}
-                          {rate.estimatedDaysMax && rate.estimatedDaysMax !== rate.estimatedDaysMin
-                            ? `–${rate.estimatedDaysMax}`
-                            : ''}{' '}
-                          business days
-                        </p>
-                      )}
-                    </div>
-                  </div>
-                  <span className="text-body font-semibold text-foreground">
-                    {formatPrice(rate.price, rate.currencyCode)}
-                  </span>
-                </label>
-              ))}
-            </div>
-          )}
-        </section>
-
-        {/* Discount code */}
-        <section className="rounded-xl border border-border bg-card p-4">
-          <div className="flex items-center gap-2 text-body font-semibold text-foreground">
-            <Tag className="size-4" />
-            Discount Code
-          </div>
-          {appliedCode ? (
-            <div className="mt-3 flex items-center justify-between rounded-lg border border-success/30 bg-success-soft px-3 py-2">
-              <div className="flex items-center gap-2">
-                <Check className="size-4 text-success-strong" />
-                <span className="text-body font-medium text-success-strong">{appliedCode}</span>
-                {discountResult?.valid && (
-                  <span className="text-caption text-success-strong">
-                    (-{formatPrice(discountResult.discountAmount, currencyCode)})
-                  </span>
-                )}
-              </div>
-              <button type="button" onClick={handleRemoveDiscount} className="text-muted-foreground hover:text-foreground">
-                <X className="size-4" />
-              </button>
-            </div>
-          ) : (
-            <div className="mt-3 flex gap-2">
-              <input
-                type="text"
-                value={discountInput}
-                onChange={(e) => {
-                  setDiscountInput(e.target.value)
-                  if (discountResult && !discountResult.valid) setDiscountResult(null)
-                }}
-                placeholder="Enter code"
-                className="flex-1 rounded-lg border border-border bg-background px-3 py-2 text-body uppercase text-foreground placeholder:normal-case placeholder:text-muted-foreground/50 focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand"
-                onKeyDown={(e) => { if (e.key === 'Enter') handleApplyDiscount() }}
-              />
-              <Button variant="outline" size="sm" onClick={handleApplyDiscount} disabled={discountLoading || !discountInput.trim()} className="h-auto px-4">
-                {discountLoading ? <Spinner size="sm" /> : 'Apply'}
-              </Button>
-            </div>
-          )}
-          {discountResult && !discountResult.valid && (
-            <p className="mt-2 text-caption text-destructive">{discountResult.message}</p>
-          )}
-        </section>
-
-        {error && (
-          <p className="text-caption text-destructive">{error}</p>
-        )}
-
-        <Button
-          variant="brand"
-          className="w-full gap-2 rounded-full"
-          onClick={handlePlaceOrder}
-          disabled={!addressValid || placing}
         >
-          {placing ? (
-            <><Spinner size="sm" />Placing order...</>
-          ) : (
-            <>
-              Checkout {formatPrice(total, currencyCode)}
-              <ArrowRight className="size-4" />
-            </>
-          )}
-        </Button>
-      </div>
-    </div>
-  )
-}
+          {needsDelivery && (
+            <section className="space-y-5">
+              <div>
+                <h2 className="text-title-sm text-foreground md:text-title-lg">Where should the {what} go?</h2>
+                <p className="mt-0.5 text-body text-muted-foreground">
+                  For {recipient.recipientName.trim()}, delivered with your nod.
+                </p>
+              </div>
 
-export function CheckoutSummary({
-  giftItems,
-  shippingCost,
-  discountAmount,
-}: {
-  giftItems: GiftItem[]
-  shippingCost: number
-  discountAmount: number
-}) {
-  const currencyCode = giftItems[0]?.currencyCode ?? 'NGN'
-  const subtotal = giftItems.reduce(
-    (sum, item) => sum + Number(item.unitPrice) * item.quantity,
-    0,
-  )
-  const total = Math.max(0, subtotal + shippingCost - discountAmount)
-
-  return (
-    <div className="flex h-full w-full max-w-md flex-col p-6">
-      <div className="flex items-center gap-2 text-body font-semibold text-foreground">
-        <Package className="size-4" />
-        Order Summary
-      </div>
-
-      <div className="mt-5 flex-1 space-y-4 overflow-y-auto">
-        {giftItems.map((item) => {
-          const lineTotal = Number(item.unitPrice) * item.quantity
-          return (
-            <div key={item.id} className="flex gap-3">
-              <div className="size-14 shrink-0 overflow-hidden rounded-xl bg-muted">
-                {item.imageUrl ? (
-                  <img src={item.imageUrl} alt={item.productName} loading="lazy" decoding="async" className="size-full object-cover" />
-                ) : (
-                  <div className="flex size-full items-center justify-center">
-                    <ShoppingBag className="size-4 text-muted-foreground/30" />
+              <div className="grid grid-cols-2 gap-3">
+                <div className="min-w-0">
+                  <label htmlFor="checkout-country" className={labelClass}>Country</label>
+                  <select
+                    id="checkout-country"
+                    value={country}
+                    onChange={(e) => {
+                      setCountry(e.target.value)
+                      setRegion('')
+                    }}
+                    className={controlClass}
+                  >
+                    {!country && <option value="">Select country</option>}
+                    {countries.map((c) => <option key={c.isoCode} value={c.isoCode}>{c.name}</option>)}
+                  </select>
+                </div>
+                <div className="min-w-0">
+                  <label htmlFor="checkout-state" className={labelClass}>State</label>
+                  {states?.length !== 0 ? (
+                    <select id="checkout-state" disabled={!states} value={states ? region : ''} onChange={(e) => { setRegion(e.target.value); setArea('') }} className={controlClass}>
+                      <option value="">Select state</option>
+                      {states?.map((s) => <option key={s.isoCode} value={s.name}>{s.name}</option>)}
+                    </select>
+                  ) : (
+                    <input
+                      id="checkout-state"
+                      type="text"
+                      value={region}
+                      onChange={(e) => setRegion(e.target.value)}
+                      placeholder="State or region"
+                      className={controlClass}
+                    />
+                  )}
+                </div>
+                {areas.length > 0 && (
+                  <div className="col-span-2">
+                    <label htmlFor="checkout-area" className={labelClass}>Area in {region}</label>
+                    <select
+                      id="checkout-area"
+                      value={areaMissing ? '' : area}
+                      onChange={(e) => setArea(e.target.value)}
+                      className={controlClass}
+                    >
+                      <option value="">Select area</option>
+                      {areas.map((a) => <option key={a} value={a}>{a}</option>)}
+                    </select>
                   </div>
                 )}
-              </div>
-              <div className="flex flex-1 justify-between">
-                <div>
-                  <p className="text-body font-medium text-foreground">{item.productName}</p>
-                  {item.variantName && (
-                    <p className="text-caption text-muted-foreground">{item.variantName}</p>
-                  )}
-                  <p className="text-caption text-muted-foreground">Qty: {item.quantity}</p>
+                <div className="col-span-2">
+                  <label htmlFor="checkout-address" className={labelClass}>Address</label>
+                  <input
+                    id="checkout-address"
+                    type="text"
+                    value={address}
+                    onChange={(e) => setAddress(e.target.value)}
+                    placeholder="House number, street, area"
+                    autoComplete="off"
+                    className={controlClass}
+                  />
                 </div>
-                <p className="text-body font-semibold text-foreground">
-                  {formatPrice(lineTotal, item.currencyCode)}
+              </div>
+
+              <div aria-live="polite">
+                {!regionReady || areaMissing ? (
+                  <p className="flex items-center gap-2.5 rounded-lg bg-muted px-3.5 py-3 text-body text-ink-soft">
+                    <Truck className="size-4 shrink-0" />
+                    Choose {regionReady ? 'an area' : 'a state'} to see delivery options.
+                  </p>
+                ) : loading ? (
+                  <p className="flex items-center gap-2.5 px-3.5 py-3 text-body text-muted-foreground">
+                    <Spinner size="sm" />
+                    Getting delivery options…
+                  </p>
+                ) : message ? (
+                  <p className="text-body text-warning-strong">{message}</p>
+                ) : null}
+              </div>
+
+              {rates.length > 0 && (
+                <fieldset className="space-y-2">
+                  <legend className={labelClass}>Delivery to {areas.length > 0 && !area.endsWith(region) ? `${area}, ${region}` : region}</legend>
+                  {rates.map((r) => (
+                    <label
+                      key={r.id}
+                      className={cn(
+                        'flex cursor-pointer items-center gap-3 rounded-lg border px-3.5 py-3 transition-colors',
+                        r.id === rate?.id ? 'border-brand bg-brand/5' : 'border-border bg-card hover:border-brand/40',
+                      )}
+                    >
+                      <input
+                        type="radio"
+                        name="delivery-rate"
+                        checked={r.id === rate?.id}
+                        onChange={() => setRateId(r.id)}
+                        className="size-4 shrink-0 accent-brand"
+                      />
+                      <span className="min-w-0 flex-1">
+                        <span className="block text-body font-semibold text-foreground">{r.name}</span>
+                        {r.estimatedDaysMin != null && (
+                          <span className="block text-caption text-muted-foreground">
+                            {r.estimatedDaysMin}
+                            {r.estimatedDaysMax && r.estimatedDaysMax !== r.estimatedDaysMin ? `–${r.estimatedDaysMax}` : ''} business days
+                          </span>
+                        )}
+                      </span>
+                      <span className="text-body font-semibold text-foreground">{formatPrice(r.price, r.currencyCode)}</span>
+                    </label>
+                  ))}
+                </fieldset>
+              )}
+            </section>
+          )}
+
+          <section aria-label="Your order" className="space-y-5 lg:rounded-2xl lg:border lg:border-border lg:bg-card lg:p-6">
+            <div className="space-y-4 rounded-2xl border border-border bg-card p-4 lg:rounded-none lg:border-0 lg:p-0">
+              <h2 className="text-body-lg font-semibold text-foreground">Your order</h2>
+              <ul className="space-y-3">
+                {giftItems.map((item) => (
+                  <li key={item.id} className="flex items-center gap-3 text-body">
+                    <span className="flex size-14 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-muted">
+                      {item.imageUrl
+                        ? <img src={item.imageUrl} alt="" loading="lazy" decoding="async" className="size-full object-cover" />
+                        : <ShoppingBag className="size-4 text-muted-foreground/40" />}
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block font-semibold text-foreground">{item.productName}</span>
+                      <span className="block text-caption text-muted-foreground">
+                        {item.variantName ? `${item.variantName}, quantity` : 'Quantity'} {item.quantity}
+                      </span>
+                    </span>
+                    <span className="font-semibold text-foreground">
+                      {formatPrice(Number(item.unitPrice) * item.quantity, item.currencyCode)}
+                    </span>
+                  </li>
+                ))}
+                {physicalCopy && (
+                  <li className="flex items-center gap-3 text-body">
+                    <span className="flex size-14 shrink-0 items-center justify-center rounded-xl bg-muted">
+                      <Mail className="size-5 text-muted-foreground" />
+                    </span>
+                    <span className="min-w-0 flex-1 font-semibold text-foreground">{physicalCopy.label} copy of your nod</span>
+                    <span className="font-semibold text-foreground">{formatPrice(physicalCopy.price, currencyCode)}</span>
+                  </li>
+                )}
+              </ul>
+              <div className="space-y-2 border-t border-border pt-4 text-body">
+                {rate && (
+                  <>
+                    <p className="flex justify-between text-muted-foreground">
+                      <span>{subtotalLabel}</span><span>{formatPrice(subtotal, currencyCode)}</span>
+                    </p>
+                    <p className="flex justify-between text-muted-foreground">
+                      <span>Delivery</span><span>{formatPrice(rate.price, rate.currencyCode)}</span>
+                    </p>
+                  </>
+                )}
+                <p className="flex justify-between text-title-sm text-foreground">
+                  <span>{rate || !needsDelivery ? 'Total' : subtotalLabel}</span>
+                  <span>{formatPrice(total, currencyCode)}</span>
                 </p>
               </div>
             </div>
-          )
-        })}
-      </div>
 
-      <div className="mt-4 space-y-2 border-t border-border pt-4 text-body">
-        <div className="flex justify-between text-muted-foreground">
-          <span>Subtotal</span>
-          <span>{formatPrice(subtotal, currencyCode)}</span>
-        </div>
-        {shippingCost > 0 && (
-          <div className="flex justify-between text-muted-foreground">
-            <span>Shipping</span>
-            <span>{formatPrice(shippingCost, currencyCode)}</span>
-          </div>
-        )}
-        {discountAmount > 0 && (
-          <div className="flex justify-between text-success-strong">
-            <span>Discount</span>
-            <span>-{formatPrice(discountAmount, currencyCode)}</span>
-          </div>
-        )}
-        <div className="flex justify-between border-t border-border pt-2 text-body-lg font-semibold text-foreground">
-          <span>Total</span>
-          <span>{formatPrice(total, currencyCode)}</span>
+            <div className="space-y-2.5 text-center">
+              {error && <p role="alert" className="text-body text-destructive-strong">{error}</p>}
+              <Button
+                variant="brand"
+                onClick={() => void handlePay()}
+                disabled={!canPay || placing}
+                className="h-11 w-full rounded-full text-body font-semibold"
+              >
+                {placing
+                  ? <><Spinner size="sm" />Starting payment…</>
+                  : canPay ? `Pay ${formatPrice(total, currencyCode)}` : 'Continue to payment'}
+              </Button>
+              {!canPay && hint && <p className="text-caption text-muted-foreground">{hint}</p>}
+              <p className="text-caption text-muted-foreground">Your nod is sent once this is paid.</p>
+            </div>
+          </section>
         </div>
       </div>
     </div>

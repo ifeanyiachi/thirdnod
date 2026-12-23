@@ -140,6 +140,7 @@ function OrderConfirmationPage() {
                   <p className="mt-2 text-body text-muted-foreground">
                     {address.address}
                     <br />
+                    {address.area && <>{address.area}<br /></>}
                     {address.state}, {address.country}
                   </p>
                 </div>

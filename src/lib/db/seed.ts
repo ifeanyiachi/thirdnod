@@ -1099,7 +1099,7 @@ ${content}
     const [lagosZone, nigeriaZone] = await db
       .insert(shippingZones)
       .values([
-        { name: 'Lagos', isActive: true },
+        { name: 'Lagos', states: ['Lagos'], isActive: true },
         { name: 'Rest of Nigeria', isActive: true },
       ])
       .onConflictDoNothing()
@@ -1119,7 +1119,7 @@ ${content}
         .values([
           {
             zoneId: lagosZone.id,
-            name: 'Standard Delivery (Lagos)',
+            name: 'Standard',
             price: '2500.00',
             currencyCode: 'NGN',
             estimatedDaysMin: 1,
@@ -1128,7 +1128,7 @@ ${content}
           },
           {
             zoneId: lagosZone.id,
-            name: 'Express Delivery (Lagos)',
+            name: 'Express',
             price: '5000.00',
             currencyCode: 'NGN',
             estimatedDaysMin: 0,
@@ -1137,7 +1137,7 @@ ${content}
           },
           {
             zoneId: nigeriaZone.id,
-            name: 'Standard Delivery (Nigeria)',
+            name: 'Standard',
             price: '4500.00',
             currencyCode: 'NGN',
             estimatedDaysMin: 3,
@@ -1146,7 +1146,7 @@ ${content}
           },
           {
             zoneId: nigeriaZone.id,
-            name: 'Express Delivery (Nigeria)',
+            name: 'Express',
             price: '8000.00',
             currencyCode: 'NGN',
             estimatedDaysMin: 1,

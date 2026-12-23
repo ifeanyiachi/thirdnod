@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { Mail } from 'lucide-react'
 import { authClient } from '@/lib/auth-client'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog'
@@ -7,6 +8,9 @@ import { Spinner } from '@/components/ui/spinner'
 
 const inputClass =
   'w-full rounded-lg border border-border bg-transparent px-3 py-2 text-body text-foreground placeholder:text-muted-foreground/50 focus:outline-none focus:ring-1 focus:ring-border'
+
+// Same size as the composer's Send button.
+const buttonClass = 'h-11 w-full rounded-full text-body font-semibold'
 
 const CODE_LENGTH = 6
 const RESEND_AFTER_SECONDS = 30
@@ -198,7 +202,7 @@ export function AuthPromptDialog({
               <Button
                 type="button"
                 variant="outline"
-                className="w-full rounded-full"
+                className={buttonClass}
                 onClick={() => void handleGoogleSignIn()}
                 disabled={loading}
               >
@@ -237,23 +241,25 @@ export function AuthPromptDialog({
                     className={inputClass}
                   />
                 </div>
-                <Button type="submit" variant="brand" className="rounded-full" disabled={loading}>
+                <Button type="submit" variant="brand" className={buttonClass} disabled={loading}>
                   {loading && <Spinner size="sm" className="mr-1.5" />}
                   Sign in
                 </Button>
               </form>
             </div>
-            <p className="mt-2 text-center text-caption text-muted-foreground">
-              New here or no password?{' '}
-              <button
+            <div className="mt-4 grid gap-2.5 border-t border-border pt-4">
+              <p className="text-center text-body font-medium text-foreground">New here, or no password?</p>
+              <Button
                 type="button"
+                variant="outline"
                 onClick={() => void handleEmailCode()}
                 disabled={loading}
-                className="font-medium text-foreground hover:underline"
+                className={`${buttonClass} border-brand bg-card text-brand-strong hover:bg-brand/5 hover:text-brand-strong`}
               >
+                <Mail />
                 Email me a code
-              </button>
-            </p>
+              </Button>
+            </div>
           </>
         )}
 
@@ -294,7 +300,7 @@ export function AuthPromptDialog({
               <Button
                 type="submit"
                 variant="brand"
-                className="rounded-full"
+                className={buttonClass}
                 disabled={loading || code.length !== CODE_LENGTH}
               >
                 {loading && <Spinner size="sm" className="mr-1.5" />}
@@ -357,7 +363,7 @@ export function AuthPromptDialog({
                   className={inputClass}
                 />
               </div>
-              <Button type="submit" variant="brand" className="rounded-full" disabled={loading || !name.trim()}>
+              <Button type="submit" variant="brand" className={buttonClass} disabled={loading || !name.trim()}>
                 {loading && <Spinner size="sm" className="mr-1.5" />}
                 {verb === 'save' ? 'Save my nod' : 'Send my nod'}
               </Button>
