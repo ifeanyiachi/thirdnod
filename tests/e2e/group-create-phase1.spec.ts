@@ -9,7 +9,8 @@
  * every group it creates afterwards.
  */
 import { test, expect, type Page } from '@playwright/test'
-import { neon } from '@neondatabase/serverless'
+import { neon, TEST_DB_HOSTS } from './db'
+import { apiSignIn } from './sign-in'
 import { randomBytes, randomUUID } from 'node:crypto'
 
 const databaseUrl = process.env.DATABASE_URL ?? ''
@@ -32,7 +33,7 @@ async function groupsFor(name: string) {
 }
 
 test.beforeAll(async () => {
-  expect(new URL(databaseUrl).hostname, 'must run against staging').toContain('ep-proud-rain')
+  expect(new URL(databaseUrl).hostname, 'must run against staging or the local CI database').toMatch(TEST_DB_HOSTS)
   const [organizer] = await sql`select id from users where email = ${ORGANIZER_EMAIL}`
   expect(organizer, 'staging test user missing').toBeTruthy()
 
@@ -56,11 +57,7 @@ test.afterAll(async () => {
 })
 
 test.beforeEach(async ({ page, baseURL }) => {
-  const res = await page.request.post('/api/auth/sign-in/email', {
-    data: { email: ORGANIZER_EMAIL, password: ORGANIZER_PASSWORD },
-    headers: { Origin: new URL(baseURL!).origin },
-  })
-  expect(res.ok(), 'sign-in failed').toBeTruthy()
+  await apiSignIn(page, baseURL!, { email: ORGANIZER_EMAIL, password: ORGANIZER_PASSWORD })
 })
 
 /** Open /groups/new and type the name until React (the live preview) picks it up. */

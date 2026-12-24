@@ -42,7 +42,7 @@ function getFromAddress(config: SmtpConfig): string {
 
 async function sendViaSmtp(
   config: SmtpConfig,
-  options: { from: string; to: string; subject: string; html: string; text?: string },
+  options: { from: string; to: string; subject: string; html: string; text?: string; replyTo?: string },
 ): Promise<void> {
   const { default: nodemailer } = await import('nodemailer')
   const transport = nodemailer.createTransport({
@@ -59,6 +59,7 @@ async function sendViaSmtp(
     subject: options.subject,
     html: options.html,
     ...(options.text ? { text: options.text } : {}),
+    ...(options.replyTo ? { replyTo: options.replyTo } : {}),
   })
 }
 
@@ -86,6 +87,7 @@ export async function sendEmail(options: {
   subject: string
   html: string
   text?: string
+  replyTo?: string
 }): Promise<{ ok: boolean; error?: string }> {
   try {
     const config = await getSmtpConfig()
@@ -93,7 +95,7 @@ export async function sendEmail(options: {
       return { ok: false, error: 'No email transport configured' }
     }
     const from = getFromAddress(config)
-    const payload = { from, to: options.to, subject: options.subject, html: options.html, text: options.text }
+    const payload = { from, to: options.to, subject: options.subject, html: options.html, text: options.text, replyTo: options.replyTo }
 
     await sendViaSmtp(config, payload)
 

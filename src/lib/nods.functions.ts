@@ -4,7 +4,7 @@ import { eq, and, isNull, or, sql } from 'drizzle-orm'
 import { physicalDeliveryTypeSchema, customizationSchema } from '@/lib/schemas'
 import { ensureSession } from './auth.functions'
 import { db } from './db'
-import { nods, nodRecipients, orderItems, orders, platformSettings } from './db/schema'
+import { nods, nodRecipients, orderItems, orders } from './db/schema'
 import { PHYSICAL_COPY_PRICES_KEY, copyTypeFromNote, parseCopyPrices } from './physical-copy'
 import { getPlatformSettingValue } from './services/platform-settings'
 import type { PhysicalDeliveryType } from './schemas/enums'
@@ -299,14 +299,3 @@ export const getNod = createServerFn({ method: 'GET' })
         : null,
     }
   })
-
-export const getSuccessHeadings = createServerFn({ method: 'GET' }).handler(
-  async () => {
-    const [row] = await db
-      .select({ value: platformSettings.value })
-      .from(platformSettings)
-      .where(eq(platformSettings.key, 'success_headings'))
-      .limit(1)
-    return (row?.value as string[]) ?? ['Thank you for being kind & loving']
-  },
-)

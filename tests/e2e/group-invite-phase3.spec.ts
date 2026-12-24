@@ -8,7 +8,8 @@
  * staging DATABASE_URL). Seeds its own groups and deletes them afterwards.
  */
 import { test, expect, type Page } from '@playwright/test'
-import { neon } from '@neondatabase/serverless'
+import { neon, TEST_DB_HOSTS } from './db'
+import { apiSignIn } from './sign-in'
 import { randomBytes, randomUUID } from 'node:crypto'
 
 const databaseUrl = process.env.DATABASE_URL ?? ''
@@ -28,7 +29,7 @@ test.describe.configure({ mode: 'serial' })
 test.use({ permissions: ['clipboard-read', 'clipboard-write'] })
 
 test.beforeAll(async () => {
-  expect(new URL(databaseUrl).hostname, 'must run against staging').toContain('ep-proud-rain')
+  expect(new URL(databaseUrl).hostname, 'must run against staging or the local CI database').toMatch(TEST_DB_HOSTS)
   await sql`delete from rate_limit_buckets where name = 'anon-contribute' and key = 'unknown'`
 
   const [organizer] = await sql`select id, name from users where email = ${ORGANIZER_EMAIL}`
@@ -56,11 +57,7 @@ test.afterAll(async () => {
 })
 
 async function signIn(page: Page, baseURL: string) {
-  const res = await page.request.post('/api/auth/sign-in/email', {
-    data: { email: ORGANIZER_EMAIL, password: ORGANIZER_PASSWORD },
-    headers: { Origin: new URL(baseURL).origin },
-  })
-  expect(res.ok(), 'sign-in failed').toBeTruthy()
+  await apiSignIn(page, baseURL, { email: ORGANIZER_EMAIL, password: ORGANIZER_PASSWORD })
 }
 
 async function roster() {
@@ -82,17 +79,12 @@ test('the invite step shares the recipient, the card line and the link', async (
   expect(text).toContain(`"${LINE}"`)
   expect(text.endsWith(inviteUrl)).toBe(true)
 
-  // Copy: retry the click until the hydrated handler flips the label.
+  // Copy: retry the click until the page is hydrated. The label shows for two seconds.
   const copy = page.getByRole('button', { name: /Copy link|Copied/ })
-  await expect
-    .poll(
-      async () => {
-        await copy.click()
-        return copy.textContent()
-      },
-      { timeout: 30_000, intervals: [2_000] },
-    )
-    .toContain('Copied')
+  await expect(async () => {
+    await copy.click()
+    await expect(copy).toContainText('Copied', { timeout: 1_500 })
+  }).toPass({ timeout: 20_000 })
   expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(inviteUrl)
 })
 

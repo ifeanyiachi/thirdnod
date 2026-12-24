@@ -1,4 +1,5 @@
 import { useState, useRef } from 'react'
+import { cn } from '@/lib/utils'
 import { useAiAgentVisibility } from '@/lib/hooks/use-ai-agent'
 import { AiChatWidget } from './ai-chat-widget'
 import type { AiPlacement } from '@/lib/ai-agent.types'
@@ -34,6 +35,8 @@ type FloatingChatButtonProps = {
   onAddGiftItem?: (item: GiftItem) => void
   /** No floating launcher: the page opens the chat itself via `open`. */
   hideLauncher?: boolean
+  /** Repositions the launcher where the default corner is taken. */
+  launcherClassName?: string
   /** A question to send as soon as the chat opens; a new `key` sends again. */
   prompt?: { key: number; text: string }
 }
@@ -48,6 +51,7 @@ export function FloatingChatButton({
   onApplyMessage,
   onAddGiftItem,
   hideLauncher = false,
+  launcherClassName,
   prompt,
 }: FloatingChatButtonProps) {
   const [internalOpen, setInternalOpen] = useState(false)
@@ -86,7 +90,10 @@ export function FloatingChatButton({
         <button
           type="button"
           onClick={() => setOpen(true)}
-          className="fixed bottom-6 right-6 z-[9998] flex size-14 items-center justify-center rounded-full bg-brand text-white shadow-lg transition-transform hover:scale-105 active:scale-95 animate-in fade-in zoom-in duration-300"
+          className={cn(
+            'fixed bottom-6 right-6 z-[9998] flex size-14 items-center justify-center rounded-full bg-brand text-white shadow-lg transition-transform hover:scale-105 active:scale-95 animate-in fade-in zoom-in duration-300',
+            launcherClassName,
+          )}
           aria-label="Open chat assistant"
         >
           {chatIconUrl ? (

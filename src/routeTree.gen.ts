@@ -12,8 +12,10 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AuthRouteImport } from './routes/_auth'
 import { Route as ProtectedRouteImport } from './routes/_protected'
+import { Route as AboutRouteImport } from './routes/about'
 import { Route as AdminRouteImport } from './routes/admin'
 import { Route as ClaimAccountRouteImport } from './routes/claim-account'
+import { Route as ContactRouteImport } from './routes/contact'
 import { Route as OpenWorkspaceRouteImport } from './routes/open-workspace'
 import { Route as PrivacyRouteImport } from './routes/privacy'
 import { Route as WallRouteImport } from './routes/wall'
@@ -79,6 +81,7 @@ import { Route as ProtectedGroupsGroupIdIndexRouteImport } from './routes/_prote
 import { Route as ProtectedGroupsGroupIdContributeRouteImport } from './routes/_protected/groups/$groupId.contribute'
 import { Route as ProtectedGroupsGroupIdGiftRouteImport } from './routes/_protected/groups/$groupId.gift'
 import { Route as ProtectedGroupsGroupIdInviteRouteImport } from './routes/_protected/groups/$groupId.invite'
+import { Route as ProtectedNodsSentOrderIdRouteImport } from './routes/_protected/nods/sent.$orderId'
 import { Route as ProtectedShopOrderOrderIdRouteImport } from './routes/_protected/shop/order.$orderId'
 import { Route as ProtectedWorkspaceSlugAdminRouteImport } from './routes/_protected/workspace.$slug/admin'
 import { Route as ProtectedWorkspaceSlugAwardsRouteImport } from './routes/_protected/workspace.$slug/awards'
@@ -143,6 +146,11 @@ const ProtectedRoute = ProtectedRouteImport.update({
   id: '/_protected',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AboutRoute = AboutRouteImport.update({
+  id: '/about',
+  path: '/about',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AdminRoute = AdminRouteImport.update({
   id: '/admin',
   path: '/admin',
@@ -151,6 +159,11 @@ const AdminRoute = AdminRouteImport.update({
 const ClaimAccountRoute = ClaimAccountRouteImport.update({
   id: '/claim-account',
   path: '/claim-account',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ContactRoute = ContactRouteImport.update({
+  id: '/contact',
+  path: '/contact',
   getParentRoute: () => rootRouteImport,
 } as any)
 const OpenWorkspaceRoute = OpenWorkspaceRouteImport.update({
@@ -488,6 +501,12 @@ const ProtectedGroupsGroupIdInviteRoute =
     path: '/invite',
     getParentRoute: () => ProtectedGroupsGroupIdRoute,
   } as any)
+const ProtectedNodsSentOrderIdRoute =
+  ProtectedNodsSentOrderIdRouteImport.update({
+    id: '/nods/sent/$orderId',
+    path: '/nods/sent/$orderId',
+    getParentRoute: () => ProtectedRoute,
+  } as any)
 const ProtectedShopOrderOrderIdRoute =
   ProtectedShopOrderOrderIdRouteImport.update({
     id: '/shop/order/$orderId',
@@ -790,8 +809,10 @@ const ProtectedWorkspaceSlugOrgTeamsTeamIdRoute =
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/about': typeof AboutRoute
   '/admin': typeof AdminRouteWithChildren
   '/claim-account': typeof ClaimAccountRoute
+  '/contact': typeof ContactRoute
   '/open-workspace': typeof OpenWorkspaceRoute
   '/privacy': typeof PrivacyRoute
   '/wall': typeof WallRoute
@@ -856,6 +877,7 @@ export interface FileRoutesByFullPath {
   '/groups/$groupId/contribute': typeof ProtectedGroupsGroupIdContributeRoute
   '/groups/$groupId/gift': typeof ProtectedGroupsGroupIdGiftRoute
   '/groups/$groupId/invite': typeof ProtectedGroupsGroupIdInviteRoute
+  '/nods/sent/$orderId': typeof ProtectedNodsSentOrderIdRoute
   '/shop/order/$orderId': typeof ProtectedShopOrderOrderIdRoute
   '/workspace/$slug/admin': typeof ProtectedWorkspaceSlugAdminRouteWithChildren
   '/workspace/$slug/awards': typeof ProtectedWorkspaceSlugAwardsRouteWithChildren
@@ -910,8 +932,10 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/about': typeof AboutRoute
   '/admin': typeof AdminRouteWithChildren
   '/claim-account': typeof ClaimAccountRoute
+  '/contact': typeof ContactRoute
   '/open-workspace': typeof OpenWorkspaceRoute
   '/privacy': typeof PrivacyRoute
   '/wall': typeof WallRoute
@@ -974,6 +998,7 @@ export interface FileRoutesByTo {
   '/groups/$groupId/contribute': typeof ProtectedGroupsGroupIdContributeRoute
   '/groups/$groupId/gift': typeof ProtectedGroupsGroupIdGiftRoute
   '/groups/$groupId/invite': typeof ProtectedGroupsGroupIdInviteRoute
+  '/nods/sent/$orderId': typeof ProtectedNodsSentOrderIdRoute
   '/shop/order/$orderId': typeof ProtectedShopOrderOrderIdRoute
   '/workspace/$slug/awards': typeof ProtectedWorkspaceSlugAwardsRouteWithChildren
   '/workspace/$slug/bonus': typeof ProtectedWorkspaceSlugBonusRoute
@@ -1027,8 +1052,10 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/_auth': typeof AuthRouteWithChildren
   '/_protected': typeof ProtectedRouteWithChildren
+  '/about': typeof AboutRoute
   '/admin': typeof AdminRouteWithChildren
   '/claim-account': typeof ClaimAccountRoute
+  '/contact': typeof ContactRoute
   '/open-workspace': typeof OpenWorkspaceRoute
   '/privacy': typeof PrivacyRoute
   '/wall': typeof WallRoute
@@ -1093,6 +1120,7 @@ export interface FileRoutesById {
   '/_protected/groups/$groupId/contribute': typeof ProtectedGroupsGroupIdContributeRoute
   '/_protected/groups/$groupId/gift': typeof ProtectedGroupsGroupIdGiftRoute
   '/_protected/groups/$groupId/invite': typeof ProtectedGroupsGroupIdInviteRoute
+  '/_protected/nods/sent/$orderId': typeof ProtectedNodsSentOrderIdRoute
   '/_protected/shop/order/$orderId': typeof ProtectedShopOrderOrderIdRoute
   '/_protected/workspace/$slug/admin': typeof ProtectedWorkspaceSlugAdminRouteWithChildren
   '/_protected/workspace/$slug/awards': typeof ProtectedWorkspaceSlugAwardsRouteWithChildren
@@ -1149,8 +1177,10 @@ export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
+    | '/about'
     | '/admin'
     | '/claim-account'
+    | '/contact'
     | '/open-workspace'
     | '/privacy'
     | '/wall'
@@ -1215,6 +1245,7 @@ export interface FileRouteTypes {
     | '/groups/$groupId/contribute'
     | '/groups/$groupId/gift'
     | '/groups/$groupId/invite'
+    | '/nods/sent/$orderId'
     | '/shop/order/$orderId'
     | '/workspace/$slug/admin'
     | '/workspace/$slug/awards'
@@ -1269,8 +1300,10 @@ export interface FileRouteTypes {
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
+    | '/about'
     | '/admin'
     | '/claim-account'
+    | '/contact'
     | '/open-workspace'
     | '/privacy'
     | '/wall'
@@ -1333,6 +1366,7 @@ export interface FileRouteTypes {
     | '/groups/$groupId/contribute'
     | '/groups/$groupId/gift'
     | '/groups/$groupId/invite'
+    | '/nods/sent/$orderId'
     | '/shop/order/$orderId'
     | '/workspace/$slug/awards'
     | '/workspace/$slug/bonus'
@@ -1385,8 +1419,10 @@ export interface FileRouteTypes {
     | '/'
     | '/_auth'
     | '/_protected'
+    | '/about'
     | '/admin'
     | '/claim-account'
+    | '/contact'
     | '/open-workspace'
     | '/privacy'
     | '/wall'
@@ -1451,6 +1487,7 @@ export interface FileRouteTypes {
     | '/_protected/groups/$groupId/contribute'
     | '/_protected/groups/$groupId/gift'
     | '/_protected/groups/$groupId/invite'
+    | '/_protected/nods/sent/$orderId'
     | '/_protected/shop/order/$orderId'
     | '/_protected/workspace/$slug/admin'
     | '/_protected/workspace/$slug/awards'
@@ -1508,8 +1545,10 @@ export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AuthRoute: typeof AuthRouteWithChildren
   ProtectedRoute: typeof ProtectedRouteWithChildren
+  AboutRoute: typeof AboutRoute
   AdminRoute: typeof AdminRouteWithChildren
   ClaimAccountRoute: typeof ClaimAccountRoute
+  ContactRoute: typeof ContactRoute
   OpenWorkspaceRoute: typeof OpenWorkspaceRoute
   PrivacyRoute: typeof PrivacyRoute
   WallRoute: typeof WallRoute
@@ -1579,6 +1618,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ProtectedRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/about': {
+      id: '/about'
+      path: '/about'
+      fullPath: '/about'
+      preLoaderRoute: typeof AboutRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/admin': {
       id: '/admin'
       path: '/admin'
@@ -1591,6 +1637,13 @@ declare module '@tanstack/react-router' {
       path: '/claim-account'
       fullPath: '/claim-account'
       preLoaderRoute: typeof ClaimAccountRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/contact': {
+      id: '/contact'
+      path: '/contact'
+      fullPath: '/contact'
+      preLoaderRoute: typeof ContactRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/open-workspace': {
@@ -2047,6 +2100,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/groups/$groupId/invite'
       preLoaderRoute: typeof ProtectedGroupsGroupIdInviteRouteImport
       parentRoute: typeof ProtectedGroupsGroupIdRoute
+    }
+    '/_protected/nods/sent/$orderId': {
+      id: '/_protected/nods/sent/$orderId'
+      path: '/nods/sent/$orderId'
+      fullPath: '/nods/sent/$orderId'
+      preLoaderRoute: typeof ProtectedNodsSentOrderIdRouteImport
+      parentRoute: typeof ProtectedRoute
     }
     '/_protected/shop/order/$orderId': {
       id: '/_protected/shop/order/$orderId'
@@ -2657,6 +2717,7 @@ interface ProtectedRouteChildren {
   ProtectedGroupsIndexRoute: typeof ProtectedGroupsIndexRoute
   ProtectedNodsIndexRoute: typeof ProtectedNodsIndexRoute
   ProtectedShopIndexRoute: typeof ProtectedShopIndexRoute
+  ProtectedNodsSentOrderIdRoute: typeof ProtectedNodsSentOrderIdRoute
   ProtectedShopOrderOrderIdRoute: typeof ProtectedShopOrderOrderIdRoute
 }
 
@@ -2676,6 +2737,7 @@ const ProtectedRouteChildren: ProtectedRouteChildren = {
   ProtectedGroupsIndexRoute: ProtectedGroupsIndexRoute,
   ProtectedNodsIndexRoute: ProtectedNodsIndexRoute,
   ProtectedShopIndexRoute: ProtectedShopIndexRoute,
+  ProtectedNodsSentOrderIdRoute: ProtectedNodsSentOrderIdRoute,
   ProtectedShopOrderOrderIdRoute: ProtectedShopOrderOrderIdRoute,
 }
 
@@ -2711,8 +2773,10 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AuthRoute: AuthRouteWithChildren,
   ProtectedRoute: ProtectedRouteWithChildren,
+  AboutRoute: AboutRoute,
   AdminRoute: AdminRouteWithChildren,
   ClaimAccountRoute: ClaimAccountRoute,
+  ContactRoute: ContactRoute,
   OpenWorkspaceRoute: OpenWorkspaceRoute,
   PrivacyRoute: PrivacyRoute,
   WallRoute: WallRoute,

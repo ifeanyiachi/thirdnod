@@ -157,6 +157,7 @@ type TypeRole = {
  */
 export const type = {
   'display-lg': { size: 'clamp(3rem, 7vw, 5.25rem)', lineHeight: '1.05', tracking: '-0.03em', weight: 700 },
+  'display-hero': { size: 'clamp(2.5rem, 5.4vw, 4rem)', lineHeight: '1.05', tracking: '-0.03em', weight: 700 },
   display: { size: 'clamp(2.25rem, 4vw, 3rem)', lineHeight: '1.1', tracking: '-0.025em', weight: 700 },
   headline: { size: '1.875rem', lineHeight: '1.2', tracking: '-0.02em', weight: 700 },
   'title-lg': { size: '1.5rem', lineHeight: '1.25', tracking: '-0.015em', weight: 700 },

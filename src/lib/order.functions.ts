@@ -1,6 +1,6 @@
 import { z } from 'zod/v4'
 import { createServerFn } from '@tanstack/react-start'
-import { eq, and, sql, isNull } from 'drizzle-orm'
+import { eq, and, inArray, ne, sql, isNull } from 'drizzle-orm'
 import { ensureSession } from './auth.functions'
 import { createGiftLink, hashClaimPassword } from './gift-link.functions'
 import { creditWallet } from './store-credit.functions'
@@ -27,6 +27,7 @@ import {
   storeCreditWallets,
 } from './db/schema'
 import { storeCreditTransactions } from './db/schema'
+import { deliveryPlaces, pickShippingZone } from './shipping-zones'
 import { getPlatformSettingValue } from './services/platform-settings'
 import { PHYSICAL_COPY_CURRENCY, PHYSICAL_COPY_LABELS, PHYSICAL_COPY_PRICES_KEY, copyNote, copyTypeFromNote, parseCopyPrices } from './physical-copy'
 import {
@@ -61,34 +62,30 @@ async function findActiveCart(userId: string, nodId?: string) {
 
 const calculateShippingSchema = z.object({
   countryCode: z.string(),
+  state: z.string(),
 })
 
+/** The active zones for a country. */
+function findCountryZones(countryCode: string) {
+  return db
+    .select({ id: shippingZones.id, states: shippingZones.states, area: shippingZones.area })
+    .from(shippingZones)
+    .innerJoin(shippingZoneCountries, eq(shippingZoneCountries.zoneId, shippingZones.id))
+    .where(and(eq(shippingZones.isActive, true), eq(shippingZoneCountries.countryCode, countryCode)))
+    .orderBy(shippingZones.createdAt, shippingZones.id)
+}
+
+/** Delivery prices for a state: one place with no area, or one per area. Empty: no delivery. */
 export const calculateShipping = createServerFn({ method: 'GET' })
   .inputValidator((data: unknown) => calculateShippingSchema.parse(data))
   .handler(async ({ data }) => {
-    const zone = await db
-      .select({
-        zoneId: shippingZoneCountries.zoneId,
-        zoneName: shippingZones.name,
-      })
-      .from(shippingZoneCountries)
-      .innerJoin(
-        shippingZones,
-        and(
-          eq(shippingZones.id, shippingZoneCountries.zoneId),
-          eq(shippingZones.isActive, true),
-        ),
-      )
-      .where(eq(shippingZoneCountries.countryCode, data.countryCode))
-      .limit(1)
-
-    if (zone.length === 0) {
-      return { available: false as const, message: 'Shipping not available to this country' }
-    }
+    const places = deliveryPlaces(await findCountryZones(data.countryCode), data.state)
+    if (places.length === 0) return { places: [] }
 
     const rates = await db
       .select({
         id: shippingRates.id,
+        zoneId: shippingRates.zoneId,
         name: shippingRates.name,
         price: shippingRates.price,
         currencyCode: shippingRates.currencyCode,
@@ -96,22 +93,13 @@ export const calculateShipping = createServerFn({ method: 'GET' })
         estimatedDaysMax: shippingRates.estimatedDaysMax,
       })
       .from(shippingRates)
-      .where(
-        and(
-          eq(shippingRates.zoneId, zone[0]!.zoneId),
-          eq(shippingRates.isActive, true),
-        ),
-      )
+      .where(and(inArray(shippingRates.zoneId, places.map((p) => p.zone.id)), eq(shippingRates.isActive, true)))
       .orderBy(shippingRates.price)
 
-    if (rates.length === 0) {
-      return { available: false as const, message: 'No shipping rates configured for this region' }
-    }
-
     return {
-      available: true as const,
-      zoneName: zone[0]!.zoneName,
-      rates,
+      places: places
+        .map(({ area, zone }) => ({ area, rates: rates.filter((r) => r.zoneId === zone.id) }))
+        .filter((place) => place.rates.length > 0),
     }
   })
 
@@ -248,6 +236,8 @@ const createOrderSchema = z.object({
       address: z.string(),
       state: z.string(),
       country: z.string(),
+      /** Where a state is priced by area. */
+      area: z.string().max(120).optional(),
     })
     .nullable()
     .optional(),
@@ -273,24 +263,94 @@ async function resolvePhysicalCopy(userId: string, nodId: string) {
   return { type: recipient.physicalType, price }
 }
 
-/** A rate that delivers to this country, so a copy is never posted unpaid or underpaid. */
-async function findDeliveryRate(rateId: string | null | undefined, countryCode: string | undefined) {
-  if (!rateId || !countryCode) return null
+type OrderAddress = { address: string; state: string; country: string; area?: string }
+
+/** A rate that delivers to this address, so nothing is posted unpaid or underpaid. */
+async function findDeliveryRate(
+  rateId: string | null | undefined,
+  address: OrderAddress | null | undefined,
+) {
+  if (!rateId || !address?.address.trim()) return null
+  const zone = pickShippingZone(await findCountryZones(address.country), address.state, address.area)
+  if (!zone) return null
   const [rate] = await db
     .select({ price: shippingRates.price })
     .from(shippingRates)
-    .innerJoin(shippingZones, eq(shippingZones.id, shippingRates.zoneId))
-    .innerJoin(shippingZoneCountries, eq(shippingZoneCountries.zoneId, shippingZones.id))
-    .where(
-      and(
-        eq(shippingRates.id, rateId),
-        eq(shippingRates.isActive, true),
-        eq(shippingZones.isActive, true),
-        eq(shippingZoneCountries.countryCode, countryCode),
-      ),
-    )
+    .where(and(eq(shippingRates.id, rateId), eq(shippingRates.zoneId, zone.id), eq(shippingRates.isActive, true)))
     .limit(1)
   return rate ?? null
+}
+
+/** Whether a cart holds anything to post. Store credit is delivered online. */
+async function cartNeedsDelivery(cartId: string) {
+  const [item] = await db
+    .select({ id: cartItems.id })
+    .from(cartItems)
+    .innerJoin(products, eq(cartItems.productId, products.id))
+    .where(and(eq(cartItems.cartId, cartId), ne(cartItems.itemType, 'store_credit'), ne(products.productType, 'store_credit')))
+    .limit(1)
+  return !!item
+}
+
+type OrderLine = { productId: string | null; variantId: string | null; quantity: number; unitPrice: string }
+
+/** The nod's latest order still awaiting payment, if it is for exactly the same things. */
+async function findSameUnpaidOrder(
+  tx: Pick<typeof db, 'select'>,
+  userId: string,
+  nodId: string,
+  want: {
+    total: string
+    shippingCost: string
+    address: OrderAddress | null
+    note: string | null
+    lines: OrderLine[]
+  },
+) {
+  const [order] = await tx
+    .select({
+      id: orders.id,
+      orderNumber: orders.orderNumber,
+      total: orders.total,
+      shippingCost: orders.shippingCost,
+      storeCreditApplied: orders.storeCreditApplied,
+      shippingAddress: orders.shippingAddress,
+      notesInternal: orders.notesInternal,
+      paymentId: payments.id,
+    })
+    .from(orders)
+    .innerJoin(payments, and(eq(payments.orderId, orders.id), eq(payments.status, 'pending')))
+    .where(and(eq(orders.nodId, nodId), eq(orders.userId, userId), eq(orders.status, 'pending'), eq(orders.paymentStatus, 'pending')))
+    .orderBy(sql`${orders.createdAt} desc`)
+    .limit(1)
+  if (!order) return null
+
+  const address = order.shippingAddress as typeof want.address
+  const sameAddress =
+    address?.address === want.address?.address &&
+    address?.state === want.address?.state &&
+    address?.area === want.address?.area &&
+    address?.country === want.address?.country
+  if (
+    !sameAddress ||
+    Number(order.total) !== Number(want.total) ||
+    Number(order.shippingCost) !== Number(want.shippingCost) ||
+    Number(order.storeCreditApplied) > 0 ||
+    order.notesInternal !== want.note
+  ) return null
+
+  const lines = await tx
+    .select({
+      productId: orderItems.productId,
+      variantId: orderItems.variantId,
+      quantity: orderItems.quantity,
+      unitPrice: orderItems.unitPrice,
+    })
+    .from(orderItems)
+    .where(and(eq(orderItems.orderId, order.id), ne(orderItems.itemType, 'physical_nod')))
+  const key = (list: OrderLine[]) =>
+    list.map((l) => [l.productId, l.variantId, l.quantity, Number(l.unitPrice)].join(':')).sort().join('|')
+  return key(lines) === key(want.lines) ? order : null
 }
 
 async function processOrder(
@@ -299,7 +359,7 @@ async function processOrder(
   data: {
     nodId?: string
     shippingRateId?: string | null
-    shippingAddress?: { address: string; state: string; country: string } | null
+    shippingAddress?: OrderAddress | null
     discountCode?: string | null
     claimPassword?: string | null
     useStoreCredit?: boolean
@@ -309,9 +369,9 @@ async function processOrder(
   const physicalCopy = data.nodId ? await resolvePhysicalCopy(userId, data.nodId) : null
   // A copy can be ordered on its own; its nod then has no gift cart.
   if (!cart && !physicalCopy) throw new Error('No active cart found')
-  if (physicalCopy && !(await findDeliveryRate(data.shippingRateId, data.shippingAddress?.country))) {
-    throw new Error('Choose a delivery option for the physical copy')
-  }
+  const needsDelivery = !!physicalCopy || (!!cart && (await cartNeedsDelivery(cart.id)))
+  const deliveryRate = needsDelivery ? await findDeliveryRate(data.shippingRateId, data.shippingAddress) : null
+  if (needsDelivery && !deliveryRate) throw new Error('Choose a delivery option for this address')
 
   const orderNumber = generateOrderNumber()
 
@@ -365,15 +425,7 @@ async function processOrder(
     )
     const subtotal = giftSubtotal + (physicalCopy?.price ?? 0)
 
-    let shippingCost = 0
-    if (data.shippingRateId) {
-      const [rate] = await tx
-        .select({ price: shippingRates.price })
-        .from(shippingRates)
-        .where(eq(shippingRates.id, data.shippingRateId))
-        .limit(1)
-      if (rate) shippingCost = Number(rate.price)
-    }
+    const shippingCost = Number(deliveryRate?.price ?? 0)
 
     let discountAmount = 0
     let discountCodeId: string | null = null
@@ -391,6 +443,34 @@ async function processOrder(
     const hasStoreCreditItems = rowsWithPrice.some(
       (r) => r.itemType === 'store_credit' || r.productType === 'store_credit',
     )
+
+    // Back from a payment that wasn't finished, with nothing changed: pay the same order,
+    // which already holds the stock, instead of taking it twice.
+    if (data.nodId && !data.useStoreCredit && !discountCodeId) {
+      const unpaid = await findSameUnpaidOrder(tx, userId, data.nodId, {
+        total: total.toFixed(2),
+        shippingCost: shippingCost.toFixed(2),
+        address: data.shippingAddress ?? null,
+        note: physicalCopy ? copyNote(physicalCopy.type) : null,
+        lines: rowsWithPrice,
+      })
+      if (unpaid) {
+        if (cart) {
+          await tx.delete(cartItems).where(eq(cartItems.cartId, cart.id))
+          await tx.delete(carts).where(eq(carts.id, cart.id))
+        }
+        return {
+          orderId: unpaid.id,
+          orderNumber: unpaid.orderNumber,
+          hasStoreCreditItems,
+          fullyCoveredByCredit: false,
+          paymentAmount: total.toFixed(2),
+          paymentId: unpaid.paymentId as string | null,
+          currencyCode,
+          reused: true,
+        }
+      }
+    }
 
     for (const r of rowsWithPrice) {
       if (!r.productId) continue
@@ -580,10 +660,11 @@ async function processOrder(
       paymentAmount: paymentAmount.toFixed(2),
       paymentId: externalPaymentId,
       currencyCode,
+      reused: false,
     }
   })
 
-  if (!result.fullyCoveredByCredit) {
+  if (!result.fullyCoveredByCredit && !result.reused) {
     const { scheduleEvent } = await import('./event-queue')
     await scheduleEvent('stale_order_check', new Date(Date.now() + 30 * 60 * 1000), {
       orderId: result.orderId,
@@ -616,8 +697,12 @@ async function processOrder(
       amount: result.paymentAmount,
       currency: result.currencyCode,
       customerEmail: userEmail,
-      returnUrl: `${env.APP_URL}/shop/order/${result.orderId}`,
-      cancelUrl: `${env.APP_URL}/shop/cart`,
+      returnUrl: data.nodId
+        ? `${env.APP_URL}/nods/sent/${result.orderId}`
+        : `${env.APP_URL}/shop/order/${result.orderId}`,
+      cancelUrl: data.nodId
+        ? `${env.APP_URL}/nods/new?draftId=${data.nodId}&payment=cancelled`
+        : `${env.APP_URL}/shop/cart`,
       metadata: {
         purpose: data.nodId ? 'nod_order' : 'shop_order',
         orderNumber: result.orderNumber,
@@ -636,12 +721,6 @@ export const createOrder = createServerFn({ method: 'POST' })
     const session = await ensureSession()
     return processOrder(session.user.id, session.user.email, data)
   })
-
-type ShippingAddress = {
-  address: string
-  state: string
-  country: string
-} | null
 
 export const getOrder = createServerFn({ method: 'GET' })
   .inputValidator((data: unknown) => z.uuid().parse(data))
@@ -675,7 +754,7 @@ export const getOrder = createServerFn({ method: 'GET' })
     const copyType = copyTypeFromNote(notesInternal)
     const order = {
       ...publicRow,
-      shippingAddress: row.shippingAddress as ShippingAddress,
+      shippingAddress: row.shippingAddress as OrderAddress | null,
     }
 
     const [items, paymentRows] = await Promise.all([

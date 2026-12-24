@@ -1,6 +1,6 @@
 import { z } from 'zod/v4'
 import { createServerFn } from '@tanstack/react-start'
-import { eq, and, isNull, sum, sql, or } from 'drizzle-orm'
+import { eq, and, isNull, inArray, ne, sum, sql, or } from 'drizzle-orm'
 import { ensureSession } from './auth.functions'
 import { db } from './db'
 import {
@@ -76,6 +76,7 @@ export const getActiveCart = createServerFn({ method: 'GET' }).handler(
         productSlug: products.slug,
         basePrice: products.basePrice,
         salePrice: products.salePrice,
+        productType: products.productType,
         currencyCode: vendors.currencyCode,
         variantId: cartItems.variantId,
         variantName: productVariants.name,
@@ -120,7 +121,8 @@ export const getActiveCart = createServerFn({ method: 'GET' }).handler(
       quantity: r.quantity,
     }))
 
-    return { cartId: cart.id, items }
+    // Store credit is delivered online, so only other items need a delivery option.
+    return { cartId: cart.id, items, needsDelivery: rows.some((r) => r.productType !== 'store_credit') }
   },
 )
 
@@ -367,6 +369,13 @@ export const syncNodGiftCart = createServerFn({ method: 'POST' })
         unitPrice: await resolveProductPrice(item.productId, item.variantId),
       })),
     )
+    // Store credit is delivered online, so a cart of only that asks for no address.
+    const goods = data.items.length === 0 ? [] : await db
+      .select({ id: products.id })
+      .from(products)
+      .where(and(inArray(products.id, data.items.map((i) => i.productId)), ne(products.productType, 'store_credit')))
+      .limit(1)
+    const synced = { ok: true, needsDelivery: goods.length > 0 }
 
     const [existing] = await db
       .select({ id: carts.id })
@@ -378,7 +387,7 @@ export const syncNodGiftCart = createServerFn({ method: 'POST' })
       await db.delete(cartItems).where(eq(cartItems.cartId, existing.id))
       if (resolvedItems.length === 0) {
         await db.delete(carts).where(eq(carts.id, existing.id))
-        return { ok: true }
+        return synced
       }
       await db.insert(cartItems).values(
         resolvedItems.map((item) => ({
@@ -394,10 +403,10 @@ export const syncNodGiftCart = createServerFn({ method: 'POST' })
         .update(carts)
         .set({ updatedAt: new Date() })
         .where(eq(carts.id, existing.id))
-      return { ok: true }
+      return synced
     }
 
-    if (resolvedItems.length === 0) return { ok: true }
+    if (resolvedItems.length === 0) return synced
 
     const [newCart] = await db
       .insert(carts)
@@ -419,7 +428,7 @@ export const syncNodGiftCart = createServerFn({ method: 'POST' })
       })),
     )
 
-    return { ok: true }
+    return synced
   })
 
 export const getCartItemCount = createServerFn({ method: 'GET' }).handler(

@@ -1,15 +1,15 @@
 /**
- * Group card redo Phase 6 — the recipient's reveal: cover → cards, reactions and
- * "Thank everyone" without an account (B7), the intro once per device (B11),
- * readable cards on pale and dark backgrounds (U6), the pool item, and the
- * organizer seeing what the recipient left.
+ * A sent group card's public page (the pinboard): everyone's messages readable without an
+ * account or JavaScript and on pale and dark backgrounds (U6), reactions and comments for
+ * signed-in people, and the organizer still seeing thanks and reactions left on earlier cards.
  *
  * Writes to the database: run only against STAGING (a dev server started with a
  * staging DATABASE_URL). Seeds its own sent card and deletes it afterwards.
  */
 import { test, expect, type Page } from '@playwright/test'
 import AxeBuilder from '@axe-core/playwright'
-import { neon } from '@neondatabase/serverless'
+import { neon, TEST_DB_HOSTS } from './db'
+import { apiSignIn } from './sign-in'
 import { randomBytes, randomUUID } from 'node:crypto'
 import { backdropTone, parseHex, relativeLuminance } from '../../src/lib/group-reveal'
 
@@ -36,7 +36,7 @@ async function signedRow(nodId: string, name: string, order: number, backgroundI
 }
 
 test.beforeAll(async () => {
-  expect(new URL(databaseUrl).hostname, 'must run against staging').toContain('ep-proud-rain')
+  expect(new URL(databaseUrl).hostname, 'must run against staging or the local CI database').toMatch(TEST_DB_HOSTS)
   await sql`delete from rate_limit_buckets where name like 'group-reveal-%' and key = 'unknown'`
   const [organizer] = await sql`select id from users where email = ${ORGANIZER_EMAIL}`
   organizerId = organizer!.id
@@ -71,113 +71,76 @@ test.afterAll(async () => {
   await sql`delete from group_nods where id = ${groupId}`
 })
 
-/** Click until React has hydrated and the click takes. */
-async function clickUntil(page: Page, name: RegExp, done: () => Promise<boolean>) {
-  await expect
-    .poll(
-      async () => {
-        if (!(await done())) await page.getByRole('button', { name }).first().click({ timeout: 5_000 }).catch(() => {})
-        return done()
-      },
-      { timeout: 30_000, intervals: [1_000] },
-    )
-    .toBe(true)
+async function signIn(page: Page, baseURL: string) {
+  await apiSignIn(page, baseURL, { email: ORGANIZER_EMAIL, password: ORGANIZER_PASSWORD })
 }
 
-const heading = (page: Page) => page.getByRole('heading', { name: `${RECIPIENT}, 3 people signed this for you` })
+const cardHeading = (page: Page) => page.getByRole('heading', { level: 1, name: 'Phase 6 e2e' })
 
-test('a logged-out recipient opens the cover, reacts, and thanks everyone (B3, B7)', async ({ page }) => {
+test('a logged-out recipient reads the whole card and is asked to log in to react', async ({ page }) => {
   await page.goto(`/n/group/${groupId}`, { waitUntil: 'domcontentloaded' })
-  await expect(page.getByTestId('group-cover')).toContainText('Thank you for every Friday')
-  // The cover is meaningful before hydration; later visits may skip it (B11).
-  await expect(page.getByText('3 people signed this for you')).toBeVisible({ timeout: 30_000 })
-
-  await clickUntil(page, /Open your card/, () => heading(page).isVisible())
-  const card = page.getByTestId('reveal-card')
-  await expect(card).toContainText('From Tunde Bakare')
-  await expect(card).toContainText('A card from Tunde Bakare')
-
-  // React, undo, react again: one guest row, no user.
-  const love = page.getByRole('button', { name: /Love it/ })
-  await love.click()
-  await expect(love).toHaveAttribute('aria-pressed', 'true')
-  await expect.poll(async () => (await sql`select count(*)::int as n from nod_reactions where nod_id = ${nodIds.tunde}`)[0]!.n).toBe(1)
-  await love.click()
-  await expect(love).toHaveAttribute('aria-pressed', 'false')
-  await expect.poll(async () => (await sql`select count(*)::int as n from nod_reactions where nod_id = ${nodIds.tunde}`)[0]!.n).toBe(0)
-  await love.click()
-  await page.getByRole('button', { name: /Made me cry/ }).click()
-  await expect
-    .poll(async () => sql`select emoji, user_id, guest_key from nod_reactions where nod_id = ${nodIds.tunde} order by emoji`)
-    .toHaveLength(2)
-  const rows = await sql`select user_id, guest_key from nod_reactions where nod_id = ${nodIds.tunde}`
-  for (const r of rows) {
-    expect(r.user_id).toBeNull()
-    expect(r.guest_key).toMatch(/^[0-9a-f]{64}$/)
+  await expect(cardHeading(page)).toBeVisible({ timeout: 30_000 })
+  await expect(page.getByText('Thank you for every Friday')).toBeVisible()
+  await expect(page.getByText('3 people signed')).toBeVisible()
+  for (const name of ['Tunde Bakare', 'Chioma Eze', 'Bola Ade']) {
+    await expect(page.getByText(`A card from ${name}`)).toBeVisible()
+    await expect(page.getByText(`— ${name}`)).toBeVisible()
   }
 
-  await page.getByLabel('Thank everyone').fill('You lot made my whole year. Thank you!')
-  await page.getByRole('button', { name: 'Send thanks' }).click()
-  await expect(page.getByText('Thanks sent to everyone')).toBeVisible()
-  const [g] = await sql`select thank_you_note, thanked_at from group_nods where id = ${groupId}`
-  expect(g!.thank_you_note).toBe('You lot made my whole year. Thank you!')
-  expect(g!.thanked_at).not.toBeNull()
+  const reactions = page.getByRole('region', { name: 'Reactions' })
+  await expect(reactions.getByRole('link', { name: 'Log in' })).toBeVisible({ timeout: 30_000 })
+  await expect(reactions.locator('button[aria-pressed]').first()).toBeDisabled()
+  await expect(page.getByText('Log in to leave a comment.')).toBeVisible()
 })
 
-test('the cover remains meaningful without JavaScript (B11)', async ({ browser, baseURL }) => {
+test('the card can be read without JavaScript', async ({ browser, baseURL }) => {
   const context = await browser.newContext({ javaScriptEnabled: false })
   const noJsPage = await context.newPage()
   try {
     await noJsPage.goto(`${baseURL}/n/group/${groupId}`, { waitUntil: 'domcontentloaded' })
-    await expect(noJsPage.getByTestId('group-cover')).toBeVisible()
-    await expect(noJsPage.getByText('3 people signed this for you')).toBeVisible()
+    await expect(cardHeading(noJsPage)).toBeVisible()
+    await expect(noJsPage.getByText('A card from Tunde Bakare')).toBeVisible()
   } finally {
     await context.close()
   }
 })
 
-test('a reload skips the intro; Replay plays it again (B11)',async ({ page }) => {
+test('messages stay readable on the palest and darkest backgrounds (U6)', async ({ page }) => {
   await page.goto(`/n/group/${groupId}`, { waitUntil: 'domcontentloaded' })
-  await clickUntil(page, /Open your card/, () => heading(page).isVisible())
-
-  await page.reload({ waitUntil: 'domcontentloaded' })
-  await expect(heading(page)).toBeVisible({ timeout: 30_000 })
-  await expect(page.getByRole('button', { name: /Open your card/ })).toHaveCount(0)
-
-  await clickUntil(page, /Replay/, () => page.getByRole('button', { name: /Open your card/ }).isVisible())
+  await expect(page.getByRole('region', { name: 'Reactions' })).toBeVisible({ timeout: 30_000 })
+  const results = await new AxeBuilder({ page }).withRules(['color-contrast']).analyze()
+  expect(results.violations.flatMap((v) => v.nodes.map((n) => n.target.join(' ')))).toEqual([])
 })
 
-test('cards stay readable on the palest and darkest backgrounds (U6), and the pool item is revealed', async ({ page }) => {
+test('someone signed in reacts, takes it back, and comments', async ({ page, baseURL }) => {
+  await signIn(page, baseURL!)
   await page.goto(`/n/group/${groupId}`, { waitUntil: 'domcontentloaded' })
-  await clickUntil(page, /Open your card/, () => heading(page).isVisible())
+  const reaction = page.getByRole('region', { name: 'Reactions' }).locator('button[aria-pressed]').first()
+  const saved = async () => (await sql`select count(*)::int as n from group_nod_reactions where group_nod_id = ${groupId}`)[0]!.n
 
-  const contrast = async () => {
-    const results = await new AxeBuilder({ page }).withRules(['color-contrast']).analyze()
-    return results.violations.flatMap((v) => v.nodes.map((n) => n.target.join(' ')))
-  }
+  await expect(reaction).toBeEnabled({ timeout: 30_000 })
+  await reaction.click()
+  await expect(reaction).toHaveAttribute('aria-pressed', 'true')
+  await expect.poll(saved).toBe(1)
+  await reaction.click()
+  await expect(reaction).toHaveAttribute('aria-pressed', 'false')
+  await expect.poll(saved).toBe(0)
 
-  // Card 1: the palest background → pale panel.
-  await expect(page.locator('[data-tone="pale"]')).toBeVisible()
-  expect(await contrast()).toEqual([])
-
-  // Card 2: the darkest background → dark panel.
-  await clickUntil(page, /Next card/, () => page.getByTestId('reveal-card').getByText('From Chioma Eze', { exact: true }).isVisible())
-  await expect(page.locator('[data-tone="dark"]')).toBeVisible()
-  expect(await contrast()).toEqual([])
-
-  // The last page: unwrap the "own idea" pool item.
-  await page.getByRole('button', { name: 'Go to the last page' }).click()
-  await page.getByTestId('reveal-gift').click()
-  await expect(page.getByTestId('reveal-gift')).toContainText('Weekend spa voucher')
-  await expect(page.getByTestId('reveal-gift')).toContainText('Two nights in Lekki')
+  await page.getByLabel('Write a comment').fill('What a lovely card')
+  await page.getByRole('button', { name: 'Comment', exact: true }).click()
+  await expect(page.getByRole('heading', { name: '1 comment' })).toBeVisible()
+  await expect(page.getByRole('paragraph').filter({ hasText: 'What a lovely card' })).toBeVisible()
+  const [row] = await sql`select response_body, user_id from group_nod_responses where group_nod_id = ${groupId}`
+  expect(row).toMatchObject({ response_body: 'What a lovely card', user_id: organizerId })
 })
 
-test('the organizer sees the thank-you and the reactions on the dashboard', async ({ page, baseURL }) => {
-  const res = await page.request.post('/api/auth/sign-in/email', {
-    data: { email: ORGANIZER_EMAIL, password: ORGANIZER_PASSWORD },
-    headers: { Origin: new URL(baseURL!).origin },
-  })
-  expect(res.ok(), 'sign-in failed').toBeTruthy()
+// The pinboard page has no thank-you form or per-card guest reactions, so these are seeded:
+// cards sent before it still have them.
+test('the organizer still sees an earlier thank-you and card reactions on the dashboard', async ({ page, baseURL }) => {
+  await sql`update group_nods set thank_you_note = 'You lot made my whole year. Thank you!', thanked_at = now() where id = ${groupId}`
+  await sql`insert into nod_reactions (nod_id, emoji, guest_key)
+            values (${nodIds.tunde}, '❤️', ${'a'.repeat(64)}), (${nodIds.tunde}, '😢', ${'a'.repeat(64)})`
+  await signIn(page, baseURL!)
 
   await page.goto(`/groups/${groupId}`, { waitUntil: 'domcontentloaded' })
   await expect(page.getByTestId('thank-you-note')).toContainText('You lot made my whole year. Thank you!')

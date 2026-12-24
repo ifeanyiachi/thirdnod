@@ -72,6 +72,7 @@ migrating is mostly a rename, not a visual change.
 | Class | Size | Line-height | Tracking | Default weight | Use |
 |---|---|---|---|---|---|
 | `text-display-lg` | clamp(48px, 7vw, 84px) | 1.05 | -0.03em | 700 | Landing hero only |
+| `text-display-hero` | clamp(40px, 5.4vw, 64px) | 1.05 | -0.03em | 700 | Home page hero headline |
 | `text-display` | clamp(36px, 4vw, 48px) | 1.1 | -0.025em | 700 | Landing section heads, reveal moments |
 | `text-headline` | 30px | 1.2 | -0.02em | 700 | Page title (one per page) |
 | `text-title-lg` | 24px | 1.25 | -0.015em | 700 | Major section / dialog-hero titles |

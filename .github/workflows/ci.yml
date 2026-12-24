@@ -47,8 +47,12 @@ jobs:
 
   e2e-tests:
     name: E2E Tests
-    runs-on: ubuntu-latest
+    # Playwright has no Chromium build for ubuntu-latest (26.04) yet.
+    runs-on: ubuntu-24.04
     needs: [lint-typecheck, unit-tests]
+    # The app, drizzle-kit and the specs all use @neondatabase/serverless (WebSocket/HTTP, no TCP),
+    # so Postgres sits behind Neon's local proxy, reached via db.localtest.me (= 127.0.0.1).
+    # See src/lib/db/local-proxy.ts.
     services:
       postgres:
         image: postgres:16
@@ -63,6 +67,39 @@ jobs:
           --health-interval 10s
           --health-timeout 5s
           --health-retries 5
+      # S3-compatible stand-in for R2 (path-style, accepts any credentials, public GETs).
+      s3mock:
+        image: adobe/s3mock:latest
+        env:
+          COM_ADOBE_TESTING_S3MOCK_STORE_INITIAL_BUCKETS: ci
+        ports:
+          - 9090:9090
+      neon-proxy:
+        image: ghcr.io/timowilhelm/local-neon-http-proxy:main
+        env:
+          PG_CONNECTION_STRING: postgres://test:test@postgres:5432/thirdnod_test
+        ports:
+          - 4444:4444
+    env:
+      DATABASE_URL: postgres://test:test@db.localtest.me:5432/thirdnod_test
+      NODE_ENV: test
+      APP_URL: http://localhost:3100
+      BETTER_AUTH_SECRET: test-secret-that-is-at-least-32-characters-long
+      BETTER_AUTH_URL: http://localhost:3100
+      # Required by src/lib/env.ts; dummies.
+      ENCRYPTION_KEY: "0000000000000000000000000000000000000000000000000000000000000000"
+      CRON_SECRET: ci-cron-secret-that-is-at-least-32-chars
+      # Uploads (voice notes, cover photos) go to the s3mock service via R2_ENDPOINT.
+      R2_ACCOUNT_ID: ci
+      R2_ACCESS_KEY_ID: ci-access-key
+      R2_SECRET_ACCESS_KEY: ci-secret-key-1234
+      R2_BUCKET: ci
+      R2_ENDPOINT: http://localhost:9090
+      R2_PUBLIC_URL: http://localhost:9090/ci
+      # Required outside development (PAYMENT_PROVIDER defaults to bachs); no E2E spec pays.
+      BACHS_API_KEY: sk_ci_dummy
+      BACHS_WEBHOOK_SECRET: ci-webhook-secret
+      ADMIN_PAYMENT_API_SECRET: ci-admin-payment-secret-at-least-32-chars
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -73,14 +110,19 @@ jobs:
           node-version: 24
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - run: pnpm dlx playwright install --with-deps chromium
-      - run: pnpm run db:push
+      - run: pnpm exec playwright install --with-deps chromium
+      # Hand-written SQL migrations are the source of truth (CLAUDE.md); db:push is not used.
+      - run: pnpm exec tsx scripts/migrate-e2e.ts
+      - run: pnpm exec tsx src/lib/db/seed.ts
+      - run: pnpm exec tsx scripts/seed-e2e.ts
+      # Build for production; only the running server uses NODE_ENV=test (it enables /api/test/last-otp).
+      - run: pnpm build
         env:
-          DATABASE_URL: postgresql://test:test@localhost:5432/thirdnod_test
-      - run: pnpm run test:e2e
-        env:
-          DATABASE_URL: postgresql://test:test@localhost:5432/thirdnod_test
-          NODE_ENV: test
-          APP_URL: http://localhost:3100
-          BETTER_AUTH_SECRET: test-secret-that-is-at-least-32-characters-long
-          BETTER_AUTH_URL: http://localhost:3100
+          NODE_ENV: production
+      - run: pnpm exec playwright test --project=chromium --retries=0 --max-failures=15
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: playwright-report
+          path: playwright-report/
+          retention-days: 7

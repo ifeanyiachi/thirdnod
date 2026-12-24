@@ -82,7 +82,8 @@ Schema files in `src/lib/db/schema/` organized by domain (users, notes, shop, or
 - A new `.sql` file in `drizzle/` is **invisible to `db:migrate` until it is registered in `_journal.json`** (add an `{ idx, version: "7", when, tag }` entry; `when` must be greater than the previous entry's — the existing files increment by one day, `86400000` ms). A file that is not journaled will never be applied and will silently drift from the database.
 - Make every migration **idempotent** (`CREATE TABLE/INDEX IF NOT EXISTS`, guarded `ALTER`) so the catch-up `db:migrate` on each environment is a safe no-op.
 - `drizzle-kit` records each applied migration in `drizzle.__drizzle_migrations` as `sha256(<raw .sql file contents>)` + the journal `when` as `created_at`. To reconcile a database that already has the objects, insert that exact hash row rather than re-applying DDL.
-- **Both repos share one Neon database** with a `production` branch (endpoint `ep-flat-sky`, the default in `.env`) and a `staging` branch (endpoint `ep-dry-snow`). **Never run `db:migrate` against production without explicit approval** — `.env`'s `DATABASE_URL` points at production, so always override it to the staging URL for staging runs. After journaling a new migration, run `db:migrate` against **every** environment (staging and production) so none drifts.
+- **Both repos share one Neon database**: project `thirdnod` (`flat-wave-38847787`) with a `production` branch (endpoint `ep-spring-waterfall`) and a `qa` branch (endpoint `ep-proud-rain`, branched from production). `.env`'s `DATABASE_URL` points at **qa**, with production as a commented line. **Never run `db:migrate` against production without explicit approval** — override `DATABASE_URL` to the production URL only for that run. After journaling a new migration, run `db:migrate` against **every** environment (qa and production) so none drifts.
+- The previous project, `joynotes` (endpoints `ep-flat-sky` / `ep-dry-snow`), holds the data from before 2026-12-18. It was suspended for exceeding the Neon Free plan's 100 CU-hours per project per month.
 
 ### File uploads
 
@@ -94,7 +95,7 @@ Schema files in `src/lib/db/schema/` organized by domain (users, notes, shop, or
 
 ### Admin panel
 
-The admin panel is a **separate repo**: `C:\Users\M0906\Documents\Projects\mvp\thirdnodadmin`. All admin UI pages, admin components, and `admin-*.functions.ts` files belong there — never in this repo. Both repos share the same Neon database. Non-admin wallet/credit operations (e.g. `creditWallet`, `debitWallet`) that are called by webhooks or user-facing flows stay here.
+The admin panel is a **separate repo**: `C:\Users\M0906\Documents\Projects\thirdnodco\thirdnodadmin`. All admin UI pages, admin components, and `admin-*.functions.ts` files belong there — never in this repo. Both repos share the same Neon database. Non-admin wallet/credit operations (e.g. `creditWallet`, `debitWallet`) that are called by webhooks or user-facing flows stay here.
 
 ### Key conventions
 

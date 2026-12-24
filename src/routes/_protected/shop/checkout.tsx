@@ -18,30 +18,17 @@ import {
   getCartItemCount,
 } from '@/lib/cart.functions'
 import {
-  calculateShipping,
   validateDiscountCode,
   createOrder,
 } from '@/lib/order.functions'
 import { AppShell } from '@/components/layout/app-shell'
 import { Button } from '@/components/ui/button'
+import { useDeliveryOptions } from '@/lib/hooks/use-delivery-options'
 import { formatPrice } from '@/lib/utils'
 import { getProfileUrl } from '@/lib/constants'
 
 type CartData = NonNullable<Awaited<ReturnType<typeof getActiveCart>>>
 type CartItem = CartData['items'][number]
-
-type ShippingRate = {
-  id: string
-  name: string
-  price: string
-  currencyCode: string
-  estimatedDaysMin: number | null
-  estimatedDaysMax: number | null
-}
-
-type ShippingResult =
-  | { available: false; message: string }
-  | { available: true; zoneName: string; rates: ShippingRate[] }
 
 type DiscountResult =
   | { valid: false; message: string }
@@ -71,6 +58,7 @@ function CheckoutPage() {
   const navigate = useNavigate()
 
   const items = cart?.items ?? []
+  const needsDelivery = cart?.needsDelivery ?? true
   const currencyCode = items[0]?.currencyCode ?? 'NGN'
   const subtotal = items.reduce(
     (sum, item) => sum + Number(item.unitPrice) * item.quantity,
@@ -81,10 +69,8 @@ function CheckoutPage() {
     address: '',
     state: '',
     country: 'NG',
+    area: '',
   })
-  const [shippingResult, setShippingResult] = useState<ShippingResult | null>(null)
-  const [selectedRateId, setSelectedRateId] = useState<string | null>(null)
-  const [shippingLoading, setShippingLoading] = useState(false)
 
   const [discountInput, setDiscountInput] = useState('')
   const [discountResult, setDiscountResult] = useState<DiscountResult | null>(null)
@@ -114,32 +100,12 @@ function CheckoutPage() {
     })
   }, [shippingAddress.country])
 
-  useEffect(() => {
-    if (shippingAddress.country) {
-      handleCountryChange(shippingAddress.country)
-    }
-  }, [])
-
-  const handleCountryChange = async (countryCode: string) => {
-    setShippingAddress((prev) => ({ ...prev, country: countryCode, state: '' }))
-    setSelectedRateId(null)
-    setShippingResult(null)
-
-    if (!countryCode) return
-
-    setShippingLoading(true)
-    try {
-      const result = await calculateShipping({ data: { countryCode } })
-      setShippingResult(result)
-      if (result.available && result.rates.length === 1) {
-        setSelectedRateId(result.rates[0]!.id)
-      }
-    } catch {
-      setShippingResult({ available: false, message: 'Failed to calculate shipping' })
-    } finally {
-      setShippingLoading(false)
-    }
+  const handleCountryChange = (countryCode: string) => {
+    setShippingAddress((prev) => ({ ...prev, country: countryCode, state: '', area: '' }))
   }
+
+  const { areas, rates, rate: selectedRate, setRateId, loading: shippingLoading, message: shippingMessage, retry: retryShipping } =
+    useDeliveryOptions({ ...shippingAddress, typedState: states.length === 0 })
 
   const handleApplyDiscount = async () => {
     if (!discountInput.trim()) return
@@ -165,11 +131,7 @@ function CheckoutPage() {
     setDiscountInput('')
   }
 
-  const selectedRate =
-    shippingResult?.available
-      ? shippingResult.rates.find((r) => r.id === selectedRateId) ?? null
-      : null
-  const shippingCost = selectedRate ? Number(selectedRate.price) : 0
+  const shippingCost = needsDelivery && selectedRate ? Number(selectedRate.price) : 0
   const discountAmount =
     discountResult?.valid ? Number(discountResult.discountAmount) : 0
   const totalBeforeCredit = Math.max(0, subtotal + shippingCost - discountAmount)
@@ -184,7 +146,7 @@ function CheckoutPage() {
     shippingAddress.state.trim().length > 0 &&
     shippingAddress.country.trim().length > 0
 
-  const canPlaceOrder = items.length > 0 && addressValid
+  const canPlaceOrder = items.length > 0 && addressValid && (!needsDelivery || !!selectedRate)
 
   const handlePlaceOrder = async () => {
     if (!canPlaceOrder) return
@@ -194,8 +156,10 @@ function CheckoutPage() {
     try {
       const result = await createOrder({
         data: {
-          shippingRateId: selectedRateId,
-          shippingAddress: addressValid ? shippingAddress : null,
+          shippingRateId: selectedRate?.id ?? null,
+          shippingAddress: addressValid
+            ? { ...shippingAddress, area: areas.length > 0 ? shippingAddress.area : undefined }
+            : null,
           discountCode: appliedCode,
           useStoreCredit,
         },
@@ -309,7 +273,7 @@ function CheckoutPage() {
                       <select aria-label="State"
                         value={shippingAddress.state}
                         onChange={(e) =>
-                          setShippingAddress((p) => ({ ...p, state: e.target.value }))
+                          setShippingAddress((p) => ({ ...p, state: e.target.value, area: '' }))
                         }
                         className="w-full rounded-lg border border-border bg-background px-3 py-2 text-body text-foreground focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand"
                       >
@@ -323,13 +287,29 @@ function CheckoutPage() {
                         type="text"
                         value={shippingAddress.state}
                         onChange={(e) =>
-                          setShippingAddress((p) => ({ ...p, state: e.target.value }))
+                          setShippingAddress((p) => ({ ...p, state: e.target.value, area: '' }))
                         }
                         placeholder="Enter state or region"
                         className="w-full rounded-lg border border-border bg-background px-3 py-2 text-body text-foreground placeholder:text-muted-foreground/50 focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand"
                       />
                     )}
                   </div>
+                  {areas.length > 0 && (
+                    <div>
+                      <label htmlFor="shop-area" className="mb-1 block text-caption font-medium text-muted-foreground">
+                        Area in {shippingAddress.state}
+                      </label>
+                      <select
+                        id="shop-area"
+                        value={shippingAddress.area}
+                        onChange={(e) => setShippingAddress((p) => ({ ...p, area: e.target.value }))}
+                        className="w-full rounded-lg border border-border bg-background px-3 py-2 text-body text-foreground focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand"
+                      >
+                        <option value="">Select area</option>
+                        {areas.map((a) => <option key={a} value={a}>{a}</option>)}
+                      </select>
+                    </div>
+                  )}
                   <div>
                     <label className="mb-1 block text-caption font-medium text-muted-foreground">
                       Address
@@ -353,19 +333,22 @@ function CheckoutPage() {
                     Calculating shipping...
                   </div>
                 )}
-                {shippingResult && !shippingResult.available && (
-                  <p className="mt-4 text-caption text-warning-strong">{shippingResult.message}</p>
+                {shippingMessage && (
+                  <p className="mt-4 text-caption text-warning-strong">
+                    {shippingMessage}
+                    {retryShipping && <>{' '}<button type="button" onClick={retryShipping} className="font-semibold underline underline-offset-2">Try again</button></>}
+                  </p>
                 )}
-                {shippingResult?.available && shippingResult.rates.length > 0 && (
+                {rates.length > 0 && (
                   <div className="mt-4 space-y-2">
                     <p className="text-caption font-medium text-muted-foreground">
                       Shipping options
                     </p>
-                    {shippingResult.rates.map((rate) => (
+                    {rates.map((rate) => (
                       <label
                         key={rate.id}
                         className={`flex cursor-pointer items-center justify-between rounded-lg border p-3 transition-colors ${
-                          selectedRateId === rate.id
+                          selectedRate?.id === rate.id
                             ? 'border-brand bg-brand/5'
                             : 'border-border hover:border-brand/40'
                         }`}
@@ -374,8 +357,8 @@ function CheckoutPage() {
                           <input
                             type="radio"
                             name="shipping-rate"
-                            checked={selectedRateId === rate.id}
-                            onChange={() => setSelectedRateId(rate.id)}
+                            checked={selectedRate?.id === rate.id}
+                            onChange={() => setRateId(rate.id)}
                             className="accent-brand"
                           />
                           <div>

@@ -10,7 +10,8 @@
  * environment.
  */
 import { test, expect, type Locator, type Page } from '@playwright/test'
-import { neon } from '@neondatabase/serverless'
+import { neon, TEST_DB_HOSTS } from './db'
+import { apiSignIn } from './sign-in'
 import { randomBytes, randomUUID } from 'node:crypto'
 
 const databaseUrl = process.env.DATABASE_URL ?? ''
@@ -47,7 +48,7 @@ async function signedRow(groupId: string, name: string, order: number, opts: { a
 }
 
 test.beforeAll(async () => {
-  expect(new URL(databaseUrl).hostname, 'must run against staging').toContain('ep-proud-rain')
+  expect(new URL(databaseUrl).hostname, 'must run against staging or the local CI database').toMatch(TEST_DB_HOSTS)
   expect(cronSecret, 'CRON_SECRET must be set').not.toBe('')
   await sql`delete from rate_limit_buckets where name = 'anon-contribute' and key = 'unknown'`
   const [organizer] = await sql`select id from users where email = ${ORGANIZER_EMAIL}`
@@ -84,11 +85,7 @@ test.afterAll(async () => {
 })
 
 async function signIn(page: Page, baseURL: string) {
-  const res = await page.request.post('/api/auth/sign-in/email', {
-    data: { email: ORGANIZER_EMAIL, password: ORGANIZER_PASSWORD },
-    headers: { Origin: new URL(baseURL).origin },
-  })
-  expect(res.ok(), 'sign-in failed').toBeTruthy()
+  await apiSignIn(page, baseURL, { email: ORGANIZER_EMAIL, password: ORGANIZER_PASSWORD })
 }
 
 /** Type the message until React's counter shows it (hydration gate). */

@@ -7,7 +7,7 @@
  * Requires DATABASE_URL and ENCRYPTION_KEY in the environment (same as the app).
  */
 import { test, expect } from '@playwright/test'
-import { neon } from '@neondatabase/serverless'
+import { neon, TEST_DB_HOSTS } from './db'
 import { randomBytes, randomUUID } from 'node:crypto'
 import { encrypt } from '../../src/lib/crypto'
 import { hashContributorEmail } from '../../src/lib/contributor-email-hash'
@@ -24,7 +24,7 @@ const IFE_EMAIL = 'ife.e2e.phase0@example.com'
 test.describe.configure({ mode: 'serial' })
 
 test.beforeAll(async () => {
-  expect(new URL(databaseUrl).hostname, 'must run against staging').toContain('ep-proud-rain')
+  expect(new URL(databaseUrl).hostname, 'must run against staging or the local CI database').toMatch(TEST_DB_HOSTS)
 
   // Locally every request shares the 'unknown' IP bucket of the anonymous
   // contribution limit (10 / 15 min), so repeated runs would trip it.

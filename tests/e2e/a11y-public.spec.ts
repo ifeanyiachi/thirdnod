@@ -7,6 +7,11 @@ const PUBLIC_ROUTES: { route: string; label: string }[] = [
   { route: '/login', label: 'login' },
   { route: '/signup', label: 'signup' },
   { route: '/forgot-password', label: 'forgot-password' },
+  { route: '/contact', label: 'contact' },
+  { route: '/about?version=a', label: 'about-a' },
+  { route: '/about?version=b', label: 'about-b' },
+  { route: '/about?version=c', label: 'about-c' },
+  { route: '/about?version=d', label: 'about-d' },
 ]
 
 test.describe('a11y baseline — public', () => {

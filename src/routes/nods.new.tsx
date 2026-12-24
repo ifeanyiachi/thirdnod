@@ -12,7 +12,7 @@ import {
 import { FloatingChatButton } from '@/components/ai-chat/floating-chat-button'
 import { useAiAgentVisibility } from '@/lib/hooks/use-ai-agent'
 import { getActiveAssets } from '@/lib/assets.functions'
-import { saveNod, getNod, getPhysicalCopyPrices, getSuccessHeadings } from '@/lib/nods.functions'
+import { saveNod, getNod, getPhysicalCopyPrices } from '@/lib/nods.functions'
 import { uploadNodAudio } from '@/lib/upload.functions'
 import { Button } from '@/components/ui/button'
 import { GiftStoreModal } from '@/components/shop/gift-store-modal'
@@ -20,10 +20,11 @@ import { GiftSpace } from '@/components/nods/composer/gift-space'
 import { SendRow, type SendRowGift } from '@/components/nods/composer/send-row'
 import { GiftPicksPane } from '@/components/nods/composer/gift-picks-pane'
 import { getSendRowGifts } from '@/lib/shop.functions'
+import { getUnpaidNodOrder } from '@/lib/nod-order.functions'
 import { DeliveryFields, deliveryEmailValid } from '@/components/nods/composer/delivery-fields'
 import { VoiceNotePanel } from '@/components/nods/composer/voice-note-panel'
 import { HelpMeWrite } from '@/components/nods/composer/help-me-write'
-import { NodCheckout, CheckoutSummary } from '@/components/nods/nod-checkout'
+import { NodCheckout } from '@/components/nods/nod-checkout'
 import { SuccessModal } from '@/components/nods/success-modal'
 import { ThemeCustomizer, ThemeList, sameTheme, type CardTheme, type ThemeOption } from '@/components/nods/composer/theme-picker'
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet'
@@ -64,6 +65,8 @@ export const Route = createFileRoute('/nods/new')({
     recipientEmail: typeof search.recipientEmail === 'string' ? search.recipientEmail : undefined,
     // Optional key so existing links to /nods/new needn't pass it.
     ...(search.resume === 1 || search.resume === '1' || search.resume === true ? { resume: true as const } : {}),
+    // Back from a payment that wasn't completed: reopens checkout with the same gifts.
+    ...(search.payment === 'cancelled' ? { payment: 'cancelled' as const } : {}),
     // Opened from a nod's page; saveNod records it as the new nod's source.
     ...(UUID_RE.test(String(search.fromNod ?? '')) ? { fromNod: String(search.fromNod) } : {}),
   }),
@@ -76,16 +79,20 @@ export const Route = createFileRoute('/nods/new')({
     // visit, and the browser reuses the server's value, so both render the same one.
     return { signedIn: !!session, themeSeed: Math.random() }
   },
-  loaderDeps: ({ search }) => ({ draftId: search.draftId, fromCart: search.fromCart }),
+  loaderDeps: ({ search }) => ({ draftId: search.draftId, fromCart: search.fromCart, payment: search.payment }),
   loader: async ({ deps, context }) => {
-    const [assets, draft, cartData, successHeadings, copyPrices] = await Promise.all([
+    const [assets, draft, cartData, copyPrices, unpaidOrder] = await Promise.all([
       getActiveAssets(),
       deps.draftId ? getNod({ data: deps.draftId }) : null,
       deps.fromCart ? getActiveCart() : null,
-      getSuccessHeadings(),
       getPhysicalCopyPrices(),
+      deps.payment && deps.draftId ? getUnpaidNodOrder({ data: deps.draftId }) : null,
     ])
-    return { ...assets, draft, cartData, successHeadings, copyPrices, signedIn: context.signedIn }
+    // The payment went through after all, and the nod is out.
+    if (deps.payment && draft?.nod.status === 'published') {
+      throw redirect({ to: '/nods/$nodId', params: { nodId: draft.nod.id }, replace: true })
+    }
+    return { ...assets, draft, cartData, copyPrices, unpaidOrder, signedIn: context.signedIn }
   },
   component: NewNotePage,
 })
@@ -114,9 +121,9 @@ function withOfferedCopy(recipient: RecipientDetails, prices: PhysicalCopyPrices
 }
 
 function NewNotePage() {
-  const { backgrounds, swatches, fonts: fontList, draft, cartData, successHeadings, defaults, presets, copyPrices, signedIn: loaderSignedIn } = Route.useLoaderData()
+  const { backgrounds, swatches, fonts: fontList, draft, cartData, unpaidOrder, defaults, presets, copyPrices, signedIn: loaderSignedIn } = Route.useLoaderData()
   const { themeSeed } = Route.useRouteContext()
-  const { recipientName: prefillName, recipientEmail: prefillEmail, resume, fromNod } = Route.useSearch()
+  const { recipientName: prefillName, recipientEmail: prefillEmail, resume, fromNod, payment } = Route.useSearch()
   // State, not the search param: the resume redirect clears the URL, and a
   // parked guest draft carries its own source.
   const [sourceNodId, setSourceNodId] = useState<string | null>(fromNod ?? null)
@@ -188,9 +195,9 @@ function NewNotePage() {
   const [sendRowAdded, setSendRowAdded] = useState<{ id: string; name: string } | null>(null)
   // Send rows with the AI's picks, by recipient name and message.
   const [aiSendRows, setAiSendRows] = useState<Record<string, Awaited<ReturnType<typeof getSendRowGifts>>>>({})
-  const [giftItems, setGiftItems] = useState<GiftItem[]>(cartData?.items ?? [])
+  const [giftItems, setGiftItems] = useState<GiftItem[]>(cartData?.items ?? unpaidOrder?.gifts ?? [])
   const [giftPaneTab, setGiftPaneTab] = useState<'recommended' | 'cart'>(
-    cartData?.items?.length ? 'cart' : 'recommended',
+    cartData?.items?.length || unpaidOrder?.gifts.length ? 'cart' : 'recommended',
   )
   const [hasCart] = useState(!!cartData?.cartId)
   const [recipient, setRecipient] = useState<RecipientDetails>(() => withOfferedCopy(initRecipient, copyPrices))
@@ -208,15 +215,13 @@ function NewNotePage() {
   const [draftSavedFlash, setDraftSavedFlash] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [showCheckout, setShowCheckout] = useState(false)
-  const [checkoutTotals, setCheckoutTotals] = useState({ shippingCost: 0, discountAmount: 0 })
+  const [needsDelivery, setNeedsDelivery] = useState(true)
+  // True from a cancelled payment until its checkout is open again.
+  const [reopeningCheckout, setReopeningCheckout] = useState(payment === 'cancelled')
   const [successData, setSuccessData] = useState<{
     slug: string
-    recipientName: string
-    heading: string
-    channels: string[]
     contactSaved: boolean
   } | null>(null)
-  const [linkCopied, setLinkCopied] = useState(false)
   const navigate = useNavigate()
 
   const [chatOpen, setChatOpen] = useState(false)
@@ -292,13 +297,6 @@ function NewNotePage() {
       ...prev,
       deliveryAddress: { ...prev.deliveryAddress, ...update },
     }))
-  }
-
-  function handleCopyNoteLink() {
-    if (!successData) return
-    navigator.clipboard.writeText(`${window.location.origin}/n/${successData.slug}`)
-    setLinkCopied(true)
-    setTimeout(() => setLinkCopied(false), 2000)
   }
 
   const handleAddGiftItem = (item: GiftItem) => {
@@ -452,7 +450,7 @@ ${message.trim()}`
     return next
   }
 
-  const handleSave = async (publish: boolean) => {
+  const handleSave = async (publish: boolean, paidOrderId?: string) => {
     setError(null)
     if (publish) {
       setPublishing(true)
@@ -464,22 +462,10 @@ ${message.trim()}`
 
       if (publish) {
         if (hasCart) clearCart()
-        if (giftItems.length > 0) {
-          navigate({ to: '/n/$nodId', params: { nodId: result.slug ?? result.nodId } })
+        if (paidOrderId) {
+          navigate({ to: '/nods/sent/$orderId', params: { orderId: paidOrderId } })
         } else {
-          const headings = successHeadings.length > 0 ? successHeadings : ['Thank you for being kind & loving']
-          const channels: string[] = []
-          if (recipient.email.trim()) channels.push(`Emailed to ${recipient.email.trim()}`)
-          if (recipient.sendPhysicalCopy && recipient.physicalType) {
-            channels.push(`A ${recipient.physicalType} copy is on its way to ${recipient.deliveryAddress.state.trim() || recipient.deliveryAddress.country.trim()}`)
-          }
-          setSuccessData({
-            slug: result.slug ?? result.nodId,
-            recipientName: recipient.recipientName.trim(),
-            heading: headings[Math.floor(Math.random() * headings.length)],
-            channels,
-            contactSaved: result.contactSaved,
-          })
+          setSuccessData({ slug: result.slug ?? result.nodId, contactSaved: result.contactSaved })
         }
       } else {
         lastAutosaveKey.current = autosaveKey
@@ -496,6 +482,18 @@ ${message.trim()}`
     }
   }
 
+  const syncGifts = (nodId: string) =>
+    syncNodGiftCart({
+      data: {
+        nodId,
+        items: giftItems.map((item) => ({
+          productId: item.productId,
+          variantId: item.variantId,
+          quantity: item.quantity,
+        })),
+      },
+    })
+
   const handleContinueToPayment = async () => {
     setError(null)
     setSaving(true)
@@ -503,17 +501,8 @@ ${message.trim()}`
     try {
       const result = await persist({ publish: false, includeAudio: true })
 
-      await syncNodGiftCart({
-        data: {
-          nodId: result.nodId,
-          items: giftItems.map((item) => ({
-            productId: item.productId,
-            variantId: item.variantId,
-            quantity: item.quantity,
-          })),
-        },
-      })
-
+      const cart = await syncGifts(result.nodId)
+      setNeedsDelivery(cart.needsDelivery || physicalCopy !== null)
       setShowCheckout(true)
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to prepare checkout')
@@ -555,6 +544,14 @@ ${message.trim()}`
     : null
   const needsPayment = giftItems.length > 0 || physicalCopy !== null
   const sendLabel = needsPayment ? 'Continue to payment' : 'Send nod'
+
+  useEffect(() => {
+    if (!reopeningCheckout) return
+    void (async () => {
+      if (needsPayment) await handleContinueToPayment()
+      setReopeningCheckout(false)
+    })()
+  }, [])
 
   const handleSend = () => {
     if (needsPayment) handleContinueToPayment()
@@ -790,9 +787,19 @@ ${message.trim()}`
     />
   )
 
+  if (reopeningCheckout) {
+    return (
+      <div role="status" className="flex h-dvh items-center justify-center gap-2.5 text-body text-muted-foreground">
+        <Spinner size="sm" />
+        Opening your checkout…
+      </div>
+    )
+  }
+
   return (
     <div className="flex h-dvh flex-col overflow-hidden">
-      {/* Header */}
+      {/* Header (checkout has its own) */}
+      {!showCheckout && (
       <div className="flex h-14 shrink-0 items-center justify-between gap-3 border-b border-border px-4 md:px-6">
         <div className="flex min-w-0 items-center gap-3 md:gap-4">
           <Link to={signedIn ? '/nods' : '/'}>
@@ -828,25 +835,24 @@ ${message.trim()}`
               <span className={cn(saveStatus !== 'error' && 'sr-only sm:not-sr-only')}>{saveStatusText}</span>
             </span>
           )}
-          {!showCheckout && (
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => requireAccount('draft')}
-              disabled={saving || publishing}
-              className="h-8 rounded-full px-3 text-caption font-medium md:h-9 md:px-5 md:text-body"
-            >
-              {saving ? (
-                <><Spinner size="sm" className="mr-1.5" />Saving...</>
-              ) : draftSavedFlash ? (
-                <><Check className="mr-1.5 size-3.5" />Draft saved</>
-              ) : (
-                'Save draft'
-              )}
-            </Button>
-          )}
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => requireAccount('draft')}
+            disabled={saving || publishing}
+            className="h-8 rounded-full px-3 text-caption font-medium md:h-9 md:px-5 md:text-body"
+          >
+            {saving ? (
+              <><Spinner size="sm" className="mr-1.5" />Saving...</>
+            ) : draftSavedFlash ? (
+              <><Check className="mr-1.5 size-3.5" />Draft saved</>
+            ) : (
+              'Save draft'
+            )}
+          </Button>
         </div>
       </div>
+      )}
 
       {restoredNotice && (
         <div className="flex shrink-0 items-center justify-between gap-3 border-b border-border bg-brand/5 px-4 py-2 text-body text-foreground md:px-6">
@@ -891,48 +897,34 @@ ${message.trim()}`
       )}
 
       {showCheckout ? (
-        <div className="flex flex-1 overflow-hidden">
-          <div className="flex w-full min-h-0 flex-col overflow-hidden px-4 pt-5 pb-4 md:w-[44%] md:shrink-0 md:px-8 md:pt-7">
-            <NodCheckout
-              nodId={savedNodId!}
-              giftItems={giftItems}
-              physicalCopy={physicalCopy}
-              recipient={recipient}
-              onBack={() => setShowCheckout(false)}
-              onOrderPlaced={async (checkoutUrl) => {
-                if (checkoutUrl) {
-                  // The nod stays a draft through payment; the payment webhook
-                  // publishes it once the payment succeeds.
-                  try {
-                    await persist({ publish: false, includeAudio: true })
-                  } catch (err) {
-                    setError(err instanceof Error ? err.message : 'Failed to save nod')
-                    return
-                  }
-                  if (hasCart) clearCart()
-                  window.location.href = checkoutUrl
-                } else {
-                  // Fully paid with store credit: nothing to wait for.
-                  handleSave(true)
-                }
-              }}
-              onCheckoutUpdate={setCheckoutTotals}
-            />
-          </div>
-          <div className="hidden flex-1 items-center justify-center overflow-hidden bg-muted/40 p-5 md:flex">
-            <CheckoutSummary
-              giftItems={giftItems}
-              physicalCopy={physicalCopy}
-              shippingCost={checkoutTotals.shippingCost}
-              discountAmount={checkoutTotals.discountAmount}
-            />
-          </div>
-        </div>
+        <NodCheckout
+          nodId={savedNodId!}
+          giftItems={giftItems}
+          physicalCopy={physicalCopy}
+          needsDelivery={needsDelivery}
+          recipient={recipient}
+          initialAddress={unpaidOrder?.address}
+          paymentFailed={payment === 'cancelled'}
+          onBack={() => setShowCheckout(false)}
+          onBeforeOrder={() => syncGifts(savedNodId!)}
+          onOrderPlaced={async ({ orderId, checkoutUrl }) => {
+            if (!checkoutUrl) {
+              // Nothing left to pay, so nothing to wait for.
+              await handleSave(true, orderId)
+              return
+            }
+            // The nod stays a draft through payment; the payment webhook
+            // publishes it once the payment succeeds.
+            await persist({ publish: false, includeAudio: true })
+            if (hasCart) clearCart()
+            window.location.href = checkoutUrl
+          }}
+        />
       ) : (
         <div className="flex min-h-0 flex-1">
           {/* The card */}
           <main className="relative min-h-0 flex-1 overflow-y-auto bg-muted/40">
-            <div className="mx-auto flex max-w-[440px] flex-col items-center gap-4 px-4 py-5 md:py-10">
+            <div className="mx-auto flex max-w-[440px] flex-col items-center gap-4 px-4 pt-5 pb-24 md:py-10">
               <CardEditor
                 recipient={recipient}
                 onRecipientChange={handleRecipientChange}
@@ -1119,13 +1111,16 @@ ${message.trim()}`
 
       {successData && (
         <SuccessModal
-          heading={successData.heading}
-          recipientName={successData.recipientName}
-          channels={successData.channels}
+          recipientName={recipientName}
+          message={message}
+          theme={{ background: selectedBg, swatch: selectedSwatch, font: selectedFont }}
+          email={recipient.email}
+          phoneNumber={recipient.phoneNumber}
           contactSaved={successData.contactSaved}
+          copyNote={recipient.sendPhysicalCopy && recipient.physicalType
+            ? `A ${recipient.physicalType} copy is on its way to ${recipient.deliveryAddress.state.trim() || recipient.deliveryAddress.country.trim()}`
+            : null}
           noteUrl={`${typeof window !== 'undefined' ? window.location.origin : ''}/n/${successData.slug}`}
-          linkCopied={linkCopied}
-          onCopyLink={handleCopyNoteLink}
           onSendAnother={() => { window.location.href = '/nods/new' }}
           onGoHome={() => navigate({ to: '/dashboard' })}
         />
@@ -1157,7 +1152,9 @@ ${message.trim()}`
         }}
         onApplyMessage={setMessage}
         onAddGiftItem={handleAddGiftItem}
-        hideLauncher
+        hideLauncher={showCheckout}
+        // Over the card: above the mobile Send bar, left of the desktop panels, and under open sheets.
+        launcherClassName="bottom-28 right-4 z-40 md:bottom-6 md:right-[324px] xl:right-[364px]"
         prompt={chatPrompt}
       />
     </div>

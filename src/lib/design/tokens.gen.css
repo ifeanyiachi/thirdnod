@@ -153,6 +153,10 @@
   --text-display-lg--line-height: 1.05;
   --text-display-lg--letter-spacing: -0.03em;
   --text-display-lg--font-weight: 700;
+  --text-display-hero: clamp(2.5rem, 5.4vw, 4rem);
+  --text-display-hero--line-height: 1.05;
+  --text-display-hero--letter-spacing: -0.03em;
+  --text-display-hero--font-weight: 700;
   --text-display: clamp(2.25rem, 4vw, 3rem);
   --text-display--line-height: 1.1;
   --text-display--letter-spacing: -0.025em;
