@@ -2,6 +2,9 @@ import { eq } from 'drizzle-orm'
 import { db } from './db'
 import { platformSettings, emailTemplates } from './db/schema'
 import { decrypt } from './crypto'
+import { escapeHtml } from './email-templates'
+
+export { escapeHtml }
 
 export type SmtpConfig = {
   host: string
@@ -50,6 +53,10 @@ async function sendViaSmtp(
     port: config.port,
     secure: config.encryption === 'ssl',
     auth: { user: config.username, pass: config.password },
+    // Senders wait for the result, so a stuck mail server must not hold them up.
+    connectionTimeout: 10_000,
+    greetingTimeout: 10_000,
+    socketTimeout: 15_000,
     ...(config.encryption === 'tls' ? { requireTLS: true } : {}),
   })
 
@@ -61,15 +68,6 @@ async function sendViaSmtp(
     ...(options.text ? { text: options.text } : {}),
     ...(options.replyTo ? { replyTo: options.replyTo } : {}),
   })
-}
-
-export function escapeHtml(s: string): string {
-  return s
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#39;')
 }
 
 export function interpolateTemplate(

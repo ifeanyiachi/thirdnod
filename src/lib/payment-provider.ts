@@ -64,6 +64,34 @@ function readStoredCheckout(value: unknown): InitializedPaymentCheckout | null {
   }
 }
 
+/** Opens the provider's checkout. Its errors are for us, not the customer: logged, and replaced with a plain one. */
+async function startProviderCheckout(expectedProvider: string, input: InitializePaymentCheckoutInput) {
+  try {
+    const provider = await getConfiguredPaymentProvider()
+    if (expectedProvider !== provider.id) {
+      throw new Error(`Payment provider mismatch: expected ${provider.id}, found ${expectedProvider}`)
+    }
+    const checkout = await provider.createCheckout({
+      localPaymentId: input.paymentId,
+      localOrderId: input.orderId,
+      amount: input.amount,
+      currency: input.currency,
+      customerEmail: input.customerEmail,
+      returnUrl: input.returnUrl,
+      cancelUrl: input.cancelUrl,
+      metadata: {
+        ...input.metadata,
+        orderId: input.orderId,
+        paymentId: input.paymentId,
+      },
+    })
+    return { provider, checkout }
+  } catch (error) {
+    console.error(`[payment] Starting checkout for order ${input.orderId} failed:`, error)
+    throw new Error("We couldn't start your payment. Please try again in a moment.", { cause: error })
+  }
+}
+
 /**
  * Initializes a previously-created local payment and stores the provider
  * references before the caller redirects the customer.
@@ -89,25 +117,7 @@ export async function initializePaymentCheckout(
   const storedCheckout = readStoredCheckout(payment.providerResponse)
   if (storedCheckout) return storedCheckout
 
-  const provider = await getConfiguredPaymentProvider()
-  if (payment.provider !== provider.id) {
-    throw new Error(`Payment provider mismatch: expected ${provider.id}, found ${payment.provider}`)
-  }
-
-  const checkout = await provider.createCheckout({
-    localPaymentId: input.paymentId,
-    localOrderId: input.orderId,
-    amount: input.amount,
-    currency: input.currency,
-    customerEmail: input.customerEmail,
-    returnUrl: input.returnUrl,
-    cancelUrl: input.cancelUrl,
-    metadata: {
-      ...input.metadata,
-      orderId: input.orderId,
-      paymentId: input.paymentId,
-    },
-  })
+  const { provider, checkout } = await startProviderCheckout(payment.provider, input)
 
   const providerResponse = {
     provider: provider.id,

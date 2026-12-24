@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { nodOrderState } from './nod-order-state'
+import { nodEmailState, nodOrderState } from './nod-order-state'
 
 describe('nodOrderState', () => {
   it('waits while the payment is unconfirmed', () => {
@@ -15,5 +15,18 @@ describe('nodOrderState', () => {
   it('reports a failed or expired payment', () => {
     expect(nodOrderState({ status: 'pending', paymentStatus: 'failed', published: false })).toBe('failed')
     expect(nodOrderState({ status: 'cancelled', paymentStatus: 'pending', published: false })).toBe('failed')
+  })
+})
+
+describe('nodEmailState', () => {
+  const publishedAt = new Date('2026-12-24T12:00:00Z')
+  const after = (seconds: number) => new Date(publishedAt.getTime() + seconds * 1000)
+  it('follows the recorded result', () => {
+    expect(nodEmailState('sent', publishedAt, after(1))).toBe('sent')
+    expect(nodEmailState('failed', publishedAt, after(1))).toBe('failed')
+  })
+  it('waits a minute for a result, then counts the email as not sent', () => {
+    expect(nodEmailState(undefined, publishedAt, after(5))).toBe('sending')
+    expect(nodEmailState(undefined, publishedAt, after(61))).toBe('failed')
   })
 })

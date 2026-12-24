@@ -8,18 +8,19 @@ import {
   nodRecipients,
 } from '../db/schema'
 import { sendEmail } from '../email'
-import { buildEmailHtml, buildNotificationEmailHtml } from '../email-templates'
+import { buildEmailHtml, buildNotificationEmailHtml, escapeHtml } from '../email-templates'
 import { env } from '../env'
 import { BRAND_COLOR } from '../constants'
 import { buildGroupThanksEmail } from '../group-thanks-email'
 
+/** Emails the recipient and records the outcome. Resolves to whether the mail server took it. */
 export async function deliverNodEmail(
   nodId: string,
   slug: string | null,
   recipientEmail: string,
   recipientName: string,
   senderId: string,
-) {
+): Promise<boolean> {
   const appUrl = env.APP_URL
   const nodUrl = `${appUrl}/n/${slug ?? nodId}`
 
@@ -35,8 +36,8 @@ export async function deliverNodEmail(
     headerTitle: senderName,
     headerSubtitle: "You've received a nod from",
     bodyHtml: `<p style="margin:0 0 24px;font-size:15px;line-height:1.6;color:#44403c;">
-            Hi ${recipientName},<br><br>
-            ${senderName} sent you a heartfelt nod on Thirdnod. Click the button below to read it.
+            Hi ${escapeHtml(recipientName)},<br><br>
+            ${escapeHtml(senderName)} sent you a heartfelt nod on Thirdnod. Click the button below to read it.
           </p>`,
     ctaUrl: nodUrl,
     ctaLabel: 'Read your nod',
@@ -58,6 +59,7 @@ export async function deliverNodEmail(
     deliveredAt: result.ok ? new Date() : null,
     errorMessage: result.error ?? null,
   })
+  return result.ok
 }
 
 export async function deliverGroupNodEmail(
@@ -73,7 +75,7 @@ export async function deliverGroupNodEmail(
     headerTitle: `Organized by ${organizerName}`,
     headerSubtitle: 'A group of people have a message for you',
     bodyHtml: `<p style="margin:0 0 24px;font-size:15px;line-height:1.6;color:#44403c;">
-            Hi ${recipientName},<br><br>
+            Hi ${escapeHtml(recipientName)},<br><br>
             A group of people signed a card for you on Thirdnod. Open it to read all their messages.
           </p>`,
     ctaUrl: nodUrl,
@@ -125,8 +127,8 @@ export async function notifyContributorsOfPublish(
     const html = buildNotificationEmailHtml({
       headerTitle: 'The card has been sent!',
       bodyHtml: `<p style="margin:0;font-size:15px;line-height:1.6;color:#44403c;">
-            Hi ${c.contributorName},<br><br>
-            The group card for <strong>${recipientName}</strong>, organized by ${organizerName}, has been sent. Your message is part of it!
+            Hi ${escapeHtml(c.contributorName)},<br><br>
+            The group card for <strong>${escapeHtml(recipientName)}</strong>, organized by ${escapeHtml(organizerName)}, has been sent. Your message is part of it!
           </p>`,
       ctaUrl: viewUrl,
       ctaLabel: 'See the card',
@@ -197,8 +199,8 @@ export async function sendWorkspaceNodEmail(opts: {
       <div style="font-family: 'Plus Jakarta Sans',-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif; max-width: 480px; margin: 0 auto; padding: 24px;">
         <h2 style="margin: 0 0 16px;">You've received a nod!</h2>
         <p style="color: #555; line-height: 1.6;">
-          <strong>${opts.senderName}</strong> sent you a nod in
-          <strong>${opts.workspaceName}</strong> on Thirdnod.
+          <strong>${escapeHtml(opts.senderName)}</strong> sent you a nod in
+          <strong>${escapeHtml(opts.workspaceName)}</strong> on Thirdnod.
         </p>
         <a href="${appUrl}/workspace/${opts.workspaceSlug}/wall"
            style="display: inline-block; margin-top: 16px; padding: 12px 24px; background: ${BRAND_COLOR}; color: #fff; text-decoration: none; border-radius: 9999px; font-weight: 500;">

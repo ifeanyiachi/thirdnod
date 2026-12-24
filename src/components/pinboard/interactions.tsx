@@ -318,12 +318,12 @@ function DeleteButton({ onDelete }: { onDelete: () => Promise<void> }) {
 
 /** The dark "Got someone to thank?" card. */
 /** `fromNodId`: the nod page this sits on, recorded as the new nod's source. */
-export function PinANodCard({ fromNodId }: { fromNodId?: string } = {}) {
+export function SendANodCard({ fromNodId }: { fromNodId?: string } = {}) {
   return (
     <section className="flex flex-col gap-3 rounded-2xl bg-foreground p-6 text-background">
       <p className="m-0 text-headline font-bold">Got someone to thank?</p>
       <p className="m-0 text-body-lg leading-relaxed text-paper-edge">
-        Pick a background, a paper and a font, then pin it here.
+        Pick a background, a paper and a font, then send it.
       </p>
       <Link
         to="/nods/new"
@@ -336,7 +336,7 @@ export function PinANodCard({ fromNodId }: { fromNodId?: string } = {}) {
         }}
         className="self-start rounded-full bg-highlight px-[22px] py-[13px] text-body-lg font-semibold text-foreground no-underline"
       >
-        Pin a nod
+        Send a nod
       </Link>
     </section>
   )

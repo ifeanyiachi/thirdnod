@@ -214,9 +214,12 @@ export const saveNod = createServerFn({ method: 'POST' })
       }
     })
 
-    if (data.publish && recipientData.email) {
-      deliverNodEmail(nodId, slug ?? null, recipientData.email, recipientData.recipientName, userId).catch(console.error)
-    }
+    const emailing = data.publish && recipientData.email
+      ? deliverNodEmail(nodId, slug ?? null, recipientData.email, recipientData.recipientName, userId).catch((err) => {
+          console.error('[saveNod] Emailing the nod failed:', err)
+          return false
+        })
+      : false
 
     // Every sent nod saves its recipient as a contact (no checkbox): a failure
     // here is logged and never blocks the send.
@@ -234,7 +237,8 @@ export const saveNod = createServerFn({ method: 'POST' })
       }
     }
 
-    return { nodId, slug: slug ?? null, status, contactSaved }
+    // Awaited: Vercel can freeze the function once the response is sent.
+    return { nodId, slug: slug ?? null, status, contactSaved, emailed: await emailing }
   })
 
 import { readNodCustomization } from './nod.types'
