@@ -10,6 +10,7 @@
  */
 import { test, expect, type Page } from '@playwright/test'
 import { neon, TEST_DB_HOSTS } from './db'
+import { apiSignIn } from './sign-in'
 import { randomBytes, randomUUID } from 'node:crypto'
 import { encrypt } from '../../src/lib/crypto'
 
@@ -57,11 +58,7 @@ test.afterAll(async () => {
 
 test.beforeEach(async ({ page, baseURL }) => {
   // Better Auth checks Origin on sign-in; page.request shares the browser's cookie jar.
-  const res = await page.request.post('/api/auth/sign-in/email', {
-    data: { email: ORGANIZER_EMAIL, password: ORGANIZER_PASSWORD },
-    headers: { Origin: new URL(baseURL!).origin },
-  })
-  expect(res.ok(), 'sign-in failed').toBeTruthy()
+  await apiSignIn(page, baseURL!, { email: ORGANIZER_EMAIL, password: ORGANIZER_PASSWORD })
 })
 
 /** Retry until the client has hydrated and React reflects the typed message. */

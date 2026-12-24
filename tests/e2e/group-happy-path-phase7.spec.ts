@@ -15,6 +15,7 @@
 import { test, expect, type Locator, type Page } from '@playwright/test'
 import AxeBuilder from '@axe-core/playwright'
 import { neon, TEST_DB_HOSTS } from './db'
+import { apiSignIn } from './sign-in'
 import { randomBytes } from 'node:crypto'
 
 const databaseUrl = process.env.DATABASE_URL ?? ''
@@ -49,11 +50,7 @@ test.afterAll(async () => {
 })
 
 async function signIn(page: Page, baseURL: string) {
-  const res = await page.request.post('/api/auth/sign-in/email', {
-    data: { email: ORGANIZER_EMAIL, password: ORGANIZER_PASSWORD },
-    headers: { Origin: new URL(baseURL).origin },
-  })
-  expect(res.ok(), 'sign-in failed').toBeTruthy()
+  await apiSignIn(page, baseURL, { email: ORGANIZER_EMAIL, password: ORGANIZER_PASSWORD })
 }
 
 /** Every WCAG 2.1 A/AA violation on the page, as "rule: selector | why". */

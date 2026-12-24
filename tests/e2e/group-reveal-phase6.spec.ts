@@ -9,6 +9,7 @@
 import { test, expect, type Page } from '@playwright/test'
 import AxeBuilder from '@axe-core/playwright'
 import { neon, TEST_DB_HOSTS } from './db'
+import { apiSignIn } from './sign-in'
 import { randomBytes, randomUUID } from 'node:crypto'
 import { backdropTone, parseHex, relativeLuminance } from '../../src/lib/group-reveal'
 
@@ -71,11 +72,7 @@ test.afterAll(async () => {
 })
 
 async function signIn(page: Page, baseURL: string) {
-  const res = await page.request.post('/api/auth/sign-in/email', {
-    data: { email: ORGANIZER_EMAIL, password: ORGANIZER_PASSWORD },
-    headers: { Origin: new URL(baseURL).origin },
-  })
-  expect(res.ok(), 'sign-in failed').toBeTruthy()
+  await apiSignIn(page, baseURL, { email: ORGANIZER_EMAIL, password: ORGANIZER_PASSWORD })
 }
 
 const cardHeading = (page: Page) => page.getByRole('heading', { level: 1, name: 'Phase 6 e2e' })

@@ -9,6 +9,7 @@
  */
 import { test, expect, type Page } from '@playwright/test'
 import { neon, TEST_DB_HOSTS } from './db'
+import { apiSignIn } from './sign-in'
 import { randomBytes } from 'node:crypto'
 
 const databaseUrl = process.env.DATABASE_URL ?? ''
@@ -48,11 +49,7 @@ test.afterAll(async () => {
 })
 
 test.beforeEach(async ({ page, baseURL }) => {
-  const res = await page.request.post('/api/auth/sign-in/email', {
-    data: { email: ORGANIZER_EMAIL, password: ORGANIZER_PASSWORD },
-    headers: { Origin: new URL(baseURL!).origin },
-  })
-  expect(res.ok(), 'sign-in failed').toBeTruthy()
+  await apiSignIn(page, baseURL!, { email: ORGANIZER_EMAIL, password: ORGANIZER_PASSWORD })
 })
 
 /** Open /groups/new and type the name until React (the live preview) picks it up. */

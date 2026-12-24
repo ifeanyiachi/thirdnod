@@ -8,6 +8,7 @@
  */
 import { test, expect, type Page } from '@playwright/test'
 import { neon, TEST_DB_HOSTS } from './db'
+import { apiSignIn } from './sign-in'
 import { randomBytes } from 'node:crypto'
 
 const databaseUrl = process.env.DATABASE_URL ?? ''
@@ -40,11 +41,6 @@ test.afterAll(async () => {
             where id = ${userId}`
 })
 
-async function signIn(page: Page) {
-  const res = await page.request.post('/api/auth/sign-in/email', { data: { email: EMAIL, password: PASSWORD } })
-  expect(res.ok(), `sign-in failed: ${res.status()}`).toBeTruthy()
-}
-
 /** Clicks until the expected UI shows: an early click can land before the dev server hydrates. */
 async function clickUntil(page: Page, button: string, expected: ReturnType<Page['getByRole']>) {
   await expect(async () => {
@@ -60,9 +56,9 @@ async function openWishlist(page: Page) {
   await page.waitForTimeout(2500)
 }
 
-test('a new item is still last after a reload', async ({ page }) => {
+test('a new item is still last after a reload', async ({ page, baseURL }) => {
   test.setTimeout(120_000)
-  await signIn(page)
+  await apiSignIn(page, baseURL!, { email: EMAIL, password: PASSWORD })
   await openWishlist(page)
 
   await clickUntil(page, 'Custom item', page.getByRole('heading', { name: 'Add custom item' }))
@@ -83,10 +79,10 @@ test('a new item is still last after a reload', async ({ page }) => {
   expect(Number(row!.display_order)).toBe(Number(top!.m))
 })
 
-test('saving the address from the store prompt opens the store and does not ask again', async ({ page }) => {
+test('saving the address from the store prompt opens the store and does not ask again', async ({ page, baseURL }) => {
   test.setTimeout(120_000)
   await sql`update users set shipping_address = null where id = ${userId}`
-  await signIn(page)
+  await apiSignIn(page, baseURL!, { email: EMAIL, password: PASSWORD })
   await openWishlist(page)
 
   await clickUntil(page, 'From store', page.getByRole('heading', { name: 'Shipping address' }))
