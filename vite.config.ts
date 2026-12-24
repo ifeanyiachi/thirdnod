@@ -14,6 +14,10 @@ export default defineConfig({
   resolve: {
     tsconfigPaths: true,
   },
+  build: {
+    // Vite inlines small files as data: URLs, which our font-src policy blocks.
+    assetsInlineLimit: (file) => (file.endsWith('.woff2') ? false : undefined),
+  },
   ssr: {
     // use-sync-external-store: Base UI needs it, and it is CommonJS. Bundled here it keeps a
     // runtime require('react'), a second copy (or none, on Vercel), and pages with a Select or

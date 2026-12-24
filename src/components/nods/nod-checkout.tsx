@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { AlertCircle, ArrowLeft, Mail, ShoppingBag, Truck } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Spinner } from '@/components/ui/spinner'
-import { cn, formatPrice } from '@/lib/utils'
+import { cn, formatBusinessDays, formatPrice } from '@/lib/utils'
 import { useDeliveryOptions } from '@/lib/hooks/use-delivery-options'
 import { createOrder } from '@/lib/order.functions'
 import type { ICountry, IState } from 'country-state-city'
@@ -271,8 +271,7 @@ export function NodCheckout({
                         <span className="block text-body font-semibold text-foreground">{r.name}</span>
                         {r.estimatedDaysMin != null && (
                           <span className="block text-caption text-muted-foreground">
-                            {r.estimatedDaysMin}
-                            {r.estimatedDaysMax && r.estimatedDaysMax !== r.estimatedDaysMin ? `–${r.estimatedDaysMax}` : ''} business days
+                            {formatBusinessDays(r.estimatedDaysMin, r.estimatedDaysMax)}
                           </span>
                         )}
                       </span>

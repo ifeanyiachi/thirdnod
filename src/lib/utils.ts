@@ -60,3 +60,9 @@ export function formatPrice(amount: string | number, currencyCode: string): stri
     maximumFractionDigits: 2,
   }).format(Number(amount))
 }
+
+/** Delivery estimate, e.g. "1 business day" or "1–2 business days". */
+export function formatBusinessDays(min: number, max: number | null): string {
+  if (max && max !== min) return `${min}–${max} business days`
+  return `${min} business ${min === 1 ? 'day' : 'days'}`
+}
