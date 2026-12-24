@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react'
+import { useEarlyTyping } from '@/lib/hooks/use-early-typing'
 import { fontStack } from '@/lib/hooks/use-load-fonts'
 import { Mic } from 'lucide-react'
 import { cn } from '@/lib/utils'
@@ -42,6 +43,7 @@ export function CardEditor({
   // Light ink on a dark paper, as the recipient will see it.
   const { ink, soft } = paperInk(selectedSwatch)
   const textareaRef = useRef<HTMLTextAreaElement>(null)
+  useEarlyTyping(textareaRef, message, onMessageChange)
 
   useEffect(() => {
     const el = textareaRef.current
