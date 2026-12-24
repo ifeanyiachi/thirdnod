@@ -15,7 +15,10 @@ export default defineConfig({
     tsconfigPaths: true,
   },
   ssr: {
-    external: ['ws', '@neondatabase/serverless'],
+    // use-sync-external-store: Base UI needs it, and it is CommonJS. Bundled here it keeps a
+    // runtime require('react'), a second copy (or none, on Vercel), and pages with a Select or
+    // Popover fail to render on the server. Left external, Nitro bundles it with the app's React.
+    external: ['ws', '@neondatabase/serverless', 'use-sync-external-store'],
     noExternal: ['@base-ui/react', '@base-ui/utils'],
   },
   plugins: [
