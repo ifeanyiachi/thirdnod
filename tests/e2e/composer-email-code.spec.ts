@@ -78,7 +78,12 @@ test('guest signs in with an email code at send and the draft survives', async (
 
   // Sent without a reload (no gift, so no confirm step): the publish carried the
   // in-memory message and voice note, and the sent screen lists what happened.
-  await expect(page.getByRole('dialog').getByText('Sent to Jane')).toBeVisible({ timeout: 30_000 })
-  await expect(page.getByText('Emailed to jane.e2e@example.com')).toBeVisible()
+  // It reports the real email result: CI has no mail server, so there it asks to share the link.
+  const sent = page.getByRole('dialog')
+  const emailed = sent.getByText('Emailed to jane.e2e@example.com')
+  const notEmailed = sent.getByText('We couldn’t email jane.e2e@example.com')
+  await expect(emailed.or(notEmailed)).toBeVisible({ timeout: 30_000 })
+  const title = (await emailed.isVisible()) ? 'Sent to Jane' : 'Your nod is ready for Jane'
+  await expect(sent.getByRole('heading', { name: title })).toBeVisible()
   await expect(page.getByText('Jane Doe saved to your contacts')).toBeVisible()
 })
