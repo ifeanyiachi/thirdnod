@@ -15,6 +15,7 @@ import { generateSlug } from './slug'
 import { sanitizeFilename, replaceExtension, resizeSquare, storeInR2 } from './services/storage'
 import { requirePermission } from './workspace-auth'
 import { enqueueCacheInvalidation } from './cache-events'
+import { kickQueue } from './queue-kick'
 import { getOrSetCached } from './cache'
 
 const WORKSPACE_SETTINGS_TTL_MS = 15_000
@@ -243,6 +244,7 @@ export const updateWorkspace = createServerFn({ method: 'POST' })
       }, tx)
       return row
     })
+    kickQueue()
 
     return { workspace: updated! }
   })
@@ -286,6 +288,7 @@ export const uploadWorkspaceLogo = createServerFn({ method: 'POST' })
         aggregateId: workspace.id,
       }, tx)
     })
+    kickQueue()
 
     return { publicUrl }
   })

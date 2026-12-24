@@ -1,0 +1,67 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+
+// Each awaited db query chain resolves to the next queued result, in call order.
+const { results, updates } = vi.hoisted(() => ({ results: [] as unknown[], updates: [] as unknown[] }))
+vi.mock('../db', () => {
+  const chain = (): unknown =>
+    new Proxy(
+      {},
+      {
+        get: (_target, prop) => {
+          if (prop === 'then') {
+            const next = results.shift()
+            return (resolve: (v: unknown) => void) => resolve(next)
+          }
+          if (prop === 'set') return (values: unknown) => (updates.push(values), chain())
+          return () => chain()
+        },
+      },
+    )
+  return { db: { select: () => chain(), update: () => chain() } }
+})
+vi.mock('../db/schema', () => ({ groupNodContributors: {}, groupNods: {}, nodRecipients: {}, users: {} }))
+vi.mock('./email-dispatch', () => ({
+  deliverGroupNodEmail: vi.fn(() => Promise.resolve()),
+  notifyContributorsOfPublish: vi.fn(() => Promise.resolve()),
+}))
+
+import { sendScheduledGroup } from './group-send'
+import { deliverGroupNodEmail } from './email-dispatch'
+
+describe('sendScheduledGroup', () => {
+  beforeEach(() => {
+    results.length = 0
+    updates.length = 0
+    vi.clearAllMocks()
+  })
+
+  it('sends a due draft card by email', async () => {
+    results.push(
+      [{ id: 'g1', organizerName: 'Ada' }], // due draft
+      [{ value: 2 }], // sendable cards
+      [{ id: 'g1' }], // publish claim
+      [{ recipientName: 'Sam', email: 'sam@example.com' }], // recipient
+    )
+    await expect(sendScheduledGroup('g1')).resolves.toBe('sent')
+    expect(deliverGroupNodEmail).toHaveBeenCalledWith('g1', 'sam@example.com', 'Sam', 'Ada')
+  })
+
+  it('does nothing for a cancelled, rescheduled or already-sent card', async () => {
+    results.push([])
+    await expect(sendScheduledGroup('g1')).resolves.toBe('not_due')
+    expect(updates).toHaveLength(0)
+  })
+
+  it('clears the schedule instead of sending an empty card', async () => {
+    results.push([{ id: 'g1', organizerName: 'Ada' }], [{ value: 0 }], undefined)
+    await expect(sendScheduledGroup('g1')).resolves.toBe('skipped')
+    expect(updates[0]).toMatchObject({ scheduledPublishAt: null })
+    expect(deliverGroupNodEmail).not.toHaveBeenCalled()
+  })
+
+  it('skips when another run claimed the card first', async () => {
+    results.push([{ id: 'g1', organizerName: 'Ada' }], [{ value: 1 }], [])
+    await expect(sendScheduledGroup('g1')).resolves.toBe('skipped')
+    expect(deliverGroupNodEmail).not.toHaveBeenCalled()
+  })
+})

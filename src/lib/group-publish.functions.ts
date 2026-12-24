@@ -13,6 +13,7 @@ import {
   users,
 } from './db/schema'
 import { env } from './env'
+import { scheduleEventIfNotExists } from './event-queue'
 import { sendProblem } from './group-send'
 import { whatsappReminderUrl } from './group-invite-links'
 import { countSendableCards, publishGroup } from './services/group-send'
@@ -73,6 +74,9 @@ export const sendGroupCard = createServerFn({ method: 'POST' })
 
     if (data.when === 'scheduled') {
       const scheduledAt = new Date(data.scheduledAt!)
+      // Queue the event before saving the time, so a card is never scheduled without
+      // one. One event per scheduled time; an event left from an earlier time does nothing.
+      await scheduleEventIfNotExists('group_scheduled_send', scheduledAt, { groupId: data.groupId }, `${data.groupId}:${scheduledAt.toISOString()}`)
       await db
         .update(groupNods)
         .set({ scheduledPublishAt: scheduledAt, updatedAt: new Date() })

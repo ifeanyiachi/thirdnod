@@ -1,6 +1,7 @@
 import { and, eq, lte, sql } from 'drizzle-orm'
 import { db } from './db'
 import { outboxConsumers, outboxEvents, type OutboxPayload } from './db/schema'
+import { bookQueueWake } from './queue-wake'
 
 const MAX_BACKOFF_MS = 30 * 60 * 1000
 const OUTBOX_ALERT_AGE_MS = 15 * 60 * 1000
@@ -206,6 +207,7 @@ export async function processOutboxQueue(batchSize = 50) {
         })
         .where(and(eq(outboxEvents.id, event.id), eq(outboxEvents.status, 'processing')))
       if (terminal) await recordConsumerOutcome(event.id, 'failed', message)
+      else await bookQueueWake(`outbox-${event.id}-retry-${event.attempts}`, new Date(Date.now() + delay))
       failed++
       if (terminal) deadLettered++
     }

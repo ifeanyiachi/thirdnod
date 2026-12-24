@@ -8,6 +8,7 @@ import { parseMajorAmountToMinor } from '@/modules/commerce/domain/payment'
 import { createBachsPaymentProvider } from '@/modules/commerce/infrastructure/bachs-provider'
 import { applyPaymentRefundWebhook } from '@/lib/payment-refund-webhook'
 import { publishNodForPaidOrder } from '@/lib/nod-publish'
+import { kickQueue } from '@/lib/queue-kick'
 import {
   createPaymentProviderConfiguration,
   createPaymentProviderRegistry,
@@ -85,6 +86,8 @@ export const Route = createFileRoute('/api/webhooks/bachs')({
             await publishNodForPaidOrder(result.orderId).catch((err) =>
               console.error('[bachs webhook] Publishing the paid nod failed:', err),
             )
+            // Run the committed payment.completed.v1 now, not at the next process-queue.
+            kickQueue()
           }
 
           await writeAuditLog({

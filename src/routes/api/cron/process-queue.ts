@@ -1,5 +1,6 @@
 import { createFileRoute } from '@tanstack/react-router'
 import { verifyCronSecret } from '@/lib/cron-auth'
+import { verifyQueueWakeRequest } from '@/lib/queue-wake'
 import '@/lib/event-handlers'
 import '@/lib/outbox-handlers'
 import { getApplicationComposition } from '@/modules/composition-root'
@@ -12,7 +13,8 @@ export const Route = createFileRoute('/api/cron/process-queue')({
   server: {
     handlers: {
       GET: async ({ request }: { request: Request }) => {
-        if (!verifyCronSecret(request)) {
+        // cron-job.org sends the cron secret; QStash wake-ups (src/lib/queue-wake.ts) are signed.
+        if (!verifyCronSecret(request) && !(await verifyQueueWakeRequest(request))) {
           return new Response('Unauthorized', { status: 401 })
         }
 

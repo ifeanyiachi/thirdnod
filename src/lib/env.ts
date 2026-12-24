@@ -24,6 +24,11 @@ export const envSchema = z.object({
   APP_URL: z.url(),
   NODE_ENV: z.enum(['development', 'staging', 'production', 'test']).default('development'),
   CRON_SECRET: z.string().min(32),
+  // Upstash QStash: calls process-queue when queued work is due (src/lib/queue-wake.ts).
+  QSTASH_URL: z.url().optional(),
+  QSTASH_TOKEN: z.string().min(1).optional(),
+  QSTASH_CURRENT_SIGNING_KEY: z.string().min(1).optional(),
+  QSTASH_NEXT_SIGNING_KEY: z.string().min(1).optional(),
 }).superRefine((input, context) => {
   if (input.PAYMENT_PROVIDER === 'paystack') {
     if (!input.PAYSTACK_SECRET_KEY) {

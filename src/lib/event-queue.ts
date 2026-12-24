@@ -1,6 +1,7 @@
 import { eq, and, lte, sql } from 'drizzle-orm'
 import { db } from './db'
 import { scheduledEvents } from './db/schema'
+import { bookQueueWake } from './queue-wake'
 
 export type EventPayload = Record<string, string | number | boolean | null>
 
@@ -19,6 +20,7 @@ export async function scheduleEvent(
     .insert(scheduledEvents)
     .values({ type, runAt, payload, maxAttempts, dedupeKey: dedupeKey ?? null })
     .returning({ id: scheduledEvents.id })
+  await bookQueueWake(`event-${row.id}`, runAt)
   return row.id
 }
 
@@ -43,7 +45,10 @@ export async function scheduleEventIfNotExists(
     })
     .returning({ id: scheduledEvents.id })
 
-  if (row) return row.id
+  if (row) {
+    await bookQueueWake(`event-${row.id}`, runAt)
+    return row.id
+  }
 
   const [existing] = await db
     .select({ id: scheduledEvents.id })
@@ -254,6 +259,7 @@ async function markFailed(event: ClaimedScheduledEvent, error: unknown) {
       leaseUntil: null,
     })
     .where(and(eq(scheduledEvents.id, event.id), eq(scheduledEvents.status, 'processing')))
+  if (!terminal) await bookQueueWake(`event-${event.id}-retry-${event.attempts}`, new Date(Date.now() + delay))
 }
 
 export type QueueMetrics = {
