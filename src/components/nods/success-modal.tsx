@@ -8,6 +8,7 @@ import { whatsappReminderUrl } from '@/lib/group-invite-links'
 import { useLoadFont } from '@/lib/hooks/use-load-fonts'
 import { cn, formatPrice } from '@/lib/utils'
 import type { GiftItem } from '@/lib/gift-cart.types'
+import type { NodEmailState } from '@/lib/nod-order-state'
 import { SendingBird } from './illustrations'
 
 const buttonClass = 'h-11 w-full rounded-full text-body font-semibold'
@@ -29,14 +30,15 @@ export type PaidOrder = {
 }
 
 /**
- * Shown once a nod is out: the card beside how it's getting there. With no email nothing
- * was sent to the recipient, so it asks the sender to share the link instead.
+ * Shown once a nod is out: the card beside how it's getting there. With no email, or one
+ * that failed, nothing reached the recipient, so it asks the sender to share the link instead.
  */
 export function SuccessModal({
   recipientName,
   message,
   theme,
   email,
+  emailState,
   phoneNumber,
   contactSaved = false,
   copyNote,
@@ -49,6 +51,8 @@ export function SuccessModal({
   message: string
   theme: NodTheme
   email: string
+  /** How that email went; ignored without an email. */
+  emailState: NodEmailState
   phoneNumber: string
   /** The recipient was added to (or updated in) the sender's contacts. */
   contactSaved?: boolean
@@ -61,7 +65,8 @@ export function SuccessModal({
 }) {
   const [copied, setCopied] = useState(false)
   const firstName = recipientName.split(/\s+/)[0] || 'them'
-  const emailed = email.trim().length > 0
+  const hasEmail = email.trim().length > 0
+  const emailed = hasEmail && emailState !== 'failed'
   const whatsApp = emailed ? null : whatsappReminderUrl(phoneNumber, `I sent you a nod: ${noteUrl}`)
   const shownUrl = noteUrl.replace(/^https?:\/\//, '')
 
@@ -95,7 +100,8 @@ export function SuccessModal({
           </div>
 
           <ul className="flex flex-col gap-3.5">
-            {emailed && <Detail icon={Mail} title={`Emailed to ${email.trim()}`} note="It opens straight to your card" />}
+            {emailed && <Detail icon={Mail} title={`${emailState === 'sending' ? 'Emailing' : 'Emailed to'} ${email.trim()}`} note="It opens straight to your card" />}
+            {hasEmail && !emailed && <Detail icon={Mail} title={`We couldn’t email ${email.trim()}`} note="Share the link below instead" />}
             {copyNote && <Detail icon={Printer} title={copyNote} />}
             {contactSaved && (
               <Detail icon={UserCheck} title={`${recipientName} saved to your contacts`} note="Pick the name next time, no retyping" />

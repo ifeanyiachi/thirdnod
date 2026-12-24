@@ -8,18 +8,19 @@ import {
   nodRecipients,
 } from '../db/schema'
 import { sendEmail } from '../email'
-import { buildEmailHtml, buildNotificationEmailHtml } from '../email-templates'
+import { buildEmailHtml, buildNotificationEmailHtml, escapeHtml } from '../email-templates'
 import { env } from '../env'
 import { BRAND_COLOR } from '../constants'
 import { buildGroupThanksEmail } from '../group-thanks-email'
 
+/** Emails the recipient and records the outcome. Resolves to whether the mail server took it. */
 export async function deliverNodEmail(
   nodId: string,
   slug: string | null,
   recipientEmail: string,
   recipientName: string,
   senderId: string,
-) {
+): Promise<boolean> {
   const appUrl = env.APP_URL
   const nodUrl = `${appUrl}/n/${slug ?? nodId}`
 
@@ -35,8 +36,8 @@ export async function deliverNodEmail(
     headerTitle: senderName,
     headerSubtitle: "You've received a nod from",
     bodyHtml: `<p style="margin:0 0 24px;font-size:15px;line-height:1.6;color:#44403c;">
-            Hi ${recipientName},<br><br>
-            ${senderName} sent you a heartfelt nod on Thirdnod. Click the button below to read it.
+            Hi ${escapeHtml(recipientName)},<br><br>
+            ${escapeHtml(senderName)} sent you a heartfelt nod on Thirdnod. Click the button below to read it.
           </p>`,
     ctaUrl: nodUrl,
     ctaLabel: 'Read your nod',
@@ -58,6 +59,7 @@ export async function deliverNodEmail(
     deliveredAt: result.ok ? new Date() : null,
     errorMessage: result.error ?? null,
   })
+  return result.ok
 }
 
 export async function deliverGroupNodEmail(
@@ -73,7 +75,7 @@ export async function deliverGroupNodEmail(
     headerTitle: `Organized by ${organizerName}`,
     headerSubtitle: 'A group of people have a message for you',
     bodyHtml: `<p style="margin:0 0 24px;font-size:15px;line-height:1.6;color:#44403c;">
-            Hi ${recipientName},<br><br>
+            Hi ${escapeHtml(recipientName)},<br><br>
             A group of people signed a card for you on Thirdnod. Open it to read all their messages.
           </p>`,
     ctaUrl: nodUrl,
@@ -119,26 +121,28 @@ export async function notifyContributorsOfPublish(
   const appUrl = env.APP_URL
   const viewUrl = `${appUrl}/n/group/${groupId}`
 
+  const sends: Promise<unknown>[] = []
   for (const c of contributors) {
     if (!c.contributorEmail) continue
 
     const html = buildNotificationEmailHtml({
       headerTitle: 'The card has been sent!',
       bodyHtml: `<p style="margin:0;font-size:15px;line-height:1.6;color:#44403c;">
-            Hi ${c.contributorName},<br><br>
-            The group card for <strong>${recipientName}</strong>, organized by ${organizerName}, has been sent. Your message is part of it!
+            Hi ${escapeHtml(c.contributorName)},<br><br>
+            The group card for <strong>${escapeHtml(recipientName)}</strong>, organized by ${escapeHtml(organizerName)}, has been sent. Your message is part of it!
           </p>`,
       ctaUrl: viewUrl,
       ctaLabel: 'See the card',
     })
 
-    sendEmail({
+    sends.push(sendEmail({
       to: c.contributorEmail,
       subject: `${recipientName}'s card has been sent`,
       html,
       text: `The group card for ${recipientName} has been sent! See it at: ${viewUrl}`,
-    }).catch(console.error)
+    }).catch(console.error))
   }
+  await Promise.all(sends)
 }
 
 /** Tell signed contributors when the recipient leaves a thank-you note. */
@@ -197,8 +201,8 @@ export async function sendWorkspaceNodEmail(opts: {
       <div style="font-family: 'Plus Jakarta Sans',-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif; max-width: 480px; margin: 0 auto; padding: 24px;">
         <h2 style="margin: 0 0 16px;">You've received a nod!</h2>
         <p style="color: #555; line-height: 1.6;">
-          <strong>${opts.senderName}</strong> sent you a nod in
-          <strong>${opts.workspaceName}</strong> on Thirdnod.
+          <strong>${escapeHtml(opts.senderName)}</strong> sent you a nod in
+          <strong>${escapeHtml(opts.workspaceName)}</strong> on Thirdnod.
         </p>
         <a href="${appUrl}/workspace/${opts.workspaceSlug}/wall"
            style="display: inline-block; margin-top: 16px; padding: 12px 24px; background: ${BRAND_COLOR}; color: #fff; text-decoration: none; border-radius: 9999px; font-weight: 500;">
@@ -229,8 +233,8 @@ export async function sendHighlightReceivedEmail(opts: {
     headerTitle: "You've been highlighted!",
     headerSubtitle: `${opts.senderName} recognized you`,
     bodyHtml: `<p style="margin:0 0 24px;font-size:15px;line-height:1.6;color:#44403c;">
-          Hi ${opts.recipientName},<br><br>
-          <strong>${opts.senderName}</strong> just highlighted you on Thirdnod.${pointsLine} Click below to see what they said.
+          Hi ${escapeHtml(opts.recipientName)},<br><br>
+          <strong>${escapeHtml(opts.senderName)}</strong> just highlighted you on Thirdnod.${pointsLine} Click below to see what they said.
         </p>`,
     ctaUrl: highlightUrl,
     ctaLabel: 'View Highlight',
@@ -257,13 +261,13 @@ export async function sendHighlightRejectedEmail(opts: {
   const highlightUrl = `${appUrl}/workspace/${opts.workspaceSlug}/highlights/${opts.highlightId}`
 
   const noteLine = opts.rejectionNote
-    ? `<p style="margin:16px 0 24px;font-size:14px;line-height:1.6;color:#44403c;background:#fef3c7;padding:12px 16px;border-radius:8px;"><strong>Feedback:</strong> ${opts.rejectionNote}</p>`
+    ? `<p style="margin:16px 0 24px;font-size:14px;line-height:1.6;color:#44403c;background:#fef3c7;padding:12px 16px;border-radius:8px;"><strong>Feedback:</strong> ${escapeHtml(opts.rejectionNote)}</p>`
     : ''
 
   const html = buildEmailHtml({
     headerTitle: 'Your highlight was returned',
     bodyHtml: `<p style="margin:0 0 ${opts.rejectionNote ? '0' : '24px'};font-size:15px;line-height:1.6;color:#44403c;">
-          Hi ${opts.recipientName},<br><br>
+          Hi ${escapeHtml(opts.recipientName)},<br><br>
           Your highlight submission was returned for revision by a workspace admin. You can edit and resubmit it.
         </p>${noteLine}`,
     ctaUrl: highlightUrl,
@@ -292,14 +296,14 @@ export async function sendBadgeEarnedEmail(opts: {
   const feedUrl = `${appUrl}/workspace/${opts.workspaceSlug}/feed`
 
   const noteLine = opts.note
-    ? `<p style="margin:0 0 24px;font-size:14px;line-height:1.6;color:#44403c;background:#fef3c7;padding:12px 16px;border-radius:8px;">"${opts.note}"</p>`
+    ? `<p style="margin:0 0 24px;font-size:14px;line-height:1.6;color:#44403c;background:#fef3c7;padding:12px 16px;border-radius:8px;">"${escapeHtml(opts.note)}"</p>`
     : ''
 
   const html = buildEmailHtml({
     headerTitle: `${opts.badgeEmoji} Badge Earned!`,
     headerSubtitle: opts.workspaceName,
     bodyHtml: `<p style="margin:0 0 ${opts.note ? '16px' : '24px'};font-size:15px;line-height:1.6;color:#44403c;">
-          Congratulations! You've earned the <strong>"${opts.badgeName}"</strong> badge in ${opts.workspaceName}.
+          Congratulations! You've earned the <strong>"${escapeHtml(opts.badgeName)}"</strong> badge in ${escapeHtml(opts.workspaceName)}.
         </p>${noteLine}`,
     ctaUrl: feedUrl,
     ctaLabel: 'View in Feed',
@@ -327,7 +331,7 @@ export async function sendLevelUpEmail(opts: {
     headerTitle: `⬆️ Level Up!`,
     headerSubtitle: opts.workspaceName,
     bodyHtml: `<p style="margin:0 0 24px;font-size:15px;line-height:1.6;color:#44403c;">
-          You've reached <strong>Level ${opts.level} — ${opts.levelName}</strong> in ${opts.workspaceName}. Keep up the great work!
+          You've reached <strong>Level ${opts.level} — ${escapeHtml(opts.levelName)}</strong> in ${escapeHtml(opts.workspaceName)}. Keep up the great work!
         </p>`,
     ctaUrl: feedUrl,
     ctaLabel: 'View in Feed',
@@ -356,7 +360,7 @@ export async function sendStreakReminderEmail(opts: {
     headerTitle: `🔥 Keep your streak alive!`,
     headerSubtitle: opts.workspaceName,
     bodyHtml: `<p style="margin:0 0 24px;font-size:15px;line-height:1.6;color:#44403c;">
-          Hey ${firstName}, you have a <strong>${opts.currentStreak}-week streak</strong> going in ${opts.workspaceName}! Don't let it expire — send a quick recognition to keep it alive.
+          Hey ${escapeHtml(firstName)}, you have a <strong>${opts.currentStreak}-week streak</strong> going in ${escapeHtml(opts.workspaceName)}! Don't let it expire — send a quick recognition to keep it alive.
         </p>`,
     ctaUrl: feedUrl,
     ctaLabel: 'Send a Recognition',
@@ -399,7 +403,7 @@ export async function sendWeeklyEngagementDigestEmail(opts: {
     headerTitle: '📊 Weekly Team Engagement',
     headerSubtitle: opts.workspaceName,
     bodyHtml: `<p style="margin:0 0 16px;font-size:15px;line-height:1.6;color:#44403c;">
-          Hey ${firstName}, here's your team's weekly engagement summary:
+          Hey ${escapeHtml(firstName)}, here's your team's weekly engagement summary:
         </p>
         <table style="width:100%;border-collapse:collapse;margin:0 0 16px;">
           <tr>
@@ -444,7 +448,7 @@ export async function sendRecognitionGapNudgeEmail(opts: {
   const html = buildNotificationEmailHtml({
     headerTitle: '👋 Recognition Reminder',
     bodyHtml: `<p style="margin:0;font-size:15px;line-height:1.6;color:#44403c;">
-          Hey ${firstName}, you haven't recognized <strong>${opts.memberName}</strong> in <strong>${opts.daysSince} days</strong>. A quick shoutout can go a long way!
+          Hey ${escapeHtml(firstName)}, you haven't recognized <strong>${escapeHtml(opts.memberName)}</strong> in <strong>${opts.daysSince} days</strong>. A quick shoutout can go a long way!
         </p>`,
     ctaUrl: nodUrl,
     ctaLabel: 'Send a Nod',
@@ -473,7 +477,7 @@ export async function sendNominationFeedbackEmail(opts: {
   const quotesHtml = opts.feedbackLines
     .map(
       (line) =>
-        `<p style="margin:0 0 12px;font-size:14px;line-height:1.6;color:#44403c;background:#fef3c7;padding:12px 16px;border-radius:8px;">${line}</p>`,
+        `<p style="margin:0 0 12px;font-size:14px;line-height:1.6;color:#44403c;background:#fef3c7;padding:12px 16px;border-radius:8px;">${escapeHtml(line)}</p>`,
     )
     .join('')
 
@@ -481,7 +485,7 @@ export async function sendNominationFeedbackEmail(opts: {
     headerTitle: `${emoji} You were nominated!`,
     headerSubtitle: opts.workspaceName,
     bodyHtml: `<p style="margin:0 0 16px;font-size:15px;line-height:1.6;color:#44403c;">
-          Great news! You were nominated for <strong>${opts.programName}</strong>. Here's what ${opts.feedbackLines.length === 1 ? 'was' : 'people'} said about you:
+          Great news! You were nominated for <strong>${escapeHtml(opts.programName)}</strong>. Here's what ${opts.feedbackLines.length === 1 ? 'was' : 'people'} said about you:
         </p>${quotesHtml}`,
     ctaUrl: awardsUrl,
     ctaLabel: 'View Awards',

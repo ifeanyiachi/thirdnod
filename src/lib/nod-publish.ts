@@ -96,9 +96,9 @@ export async function publishNodForPaidOrder(orderId: string): Promise<boolean> 
     .where(eq(nodRecipients.nodId, published.id))
     .limit(1)
 
-  if (recipient?.email) {
-    deliverNodEmail(published.id, slug, recipient.email, recipient.recipientName, senderId).catch(console.error)
-  }
+  const emailing = recipient?.email
+    ? deliverNodEmail(published.id, slug, recipient.email, recipient.recipientName, senderId).catch(console.error)
+    : null
   if (recipient) {
     try {
       await saveRecipientAsContact(senderId, {
@@ -111,5 +111,7 @@ export async function publishNodForPaidOrder(orderId: string): Promise<boolean> 
       console.error('[publishNodForPaidOrder] Saving the contact failed:', err)
     }
   }
+  // Vercel can freeze the function once the caller responds, so the email must be out by then.
+  await emailing
   return true
 }

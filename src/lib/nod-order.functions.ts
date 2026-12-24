@@ -6,6 +6,7 @@ import { db } from './db'
 import {
   designAssets,
   fonts,
+  nodDeliveries,
   nodRecipients,
   nods,
   nodSwatches,
@@ -17,7 +18,7 @@ import {
 } from './db/schema'
 import type { GiftItem } from './gift-cart.types'
 import type { DeliveryAddress } from './recipient.types'
-import { nodOrderState } from './nod-order-state'
+import { nodEmailState, nodOrderState } from './nod-order-state'
 import { readNodCustomization } from './nod.types'
 import { elsewhereLabel } from './shipping-zones'
 
@@ -60,6 +61,7 @@ export const getNodOrder = createServerFn({ method: 'GET' })
         nodId: nods.id,
         slug: nods.slug,
         nodStatus: nods.status,
+        publishedAt: nods.publishedAt,
         message: nods.messageBody,
         customization: nods.customization,
         recipientName: nodRecipients.recipientName,
@@ -79,12 +81,19 @@ export const getNodOrder = createServerFn({ method: 'GET' })
     if (!row) return null
 
     const { backgroundId, swatchId, fontId } = readNodCustomization(row.customization)
-    const [gifts, copies, background, swatch, font] = await Promise.all([
+    const [gifts, copies, delivery, background, swatch, font] = await Promise.all([
       getOrderGifts(orderId, row.currencyCode),
       db
         .select({ id: orderItems.id })
         .from(orderItems)
         .where(and(eq(orderItems.orderId, orderId), eq(orderItems.itemType, 'physical_nod'))),
+      db
+        .select({ status: nodDeliveries.status })
+        .from(nodDeliveries)
+        .where(and(eq(nodDeliveries.nodId, row.nodId), eq(nodDeliveries.channel, 'email')))
+        .orderBy(desc(nodDeliveries.createdAt))
+        .limit(1)
+        .then((r) => r[0] ?? null),
       backgroundId
         ? db
             .select({ colorHex: designAssets.colorHex, fileUrl: designAssets.fileUrl })
@@ -108,13 +117,15 @@ export const getNodOrder = createServerFn({ method: 'GET' })
         : null,
     ])
 
+    const { env } = await import('./env')
     return {
       state: nodOrderState({ ...row, published: row.nodStatus === 'published' }),
       nodId: row.nodId,
-      slug: row.slug ?? row.nodId,
+      nodUrl: `${env.APP_URL}/n/${row.slug ?? row.nodId}`,
       message: row.message,
       recipientName: row.recipientName ?? '',
       email: row.email ?? '',
+      emailState: nodEmailState(delivery?.status, row.publishedAt),
       phoneNumber: row.phoneNumber ?? '',
       total: row.total,
       currencyCode: row.currencyCode,

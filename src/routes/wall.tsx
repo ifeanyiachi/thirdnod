@@ -148,7 +148,7 @@ function WallPage() {
               The wall of <span className="text-brand">gratitude</span>
             </h1>
             <p className="m-0 text-title-sm leading-relaxed text-ink-soft font-normal">
-              Thank-you notes pinned up for everyone to read. Leave a reaction, write back, or pin one of your own.
+              Thank-you notes for everyone to read. Leave a reaction, write back, or send one of your own.
             </p>
           </div>
           <Link
@@ -157,7 +157,7 @@ function WallPage() {
             className="inline-flex -rotate-2 items-center gap-2.5 rounded bg-highlight px-6 py-4 text-body-lg font-semibold text-foreground no-underline shadow-[0_8px_18px_-8px_rgba(60,40,20,0.45)]"
           >
             <Plus className="size-[18px]" />
-            Pin a nod
+            Send a nod
           </Link>
         </section>
 

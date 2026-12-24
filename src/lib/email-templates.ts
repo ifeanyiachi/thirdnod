@@ -1,6 +1,17 @@
+export function escapeHtml(s: string): string {
+  return s
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;')
+}
+
 type EmailTemplateOptions = {
+  /** Plain text, like every field but bodyHtml: it is escaped here. */
   headerTitle: string
   headerSubtitle?: string
+  /** Inserted as is: escape any user text in it with escapeHtml. */
   bodyHtml: string
   /** Omit both for an email without a button (e.g. a sign-in code). */
   ctaUrl?: string
@@ -18,15 +29,15 @@ export function buildEmailHtml(opts: EmailTemplateOptions): string {
     <tr><td align="center">
       <table width="480" cellpadding="0" cellspacing="0" style="background:#ffffff;border-radius:16px;overflow:hidden;">
         <tr><td style="background:#fde8da;padding:40px 32px;text-align:center;">
-          ${opts.headerSubtitle ? `<p style="margin:0;font-size:14px;color:#78716c;">${opts.headerSubtitle}</p>` : ''}
-          <p style="margin:${opts.headerSubtitle ? '8px 0 0' : '0'};font-size:22px;font-weight:700;color:#1c1917;">${opts.headerTitle}</p>
+          ${opts.headerSubtitle ? `<p style="margin:0;font-size:14px;color:#78716c;">${escapeHtml(opts.headerSubtitle)}</p>` : ''}
+          <p style="margin:${opts.headerSubtitle ? '8px 0 0' : '0'};font-size:22px;font-weight:700;color:#1c1917;">${escapeHtml(opts.headerTitle)}</p>
         </td></tr>
         <tr><td style="padding:32px;">
           ${opts.bodyHtml}
           ${opts.ctaUrl && opts.ctaLabel ? `<table width="100%" cellpadding="0" cellspacing="0">
             <tr><td align="center">
               <a href="${opts.ctaUrl}" style="display:inline-block;background:#e8614d;color:#ffffff;font-size:15px;font-weight:600;padding:12px 32px;border-radius:999px;text-decoration:none;">
-                ${opts.ctaLabel}
+                ${escapeHtml(opts.ctaLabel)}
               </a>
             </td></tr>
           </table>
@@ -36,7 +47,7 @@ export function buildEmailHtml(opts: EmailTemplateOptions): string {
         </td></tr>
       </table>
       <p style="margin:24px 0 0;font-size:11px;color:#a8a29e;text-align:center;">
-        ${footer}
+        ${escapeHtml(footer)}
       </p>
     </td></tr>
   </table>
@@ -58,14 +69,14 @@ export function buildNotificationEmailHtml(opts: {
     <tr><td align="center">
       <table width="480" cellpadding="0" cellspacing="0" style="background:#ffffff;border-radius:16px;overflow:hidden;">
         <tr><td style="background:#fde8da;padding:32px;text-align:center;">
-          <p style="margin:0;font-size:20px;font-weight:700;color:#1c1917;">${opts.headerTitle}</p>
+          <p style="margin:0;font-size:20px;font-weight:700;color:#1c1917;">${escapeHtml(opts.headerTitle)}</p>
         </td></tr>
         <tr><td style="padding:32px;">
           ${opts.bodyHtml}
           <table width="100%" cellpadding="0" cellspacing="0" style="margin-top:24px;">
             <tr><td align="center">
               <a href="${opts.ctaUrl}" style="display:inline-block;background:#e8614d;color:#ffffff;font-size:14px;font-weight:600;padding:10px 28px;border-radius:999px;text-decoration:none;">
-                ${opts.ctaLabel}
+                ${escapeHtml(opts.ctaLabel)}
               </a>
             </td></tr>
           </table>

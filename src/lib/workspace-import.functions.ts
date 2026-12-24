@@ -14,7 +14,7 @@ import {
 } from './db/schema'
 import { requirePermission } from './workspace-auth'
 import { sendEmail } from './email'
-import { buildEmailHtml } from './email-templates'
+import { buildEmailHtml, escapeHtml } from './email-templates'
 import { resolveDepartmentIds } from './departments.functions'
 
 const importRowSchema = z.object({
@@ -176,9 +176,9 @@ export const bulkImportMembers = createServerFn({ method: 'POST' })
           subject: `You've been added to ${workspace.name} on Thirdnod`,
           html: `
             <div style="font-family: 'Plus Jakarta Sans',-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif; max-width: 480px; margin: 0 auto; padding: 24px;">
-              <h2 style="margin: 0 0 16px;">Welcome to ${workspace.name}!</h2>
+              <h2 style="margin: 0 0 16px;">Welcome to ${escapeHtml(workspace.name)}!</h2>
               <p style="color: #555; line-height: 1.6;">
-                You've been added to <strong>${workspace.name}</strong> on Thirdnod.
+                You've been added to <strong>${escapeHtml(workspace.name)}</strong> on Thirdnod.
               </p>
               <a href="${env.APP_URL}/workspace/${data.slug}"
                  style="display: inline-block; margin-top: 16px; padding: 12px 24px; background: ${BRAND_COLOR}; color: #fff; text-decoration: none; border-radius: 9999px; font-weight: 500;">
@@ -266,7 +266,7 @@ export const bulkImportMembers = createServerFn({ method: 'POST' })
             html: buildEmailHtml({
               headerTitle: 'Activate your account',
               headerSubtitle: `Welcome to ${workspace.name}!`,
-              bodyHtml: `<p>${session.user.name} has created a Thirdnod account for you and added you to the <strong>${workspace.name}</strong> workspace.</p><p>Click the button below to set your password and get started.</p>`,
+              bodyHtml: `<p>${escapeHtml(session.user.name)} has created a Thirdnod account for you and added you to the <strong>${escapeHtml(workspace.name)}</strong> workspace.</p><p>Click the button below to set your password and get started.</p>`,
               ctaUrl: `${env.APP_URL}/claim-account?token=${token}`,
               ctaLabel: 'Set up your account',
               footer: 'This link expires in 30 days.',
@@ -325,8 +325,8 @@ export const bulkImportMembers = createServerFn({ method: 'POST' })
                 <div style="font-family: 'Plus Jakarta Sans',-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif; max-width: 480px; margin: 0 auto; padding: 24px;">
                   <h2 style="margin: 0 0 16px;">You've been invited!</h2>
                   <p style="color: #555; line-height: 1.6;">
-                    You've been invited to join <strong>${workspace.name}</strong> on Thirdnod.
-                    ${row.name ? `We've set up your profile as <strong>${row.name}</strong>.` : ''}
+                    You've been invited to join <strong>${escapeHtml(workspace.name)}</strong> on Thirdnod.
+                    ${row.name ? `We've set up your profile as <strong>${escapeHtml(row.name)}</strong>.` : ''}
                   </p>
                   <a href="${inviteUrl}"
                      style="display: inline-block; margin-top: 16px; padding: 12px 24px; background: ${BRAND_COLOR}; color: #fff; text-decoration: none; border-radius: 9999px; font-weight: 500;">

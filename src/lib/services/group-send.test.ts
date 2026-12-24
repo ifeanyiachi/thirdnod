@@ -26,7 +26,7 @@ vi.mock('./email-dispatch', () => ({
 }))
 
 import { sendScheduledGroup } from './group-send'
-import { deliverGroupNodEmail } from './email-dispatch'
+import { deliverGroupNodEmail, notifyContributorsOfPublish } from './email-dispatch'
 
 describe('sendScheduledGroup', () => {
   beforeEach(() => {
@@ -44,6 +44,22 @@ describe('sendScheduledGroup', () => {
     )
     await expect(sendScheduledGroup('g1')).resolves.toBe('sent')
     expect(deliverGroupNodEmail).toHaveBeenCalledWith('g1', 'sam@example.com', 'Sam', 'Ada')
+  })
+
+  it('waits for the emails before finishing', async () => {
+    results.push(
+      [{ id: 'g1', organizerName: 'Ada' }],
+      [{ value: 2 }],
+      [{ id: 'g1' }],
+      [{ recipientName: 'Sam', email: 'sam@example.com' }],
+    )
+    const finished: string[] = []
+    const slowly = (name: string) => () =>
+      new Promise<void>((resolve) => setTimeout(() => (finished.push(name), resolve()), 5))
+    vi.mocked(deliverGroupNodEmail).mockImplementationOnce(slowly('recipient'))
+    vi.mocked(notifyContributorsOfPublish).mockImplementationOnce(slowly('contributors'))
+    await sendScheduledGroup('g1')
+    expect(finished.sort()).toEqual(['contributors', 'recipient'])
   })
 
   it('does nothing for a cancelled, rescheduled or already-sent card', async () => {

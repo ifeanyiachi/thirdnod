@@ -518,14 +518,14 @@ export const deliverCard = createServerFn({ method: 'POST' })
     // Email recipients
     const { sendEmail } = await import('./email')
     const { env } = await import('./env')
-    const { buildNotificationEmailHtml } = await import('./email-templates')
+    const { buildNotificationEmailHtml, escapeHtml } = await import('./email-templates')
 
     for (const r of recipients) {
       if (!r.email) continue
       const recipientName = r.name ?? r.userName ?? 'there'
       const html = buildNotificationEmailHtml({
         headerTitle: `You received a card: ${card.title}`,
-        bodyHtml: `<p>Hi ${recipientName},</p><p>Your team signed a card for you! ${sigCount?.count ?? 0} people left messages.</p>`,
+        bodyHtml: `<p>Hi ${escapeHtml(recipientName)},</p><p>Your team signed a card for you! ${sigCount?.count ?? 0} people left messages.</p>`,
         ctaUrl: `${env.APP_URL}${cardUrl}`,
         ctaLabel: 'View Your Card',
       })

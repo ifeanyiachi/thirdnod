@@ -39,16 +39,18 @@ function NodSentPage() {
   const router = useRouter()
   const [slow, setSlow] = useState(false)
   const confirming = order.state === 'confirming'
+  // The nod is out a moment before its email's result is recorded.
+  const emailing = !confirming && order.email !== '' && order.emailState === 'sending'
 
   useEffect(() => {
-    if (!confirming) return
+    if (!confirming && !emailing) return
     const poll = setInterval(() => void router.invalidate(), POLL_MS)
     const timer = setTimeout(() => setSlow(true), SLOW_AFTER_MS)
     return () => {
       clearInterval(poll)
       clearTimeout(timer)
     }
-  }, [confirming, router])
+  }, [confirming, emailing, router])
 
   const goHome = () => { window.location.href = '/dashboard' }
 
@@ -98,9 +100,10 @@ function NodSentPage() {
           message={order.message}
           theme={order.theme}
           email={order.email}
+          emailState={order.emailState}
           phoneNumber={order.phoneNumber}
           copyNote={order.hasCopy ? `A copy is on its way${order.deliveryPlace ? ` to ${order.deliveryPlace}` : ''}` : null}
-          noteUrl={`${typeof window !== 'undefined' ? window.location.origin : ''}/n/${order.slug}`}
+          noteUrl={order.nodUrl}
           order={{
             orderId,
             gifts: order.gifts,

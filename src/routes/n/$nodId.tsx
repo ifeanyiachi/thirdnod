@@ -12,7 +12,7 @@ import { getDesignDefaults } from '@/lib/assets.functions'
 import { useCoverFont } from '@/components/nods/group-cover'
 import { GiftMark, PinboardPage, StaffPick, Tape } from '@/components/pinboard/board'
 import { backgroundStyle, fontStyle, paperInk, paperStyle, resolvePaper } from '@/components/pinboard/design'
-import { CommentThread, PinANodCard, ReactionsPanel, useInteractions } from '@/components/pinboard/interactions'
+import { CommentThread, SendANodCard, ReactionsPanel, useInteractions } from '@/components/pinboard/interactions'
 
 export const Route = createFileRoute('/n/$nodId')({
   loader: async ({ params }) => {
@@ -88,7 +88,7 @@ function NoteViewPage() {
   const paper = resolvePaper(nod.swatch, defaults)
   const { ink, soft, rule, chip } = paperInk(paper)
   const recipient = nod.recipientName || 'someone special'
-  const pinnedOn = nod.publishedAt
+  const sentOn = nod.publishedAt
     ? new Date(nod.publishedAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })
     : null
 
@@ -131,13 +131,13 @@ function NoteViewPage() {
               </div>
             )}
 
-            {(pinnedOn || nod.tags.length > 0) && (
+            {(sentOn || nod.tags.length > 0) && (
               <div
                 className="mt-6 flex flex-wrap items-center gap-2.5 border-t border-dashed pt-4 font-sans text-body-sm"
                 style={{ color: soft, borderColor: rule }}
               >
-                {pinnedOn && <span>Pinned {pinnedOn}</span>}
-                {pinnedOn && nod.tags.length > 0 && <span aria-hidden="true">·</span>}
+                {sentOn && <span>Sent {sentOn}</span>}
+                {sentOn && nod.tags.length > 0 && <span aria-hidden="true">·</span>}
                 {nod.tags.map((tag) => (
                   <Link
                     key={tag}
@@ -191,7 +191,7 @@ function NodConversation({ nod }: { nod: PublicNod }) {
         <aside className="flex flex-[1_1_300px] flex-col gap-6">
           {loaded && <ReactionsPanel reactions={reactions} signedIn={!!currentUserId} onToggle={toggle} />}
           <ShareActions nodId={nod.id} signedIn={!!currentUserId} />
-          <PinANodCard fromNodId={nod.id} />
+          <SendANodCard fromNodId={nod.id} />
         </aside>
       </div>
     </main>
