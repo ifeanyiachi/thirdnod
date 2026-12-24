@@ -104,7 +104,7 @@ function CheckoutPage() {
     setShippingAddress((prev) => ({ ...prev, country: countryCode, state: '', area: '' }))
   }
 
-  const { areas, rates, rate: selectedRate, setRateId, loading: shippingLoading, message: shippingMessage } =
+  const { areas, rates, rate: selectedRate, setRateId, loading: shippingLoading, message: shippingMessage, retry: retryShipping } =
     useDeliveryOptions({ ...shippingAddress, typedState: states.length === 0 })
 
   const handleApplyDiscount = async () => {
@@ -334,7 +334,10 @@ function CheckoutPage() {
                   </div>
                 )}
                 {shippingMessage && (
-                  <p className="mt-4 text-caption text-warning-strong">{shippingMessage}</p>
+                  <p className="mt-4 text-caption text-warning-strong">
+                    {shippingMessage}
+                    {retryShipping && <>{' '}<button type="button" onClick={retryShipping} className="font-semibold underline underline-offset-2">Try again</button></>}
+                  </p>
                 )}
                 {rates.length > 0 && (
                   <div className="mt-4 space-y-2">

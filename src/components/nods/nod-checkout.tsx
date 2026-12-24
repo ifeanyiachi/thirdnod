@@ -86,7 +86,7 @@ export function NodCheckout({
 
   const regionReady = country !== '' && region.trim() !== ''
 
-  const { areas, rates, rate, setRateId, loading, message } = useDeliveryOptions({
+  const { areas, rates, rate, setRateId, loading, message, retry } = useDeliveryOptions({
     country,
     state: region,
     area,
@@ -242,7 +242,10 @@ export function NodCheckout({
                     Getting delivery options…
                   </p>
                 ) : message ? (
-                  <p className="text-body text-warning-strong">{message}</p>
+                  <p className="text-body text-warning-strong">
+                    {message}
+                    {retry && <>{' '}<button type="button" onClick={retry} className="font-semibold underline underline-offset-2">Try again</button></>}
+                  </p>
                 ) : null}
               </div>
 
