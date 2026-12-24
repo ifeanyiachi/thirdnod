@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { User, AtSign } from 'lucide-react'
 import { Spinner } from '@/components/ui/spinner'
 import { getContacts, searchUsersByUsername } from '@/lib/contacts.functions'
+import { useEarlyTyping } from '@/lib/hooks/use-early-typing'
 import type { RecipientDetails, DeliveryAddress } from '@/lib/recipient.types'
 
 type ContactResult = {
@@ -52,6 +53,7 @@ export function RecipientNameInput({
   const [searchMode, setSearchMode] = useState<'contact' | 'username'>('contact')
   const [showSuggestions, setShowSuggestions] = useState(false)
   const [searchLoading, setSearchLoading] = useState(false)
+  const inputRef = useRef<HTMLInputElement>(null)
   const suggestionsRef = useRef<HTMLDivElement>(null)
   const searchTimeout = useRef<ReturnType<typeof setTimeout> | null>(null)
 
@@ -110,6 +112,8 @@ export function RecipientNameInput({
     }, 250)
   }
 
+  useEarlyTyping(inputRef, recipient.recipientName, handleNameChange)
+
   function selectContact(contact: ContactResult) {
     onChange({
       recipientName: contact.name,
@@ -143,6 +147,7 @@ export function RecipientNameInput({
   return (
     <div className="relative min-w-0 flex-1" ref={suggestionsRef}>
       <input
+        ref={inputRef}
         type="text"
         value={recipient.recipientName}
         onChange={(e) => handleNameChange(e.target.value)}
