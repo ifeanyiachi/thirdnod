@@ -79,17 +79,12 @@ test('the invite step shares the recipient, the card line and the link', async (
   expect(text).toContain(`"${LINE}"`)
   expect(text.endsWith(inviteUrl)).toBe(true)
 
-  // Copy: retry the click until the hydrated handler flips the label.
+  // Copy: retry the click until the page is hydrated. The label shows for two seconds.
   const copy = page.getByRole('button', { name: /Copy link|Copied/ })
-  await expect
-    .poll(
-      async () => {
-        await copy.click()
-        return copy.textContent()
-      },
-      { timeout: 30_000, intervals: [2_000] },
-    )
-    .toContain('Copied')
+  await expect(async () => {
+    await copy.click()
+    await expect(copy).toContainText('Copied', { timeout: 1_500 })
+  }).toPass({ timeout: 20_000 })
   expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(inviteUrl)
 })
 
