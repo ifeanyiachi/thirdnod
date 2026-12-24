@@ -4,9 +4,12 @@
  * Refuses to run against anything but the local proxy database (db.localtest.me).
  */
 import { neon } from '@neondatabase/serverless'
+import { eq } from 'drizzle-orm'
 import { drizzle } from 'drizzle-orm/neon-http'
 import { hashPassword } from 'better-auth/crypto'
+import { featureFlags } from '../src/lib/db/schema/platform'
 import { accounts, users } from '../src/lib/db/schema/users'
+import { userBankDetails, wishlists } from '../src/lib/db/schema/wishlist'
 import { useLocalNeonProxy } from '../src/lib/db/local-proxy'
 
 const url = process.env.DATABASE_URL
@@ -37,3 +40,17 @@ if (user) {
 } else {
   console.log(`seed-e2e: ${EMAIL} already exists`)
 }
+
+// The wishlist specs add a custom item, which needs the feature on, a wishlist, a payout
+// account and a shipping address.
+await db.update(featureFlags).set({ enabled: true }).where(eq(featureFlags.key, 'wishlist_enabled'))
+const [{ id: userId }] = await db.select({ id: users.id }).from(users).where(eq(users.email, EMAIL))
+await db
+  .update(users)
+  .set({ shippingAddress: { street: '1 Test Street', state: 'Lagos', country: 'Nigeria' } })
+  .where(eq(users.id, userId))
+await db.insert(wishlists).values({ userId, title: 'Test wishlist', isActive: true }).onConflictDoNothing()
+await db
+  .insert(userBankDetails)
+  .values({ userId, bankName: 'Test Bank', accountNumber: '0000000000', accountName: 'Ifeanyi' })
+  .onConflictDoNothing()

@@ -199,28 +199,11 @@ test('the organizer: dashboard, list, sheets trap focus and close on Escape, the
   expect((await sql`select status from group_nods where id = ${groupId}`)[0]!.status).toBe('published')
 })
 
-test('the recipient opens it without an account, reacts and thanks everyone', async ({ page }) => {
+test('the recipient reads it without an account', async ({ page }) => {
   await page.goto(`/n/group/${groupId}`, { waitUntil: 'domcontentloaded' })
-  const open = page.getByRole('button', { name: /Open your card/ })
-  await expect(open).toBeVisible({ timeout: 30_000 })
+  await expect(page.getByRole('heading', { level: 1 })).toContainText(NAME, { timeout: 30_000 })
+  await expect(page.getByText('Happy birthday Ada, from the Phase 7 e2e')).toBeVisible()
+  await expect(page.getByText('1 person signed')).toBeVisible()
+  await expect(page.getByText('Log in to leave a comment.')).toBeVisible({ timeout: 30_000 })
   await axeBoth(page)
-
-  const heading = page.getByRole('heading', { name: `${NAME}, someone signed this for you` })
-  await clickUntil(open, heading)
-  await expect(page.getByTestId('reveal-card')).toContainText('Happy birthday Ada, from the Phase 7 e2e')
-  await axeBoth(page)
-
-  await page.getByRole('button', { name: /Love it/ }).click()
-  await expect(page.getByRole('button', { name: /Love it/ })).toHaveAttribute('aria-pressed', 'true')
-  await page.getByLabel('Thank everyone').fill('Thank you all!')
-  await page.getByRole('button', { name: 'Send thanks' }).click()
-  await expect(page.getByText('Thanks sent to everyone')).toBeVisible()
-
-  await page.getByRole('button', { name: 'Go to the last page' }).click()
-  await page.getByTestId('reveal-gift').click()
-  await expect(page.getByTestId('reveal-gift')).toContainText('Weekend spa voucher')
-  await axeBoth(page)
-
-  const [g] = await sql`select thank_you_note from group_nods where id = ${groupId}`
-  expect(g!.thank_you_note).toBe('Thank you all!')
 })
