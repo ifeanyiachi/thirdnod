@@ -9,7 +9,7 @@ import {
   users,
 } from '@/lib/db/schema'
 import { sendEmail } from '@/lib/email'
-import { buildNotificationEmailHtml } from '@/lib/email-templates'
+import { buildNotificationEmailHtml, escapeHtml } from '@/lib/email-templates'
 import { formatPrice } from '@/lib/utils'
 
 const APP_URL = process.env.APP_URL ?? 'https://thirdnod.com'
@@ -89,7 +89,7 @@ async function sendExpiryNotifications() {
       headerTitle: 'Store Credit Expiring Soon',
       bodyHtml: `
         <p style="margin:0 0 16px;font-size:15px;color:#44403c;">
-          Hi ${user.name ?? 'there'},
+          Hi ${escapeHtml(user.name ?? 'there')},
         </p>
         <p style="margin:0 0 16px;font-size:15px;color:#44403c;">
           Your store credit of <strong>${amount}</strong> will expire on <strong>${expiryDate}</strong>.
@@ -145,7 +145,7 @@ async function sendExpiryNotifications() {
       headerTitle: 'Gift Link Expiring Soon',
       bodyHtml: `
         <p style="margin:0 0 16px;font-size:15px;color:#44403c;">
-          Hi ${user.name ?? 'there'},
+          Hi ${escapeHtml(user.name ?? 'there')},
         </p>
         <p style="margin:0 0 16px;font-size:15px;color:#44403c;">
           Your gift link hasn't been claimed yet and will expire on <strong>${expiryDate}</strong>.
@@ -212,7 +212,7 @@ async function sendExpiryNotifications() {
       headerTitle: 'Store Credit Expired',
       bodyHtml: `
         <p style="margin:0 0 16px;font-size:15px;color:#44403c;">
-          Hi ${user.name ?? 'there'},
+          Hi ${escapeHtml(user.name ?? 'there')},
         </p>
         <p style="margin:0 0 16px;font-size:15px;color:#44403c;">
           <strong>${amount}</strong> of your store credit has expired and been removed from your wallet.
@@ -262,7 +262,7 @@ async function sendExpiryNotifications() {
       headerTitle: 'Gift Link Expired — Credit Refunded',
       bodyHtml: `
         <p style="margin:0 0 16px;font-size:15px;color:#44403c;">
-          Hi ${user.name ?? 'there'},
+          Hi ${escapeHtml(user.name ?? 'there')},
         </p>
         <p style="margin:0 0 16px;font-size:15px;color:#44403c;">
           Your gift link expired because it wasn't claimed in time. The store credit has been refunded to your wallet.

@@ -15,7 +15,7 @@ import {
   workspaceInvitations,
 } from './db/schema'
 import { sendEmail } from './email'
-import { buildEmailHtml } from './email-templates'
+import { buildEmailHtml, escapeHtml } from './email-templates'
 import { requirePermission } from './workspace-auth'
 import { resolveDepartmentIds } from './departments.functions'
 
@@ -109,7 +109,7 @@ export const provisionMember = createServerFn({ method: 'POST' })
         subject: `You've been added to ${workspace.name}`,
         html: buildEmailHtml({
           headerTitle: `Welcome to ${workspace.name}!`,
-          bodyHtml: `<p>${session.user.name} has added you to the <strong>${workspace.name}</strong> workspace on Thirdnod.</p>`,
+          bodyHtml: `<p>${escapeHtml(session.user.name)} has added you to the <strong>${escapeHtml(workspace.name)}</strong> workspace on Thirdnod.</p>`,
           ctaUrl: `${env.APP_URL}/workspace/${workspace.slug}/dashboard`,
           ctaLabel: 'Go to Workspace',
         }),
@@ -170,7 +170,7 @@ export const provisionMember = createServerFn({ method: 'POST' })
       html: buildEmailHtml({
         headerTitle: 'Activate your account',
         headerSubtitle: `Welcome to ${workspace.name}!`,
-        bodyHtml: `<p>${session.user.name} has created a Thirdnod account for you and added you to the <strong>${workspace.name}</strong> workspace.</p><p>Click the button below to set your password and get started.</p>`,
+        bodyHtml: `<p>${escapeHtml(session.user.name)} has created a Thirdnod account for you and added you to the <strong>${escapeHtml(workspace.name)}</strong> workspace.</p><p>Click the button below to set your password and get started.</p>`,
         ctaUrl: `${env.APP_URL}/claim-account?token=${token}`,
         ctaLabel: 'Set up your account',
         footer: 'This link expires in 30 days.',
@@ -414,7 +414,7 @@ export const resendClaimEmail = createServerFn({ method: 'POST' })
       html: buildEmailHtml({
         headerTitle: 'Activate your account',
         headerSubtitle: `Welcome to ${workspace.name}!`,
-        bodyHtml: `<p>${session.user.name} has created a Thirdnod account for you and added you to the <strong>${workspace.name}</strong> workspace.</p><p>Click the button below to set your password and get started.</p>`,
+        bodyHtml: `<p>${escapeHtml(session.user.name)} has created a Thirdnod account for you and added you to the <strong>${escapeHtml(workspace.name)}</strong> workspace.</p><p>Click the button below to set your password and get started.</p>`,
         ctaUrl: `${env.APP_URL}/claim-account?token=${token}`,
         ctaLabel: 'Set up your account',
         footer: 'This link expires in 30 days.',

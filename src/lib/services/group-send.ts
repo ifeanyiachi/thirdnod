@@ -57,10 +57,13 @@ export async function publishGroup(
     .from(nodRecipients)
     .where(eq(nodRecipients.groupNodId, groupId))
 
-  if (emailRecipient && recipient?.email) {
-    deliverGroupNodEmail(groupId, recipient.email, recipient.recipientName, organizerName).catch(console.error)
-  }
-  notifyContributorsOfPublish(groupId, recipient?.recipientName ?? 'someone special', organizerName).catch(console.error)
+  // Awaited: Vercel can freeze the function once it responds, losing unsent email.
+  await Promise.all([
+    emailRecipient && recipient?.email
+      ? deliverGroupNodEmail(groupId, recipient.email, recipient.recipientName, organizerName).catch(console.error)
+      : undefined,
+    notifyContributorsOfPublish(groupId, recipient?.recipientName ?? 'someone special', organizerName).catch(console.error),
+  ])
   return true
 }
 

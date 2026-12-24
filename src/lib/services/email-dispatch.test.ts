@@ -10,7 +10,18 @@ vi.mock('../db', () => ({
 vi.mock('../email', () => ({ sendEmail }))
 vi.mock('../env', () => ({ env: { APP_URL: 'https://thirdnod.test' } }))
 
-import { deliverGroupNodEmail, deliverNodEmail } from './email-dispatch'
+import {
+  deliverGroupNodEmail,
+  deliverNodEmail,
+  sendBadgeEarnedEmail,
+  sendHighlightReceivedEmail,
+  sendHighlightRejectedEmail,
+  sendLevelUpEmail,
+  sendNominationFeedbackEmail,
+  sendRecognitionGapNudgeEmail,
+  sendStreakReminderEmail,
+  sendWeeklyEngagementDigestEmail,
+} from './email-dispatch'
 
 describe('nod emails', () => {
   beforeEach(() => {
@@ -24,6 +35,24 @@ describe('nod emails', () => {
     for (const [{ html }] of sendEmail.mock.calls) {
       expect(html).not.toMatch(/<img|<b>|evil\.test">/)
       expect(html).toContain('&lt;img src=x&gt;')
+    }
+  })
+
+  it('escapes user text in workspace emails', async () => {
+    const x = '<img/src=x>'
+    const base = { recipientEmail: 'jane@example.com', recipientName: x, workspaceName: x, workspaceSlug: 'w' }
+    await sendHighlightReceivedEmail({ ...base, senderName: x, highlightId: 'h' })
+    await sendHighlightRejectedEmail({ ...base, rejectionNote: x, highlightId: 'h' })
+    await sendBadgeEarnedEmail({ ...base, badgeName: x, badgeEmoji: '🏅', note: x })
+    await sendLevelUpEmail({ ...base, levelName: x, level: 2 })
+    await sendStreakReminderEmail({ ...base, currentStreak: 3 })
+    await sendWeeklyEngagementDigestEmail({ ...base, teamSize: 3, avgScore: 1, scoreDelta: 0, gapCount: 0 })
+    await sendRecognitionGapNudgeEmail({ ...base, memberName: x, daysSince: 9 })
+    await sendNominationFeedbackEmail({ ...base, programName: x, programEmoji: null, feedbackLines: [x] })
+    expect(sendEmail).toHaveBeenCalledTimes(8)
+    for (const [{ html }] of sendEmail.mock.calls) {
+      expect(html).not.toContain('<img')
+      expect(html).toContain('&lt;img/src=x&gt;')
     }
   })
 

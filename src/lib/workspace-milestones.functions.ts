@@ -1643,11 +1643,11 @@ export const generateMilestoneCard = createServerFn({ method: 'POST' })
 
     if (celebrant?.email) {
       const name = celebrant.displayName || celebrant.name || 'there'
-      const { sendEmail } = await import('./email')
+      const { sendEmail, escapeHtml } = await import('./email')
       await sendEmail({
         to: celebrant.email,
         subject: `Your milestone card is ready!`,
-        html: `<p>Hi ${name},</p><p>Your team put together a milestone card for you! View it here:</p><p><a href="${process.env.BETTER_AUTH_URL ?? ''}${cardUrl}">View Your Card</a></p>`,
+        html: `<p>Hi ${escapeHtml(name)},</p><p>Your team put together a milestone card for you! View it here:</p><p><a href="${process.env.BETTER_AUTH_URL ?? ''}${cardUrl}">View Your Card</a></p>`,
       })
     }
 

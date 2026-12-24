@@ -1338,11 +1338,11 @@ async function processCardSigningAutoGenerate(now: Date) {
     if (celebrant?.email) {
       const name = celebrant.displayName || celebrant.name || 'there'
       const typeName = evt.type === 'birthday' ? 'birthday' : 'milestone'
-      const { sendEmail } = await import('@/lib/email')
+      const { sendEmail, escapeHtml } = await import('@/lib/email')
       await sendEmail({
         to: celebrant.email,
         subject: `Your ${typeName} card is ready!`,
-        html: `<p>Hi ${name},</p><p>Your team signed a ${typeName} card for you!</p><p><a href="${process.env.BETTER_AUTH_URL ?? ''}${cardUrl}">View Your Card</a></p>`,
+        html: `<p>Hi ${escapeHtml(name)},</p><p>Your team signed a ${typeName} card for you!</p><p><a href="${process.env.BETTER_AUTH_URL ?? ''}${cardUrl}">View Your Card</a></p>`,
       })
     }
 
