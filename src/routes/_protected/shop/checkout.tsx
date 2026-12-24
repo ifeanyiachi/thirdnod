@@ -24,7 +24,7 @@ import {
 import { AppShell } from '@/components/layout/app-shell'
 import { Button } from '@/components/ui/button'
 import { useDeliveryOptions } from '@/lib/hooks/use-delivery-options'
-import { formatPrice } from '@/lib/utils'
+import { formatBusinessDays, formatPrice } from '@/lib/utils'
 import { getProfileUrl } from '@/lib/constants'
 
 type CartData = NonNullable<Awaited<ReturnType<typeof getActiveCart>>>
@@ -367,11 +367,7 @@ function CheckoutPage() {
                             </p>
                             {rate.estimatedDaysMin != null && (
                               <p className="text-caption text-muted-foreground">
-                                {rate.estimatedDaysMin}
-                                {rate.estimatedDaysMax && rate.estimatedDaysMax !== rate.estimatedDaysMin
-                                  ? `–${rate.estimatedDaysMax}`
-                                  : ''}{' '}
-                                business days
+                                {formatBusinessDays(rate.estimatedDaysMin, rate.estimatedDaysMax)}
                               </p>
                             )}
                           </div>
