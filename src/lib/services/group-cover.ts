@@ -2,7 +2,6 @@ import { and, eq, inArray } from 'drizzle-orm'
 import { db } from '../db'
 import { designAssets, fonts } from '../db/schema'
 import {
-  COVER_FONT_NAMES,
   toCoverDesign,
   type CoverDesign,
   type CoverFont,
@@ -17,7 +16,7 @@ type StoredCover = {
 }
 
 /**
- * Resolves a group's stored cover choices into what <GroupCover /> renders.
+ * Resolves a group's stored cover choices into what <NodCover /> renders.
  * Null when nothing is set, so groups created before covers render as before.
  */
 export async function resolveGroupCover(group: StoredCover): Promise<GroupCoverData | null> {
@@ -73,7 +72,7 @@ export async function resolveGroupCovers(
 /** Everything the cover picker offers: active cover designs and the name fonts. */
 export async function loadCoverOptions(): Promise<{
   designs: CoverDesign[]
-  fonts: { modern: CoverFont | null; handwritten: CoverFont | null }
+  fonts: CoverFont[]
 }> {
   const [designRows, fontRows] = await Promise.all([
     db
@@ -82,17 +81,14 @@ export async function loadCoverOptions(): Promise<{
       .where(eq(designAssets.isActive, true))
       .orderBy(designAssets.displayOrder),
     db
-      .select({ id: fonts.id, name: fonts.name, familyName: fonts.familyName, fileUrl: fonts.fileUrl })
+      .select({ id: fonts.id, familyName: fonts.familyName, fileUrl: fonts.fileUrl })
       .from(fonts)
-      .where(and(eq(fonts.isActive, true), inArray(fonts.name, Object.values(COVER_FONT_NAMES)))),
+      .where(eq(fonts.isActive, true))
+      .orderBy(fonts.displayOrder),
   ])
-  const font = (name: string) => {
-    const row = fontRows.find((f) => f.name === name)
-    return row ? { id: row.id, familyName: row.familyName, fileUrl: row.fileUrl } : null
-  }
   return {
     designs: designRows.map(toCoverDesign).filter((d): d is CoverDesign => d !== null),
-    fonts: { modern: font(COVER_FONT_NAMES.modern), handwritten: font(COVER_FONT_NAMES.handwritten) },
+    fonts: fontRows,
   }
 }
 

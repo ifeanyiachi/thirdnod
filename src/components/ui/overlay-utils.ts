@@ -28,6 +28,33 @@ export function useScrollLock(active: boolean) {
   }, [active])
 }
 
+// Escape closes only the top overlay, so a Dialog opened from inside a Sheet
+// doesn't take the Sheet down with it.
+const escapeStack: object[] = []
+
+export function useEscape(active: boolean, onEscape: () => void) {
+  const latest = React.useRef(onEscape)
+  React.useEffect(() => {
+    latest.current = onEscape
+  })
+  React.useEffect(() => {
+    if (!active) return
+    const layer = {}
+    escapeStack.push(layer)
+    function onKeyDown(e: KeyboardEvent) {
+      if (e.key !== 'Escape' || e.defaultPrevented || escapeStack.at(-1) !== layer) return
+      // Claimed: closing may unmount this layer before the next listener runs.
+      e.preventDefault()
+      latest.current()
+    }
+    document.addEventListener('keydown', onKeyDown)
+    return () => {
+      document.removeEventListener('keydown', onKeyDown)
+      escapeStack.splice(escapeStack.indexOf(layer), 1)
+    }
+  }, [active])
+}
+
 // Makes everything outside the overlay inert while it is open, so screen-reader
 // browse mode and the virtual cursor cannot escape into the background —
 // aria-modal alone doesn't enforce this. The overlays render inline (not in a

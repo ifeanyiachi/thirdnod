@@ -1,16 +1,17 @@
 import { createFileRoute, Link } from '@tanstack/react-router'
 import { useEffect, useState } from 'react'
 import { sendVerificationEmail, verifyEmail } from '@/lib/auth-client'
-import { Button } from '@/components/ui/button'
 import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from '@/components/ui/card'
-const inputClass =
-  'w-full rounded-lg border border-border bg-transparent px-3 py-2 text-body text-foreground placeholder:text-muted-foreground/50 focus:outline-none focus:ring-1 focus:ring-border'
+  AuthSplit,
+  FormError,
+  authButtonClass,
+  authInputClass,
+  authLabelClass,
+  authLinkClass,
+} from '@/components/auth/auth-form'
+import { Button, buttonVariants } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { cn } from '@/lib/utils'
 
 export const Route = createFileRoute('/_auth/verify-email')({
   validateSearch: (search: Record<string, unknown>) => {
@@ -54,67 +55,40 @@ function VerifyEmailPage() {
     return <CheckYourEmailView />
   }
 
-  if (status === 'verifying') {
+  // 'idle' is the render before the effect starts, including on the server.
+  if (status === 'idle' || status === 'verifying') {
     return (
-      <>
-        <div className="mb-8 text-center">
-          <h1 className="text-title-sm">Thirdnod</h1>
-        </div>
-        <Card>
-          <CardHeader>
-            <CardTitle>Verifying your email</CardTitle>
-            <CardDescription>
-              Please wait while we verify your email address...
-            </CardDescription>
-          </CardHeader>
-        </Card>
-      </>
+      <AuthSplit
+        art="bud"
+        title="Verifying your email"
+        description="Please wait while we verify your email address…"
+      />
     )
   }
 
   if (status === 'success') {
     return (
-      <>
-        <div className="mb-8 text-center">
-          <h1 className="text-title-sm">Thirdnod</h1>
-        </div>
-        <Card>
-          <CardHeader>
-            <CardTitle>Email verified!</CardTitle>
-            <CardDescription>
-              Your email has been verified. Redirecting you to your dashboard...
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <a href={callbackURL}>
-              <Button variant="outline" className="w-full">
-                Go to dashboard
-              </Button>
-            </a>
-          </CardContent>
-        </Card>
-      </>
+      <AuthSplit
+        art="bouquet"
+        title="Email verified!"
+        description="Your email has been verified. Redirecting you to your dashboard…"
+      >
+        <a href={callbackURL} className={cn(buttonVariants({ variant: 'outline', size: 'lg' }), authButtonClass, 'bg-card')}>
+          Go to dashboard
+        </a>
+      </AuthSplit>
     )
   }
 
   // Error state
   return (
-    <>
-      <div className="mb-8 text-center">
-        <h1 className="text-title-sm">Thirdnod</h1>
-      </div>
-      <Card>
-        <CardHeader>
-          <CardTitle>Verification failed</CardTitle>
-          <CardDescription>
-            {error || 'This verification link is invalid or has expired.'}
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          <ResendVerificationForm callbackURL={callbackURL} />
-        </CardContent>
-      </Card>
-    </>
+    <AuthSplit
+      art="wilted"
+      title="Verification failed"
+      description={error || 'This verification link is invalid or has expired.'}
+    >
+      <ResendVerificationForm callbackURL={callbackURL} />
+    </AuthSplit>
   )
 }
 
@@ -122,31 +96,18 @@ function CheckYourEmailView() {
   const { callbackURL } = Route.useSearch()
 
   return (
-    <>
-      <div className="mb-8 text-center">
-        <h1 className="text-title-sm">Thirdnod</h1>
-      </div>
-      <Card>
-        <CardHeader>
-          <CardTitle>Check your email</CardTitle>
-          <CardDescription>
-            We sent you a verification link. Please check your inbox and click
-            the link to verify your email address.
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="grid gap-4">
-          <ResendVerificationForm callbackURL={callbackURL} />
-          <p className="text-center text-caption text-muted-foreground">
-            <Link
-              to="/login"
-              className="font-medium text-foreground hover:underline"
-            >
-              Back to sign in
-            </Link>
-          </p>
-        </CardContent>
-      </Card>
-    </>
+    <AuthSplit
+      art="bud"
+      title="Check your email"
+      description="We sent you a verification link. Please check your inbox and click the link to verify your email address."
+    >
+      <ResendVerificationForm callbackURL={callbackURL} />
+      <p className="text-body">
+        <Link to="/login" className={cn('inline-block py-2.5', authLinkClass)}>
+          Back to sign in
+        </Link>
+      </p>
+    </AuthSplit>
   )
 }
 
@@ -178,34 +139,31 @@ function ResendVerificationForm({ callbackURL }: { callbackURL: string }) {
 
   if (sent) {
     return (
-      <div className="rounded-sm bg-brand/10 px-3 py-2 text-center text-caption text-brand-strong">
+      <p role="status" className="rounded-lg bg-success-soft px-3.5 py-2.5 text-body text-success-strong">
         Verification email sent! Check your inbox.
-      </div>
+      </p>
     )
   }
 
   return (
     <form onSubmit={handleResend} className="grid gap-4">
-      {error && (
-        <div className="rounded-sm bg-destructive/10 px-3 py-2 text-caption text-destructive">
-          {error}
-        </div>
-      )}
+      {error && <FormError>{error}</FormError>}
       <div className="grid gap-1.5">
-        <label htmlFor="resend-email" className="text-body font-medium text-foreground">Email</label>
-        <input
+        <label htmlFor="resend-email" className={authLabelClass}>Email</label>
+        <Input
           id="resend-email"
           type="email"
+          size="lg"
           placeholder="you@example.com"
           value={email}
           onChange={(e) => setEmail(e.target.value)}
           required
           autoComplete="email"
-          className={inputClass}
+          className={authInputClass}
         />
       </div>
-      <Button type="submit" disabled={loading}>
-        {loading ? 'Sending...' : 'Resend verification email'}
+      <Button type="submit" size="lg" className={authButtonClass} disabled={loading}>
+        {loading ? 'Sending…' : 'Resend verification email'}
       </Button>
     </form>
   )

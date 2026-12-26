@@ -386,6 +386,20 @@
       "when": 1789920000000,
       "tag": "0054_group_nod_occasion",
       "breakpoints": true
+    },
+    {
+      "idx": 55,
+      "version": "7",
+      "when": 1790006400000,
+      "tag": "0055_guest_interactions",
+      "breakpoints": true
+    },
+    {
+      "idx": 56,
+      "version": "7",
+      "when": 1790092800000,
+      "tag": "0056_nod_sender_name",
+      "breakpoints": true
     }
   ]
 }

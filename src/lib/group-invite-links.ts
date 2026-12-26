@@ -17,20 +17,54 @@ export function whatsappReminderUrl(phone: string | null | undefined, message: s
 
 /**
  * The message an organizer shares with everyone at once (WhatsApp, copy). Names
- * the recipient and quotes the organizer's line for the card when there is one.
+ * the recipient, quotes the organizer's line when there is one, and says when to
+ * sign by. Always ends with the link.
  */
 export function groupShareMessage({
   recipientName,
   line,
+  deadline,
   inviteUrl,
 }: {
   recipientName: string | null | undefined
   line?: string | null
+  deadline?: Date | string | null
   inviteUrl: string
 }): string {
   const name = recipientName?.trim() || 'someone special'
-  const quoted = line?.trim() ? ` "${line.trim()}"` : ''
-  return `We're signing a group card for ${name}.${quoted} Add your message here, no account needed: ${inviteUrl}`
+  const quoted = line?.trim() ? ` “${line.trim()}”` : ''
+  const by = deadline ? ` by ${formatSignBy(deadline)}` : ''
+  return `We’re signing a Group Nod for ${name}.${quoted} Add your message${by}, no account needed: ${inviteUrl}`
+}
+
+/** "Friday 8 January". Sign-by dates are stored as UTC days; a scheduled send is an instant, so pass no zone. */
+export function formatSignBy(deadline: Date | string, timeZone: string | undefined = 'UTC'): string {
+  const date = new Date(deadline)
+  const part = (o: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat('en-GB', { ...o, timeZone }).format(date)
+  return `${part({ weekday: 'long' })} ${part({ day: 'numeric', month: 'long' })}`
+}
+
+export type Person = { name: string; contact: string }
+
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+
+export const isEmail = (contact: string) => EMAIL_RE.test(contact.trim())
+
+/** `inviteContributors` accepts at most this many people at once. */
+export const MAX_PEOPLE = 50
+
+/** What's wrong with a person about to be added, or null when they can be. */
+export function personError(person: Person, people: Person[]): string | null {
+  const contact = person.contact.trim()
+  if (!person.name.trim()) return 'Add their name.'
+  if (!contact) return 'Add their email or WhatsApp number.'
+  // Anything that isn't an email is treated as a phone number, so catch mistyped emails here.
+  if (!isEmail(contact) && !(/^[+\d\s().-]+$/.test(contact) && contact.replace(/\D/g, '').length >= 7)) {
+    return 'That doesn’t look like an email or WhatsApp number.'
+  }
+  if (people.some((p) => p.contact.trim().toLowerCase() === contact.toLowerCase())) return 'They’re already on the list.'
+  if (people.length >= MAX_PEOPLE) return `You can add ${MAX_PEOPLE} people here. Share the link with the rest.`
+  return null
 }
 
 /** A wa.me link with no number: WhatsApp asks who to send the prefilled message to. */

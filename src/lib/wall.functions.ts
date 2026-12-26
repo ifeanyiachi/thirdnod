@@ -26,7 +26,7 @@ import {
 
 const PAGE_SIZE = 24
 const PREVIEW_MAX = 480
-const AVG_CHARS_PER_LINE = 46
+const AVG_CHARS_PER_LINE = 25
 
 const wallFiltersSchema = z.object({
   search: z.string().max(200).optional(),
@@ -99,7 +99,7 @@ function normalizeAndPreview(body: string): {
 }
 
 /**
- * Deterministic per-nod line-clamp (4–7 lines) seeded by the nod id, so the wall
+ * Deterministic per-nod line-clamp (7–10 lines) seeded by the nod id, so the wall
  * has organic height variation even across a run of brand-new, un-engaged nods —
  * and the same nod is always the same height on every load and for every viewer.
  * Engagement (featured / well-reacted) is only an accent that bumps it taller.
@@ -111,9 +111,9 @@ function clampLinesFromId(
 ): number {
   let h = 0
   for (let i = 0; i < id.length; i++) h = (h * 31 + id.charCodeAt(i)) >>> 0
-  const buckets = [4, 5, 5, 6, 6, 7]
+  const buckets = [7, 8, 8, 9, 9, 10]
   let lines = buckets[h % buckets.length]
-  if (featured || reactionCount >= 10) lines = Math.min(8, lines + 1)
+  if (featured || reactionCount >= 10) lines = Math.min(11, lines + 1)
   return lines
 }
 
@@ -295,7 +295,20 @@ export const getWallNods = createServerFn({ method: 'GET' })
       indexQuery = indexQuery.orderBy(desc(combined.publishedAt), desc(combined.id))
     }
 
-    const indexRows = await indexQuery.limit(PAGE_SIZE + 1).offset(offset)
+    // The newest staff pick opens the plain "Most recent" wall, however long ago it was sent.
+    const wantsLead = sort === 'recent' && !term && !individualTime && !cursor && offset === 0
+    const [indexRows, leadRows] = await Promise.all([
+      indexQuery.limit(PAGE_SIZE + 1).offset(offset),
+      wantsLead
+        ? db
+            .select({ id: nods.id })
+            .from(nods)
+            .where(and(...individualConditions, eq(nods.featuredOnWall, true)))
+            .orderBy(desc(nods.publishedAt), desc(nods.id))
+            .limit(1)
+        : [],
+    ])
+    const leadId = leadRows[0]?.id ?? null
     const hasMore = indexRows.length > PAGE_SIZE
     const page = indexRows.slice(0, PAGE_SIZE)
     const last = page.at(-1)
@@ -310,6 +323,7 @@ export const getWallNods = createServerFn({ method: 'GET' })
       : null
 
     const individualIds = page.filter((r) => r.kind === 'individual').map((r) => r.id)
+    if (leadId && !individualIds.includes(leadId)) individualIds.push(leadId)
     const groupIds = page.filter((r) => r.kind === 'group').map((r) => r.id)
 
     // ── Hydrate individual nods ─────────────────────────────────────────────
@@ -346,6 +360,7 @@ export const getWallNods = createServerFn({ method: 'GET' })
           featuredOnWall: nods.featuredOnWall,
           recipientName: nodRecipients.recipientName,
           senderName: users.name,
+          sentAs: nods.senderName,
           senderDisplayName: users.displayName,
           backgroundColorHex: designAssets.colorHex,
           backgroundFileUrl: designAssets.fileUrl,
@@ -404,7 +419,7 @@ export const getWallNods = createServerFn({ method: 'GET' })
             preview.truncated ||
             preview.normalizedLength > clampLines * AVG_CHARS_PER_LINE,
           recipientName: row.recipientName ?? null,
-          senderName: row.senderDisplayName || row.senderName || null,
+          senderName: row.senderDisplayName || row.senderName || row.sentAs || null,
           backgroundColorHex: row.backgroundColorHex ?? null,
           backgroundFileUrl: row.backgroundFileUrl ?? null,
           swatchPreviewUrl: row.swatchPreviewUrl ?? null,
@@ -547,6 +562,8 @@ export const getWallNods = createServerFn({ method: 'GET' })
       .filter((item): item is IndividualItem | GroupItem => item != null)
 
     return {
+      /** Also in `items` if it is recent enough; the page shows it once. */
+      lead: (leadId && individualMap.get(leadId)) || null,
       items,
       hasMore,
       nextOffset: hasMore ? offset + PAGE_SIZE : null,

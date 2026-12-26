@@ -1,16 +1,27 @@
-import { createFileRoute, Link, useNavigate } from '@tanstack/react-router'
+import { createFileRoute, Link, useLocation, useNavigate, useRouter } from '@tanstack/react-router'
 import { useEffect, useState } from 'react'
-import { ArrowLeft, Check, Copy, MessageSquare } from 'lucide-react'
-import { getGroupNod } from '@/lib/group-nods.functions'
-import { groupShareMessage, whatsappShareUrl } from '@/lib/group-invite-links'
+import { ArrowLeft, Check, Copy, MessageCircle } from 'lucide-react'
+import { NodCover } from '@/components/nods/group-cover'
+import { flow, flowBackClass, FlowPage, PersonForm, Signers } from '@/components/nods/group-flow'
+import { giftLabel } from '@/lib/group-gift-payload'
+import { groupShareMessage, personError, whatsappShareUrl, type Person } from '@/lib/group-invite-links'
+import { getGroupNod, inviteContributors } from '@/lib/group-nods.functions'
 import { resolveOccasionKey } from '@/lib/occasions'
 import { cn } from '@/lib/utils'
-import { Button, buttonVariants } from '@/components/ui/button'
-import { GroupCover } from '@/components/nods/group-cover'
-import { InvitePanel } from '@/components/nods/invite-panel'
 
-// Where a new group card lands: share the link with everyone, or invite people
-// by name. Nothing here is required — "I'll do this later" goes to the card.
+type Invited = Awaited<ReturnType<typeof inviteContributors>>['invited'][number]
+
+/** How the create flow's invites went, handed over in the history entry so a refresh keeps it. */
+export type GroupInvitesState = { invited: Invited[]; unsent: Person[] }
+
+declare module '@tanstack/react-router' {
+  interface HistoryState {
+    groupInvites?: GroupInvitesState
+  }
+}
+
+// The last screen of creating a Group Nod: share the link with everyone, or
+// send someone their own. Nothing here is required.
 export const Route = createFileRoute('/_protected/groups/$groupId/invite')({
   loader: ({ params }) => getGroupNod({ data: params.groupId }),
   component: InviteStepPage,
@@ -20,16 +31,29 @@ function InviteStepPage() {
   const data = Route.useLoaderData()
   const { groupId } = Route.useParams()
   const navigate = useNavigate()
+  const router = useRouter()
 
-  const { group, recipient, isOrganizer, inviteUrl, cover } = data
-  const occasion = resolveOccasionKey(group.occasion)
+  const { group, contributors, recipient, isOrganizer, inviteUrl, cover, collectiveGift } = data
   const name = recipient?.recipientName?.trim() || null
+  const whose = name ? `${name}’s` : 'the'
   const canInvite = isOrganizer && group.status === 'draft' && !!inviteUrl
 
   const [copied, setCopied] = useState(false)
-  const [invitedCount, setInvitedCount] = useState(0)
+  const [person, setPerson] = useState<Person>({ name: '', contact: '' })
+  const [sending, setSending] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const [invited, setInvited] = useState<Invited[]>([])
+  const [unsent, setUnsent] = useState<Person[]>([])
 
-  // Only the organizer of a card that's still collecting can invite.
+  // Read after mount: the server can't see history state, so it renders without it.
+  const handedOver = useLocation({ select: (l) => l.state.groupInvites })
+  useEffect(() => {
+    if (!handedOver) return
+    setInvited(handedOver.invited)
+    setUnsent(handedOver.unsent)
+  }, [])
+
+  // Only the organizer of a nod that's still collecting can invite.
   useEffect(() => {
     if (!canInvite) navigate({ to: '/groups/$groupId', params: { groupId }, replace: true })
   }, [canInvite, groupId, navigate])
@@ -38,8 +62,12 @@ function InviteStepPage() {
   const message = groupShareMessage({
     recipientName: name,
     line: group.description,
+    deadline: group.submissionDeadline,
     inviteUrl,
   })
+  const others = contributors.filter((c) => c.userId !== group.organizerId)
+  const rows = others.filter((c) => c.inviteChannel === 'email' || c.inviteChannel === 'whatsapp')
+  const resultFor = new Map(invited.map((r) => [r.id, r]))
 
   const handleCopy = async () => {
     try {
@@ -56,102 +84,155 @@ function InviteStepPage() {
     setTimeout(() => setCopied(false), 2000)
   }
 
+  const send = async (people: Person[]) => {
+    setError(null)
+    setSending(true)
+    try {
+      const res = await inviteContributors({ data: { groupId, people } })
+      // Someone invited before keeps the result they already have.
+      const fresh = res.invited.filter((r) => !r.alreadyInvited)
+      const all = [...invited, ...fresh]
+      setInvited(all)
+      setUnsent([])
+      await navigate({
+        to: '.',
+        replace: true,
+        resetScroll: false,
+        state: (prev) => ({ ...prev, groupInvites: { invited: all, unsent: [] } }),
+      })
+      await router.invalidate()
+      if (fresh.length === 0) setError('They’re already on the list.')
+      return true
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to send the invite')
+      return false
+    } finally {
+      setSending(false)
+    }
+  }
+
+  const invitePerson = async () => {
+    const problem = personError(person, invited)
+    setError(problem)
+    if (problem) return
+    if (await send([person])) setPerson({ name: '', contact: '' })
+  }
+
   return (
-    <div
-      className="gathering-surface min-h-screen"
-      data-occasion={occasion ?? undefined}
-      style={{ backgroundImage: 'linear-gradient(to bottom, var(--gather-surface), var(--gather-surface-2))' }}
-    >
-      <header className="sticky top-0 z-10 flex h-14 items-center gap-3 border-b border-gather-seat-dim bg-gather-surface/85 px-4 backdrop-blur md:px-6">
-        <Link
-          to="/groups/$groupId"
-          params={{ groupId }}
-          aria-label="Go to the card"
-          className={cn(buttonVariants({ variant: 'outline', size: 'sm' }), 'h-8 gap-1.5 rounded-full border-gather-seat-dim bg-transparent px-3.5 text-caption font-medium text-gather-ink')}
-        >
-          <ArrowLeft className="size-3.5" />
-          <span className="hidden sm:inline">Go to the card</span>
+    <FlowPage
+      wide
+      occasion={resolveOccasionKey(group.occasion)}
+      back={
+        <Link to="/dashboard" className={flowBackClass}>
+          <ArrowLeft aria-hidden="true" className="size-4.5" />
+          Back to dashboard
         </Link>
-        <p className="text-body font-medium text-gather-ink-soft">Group card · Invite</p>
-      </header>
-
-      <div className="mx-auto grid w-full max-w-5xl gap-8 px-4 pb-16 pt-6 md:pt-12 lg:grid-cols-[minmax(0,1fr)_360px]">
-        {/* --- Left pane: share, then invite by name --- */}
-        <div className="order-2 min-w-0 space-y-8 lg:order-1">
-          <div>
-            <span className="flex size-10 items-center justify-center rounded-full bg-gather-accent/12 text-gather-accent">
-              <Check className="size-5" />
-            </span>
-            <h1 className="mt-4 text-headline text-gather-ink">
-              {name ? `${name}’s card is ready` : 'Your card is ready'}
-            </h1>
-            <p className="mt-1.5 text-body text-gather-ink-soft">
-              Now invite the people who should sign it. Nothing goes to {name ?? 'them'} until you send it.
-            </p>
-          </div>
-
-          <section className="space-y-3">
-            <a
-              href={whatsappShareUrl(message)}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-gather-accent text-body font-medium text-white transition-opacity hover:opacity-90"
-            >
-              <MessageSquare className="size-4" />
-              Share on WhatsApp
-            </a>
-            <div className="flex items-center gap-2">
-              <div
-                data-testid="invite-link"
-                className="min-w-0 flex-1 truncate rounded-xl border border-gather-seat-dim bg-gather-card px-3.5 py-2.5 text-body text-gather-ink-soft"
-              >
-                {inviteUrl}
-              </div>
-              <Button
-                variant="outline"
-                onClick={handleCopy}
-                className="h-10 shrink-0 gap-1.5 rounded-full border-gather-seat-dim bg-gather-card px-4 text-body font-medium text-gather-ink"
-              >
-                {copied ? <><Check className="size-4" />Copied</> : <><Copy className="size-4" />Copy link</>}
-              </Button>
-            </div>
-          </section>
-
-          <section className="space-y-3">
-            <div>
-              <h2 className="text-body font-medium text-gather-ink">Invite by name</h2>
-              <p className="mt-0.5 text-caption text-gather-ink-soft">
-                Each person gets their own link, so you can see who has opened it and remind just them.
-              </p>
-            </div>
-            <div className="rounded-2xl border border-gather-seat-dim bg-gather-card/70 p-4">
-              <InvitePanel groupId={groupId} onInvited={(invited) => setInvitedCount((n) => n + invited.filter((r) => !r.alreadyInvited).length)} />
-            </div>
-          </section>
-
-          <button
-            type="button"
-            onClick={() => navigate({ to: '/groups/$groupId', params: { groupId } })}
-            className="w-full text-center text-body font-medium text-gather-ink-soft underline-offset-4 hover:text-gather-ink hover:underline"
-          >
-            {invitedCount > 0 ? `Done, go to ${name ? `${name}’s` : 'the'} card` : 'I’ll do this later'}
-          </button>
-        </div>
-
-        {/* --- Right pane: the cover stays in view --- */}
-        <div className="order-1 lg:order-2">
-          <div className="lg:sticky lg:top-20">
-            <GroupCover
-              occasion={occasion}
+      }
+      aside={
+        <>
+          <div className="w-80 max-w-full">
+            <NodCover
+              occasion={resolveOccasionKey(group.occasion)}
               cover={cover}
               recipientName={name ?? ''}
               title={group.title}
               line={group.description}
-              className="py-6 lg:py-8"
+              giftTag={group.giftMode === 'collective' ? (collectiveGift?.name ?? giftLabel(group.customGiftItems)) : null}
             />
           </div>
-        </div>
+          <Signers names={others.map((c) => c.contributorName)} />
+        </>
+      }
+    >
+      <h1 className="text-balance text-headline">Send this to everyone who should sign</h1>
+      <div className="break-words rounded-3xl rounded-bl-md bg-gather-surface-2 px-6 py-6 text-title font-medium text-gather-ink sm:px-8 sm:py-7">
+        {message.slice(0, -inviteUrl.length)}
+        <span data-testid="invite-link" className="font-bold">
+          {inviteUrl.replace(/^https?:\/\//, '')}
+        </span>
       </div>
-    </div>
+      <div className="flex flex-wrap gap-3">
+        <a href={whatsappShareUrl(message)} target="_blank" rel="noopener noreferrer" className={flow.primary}>
+          <MessageCircle aria-hidden="true" className="size-5" />
+          Share on WhatsApp
+        </a>
+        <button type="button" onClick={handleCopy} className={flow.neutral}>
+          {copied ? <Check aria-hidden="true" className="size-5" /> : <Copy aria-hidden="true" className="size-5" />}
+          {copied ? 'Copied' : 'Copy link'}
+        </button>
+      </div>
+
+      <section className="flex flex-col gap-3">
+        <h2 className="text-title-sm">Or send someone their own link</h2>
+        {unsent.length > 0 && (
+          <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-destructive-soft px-4 py-3">
+            <p className="text-body-lg">
+              The nod is created, but the invites didn’t go out to {unsent.map((p) => p.name).join(', ')}.
+            </p>
+            <button type="button" disabled={sending} onClick={() => send(unsent)} className={flow.outline}>
+              Try again
+            </button>
+          </div>
+        )}
+        {rows.length > 0 && (
+          <ul className="grid gap-x-8 sm:grid-cols-2">
+            {rows.map((c) => (
+              <li key={c.id} className="flex min-h-14 items-center gap-3 border-b border-border">
+                <span className="min-w-0 flex-1 truncate text-body-lg font-semibold">{c.contributorName}</span>
+                <InviteStatus result={resultFor.get(c.id)} />
+              </li>
+            ))}
+          </ul>
+        )}
+        <PersonForm
+          draft={person}
+          onDraft={(next) => {
+            setPerson(next)
+            setError(null)
+          }}
+          onAdd={invitePerson}
+          error={error}
+          busy={sending}
+          label="Invite"
+        />
+      </section>
+
+      <Link
+        to="/groups/$groupId"
+        params={{ groupId }}
+        className="inline-flex min-h-11 items-center self-start text-body-lg font-semibold text-gather-accent underline-offset-4 hover:underline"
+      >
+        Go to {whose} nod
+      </Link>
+    </FlowPage>
   )
+}
+
+/** `result` is missing for people invited in an earlier visit. */
+function InviteStatus({ result }: { result: Invited | undefined }) {
+  const text = 'shrink-0 text-body-lg font-semibold'
+  if (result?.whatsappUrl) {
+    return (
+      <a
+        href={result.whatsappUrl}
+        target="_blank"
+        rel="noopener noreferrer"
+        aria-label={`Open WhatsApp for ${result.name}`}
+        className={cn(text, 'inline-flex min-h-11 items-center text-gather-accent')}
+      >
+        Open WhatsApp
+      </a>
+    )
+  }
+  if (result?.channel === 'email') {
+    return result.emailSent ? (
+      <span className={cn(text, 'inline-flex items-center gap-2 text-success-strong')}>
+        <Check aria-hidden="true" className="size-4" />
+        Email sent
+      </span>
+    ) : (
+      <span className={cn(text, 'text-destructive-strong')}>Email failed</span>
+    )
+  }
+  return <span className={cn(text, 'text-muted-foreground')}>Invited</span>
 }

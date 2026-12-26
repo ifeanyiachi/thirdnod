@@ -176,7 +176,7 @@ async function getReceivedNods(userId: string, userEmail: string) {
     .select({
       id: nodRecipients.id,
       nodId: nodRecipients.nodId,
-      senderName: users.name,
+      senderName: sql<string>`coalesce(${users.name}, ${nods.senderName}, 'Someone')`,
       summary: nods.summary,
       messageBody: nods.messageBody,
       customization: nods.customization,
@@ -194,7 +194,7 @@ async function getReceivedNods(userId: string, userEmail: string) {
     })
     .from(nodRecipients)
     .innerJoin(nods, eq(nods.id, nodRecipients.nodId))
-    .innerJoin(users, eq(users.id, nods.senderId))
+    .leftJoin(users, eq(users.id, nods.senderId))
     .where(
       and(
         or(

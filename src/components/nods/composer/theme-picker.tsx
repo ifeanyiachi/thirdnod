@@ -156,7 +156,7 @@ export function ThemeCustomizer({
   )
 }
 
-function OptionGroup<T extends { id: string; name: string }>({
+export function OptionGroup<T extends { id: string; name: string }>({
   label,
   options,
   selected,

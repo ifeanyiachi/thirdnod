@@ -3,16 +3,29 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 const { inserted, sendEmail } = vi.hoisted(() => ({ inserted: [] as unknown[], sendEmail: vi.fn() }))
 vi.mock('../db', () => ({
   db: {
-    select: () => ({ from: () => ({ where: () => ({ limit: async () => [{ name: '<a href="https://evil.test">Ada</a>' }] }) }) }),
+    select: () => ({
+      from: () => {
+        const query = {
+          innerJoin: () => query,
+          where: () => ({
+            limit: async () => [
+              { name: '<a href="https://evil.test">Ada</a>', email: 'org@example.com', organizerName: 'Bo', recipientName: '<img src=x>' },
+            ],
+          }),
+        }
+        return query
+      },
+    }),
     insert: () => ({ values: async (row: unknown) => void inserted.push(row) }),
   },
 }))
 vi.mock('../email', () => ({ sendEmail }))
-vi.mock('../env', () => ({ env: { APP_URL: 'https://thirdnod.test' } }))
+vi.mock('../env', () => ({ env: { BETTER_AUTH_SECRET: 'x'.repeat(32), APP_URL: 'https://thirdnod.test' } }))
 
 import {
   deliverGroupNodEmail,
   deliverNodEmail,
+  notifyOrganizerOfGiftAddress,
   sendBadgeEarnedEmail,
   sendHighlightReceivedEmail,
   sendHighlightRejectedEmail,
@@ -36,6 +49,17 @@ describe('nod emails', () => {
       expect(html).not.toMatch(/<img|<b>|evil\.test">/)
       expect(html).toContain('&lt;img src=x&gt;')
     }
+  })
+
+  it('tells the organizer about a gift address, linking to it', async () => {
+    await notifyOrganizerOfGiftAddress('g1', false)
+    await notifyOrganizerOfGiftAddress('g1', true)
+    const [added, changed] = sendEmail.mock.calls.map(([mail]) => mail)
+    expect(added).toMatchObject({ to: 'org@example.com', subject: '<img src=x> added a delivery address for their gift' })
+    expect(changed.subject).toContain('changed the delivery address')
+    expect(added.html).toContain('https://thirdnod.test/groups/g1')
+    expect(added.html).toContain('&lt;img src=x&gt;')
+    expect(added.html).not.toContain('<img')
   })
 
   it('escapes user text in workspace emails', async () => {

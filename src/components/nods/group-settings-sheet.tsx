@@ -1,209 +1,384 @@
-import { Link, useNavigate } from '@tanstack/react-router'
-import { useEffect, useRef, useState } from 'react'
-import { Bell, ChevronDown, ChevronRight, ChevronUp, Trash2 } from 'lucide-react'
-import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet'
+import { useNavigate } from '@tanstack/react-router'
+import { useEffect, useState } from 'react'
+import { X } from 'lucide-react'
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog'
+import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet'
 import { Spinner } from '@/components/ui/spinner'
+import { NodCover } from '@/components/nods/group-cover'
+import { coverFromChoice, type CoverChoice } from '@/components/nods/group-cover-picker'
+import { flow, NodDesigner } from '@/components/nods/group-flow'
+import { GIFT_MODE_LABELS, GiftStep } from '@/components/nods/group-gift-step'
+import { useAutosave } from '@/components/nods/use-autosave'
+import { buildGiftBoxPayload, giftBoxFromGroup, giftLabel, type GiftBox, type GiftMode } from '@/lib/group-gift-payload'
+import { formatSignBy, isEmail } from '@/lib/group-invite-links'
+import { deleteGroupNod, getGroupCoverOptions, getGroupNod, toggleAutoNudge, updateGroupNod } from '@/lib/group-nods.functions'
+import { resolveOccasionKey } from '@/lib/occasions'
 import { cn, formatPrice } from '@/lib/utils'
-import { deleteGroupNod, getGroupCoverOptions, sendNudge, toggleAutoNudge, updateGroupNod, type getGroupNod } from '@/lib/group-nods.functions'
-import { approveContribution, removeContribution, reorderContributions } from '@/lib/group-contributions.functions'
-import { sortDesignsForOccasion, type GroupCoverData } from '@/lib/group-cover'
-import { GroupCover } from './group-cover'
-import { CoverPicker, coverFromChoice, type CoverChoice, type CoverOptions } from './group-cover-picker'
 
-type GroupData = Awaited<ReturnType<typeof getGroupNod>>
-type Group = GroupData['group']
-type Contributor = GroupData['contributors'][number]
-type Recipient = NonNullable<GroupData['recipient']>
-export type ManualReminder = { id: string; name: string; whatsappUrl: string | null }
+type SettingsData = Awaited<ReturnType<typeof getGroupNod>> & { coverOptions: Awaited<ReturnType<typeof getGroupCoverOptions>> }
+type Update = Omit<Parameters<typeof updateGroupNod>[0]['data'], 'groupId'>
+type Section = 'date' | 'link' | 'remind' | 'gift' | 'design' | 'send'
 
-const inputClass =
-  'h-10 w-full rounded-xl border border-gather-seat-dim bg-gather-card px-3 text-body text-gather-ink placeholder:text-gather-ink-soft/60 focus:outline-none focus:ring-2 focus:ring-gather-accent/40'
-const smallButton =
-  'inline-flex h-8 items-center justify-center gap-1.5 rounded-full px-3.5 text-caption font-medium transition-colors disabled:opacity-50'
-const primaryButton = cn(smallButton, 'bg-gather-accent text-white hover:bg-gather-accent/90')
-const quietButton = cn(smallButton, 'text-gather-ink-soft hover:bg-gather-ink/5 hover:text-gather-ink')
+const textButton = 'min-h-11 cursor-pointer px-2.5 text-body-lg font-semibold'
 
-const toDateInput = (d: Date | string | null) => (d ? new Date(d).toISOString().split('T')[0]! : '')
+const localDay = () => {
+  const d = new Date()
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+}
 
 /**
- * Everything the organizer can change about a card, gathered from the old
- * dashboard collapsibles: deadline, who can sign, reminders, gift, cover, where
- * it's sent, the people on it, and delete. Bottom sheet on mobile, side panel on
- * desktop. Must render inside the dashboard's `.gathering-surface`.
+ * The nod's options in a side panel over its dashboard. Changes save as they
+ * are made; closing waits for them, and stays open if one didn't save. Must
+ * render inside the dashboard's `.gathering-surface`. Mount it to open it.
  */
-export function GroupSettingsSheet({
-  open,
-  onOpenChange,
-  focus,
-  group,
-  onGroupChange,
-  contributors,
-  onContributorsChange,
-  recipient,
-  onRecipientChange,
-  cover,
-  onCoverChange,
-  onManualReminders,
-}: {
-  open: boolean
-  onOpenChange: (open: boolean) => void
-  /** Scroll to this section when opened. */
-  focus?: 'people' | null
-  group: Group
-  onGroupChange: (patch: Partial<Group>) => void
-  contributors: Contributor[]
-  onContributorsChange: (next: Contributor[]) => void
-  recipient: Recipient | null
-  onRecipientChange: (patch: Partial<Recipient>) => void
-  cover: GroupCoverData | null
-  onCoverChange: (cover: GroupCoverData | null) => void
-  onManualReminders: (people: ManualReminder[]) => void
-}) {
-  const navigate = useNavigate()
-  const draft = group.status === 'draft'
-  const name = recipient?.recipientName?.trim() || null
-  const [error, setError] = useState<string | null>(null)
-  const peopleRef = useRef<HTMLElement>(null)
+export function GroupSettingsSheet({ groupId, onClose }: { groupId: string; onClose: () => void }) {
+  const autosave = useAutosave()
+  const { status, error, flush } = autosave
+  const [data, setData] = useState<SettingsData | null>(null)
+  const [loadError, setLoadError] = useState(false)
 
+  // Loaded on every open, so it never starts from an old copy.
   useEffect(() => {
-    if (open && focus === 'people') peopleRef.current?.scrollIntoView({ block: 'start' })
-  }, [open, focus])
-
-  /** Runs a save, surfacing its error in the sheet. */
-  const run = async (fn: () => Promise<void>) => {
-    setError(null)
-    try {
-      await fn()
-      return true
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Something went wrong. Please try again.')
-      return false
+    let gone = false
+    Promise.all([getGroupNod({ data: groupId }), getGroupCoverOptions()]).then(
+      ([nod, coverOptions]) => !gone && setData({ ...nod, coverOptions }),
+      () => !gone && setLoadError(true),
+    )
+    return () => {
+      gone = true
     }
+  }, [groupId])
+
+  const close = async () => {
+    if (await flush()) onClose()
   }
 
   return (
-    <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent
-        side="bottom"
-        onClose={() => onOpenChange(false)}
-        className="bg-gather-surface lg:inset-x-auto lg:right-0 lg:top-0 lg:h-full lg:max-h-none lg:w-[420px] lg:rounded-none"
-      >
-        <SheetHeader className="border-b border-gather-seat-dim pb-4">
-          <SheetTitle className="text-title text-gather-ink">Card settings</SheetTitle>
-        </SheetHeader>
-
-        <div className="flex-1 space-y-6 overflow-y-auto px-5 py-5">
-          {error && (
-            <p role="alert" className="rounded-xl border border-destructive/20 bg-destructive/5 px-3 py-2 text-caption text-destructive">
-              {error}
+    <Sheet open onOpenChange={close}>
+      <SheetContent className="w-full max-w-[460px] bg-card text-foreground">
+        <div className="flex items-center gap-4 border-b border-border py-3 pl-6 pr-3">
+          <SheetTitle className="flex-1 text-title">Settings</SheetTitle>
+          <span aria-live="polite" className="text-body-lg font-semibold text-success-strong">
+            {status === 'saving' ? 'Saving…' : status === 'saved' ? 'Saved' : ''}
+          </span>
+          <button
+            type="button"
+            aria-label="Close settings"
+            onClick={close}
+            className="grid size-11 cursor-pointer place-items-center text-muted-foreground"
+          >
+            <X aria-hidden="true" className="size-5" />
+          </button>
+        </div>
+        <div className="flex min-h-0 flex-1 flex-col overflow-y-auto px-6 pb-8">
+          {(error || loadError) && (
+            <p role="alert" className={cn(flow.error, 'pt-4')}>
+              {error ?? 'Settings didn’t load. Close this and try again.'}
             </p>
           )}
-
-          {draft && <DeadlineSection group={group} onGroupChange={onGroupChange} run={run} />}
-
-          {draft && (
-            <ToggleRow
-              label="Anyone with the link can sign"
-              hint={group.isOpen ? 'Cards appear as soon as they’re signed.' : 'You approve each new card first.'}
-              checked={!!group.isOpen}
-              onChange={(isOpen) =>
-                run(async () => {
-                  await updateGroupNod({ data: { groupId: group.id, isOpen } })
-                  onGroupChange({ isOpen })
-                })
-              }
-            />
+          {data ? (
+            <Settings data={data} autosave={autosave} />
+          ) : (
+            !loadError && (
+              <div className="grid flex-1 place-items-center">
+                <Spinner />
+              </div>
+            )
           )}
-
-          {draft && (
-            <ToggleRow
-              label="Automatic reminders"
-              hint="3 days and 1 day before the deadline"
-              checked={!!group.autoNudgeEnabled}
-              onChange={(enabled) =>
-                run(async () => {
-                  await toggleAutoNudge({ data: { groupId: group.id, enabled } })
-                  onGroupChange({ autoNudgeEnabled: enabled })
-                })
-              }
-            />
-          )}
-
-          {draft && (
-            <Link
-              to="/groups/$groupId/gift"
-              params={{ groupId: group.id }}
-              className="flex items-center justify-between gap-3 rounded-2xl border border-gather-seat-dim bg-gather-card px-4 py-3 transition-colors hover:border-gather-accent/40"
-            >
-              <span className="min-w-0">
-                <span className="block text-body font-medium text-gather-ink">Gift</span>
-                <span className="block truncate text-caption text-gather-ink-soft">
-                  {group.giftMode === 'collective'
-                    ? 'Chip in together'
-                    : group.giftMode === 'individual'
-                      ? 'Everyone brings their own'
-                      : 'No gift'}
-                </span>
-              </span>
-              <span className="flex shrink-0 items-center gap-1 text-caption font-medium text-gather-accent">
-                {group.giftMode === 'none' ? 'Add a gift' : 'Edit gift'}
-                <ChevronRight className="size-3.5" />
-              </span>
-            </Link>
-          )}
-
-          {draft && (
-            <CoverSection
-              group={group}
-              recipientName={name ?? ''}
-              cover={cover}
-              onSaved={(choice, next) => {
-                onGroupChange({
-                  coverDesignId: choice.designId,
-                  coverAccent: choice.accent,
-                  coverFontId: choice.fontId,
-                  coverPhotoUrl: choice.photoUrl,
-                })
-                onCoverChange(next)
-              }}
-              run={run}
-            />
-          )}
-
-          {draft && recipient && (
-            <ContactSection groupId={group.id} recipient={recipient} onRecipientChange={onRecipientChange} run={run} />
-          )}
-
-          <section ref={peopleRef} className="scroll-mt-4" aria-labelledby="settings-people">
-            <h3 id="settings-people" className="text-body font-medium text-gather-ink">
-              People on the card <span className="font-normal text-gather-ink-soft">({contributors.length})</span>
-            </h3>
-            <PeopleList
-              group={group}
-              contributors={contributors}
-              onContributorsChange={onContributorsChange}
-              onManualReminders={onManualReminders}
-              run={run}
-            />
-          </section>
-
-          <DeleteSection
-            onDelete={() =>
-              run(async () => {
-                await deleteGroupNod({ data: group.id })
-                navigate({ to: '/groups' })
-              })
-            }
-          />
         </div>
       </SheetContent>
     </Sheet>
   )
 }
 
-type Run = (fn: () => Promise<void>) => Promise<boolean>
+function Settings({ data, autosave }: { data: SettingsData; autosave: ReturnType<typeof useAutosave> }) {
+  const navigate = useNavigate()
+  const { status, save, later, cancel } = autosave
+  const [group, setGroup] = useState(data.group)
+  const groupId = group.id
+  const draft = group.status === 'draft'
+  const occasion = resolveOccasionKey(group.occasion)
+  const name = data.recipient?.recipientName?.trim() || null
 
-function ToggleRow({
+  const update = (patch: Update) => () => updateGroupNod({ data: { groupId, ...patch } })
+
+  const [open, setOpen] = useState<Section | null>(null)
+  const [deleting, setDeleting] = useState(false)
+
+  // --- Sign by ---
+  const [signBy, setSignBy] = useState(group.submissionDeadline ? new Date(group.submissionDeadline).toISOString().slice(0, 10) : '')
+  const [pastSignBy, setPastSignBy] = useState(false)
+  const changeSignBy = (day: string) => {
+    setSignBy(day)
+    const past = !!day && day < localDay()
+    setPastSignBy(past)
+    // A half-typed year is a date long past, so it is never saved.
+    if (past) return cancel('date')
+    // The whole sign-by day counts.
+    later('date', update({ submissionDeadline: day ? `${day}T23:59:59.000Z` : null }))
+  }
+
+  // --- Gift ---
+  const [giftMode, setGiftMode] = useState<GiftMode>(group.giftMode ?? 'none')
+  const [giftBox, setGiftBox] = useState<GiftBox>(() => giftBoxFromGroup(group, data.collectiveGift))
+  const [droppingPledges, setDroppingPledges] = useState<GiftMode | null>(null)
+  const [pledged, setPledged] = useState(data.totalPledged)
+  const saveGift = (mode: GiftMode, box: GiftBox) => {
+    // An empty box is nothing to chip in on yet; what was saved stays until something is added.
+    if (mode === 'collective' && box.items.length === 0) return cancel('gift')
+    later('gift', update(buildGiftBoxPayload(mode, box)))
+  }
+  const changeGiftMode = (mode: GiftMode) => {
+    setGiftMode(mode)
+    saveGift(mode, giftBox)
+  }
+
+  // --- Design ---
+  const [cover, setCover] = useState<CoverChoice>({
+    designId: group.coverDesignId,
+    accent: group.coverAccent,
+    fontId: group.coverFontId,
+    photoUrl: group.coverPhotoUrl,
+  })
+  const changeCover = (patch: Partial<CoverChoice>) => {
+    const next = { ...cover, ...patch }
+    setCover(next)
+    void save(
+      update({ coverDesignId: next.designId, coverAccent: next.accent, coverFontId: next.fontId, coverPhotoUrl: next.photoUrl }),
+    )
+  }
+  const shownCover = coverFromChoice(cover, data.coverOptions)
+
+  // --- Where it goes ---
+  const [email, setEmail] = useState(data.recipient?.email ?? '')
+  const [phone, setPhone] = useState(data.recipient?.phoneNumber ?? '')
+  const emailBad = !!email.trim() && !isEmail(email)
+
+  const section = (key: Section, label: string, value: string, body: React.ReactNode) => (
+    <section className="border-b border-border">
+      <h4>
+        <button
+          type="button"
+          aria-expanded={open === key}
+          onClick={() => setOpen(open === key ? null : key)}
+          className="flex min-h-15 w-full cursor-pointer items-center justify-between gap-4 text-left"
+        >
+          <span className="whitespace-nowrap text-body-lg font-semibold">{label}</span>
+          <span className="min-w-0 break-words text-right text-body-lg text-muted-foreground">{value}</span>
+        </button>
+      </h4>
+      {open === key && <div className="flex flex-col gap-4 pb-6 pt-1">{body}</div>}
+    </section>
+  )
+
+  return (
+    <>
+        {draft && (
+          <>
+            {section(
+              'date',
+              'Sign by',
+              signBy && !pastSignBy ? formatSignBy(signBy) : 'No deadline',
+              <div className="flex flex-col items-start gap-2">
+                <label className={cn(flow.label, 'w-full')}>
+                  Last day to sign
+                  <input
+                    type="date"
+                    value={signBy}
+                    onChange={(e) => changeSignBy(e.target.value)}
+                    aria-invalid={pastSignBy}
+                    aria-describedby={pastSignBy ? 'sign-by-error' : undefined}
+                    className={flow.input}
+                  />
+                </label>
+                {pastSignBy && (
+                  <p id="sign-by-error" role="alert" className={flow.error}>
+                    Pick today or a later date.
+                  </p>
+                )}
+                {signBy && (
+                  <button type="button" onClick={() => changeSignBy('')} className={cn(textButton, '-ml-2.5 text-gather-accent')}>
+                    Remove the deadline
+                  </button>
+                )}
+              </div>,
+            )}
+            {section(
+              'link',
+              'Who can sign',
+              group.isOpen ? 'Anyone with the link' : 'You approve each card',
+              <Toggle
+                label="Anyone with the link can sign"
+                hint={group.isOpen ? 'Cards appear as soon as they’re signed.' : 'You approve each new card first.'}
+                checked={!!group.isOpen}
+                onChange={async (isOpen) => {
+                  if (await save(update({ isOpen }))) setGroup((g) => ({ ...g, isOpen }))
+                }}
+              />,
+            )}
+            {section(
+              'remind',
+              'Reminders',
+              group.autoNudgeEnabled ? '3 days and 1 day before' : 'Off',
+              <Toggle
+                label="Automatic reminders"
+                hint="Sent 3 days and 1 day before the last day to sign."
+                checked={!!group.autoNudgeEnabled}
+                onChange={async (enabled) => {
+                  if (await save(() => toggleAutoNudge({ data: { groupId, enabled } }))) {
+                    setGroup((g) => ({ ...g, autoNudgeEnabled: enabled }))
+                  }
+                }}
+              />,
+            )}
+            {section(
+              'gift',
+              'Gift',
+              GIFT_MODE_LABELS[giftMode],
+              <GiftStep
+                mode={giftMode}
+                onMode={(mode) => (mode !== 'collective' && pledged > 0 ? setDroppingPledges(mode) : changeGiftMode(mode))}
+                box={giftBox}
+                onBox={(patch) => {
+                  const next = { ...giftBox, ...patch }
+                  setGiftBox(next)
+                  saveGift(giftMode, next)
+                }}
+              />,
+            )}
+            {section(
+              'design',
+              'Design',
+              cover.photoUrl ? 'Your photo' : (data.coverOptions.designs.find((d) => d.id === cover.designId)?.name ?? 'Plain'),
+              <>
+                <div className="w-[200px] self-center">
+                  <NodCover
+                    occasion={occasion}
+                    cover={shownCover}
+                    recipientName={name ?? ''}
+                    title={group.title}
+                    line={group.description}
+                    giftTag={giftMode === 'collective' ? giftLabel(giftBox.items) : null}
+                  />
+                </div>
+                <NodDesigner options={data.coverOptions} choice={cover} onChange={changeCover} />
+              </>,
+            )}
+            {section(
+              'send',
+              name ? `Send to ${name}` : 'Send to',
+              (emailBad ? '' : email.trim()) || phone.trim() || 'No contact yet',
+              <>
+                <div className="flex flex-col gap-2">
+                  <label className={flow.label}>
+                    Email
+                    <input
+                      type="email"
+                      value={email}
+                      onChange={(e) => {
+                        setEmail(e.target.value)
+                        const value = e.target.value.trim()
+                        if (value && !isEmail(value)) cancel('email')
+                        else later('email', update({ recipientEmail: value }))
+                      }}
+                      placeholder="Their email"
+                      maxLength={255}
+                      aria-invalid={emailBad}
+                      aria-describedby={emailBad ? 'email-hint' : undefined}
+                      className={flow.input}
+                    />
+                  </label>
+                  {emailBad && (
+                    <p id="email-hint" className="text-body text-muted-foreground">
+                      Saves once it’s a full email address.
+                    </p>
+                  )}
+                </div>
+                <label className={flow.label}>
+                  WhatsApp number
+                  <input
+                    type="tel"
+                    value={phone}
+                    onChange={(e) => {
+                      setPhone(e.target.value)
+                      later('phone', update({ recipientPhone: e.target.value.trim() }))
+                    }}
+                    placeholder="Their number"
+                    maxLength={30}
+                    className={flow.input}
+                  />
+                </label>
+                <p className="text-body-lg text-muted-foreground">Nothing goes to {name ?? 'them'} until you send it.</p>
+              </>,
+            )}
+          </>
+        )}
+        <button
+          type="button"
+          onClick={() => setDeleting(true)}
+          className={cn(textButton, '-ml-2.5 mt-3 self-start text-destructive-strong')}
+        >
+          Delete this nod
+        </button>
+
+      <Dialog open={deleting} onOpenChange={setDeleting}>
+        <DialogContent className="flex max-w-[440px] flex-col gap-5 rounded-3xl p-7">
+          <div className="flex flex-col gap-2">
+            <DialogTitle className="text-title-lg">Delete this nod?</DialogTitle>
+            <DialogDescription className="text-body-lg">
+              This removes the nod and every message on it. It can’t be undone.
+            </DialogDescription>
+          </div>
+          <div className="flex flex-col gap-2.5">
+            <button type="button" onClick={() => setDeleting(false)} className={flow.primary}>
+              Keep it
+            </button>
+            <button
+              type="button"
+              disabled={status === 'saving'}
+              onClick={async () => {
+                if (await save(() => deleteGroupNod({ data: groupId }))) navigate({ to: '/groups' })
+                else setDeleting(false)
+              }}
+              className={cn(flow.neutral, 'text-destructive-strong')}
+            >
+              Delete the nod
+            </button>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={droppingPledges !== null} onOpenChange={() => setDroppingPledges(null)}>
+        <DialogContent className="flex max-w-[440px] flex-col gap-5 rounded-3xl p-7">
+          <div className="flex flex-col gap-2">
+            <DialogTitle className="text-title-lg">Clear the pledges?</DialogTitle>
+            <DialogDescription className="text-body-lg">
+              People have pledged {formatPrice(String(pledged), 'NGN')}. Changing how you give clears that.
+            </DialogDescription>
+          </div>
+          <div className="flex flex-col gap-2.5">
+            <button type="button" onClick={() => setDroppingPledges(null)} className={flow.primary}>
+              Keep chipping in
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                changeGiftMode(droppingPledges!)
+                setPledged(0)
+                setDroppingPledges(null)
+              }}
+              className={cn(flow.neutral, 'text-destructive-strong')}
+            >
+              Clear and change
+            </button>
+          </div>
+        </DialogContent>
+      </Dialog>
+    </>
+  )
+}
+
+function Toggle({
   label,
   hint,
   checked,
@@ -212,451 +387,32 @@ function ToggleRow({
   label: string
   hint: string
   checked: boolean
-  onChange: (next: boolean) => Promise<unknown>
+  onChange: (next: boolean) => Promise<void>
 }) {
-  const [saving, setSaving] = useState(false)
+  const [busy, setBusy] = useState(false)
   return (
     <div className="flex items-center justify-between gap-4">
       <div>
-        <p className="text-body font-medium text-gather-ink">{label}</p>
-        <p className="text-caption text-gather-ink-soft">{hint}</p>
+        <p className="text-body-lg font-semibold">{label}</p>
+        <p className="text-body text-muted-foreground">{hint}</p>
       </div>
       <button
         type="button"
         role="switch"
         aria-checked={checked}
         aria-label={label}
-        disabled={saving}
+        disabled={busy}
         onClick={async () => {
-          setSaving(true)
+          setBusy(true)
           await onChange(!checked)
-          setSaving(false)
+          setBusy(false)
         }}
-        className={cn(
-          'relative h-6 w-11 shrink-0 rounded-full transition-colors disabled:opacity-60',
-          checked ? 'bg-gather-accent' : 'bg-gather-ink-soft/30',
-        )}
+        className="flex h-11 w-13 shrink-0 cursor-pointer items-center"
       >
-        <span
-          className={cn(
-            'absolute top-0.5 block size-5 rounded-full bg-white shadow transition-transform',
-            checked ? 'translate-x-[22px]' : 'translate-x-0.5',
-          )}
-        />
+        <span className={cn('block h-7.5 w-13 rounded-full p-[3px] transition-colors', checked ? 'bg-gather-accent' : 'bg-muted-foreground/70')}>
+          <span className={cn('block size-6 rounded-full bg-white transition-transform', checked && 'translate-x-5.5')} />
+        </span>
       </button>
     </div>
-  )
-}
-
-function DeadlineSection({ group, onGroupChange, run }: { group: Group; onGroupChange: (p: Partial<Group>) => void; run: Run }) {
-  const [value, setValue] = useState(toDateInput(group.submissionDeadline))
-  const [saving, setSaving] = useState(false)
-  const changed = value !== toDateInput(group.submissionDeadline)
-
-  return (
-    <section>
-      <label htmlFor="settings-deadline" className="text-body font-medium text-gather-ink">
-        Sign by
-      </label>
-      <div className="mt-2 flex items-center gap-2">
-        <input
-          id="settings-deadline"
-          type="date"
-          value={value}
-          onChange={(e) => setValue(e.target.value)}
-          className={inputClass}
-        />
-        {changed && (
-          <button
-            type="button"
-            disabled={saving}
-            className={primaryButton}
-            onClick={async () => {
-              setSaving(true)
-              await run(async () => {
-                await updateGroupNod({ data: { groupId: group.id, submissionDeadline: value || null } })
-                onGroupChange({ submissionDeadline: value ? new Date(value) : null })
-              })
-              setSaving(false)
-            }}
-          >
-            {saving ? <Spinner size="sm" /> : 'Save'}
-          </button>
-        )}
-      </div>
-      {!value && <p className="mt-1 text-caption text-gather-ink-soft">No deadline. You send it when you’re ready.</p>}
-    </section>
-  )
-}
-
-function CoverSection({
-  group,
-  recipientName,
-  cover,
-  onSaved,
-  run,
-}: {
-  group: Group
-  recipientName: string
-  cover: GroupCoverData | null
-  onSaved: (choice: CoverChoice, cover: GroupCoverData) => void
-  run: Run
-}) {
-  const [editing, setEditing] = useState(false)
-  const [options, setOptions] = useState<CoverOptions | null>(null)
-  const [choice, setChoice] = useState<CoverChoice>({
-    designId: group.coverDesignId,
-    accent: group.coverAccent,
-    fontId: group.coverFontId,
-    photoUrl: group.coverPhotoUrl,
-  })
-  const [saving, setSaving] = useState(false)
-
-  const startEditing = async () => {
-    setEditing(true)
-    if (!options) await run(async () => setOptions(await getGroupCoverOptions()))
-  }
-
-  const preview = options ? coverFromChoice(choice, options) : cover
-
-  return (
-    <section>
-      <div className="flex items-center justify-between">
-        <h3 className="text-body font-medium text-gather-ink">Cover</h3>
-        {!editing && (
-          <button type="button" onClick={startEditing} className={quietButton}>
-            Change cover
-          </button>
-        )}
-      </div>
-      <GroupCover
-        occasion={group.occasion}
-        cover={preview}
-        recipientName={recipientName}
-        title={group.title}
-        className="mt-2 py-5"
-      />
-      {editing && !options && (
-        <div className="flex justify-center py-6">
-          <Spinner />
-        </div>
-      )}
-      {editing && options && (
-        <div className="mt-3 space-y-3">
-          <CoverPicker
-            options={options}
-            designs={sortDesignsForOccasion(options.designs, group.occasion)}
-            choice={choice}
-            onChange={(next) => setChoice((c) => ({ ...c, ...next }))}
-            recipientName={recipientName}
-          />
-          <div className="flex justify-end gap-2">
-            <button type="button" className={quietButton} onClick={() => setEditing(false)}>
-              Cancel
-            </button>
-            <button
-              type="button"
-              disabled={saving}
-              className={primaryButton}
-              onClick={async () => {
-                setSaving(true)
-                const ok = await run(async () => {
-                  await updateGroupNod({
-                    data: {
-                      groupId: group.id,
-                      coverDesignId: choice.designId,
-                      coverAccent: choice.accent,
-                      coverFontId: choice.fontId,
-                      coverPhotoUrl: choice.photoUrl,
-                    },
-                  })
-                })
-                setSaving(false)
-                if (ok) {
-                  onSaved(choice, coverFromChoice(choice, options))
-                  setEditing(false)
-                }
-              }}
-            >
-              {saving ? <Spinner size="sm" /> : 'Save cover'}
-            </button>
-          </div>
-        </div>
-      )}
-    </section>
-  )
-}
-
-function ContactSection({
-  groupId,
-  recipient,
-  onRecipientChange,
-  run,
-}: {
-  groupId: string
-  recipient: Recipient
-  onRecipientChange: (patch: Partial<Recipient>) => void
-  run: Run
-}) {
-  const [email, setEmail] = useState(recipient.email ?? '')
-  const [phone, setPhone] = useState(recipient.phoneNumber ?? '')
-  const [saving, setSaving] = useState(false)
-  const [saved, setSaved] = useState(false)
-  const changed = email.trim() !== (recipient.email ?? '') || phone.trim() !== (recipient.phoneNumber ?? '')
-
-  return (
-    <section>
-      <h3 className="text-body font-medium text-gather-ink">Send to {recipient.recipientName}</h3>
-      <p className="text-caption text-gather-ink-soft">Where the card goes when you send it.</p>
-      <div className="mt-2 space-y-2">
-        <input
-          type="email"
-          aria-label="Recipient email"
-          placeholder="Email"
-          value={email}
-          onChange={(e) => {
-            setEmail(e.target.value)
-            setSaved(false)
-          }}
-          className={inputClass}
-        />
-        <input
-          type="tel"
-          aria-label="Recipient WhatsApp number"
-          placeholder="WhatsApp number"
-          value={phone}
-          onChange={(e) => {
-            setPhone(e.target.value)
-            setSaved(false)
-          }}
-          className={inputClass}
-        />
-      </div>
-      <div className="mt-2 flex items-center justify-end gap-2">
-        {saved && !changed && <span className="text-caption text-gather-ink-soft">Saved</span>}
-        {changed && (
-          <button
-            type="button"
-            disabled={saving}
-            className={primaryButton}
-            onClick={async () => {
-              setSaving(true)
-              const ok = await run(async () => {
-                await updateGroupNod({ data: { groupId, recipientEmail: email.trim(), recipientPhone: phone.trim() } })
-                onRecipientChange({ email: email.trim() || null, phoneNumber: phone.trim() || null })
-              })
-              setSaving(false)
-              setSaved(ok)
-            }}
-          >
-            {saving ? <Spinner size="sm" /> : 'Save contact'}
-          </button>
-        )}
-      </div>
-    </section>
-  )
-}
-
-function PeopleList({
-  group,
-  contributors,
-  onContributorsChange,
-  onManualReminders,
-  run,
-}: {
-  group: Group
-  contributors: Contributor[]
-  onContributorsChange: (next: Contributor[]) => void
-  onManualReminders: (people: ManualReminder[]) => void
-  run: Run
-}) {
-  const [busyId, setBusyId] = useState<string | null>(null)
-  const [confirmRemoveId, setConfirmRemoveId] = useState<string | null>(null)
-  const [reminded, setReminded] = useState<Set<string>>(new Set())
-  const draft = group.status === 'draft'
-
-  const busy = async (id: string, fn: () => Promise<void>) => {
-    setBusyId(id)
-    await run(fn)
-    setBusyId(null)
-  }
-
-  const move = (index: number, by: -1 | 1) => {
-    const next = [...contributors]
-    const [row] = next.splice(index, 1)
-    next.splice(index + by, 0, row!)
-    const before = contributors
-    onContributorsChange(next)
-    run(async () => {
-      try {
-        await reorderContributions({ data: { groupId: group.id, orderedIds: next.map((c) => c.id) } })
-      } catch (err) {
-        onContributorsChange(before)
-        throw err
-      }
-    })
-  }
-
-  if (contributors.length === 0) {
-    return <p className="mt-2 text-caption text-gather-ink-soft">No one yet.</p>
-  }
-
-  return (
-    <ul className="mt-2 divide-y divide-gather-seat-dim rounded-2xl border border-gather-seat-dim bg-gather-card">
-      {contributors.map((c, index) => {
-        const isOrganizer = c.userId === group.organizerId
-        const signed = c.nodId !== null
-        const status = signed
-          ? c.isApproved
-            ? 'Signed'
-            : 'Needs your ok'
-          : c.openedAt
-            ? 'Opened'
-            : 'Invited'
-        return (
-          <li key={c.id} className="flex items-center gap-2 px-3 py-2.5" data-testid="settings-person">
-            <div className="min-w-0 flex-1">
-              <p className="truncate text-body font-medium text-gather-ink">
-                {c.contributorName}
-                {isOrganizer && <span className="font-normal text-gather-ink-soft"> (you)</span>}
-              </p>
-              <p
-                className={cn(
-                  'text-caption',
-                  status === 'Needs your ok' ? 'font-medium text-gather-accent' : 'text-gather-ink-soft',
-                )}
-              >
-                {status}
-                {c.chipInAmount ? ` · pledged ${formatPrice(String(c.chipInAmount), 'NGN')}` : ''}
-              </p>
-            </div>
-
-            {busyId === c.id ? (
-              <Spinner size="sm" />
-            ) : confirmRemoveId === c.id ? (
-              <div className="flex items-center gap-1">
-                <button
-                  type="button"
-                  className={cn(smallButton, 'bg-destructive text-white')}
-                  onClick={() =>
-                    busy(c.id, async () => {
-                      await removeContribution({ data: c.id })
-                      onContributorsChange(contributors.filter((r) => r.id !== c.id))
-                      setConfirmRemoveId(null)
-                    })
-                  }
-                >
-                  Remove
-                </button>
-                <button type="button" className={quietButton} onClick={() => setConfirmRemoveId(null)}>
-                  Keep
-                </button>
-              </div>
-            ) : (
-              <div className="flex shrink-0 items-center">
-                {signed && !c.isApproved && (
-                  <button
-                    type="button"
-                    className={primaryButton}
-                    onClick={() =>
-                      busy(c.id, async () => {
-                        await approveContribution({ data: c.id })
-                        onContributorsChange(contributors.map((r) => (r.id === c.id ? { ...r, isApproved: true } : r)))
-                      })
-                    }
-                  >
-                    Approve
-                  </button>
-                )}
-                {draft && !signed && !isOrganizer && (
-                  <button
-                    type="button"
-                    className={quietButton}
-                    disabled={reminded.has(c.id)}
-                    onClick={() =>
-                      busy(c.id, async () => {
-                        const result = await sendNudge({ data: { groupId: group.id, contributorId: c.id } })
-                        onManualReminders(result.needsManual)
-                        setReminded((s) => new Set(s).add(c.id))
-                      })
-                    }
-                  >
-                    <Bell className="size-3.5" />
-                    {reminded.has(c.id) ? 'Reminded' : `Remind ${c.contributorName.split(' ')[0]}`}
-                  </button>
-                )}
-                <button
-                  type="button"
-                  aria-label={`Move ${c.contributorName} up`}
-                  disabled={index === 0}
-                  onClick={() => move(index, -1)}
-                  className="rounded-full p-1.5 text-gather-ink-soft hover:bg-gather-ink/5 disabled:opacity-30"
-                >
-                  <ChevronUp className="size-3.5" />
-                </button>
-                <button
-                  type="button"
-                  aria-label={`Move ${c.contributorName} down`}
-                  disabled={index === contributors.length - 1}
-                  onClick={() => move(index, 1)}
-                  className="rounded-full p-1.5 text-gather-ink-soft hover:bg-gather-ink/5 disabled:opacity-30"
-                >
-                  <ChevronDown className="size-3.5" />
-                </button>
-                {!isOrganizer && (
-                  <button
-                    type="button"
-                    aria-label={`Remove ${c.contributorName}`}
-                    onClick={() => setConfirmRemoveId(c.id)}
-                    className="rounded-full p-1.5 text-gather-ink-soft hover:bg-destructive/10 hover:text-destructive"
-                  >
-                    <Trash2 className="size-3.5" />
-                  </button>
-                )}
-              </div>
-            )}
-          </li>
-        )
-      })}
-    </ul>
-  )
-}
-
-function DeleteSection({ onDelete }: { onDelete: () => Promise<boolean> }) {
-  const [confirming, setConfirming] = useState(false)
-  const [deleting, setDeleting] = useState(false)
-  return (
-    <section className="border-t border-gather-seat-dim pt-5">
-      {!confirming ? (
-        <button
-          type="button"
-          onClick={() => setConfirming(true)}
-          className={cn(smallButton, 'px-0 text-gather-ink-soft hover:text-destructive')}
-        >
-          <Trash2 className="size-3.5" />
-          Delete this card
-        </button>
-      ) : (
-        <div className="space-y-2">
-          <p className="text-caption text-gather-ink-soft">This removes the card and every message on it. It can’t be undone.</p>
-          <div className="flex gap-2">
-            <button
-              type="button"
-              disabled={deleting}
-              className={cn(smallButton, 'bg-destructive text-white')}
-              onClick={async () => {
-                setDeleting(true)
-                if (!(await onDelete())) setDeleting(false)
-              }}
-            >
-              {deleting ? <Spinner size="sm" /> : 'Delete card'}
-            </button>
-            <button type="button" className={quietButton} onClick={() => setConfirming(false)}>
-              Keep it
-            </button>
-          </div>
-        </div>
-      )}
-    </section>
   )
 }

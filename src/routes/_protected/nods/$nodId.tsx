@@ -11,7 +11,6 @@ import {
   Pause,
   Gift,
   MessageCircle,
-  Trash2,
   Link2,
   Download,
   Check,
@@ -28,6 +27,7 @@ import {
   type NodResponse,
 } from '@/lib/reactions.functions'
 import { ResponseForm } from '@/components/nods/response-form'
+import { DeleteCommentButton } from '@/components/pinboard/interactions'
 import { Button } from '@/components/ui/button'
 import { Spinner } from '@/components/ui/spinner'
 import {
@@ -481,7 +481,7 @@ function NodInteractions({
 
   const loadInteractions = useCallback(async () => {
     try {
-      const data = await getNodInteractions({ data: nodId })
+      const data = await getNodInteractions({ data: { nodId } })
       setReactions(data.reactions)
       setResponses(data.responses)
       setCurrentUserId(data.currentUserId)
@@ -593,10 +593,14 @@ function NodInteractions({
                       {new Date(resp.createdAt).toLocaleDateString()}
                     </span>
                   )}
-                  {currentUserId && resp.userId === currentUserId && (
-                    <DeleteResponseButton
-                      responseId={resp.id}
-                      onDeleted={loadInteractions}
+                  {resp.canDelete && (
+                    <DeleteCommentButton
+                      mine={resp.isMine}
+                      author={resp.userName ?? 'Someone'}
+                      onDelete={async () => {
+                        await deleteNodResponse({ data: { responseId: resp.id } })
+                        await loadInteractions()
+                      }}
                     />
                   )}
                 </div>
@@ -619,40 +623,6 @@ function NodInteractions({
   )
 }
 
-
-function DeleteResponseButton({
-  responseId,
-  onDeleted,
-}: {
-  responseId: string
-  onDeleted: () => void
-}) {
-  const [deleting, setDeleting] = useState(false)
-
-  const handleDelete = async () => {
-    setDeleting(true)
-    try {
-      await deleteNodResponse({ data: responseId })
-      onDeleted()
-    } catch {
-      // ignore
-    } finally {
-      setDeleting(false)
-    }
-  }
-
-  return (
-    <button
-      type="button"
-      onClick={handleDelete}
-      disabled={deleting}
-      className="text-muted-foreground transition-colors hover:text-destructive-strong"
-      title="Delete response"
-    >
-      <Trash2 className="size-3" />
-    </button>
-  )
-}
 
 /* ─── Attachments Modal ──────────────────────────────────────────────────── */
 

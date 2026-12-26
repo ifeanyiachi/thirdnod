@@ -15,8 +15,8 @@ import { randomBytes, randomUUID } from 'node:crypto'
 const databaseUrl = process.env.DATABASE_URL ?? ''
 const sql = neon(databaseUrl)
 
-const ORGANIZER_EMAIL = 'ify950@gmail.com'
-const ORGANIZER_PASSWORD = 'password'
+const ORGANIZER_EMAIL = process.env.E2E_EMAIL ?? 'ify950@gmail.com'
+const ORGANIZER_PASSWORD = process.env.E2E_PASSWORD ?? 'password'
 
 const RUN = randomBytes(3).toString('hex')
 const RECIPIENT = `Ada P3${RUN}`
@@ -67,16 +67,16 @@ async function roster() {
 test('the invite step shares the recipient, the card line and the link', async ({ page, baseURL }) => {
   await signIn(page, baseURL!)
   await page.goto(`/groups/${groupId}/invite`, { waitUntil: 'domcontentloaded' })
-  await expect(page.getByRole('heading', { name: `${RECIPIENT}’s card is ready` })).toBeVisible({ timeout: 30_000 })
+  await expect(page.getByRole('heading', { name: 'Send this to everyone who should sign' })).toBeVisible({ timeout: 30_000 })
 
   const inviteUrl = `${new URL(baseURL!).origin}/group/${inviteCode}`
-  await expect(page.getByTestId('invite-link')).toHaveText(inviteUrl)
+  await expect(page.getByTestId('invite-link')).toHaveText(inviteUrl.replace(/^https?:\/\//, ''))
 
   const href = (await page.getByRole('link', { name: 'Share on WhatsApp' }).getAttribute('href'))!
   expect(href.startsWith('https://wa.me/?text=')).toBe(true)
   const text = decodeURIComponent(href.slice('https://wa.me/?text='.length))
   expect(text).toContain(RECIPIENT)
-  expect(text).toContain(`"${LINE}"`)
+  expect(text).toContain(`“${LINE}”`)
   expect(text.endsWith(inviteUrl)).toBe(true)
 
   // Copy: retry the click until the page is hydrated. The label shows for two seconds.
@@ -92,40 +92,41 @@ test('invite by name adds one pending row; signing from its link fills that row'
   await signIn(page, baseURL!)
   await page.goto(`/groups/${groupId}/invite`, { waitUntil: 'domcontentloaded' })
 
-  // Hydration gate: the send button counts ready lines only once React has the input.
   const nameInput = page.getByPlaceholder('Name')
   const contactInput = page.getByPlaceholder('Email or WhatsApp number')
-  const send = page.getByRole('button', { name: 'Send 1 invite' })
+  const send = page.getByRole('button', { name: 'Invite', exact: true })
   await expect
     .poll(
       async () => {
         await nameInput.fill('')
         await nameInput.fill('Tunde Okafor')
         await contactInput.fill('')
-        await contactInput.fill('+234 803 555 0199')
-        return send.isVisible()
+        // Hydration gate: a missing contact is only caught once React is running.
+        await send.click()
+        return page.getByRole('alert').isVisible()
       },
       { timeout: 30_000, intervals: [2_000] },
     )
     .toBe(true)
+  await nameInput.fill('Tunde Okafor')
+  await contactInput.fill('+234 803 555 0199')
   await send.click()
 
-  await expect(page.getByRole('link', { name: /Open WhatsApp/ })).toBeVisible({ timeout: 20_000 })
+  await expect(page.getByRole('link', { name: 'Open WhatsApp for Tunde Okafor' })).toBeVisible({ timeout: 20_000 })
   const before = await roster()
   expect(before).toHaveLength(2)
   const tunde = before.find((r) => r.contributor_name === 'Tunde Okafor')!
   expect(tunde.nod_id).toBeNull()
 
-  // The way out now reflects that people were invited, and leads to the dashboard.
-  await page.getByRole('button', { name: `Done, go to ${RECIPIENT}’s card` }).click()
+  await page.getByRole('link', { name: `Go to ${RECIPIENT}’s nod` }).click()
   await expect(page).toHaveURL(new RegExp(`/groups/${groupId}$`), { timeout: 30_000 })
 
   // Tunde opens his own link as a guest and signs.
   await page.context().clearCookies()
   await page.goto(`/group/${inviteCode}/contribute?c=${tunde.id}`, { waitUntil: 'domcontentloaded' })
-  await expect(page.getByPlaceholder('Enter your name')).toHaveValue('Tunde Okafor', { timeout: 15_000 })
+  await expect(page.getByLabel(/your name/)).toHaveValue('Tunde Okafor', { timeout: 15_000 })
   const message = 'Happy days, Ada — from the Phase 3 e2e'
-  const messageBox = page.getByPlaceholder(/Write your message/)
+  const messageBox = page.getByLabel('Your message')
   await expect
     .poll(
       async () => {
@@ -136,28 +137,12 @@ test('invite by name adds one pending row; signing from its link fills that row'
       { timeout: 30_000, intervals: [2_000] },
     )
     .toBe(`${message.length}/3000`)
-  await page.getByRole('button', { name: 'Sign the card' }).click()
+  await page.getByRole('button', { name: 'Sign the nod' }).click()
 
   await expect
     .poll(async () => (await roster()).find((r) => r.id === tunde.id)?.nod_id ?? null, { timeout: 20_000 })
     .not.toBeNull()
   expect(await roster()).toHaveLength(2)
-})
-
-test('"I’ll do this later" goes to the dashboard', async ({ page, baseURL }) => {
-  await signIn(page, baseURL!)
-  await page.goto(`/groups/${groupId}/invite`, { waitUntil: 'domcontentloaded' })
-  const later = page.getByRole('button', { name: 'I’ll do this later' })
-  await expect(later).toBeVisible({ timeout: 30_000 })
-  await expect
-    .poll(
-      async () => {
-        if (page.url().endsWith('/invite')) await later.click().catch(() => {})
-        return page.url()
-      },
-      { timeout: 30_000, intervals: [2_000] },
-    )
-    .toMatch(new RegExp(`/groups/${groupId}$`))
 })
 
 test('a sent card has no invite step', async ({ page, baseURL }) => {

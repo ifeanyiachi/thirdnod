@@ -1,112 +1,108 @@
 import { fontStack, useLoadFont } from '@/lib/hooks/use-load-fonts'
-import { Gift, Heart } from 'lucide-react'
+import { Award, Cake, Gift, Heart, Pencil, Send, Smile, Sparkles, type LucideIcon } from 'lucide-react'
 import { cn } from '@/lib/utils'
-import { getOccasion } from '@/lib/occasions'
-import { COVER_FONT_NAMES, hasCover, type CoverFont, type GroupCoverData } from '@/lib/group-cover'
+import { getOccasion, type OccasionKey } from '@/lib/occasions'
+import { hasCover, type CoverFont, type GroupCoverData } from '@/lib/group-cover'
+
+const OCCASION_ICONS: Record<OccasionKey, LucideIcon> = {
+  congratulations: Sparkles,
+  farewell: Send,
+  thank_you: Heart,
+  birthday: Cake,
+  work_anniversary: Award,
+  just_because: Smile,
+  custom: Pencil,
+}
+
+export function OccasionIcon({ occasion, className }: { occasion: OccasionKey | null; className?: string }) {
+  const Icon = occasion ? OCCASION_ICONS[occasion] : Heart
+  return <Icon aria-hidden="true" className={className} />
+}
+
+/** "Work Anniversary" → "Work anniversary". */
+export const occasionLabel = (label: string) => label.charAt(0) + label.slice(1).toLowerCase()
+
+/** Headline size as a share of the nod's width; faces run wide or narrow, so each has its own. */
+const HEADLINE_SIZES: Record<string, string> = {
+  Montserrat: '12cqw',
+  Poppins: '12cqw',
+  'Playfair Display': '13cqw',
+  Lora: '13cqw',
+  Merriweather: '11.5cqw',
+  'Cormorant Garamond': '15cqw',
+  Caveat: '17cqw',
+  'Dancing Script': '15cqw',
+  Satisfy: '15cqw',
+}
 
 /**
- * The one renderer for a group card's cover, wherever a cover appears (create
- * preview now; invite landing, contributor page, dashboard and reveal as their
- * phases are rebuilt). With no cover set it draws the occasion palette exactly
- * as before, so it must sit inside a `.gathering-surface`.
+ * The one renderer for a nod's cover, wherever it appears: a 4:5 card led by
+ * its headline. With no cover set it draws the occasion palette, so it must sit
+ * inside a `.gathering-surface`.
  */
-export function GroupCover({
+export function NodCover({
   occasion,
   cover,
   recipientName,
   title,
   line,
   giftTag,
-  footer,
-  className,
 }: {
-  occasion: string | null
+  occasion: OccasionKey | null
   cover: GroupCoverData | null
   recipientName: string
   title?: string | null
   line?: string | null
-  /** e.g. the shared gift's name. */
   giftTag?: string | null
-  footer?: React.ReactNode
-  className?: string
 }) {
   const occ = getOccasion(occasion)
-  useCoverFont(cover?.font ?? null)
-
-  const set = hasCover(cover)
+  const font = cover?.font ?? null
+  useCoverFont(font)
   const accent = cover?.accent ?? null
   const onPhoto = !!cover?.photoUrl
+  const headline = title || recipientName
 
   return (
     <div
-      className={cn(
-        'relative isolate overflow-hidden rounded-2xl border border-gather-seat-dim px-6 py-8 text-center',
-        className,
-      )}
+      className="@container relative isolate aspect-[4/5] w-full overflow-hidden rounded-3xl shadow-xl"
       style={accent ? ({ '--cover-accent': accent } as React.CSSProperties) : undefined}
       data-testid="group-cover"
       data-cover-pattern={cover?.pattern ?? undefined}
     >
-      <CoverBackground cover={set ? cover : null} veil />
-
-      <div className="relative flex flex-col items-center">
-        <span
-          className={cn(
-            'flex size-11 items-center justify-center rounded-full',
-            onPhoto ? 'bg-white/20 backdrop-blur-sm' : 'bg-gather-accent/12',
-          )}
-          style={!onPhoto && accent ? { backgroundColor: `color-mix(in srgb, ${accent} 14%, transparent)` } : undefined}
-        >
-          <Heart
-            className={cn('size-5', onPhoto ? 'fill-white text-white' : 'fill-gather-accent text-gather-accent')}
-            style={!onPhoto && accent ? { fill: accent, color: accent } : undefined}
-          />
-        </span>
+      <CoverBackground cover={hasCover(cover) ? cover : null} veil />
+      <div className="flex size-full flex-col items-center justify-center gap-3 p-5 text-center">
         <p
-          className={cn(
-            'mt-3 text-eyebrow uppercase',
-            onPhoto ? 'text-white/90' : 'text-gather-accent',
-          )}
+          className={cn('flex items-center gap-1.5 text-caption font-semibold', onPhoto ? 'text-white' : 'text-gather-ink')}
           // Some accents are too light for small text; mixing in ink keeps every one at AA.
           style={!onPhoto && accent ? { color: `color-mix(in srgb, ${accent} 55%, var(--foreground))` } : undefined}
         >
-          {occ ? `${occ.emoji} ${occ.label}` : 'A card for'}
+          <OccasionIcon occasion={occasion} className="size-3.5" />
+          {occ ? occasionLabel(occ.label) : 'A nod for'}
         </p>
         <p
           className={cn(
-            'mt-1',
-            // Handwriting faces run small; give them more room.
-            cover?.font?.familyName === COVER_FONT_NAMES.handwritten ? 'text-headline' : 'text-title-lg',
-            // The default name style is the brand face at the role's bold; a user-picked face stays regular.
-            cover?.font && 'font-normal',
-            onPhoto ? 'text-white' : 'text-gather-ink',
+            'line-clamp-4 max-w-full text-balance break-words',
+            font ? 'font-normal' : 'font-bold',
+            onPhoto ? 'text-white' : 'text-foreground',
           )}
-          style={cover?.font ? { fontFamily: fontStack(cover.font) } : undefined}
+          style={{
+            fontSize: (font && HEADLINE_SIZES[font.familyName]) || '12.5cqw',
+            lineHeight: 1.15,
+            letterSpacing: '-0.02em',
+            fontFamily: font ? fontStack(font) : undefined,
+          }}
         >
-          {recipientName || 'Someone special'}
+          {headline || 'Their name'}
         </p>
-        {title && (
-          <p className={cn('mt-1 line-clamp-1 text-body', onPhoto ? 'text-white/90' : 'text-gather-ink-soft')}>
-            {title}
-          </p>
-        )}
         {line && (
-          <p className={cn('mt-2 line-clamp-2 text-body', onPhoto ? 'text-white' : 'text-gather-ink/80')}>
-            {line}
-          </p>
+          <p className={cn('max-w-full text-balance break-words text-body', onPhoto ? 'text-white' : 'text-foreground')}>{line}</p>
         )}
         {giftTag && (
-          <span
-            className={cn(
-              'mt-3 inline-flex max-w-full items-center gap-1.5 rounded-full px-3 py-1 text-caption font-medium',
-              onPhoto ? 'bg-white/20 text-white backdrop-blur-sm' : 'bg-gather-card/80 text-gather-ink',
-            )}
-          >
-            <Gift className="size-3.5 shrink-0" />
+          <span className="inline-flex max-w-full items-center gap-1.5 rounded-full bg-white/90 px-2.5 py-1 text-caption font-semibold text-foreground">
+            <Gift aria-hidden="true" className="size-3.5 shrink-0" />
             <span className="truncate">{giftTag}</span>
           </span>
         )}
-        {footer}
       </div>
     </div>
   )

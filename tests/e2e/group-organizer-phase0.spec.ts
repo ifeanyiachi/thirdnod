@@ -17,8 +17,8 @@ import { encrypt } from '../../src/lib/crypto'
 const databaseUrl = process.env.DATABASE_URL ?? ''
 const sql = neon(databaseUrl)
 
-const ORGANIZER_EMAIL = 'ify950@gmail.com'
-const ORGANIZER_PASSWORD = 'password'
+const ORGANIZER_EMAIL = process.env.E2E_EMAIL ?? 'ify950@gmail.com'
+const ORGANIZER_PASSWORD = process.env.E2E_PASSWORD ?? 'password'
 
 const inviteCode = `e2e${randomBytes(4).toString('hex')}`
 const groupId = randomUUID()
@@ -63,7 +63,7 @@ test.beforeEach(async ({ page, baseURL }) => {
 
 /** Retry until the client has hydrated and React reflects the typed message. */
 async function typeMessage(page: Page, message: string) {
-  const box = page.getByPlaceholder(/Write your message/)
+  const box = page.getByLabel('Your message')
   const counter = page.getByText(/^\d+\/3000$/).first()
   for (let round = 0; round < 3; round++) {
     try {
@@ -88,7 +88,7 @@ async function typeMessage(page: Page, message: string) {
 test('rewrite opens the current card and replaces it only on save (B9)', async ({ page }) => {
   await page.goto(`/groups/${groupId}/contribute?rewrite=true`, { waitUntil: 'domcontentloaded' })
   await expect(page.getByRole('heading', { name: 'Edit your card' })).toBeVisible({ timeout: 20_000 })
-  await expect(page.getByPlaceholder(/Write your message/)).toHaveValue('My original card for Ada')
+  await expect(page.getByLabel('Your message')).toHaveValue('My original card for Ada')
 
   // Opening the rewrite screen must not touch the existing card.
   const [before] = await sql`select nod_id from group_nod_contributors where id = ${organizerRowId}`

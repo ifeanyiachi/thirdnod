@@ -135,7 +135,7 @@ function NodInteractions({ nodId }: { nodId: string }) {
 
   const loadInteractions = useCallback(async () => {
     try {
-      const data = await getNodInteractions({ data: nodId })
+      const data = await getNodInteractions({ data: { nodId } })
       setReactions(data.reactions)
       setResponses(data.responses)
       setCurrentUserId(data.currentUserId)
@@ -288,7 +288,7 @@ function DeleteResponseButton({
   const handleDelete = async () => {
     setDeleting(true)
     try {
-      await deleteNodResponse({ data: responseId })
+      await deleteNodResponse({ data: { responseId } })
       onDeleted()
     } catch {
       // ignore

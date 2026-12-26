@@ -3,7 +3,6 @@ import {
   fontSource,
   hasCover,
   pickDefaultDesign,
-  sortDesignsForOccasion,
   toCoverDesign,
   type CoverDesign,
 } from './group-cover'
@@ -46,18 +45,6 @@ describe('toCoverDesign', () => {
     expect(toCoverDesign({ id: 'c', name: 'Teal', fileUrl: 'https://x/t.webp', metadata: {} })).toBeNull()
     expect(toCoverDesign({ id: 'd', name: 'Empty', fileUrl: null, metadata: { groupCover: true } })).toBeNull()
     expect(toCoverDesign({ id: 'e', name: 'Null', fileUrl: null, metadata: null })).toBeNull()
-  })
-})
-
-describe('sortDesignsForOccasion', () => {
-  it("puts the occasion's designs first, keeping order", () => {
-    expect(sortDesignsForOccasion(designs, 'congratulations').map((d) => d.id)).toEqual([
-      'confetti',
-      'sunburst',
-      'waves',
-      'grid',
-    ])
-    expect(sortDesignsForOccasion(designs, null)).toBe(designs)
   })
 })
 

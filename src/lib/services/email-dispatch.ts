@@ -12,6 +12,7 @@ import { buildEmailHtml, buildNotificationEmailHtml, escapeHtml } from '../email
 import { env } from '../env'
 import { BRAND_COLOR } from '../constants'
 import { buildGroupThanksEmail } from '../group-thanks-email'
+import { recipientLink } from '../recipient-link'
 
 /** Emails the recipient and records the outcome. Resolves to whether the mail server took it. */
 export async function deliverNodEmail(
@@ -68,8 +69,7 @@ export async function deliverGroupNodEmail(
   recipientName: string,
   organizerName: string,
 ) {
-  const appUrl = env.APP_URL
-  const nodUrl = `${appUrl}/n/group/${groupId}`
+  const nodUrl = recipientLink(groupId)
 
   const html = buildEmailHtml({
     headerTitle: `Organized by ${organizerName}`,
@@ -184,6 +184,39 @@ export async function notifyContributorsOfThanks(groupId: string, note: string) 
         await sendEmail({ to: contributor.contributorEmail!, ...email })
       }),
   )
+}
+
+/**
+ * Tell the organizer that the recipient gave (or changed) their delivery address. The address
+ * itself stays on the dashboard: the recipient was told only the organizer will see it.
+ */
+export async function notifyOrganizerOfGiftAddress(groupId: string, changed: boolean) {
+  const [group] = await db
+    .select({ email: users.email, organizerName: users.name, recipientName: nodRecipients.recipientName })
+    .from(groupNods)
+    .innerJoin(users, eq(users.id, groupNods.organizerId))
+    .innerJoin(nodRecipients, eq(nodRecipients.groupNodId, groupNods.id))
+    .where(eq(groupNods.id, groupId))
+    .limit(1)
+  if (!group) return
+
+  const dashboardUrl = `${env.APP_URL}/groups/${groupId}`
+  const what = changed ? 'changed the delivery address for their gift' : 'added a delivery address for their gift'
+  const result = await sendEmail({
+    to: group.email,
+    subject: `${group.recipientName} ${what}`,
+    html: buildNotificationEmailHtml({
+      headerTitle: changed ? 'The delivery address changed' : 'You can send the gift now',
+      bodyHtml: `<p style="margin:0;font-size:15px;line-height:1.6;color:#44403c;">
+            Hi ${escapeHtml(group.organizerName)},<br><br>
+            <strong>${escapeHtml(group.recipientName)}</strong> opened the group card and ${what}. You’ll find it on the card’s page.
+          </p>`,
+      ctaUrl: dashboardUrl,
+      ctaLabel: 'See the address',
+    }),
+    text: `Hi ${group.organizerName},\n\n${group.recipientName} opened the group card and ${what}. See it here: ${dashboardUrl}\n\nSent with love via Thirdnod`,
+  })
+  if (!result.ok) throw new Error(result.error)
 }
 
 export async function sendWorkspaceNodEmail(opts: {

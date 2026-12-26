@@ -15,8 +15,8 @@ import { randomBytes } from 'node:crypto'
 const databaseUrl = process.env.DATABASE_URL ?? ''
 const sql = neon(databaseUrl)
 
-const ORGANIZER_EMAIL = 'ify950@gmail.com'
-const ORGANIZER_PASSWORD = 'password'
+const ORGANIZER_EMAIL = process.env.E2E_EMAIL ?? 'ify950@gmail.com'
+const ORGANIZER_PASSWORD = process.env.E2E_PASSWORD ?? 'password'
 
 const RUN = randomBytes(3).toString('hex')
 const recipient = (label: string) => `P2${label} ${RUN}`
@@ -55,7 +55,7 @@ test.beforeEach(async ({ page, baseURL }) => {
 /** Open /groups/new and type the name until React (the live preview) picks it up. */
 async function startCard(page: Page, name: string) {
   await page.goto('/groups/new', { waitUntil: 'domcontentloaded' })
-  const input = page.getByLabel(/Who.s it for/)
+  const input = page.getByLabel('Their name')
   const preview = page.getByTestId('group-cover').getByText(name, { exact: true })
   for (let round = 0; round < 3; round++) {
     try {
@@ -75,6 +75,12 @@ async function startCard(page: Page, name: string) {
     }
   }
   await expect(preview).toBeVisible()
+}
+
+async function createNod(page: Page, name: string) {
+  await page.getByRole('button', { name: 'Next: add people' }).click()
+  await page.getByRole('button', { name: 'Next: a gift' }).click()
+  await page.getByRole('button', { name: `Create ${name}’s nod` }).click()
 }
 
 const coverPattern = (page: Page) => page.getByTestId('group-cover').getAttribute('data-cover-pattern')
@@ -98,7 +104,7 @@ test('without customizing, the occasion picks varied designs from its own set', 
   // Created untouched, the card keeps the default the preview showed.
   const shown = (await coverPattern(page))!
   const name = recipient('Vary')
-  await page.getByRole('button', { name: `Create ${name}'s card` }).click()
+  await createNod(page, name)
   await expect(page).toHaveURL(/\/groups\/[0-9a-f-]{36}\/invite$/, { timeout: 30_000 })
   const group = await groupFor(name)
   const [design] = await sql`select metadata->>'pattern' as p from design_assets where id = ${group!.cover_design_id}`
@@ -110,33 +116,29 @@ test('a customized cover is saved with the card', async ({ page }) => {
   const name = recipient('Custom')
   await startCard(page, name)
   await page.getByRole('button', { name: /Farewell/ }).click()
-  await page.getByRole('button', { name: 'Customize cover' }).click()
-  await expect(page.getByRole('heading', { name: 'Customize cover' })).toBeVisible()
-
-  await page.getByRole('tabpanel').getByRole('button', { name: 'Grid' }).click()
-  await page.getByRole('radio', { name: '#5a4fa0' }).click()
+  await page.getByRole('button', { name: 'Grid' }).click()
+  await page.getByRole('button', { name: 'Violet' }).click()
   await expect(page.getByTestId('group-cover')).toHaveAttribute('data-cover-pattern', 'grid')
 
-  await page.getByRole('tab', { name: 'Text' }).click()
-  await page.getByRole('radio', { name: /Handwritten/ }).click()
-  await expect(page.getByTestId('group-cover').getByText(name, { exact: true })).toHaveCSS('font-family', /Caveat/)
+  await page.getByRole('button', { name: 'Font: Default' }).click()
+  await page.getByRole('button', { name: 'Lora' }).click()
+  await expect(page.getByTestId('group-cover').getByText(`Farewell, ${name}`)).toHaveCSS('font-family', /Lora/)
 
   // Changing the occasion after customizing must not reroll the cover.
-  await page.getByRole('button', { name: 'Use this cover' }).click()
   await page.getByRole('button', { name: /Birthday/ }).click()
   await expect(page.getByTestId('group-cover')).toHaveAttribute('data-cover-pattern', 'grid')
 
-  await page.getByRole('button', { name: `Create ${name}'s card` }).click()
+  await createNod(page, name)
   await expect(page).toHaveURL(/\/groups\/[0-9a-f-]{36}\/invite$/, { timeout: 30_000 })
 
   const group = await groupFor(name)
   const [grid] = await sql`select id from design_assets where name = 'Cover: Grid'`
-  const [caveat] = await sql`select id from fonts where name = 'Caveat'`
+  const [lora] = await sql`select id from fonts where name = 'Lora'`
   expect(group).toMatchObject({
     occasion: 'birthday',
     cover_design_id: grid!.id,
     cover_accent: '#5a4fa0',
-    cover_font_id: caveat!.id,
+    cover_font_id: lora!.id,
     cover_photo_url: null,
   })
 })
@@ -144,14 +146,10 @@ test('a customized cover is saved with the card', async ({ page }) => {
 test('a cover photo uploads, shows on the preview and is saved', async ({ page }) => {
   const name = recipient('Photo')
   await startCard(page, name)
-  await page.getByRole('button', { name: 'Customize cover' }).click()
-  await page.getByRole('tab', { name: 'Photo' }).click()
   await page.locator('input[type=file]').setInputFiles({ name: 'ada.png', mimeType: 'image/png', buffer: PNG })
-  await expect(page.getByText('Your photo is on the cover.')).toBeVisible({ timeout: 30_000 })
-  await expect(page.getByTestId('group-cover').locator('img')).toHaveAttribute('src', /\/group-covers\//)
+  await expect(page.getByTestId('group-cover').locator('img')).toHaveAttribute('src', /\/group-covers\//, { timeout: 30_000 })
 
-  await page.getByRole('button', { name: 'Use this cover' }).click()
-  await page.getByRole('button', { name: `Create ${name}'s card` }).click()
+  await createNod(page, name)
   await expect(page).toHaveURL(/\/groups\/[0-9a-f-]{36}\/invite$/, { timeout: 30_000 })
 
   const group = await groupFor(name)

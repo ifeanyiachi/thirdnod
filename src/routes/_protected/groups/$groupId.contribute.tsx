@@ -4,7 +4,7 @@ import {
   contributeToGroupNod,
 } from '@/lib/group-contributions.functions'
 import { getActiveAssets } from '@/lib/assets.functions'
-import { ComposeBackLabel, GroupCompose } from '@/components/nods/group-compose'
+import { afterSignLink, ComposeBackLabel, GroupCompose } from '@/components/nods/group-compose'
 import type { Background, Swatch } from '@/components/nods/nod-editor.types'
 
 export const Route = createFileRoute(
@@ -39,6 +39,8 @@ function SignedInComposePage() {
     <GroupCompose
       group={{
         occasion: data.occasion,
+        title: group.title,
+        cover: data.cover,
         recipientName: data.recipientName,
         inviteCode: group.inviteCode,
         themeLocked: group.themeLocked ?? false,
@@ -57,7 +59,7 @@ function SignedInComposePage() {
       signerName={user.name}
       existingCard={existingCard}
       backLink={
-        <Link to="/groups/$groupId" params={{ groupId: group.id }} aria-label="Back to the card">
+        <Link to="/groups/$groupId" params={{ groupId: group.id }} aria-label="Back to the nod">
           <ComposeBackLabel />
         </Link>
       }
@@ -75,16 +77,16 @@ function SignedInComposePage() {
             params={{ groupId: group.id }}
             search={{ rewrite: true }}
             reloadDocument
-            className="text-body font-medium text-gather-ink underline-offset-4 hover:underline"
+            className={afterSignLink}
           >
             Edit my card
           </Link>
           <Link
             to="/groups/$groupId"
             params={{ groupId: group.id }}
-            className="text-body text-gather-ink-soft underline-offset-4 hover:text-gather-ink hover:underline"
+            className={afterSignLink}
           >
-            Go to the card
+            Go to the nod
           </Link>
         </>
       )}

@@ -21,8 +21,8 @@ import { randomBytes } from 'node:crypto'
 const databaseUrl = process.env.DATABASE_URL ?? ''
 const sql = neon(databaseUrl)
 
-const ORGANIZER_EMAIL = 'ify950@gmail.com'
-const ORGANIZER_PASSWORD = 'password'
+const ORGANIZER_EMAIL = process.env.E2E_EMAIL ?? 'ify950@gmail.com'
+const ORGANIZER_PASSWORD = process.env.E2E_PASSWORD ?? 'password'
 const RUN = randomBytes(3).toString('hex')
 const NAME = `Ada P7${RUN}`
 const MOBILE = { width: 393, height: 852 }
@@ -90,13 +90,13 @@ async function clickUntil(target: Locator, shown: Locator) {
 test('create: chip in on your own idea, then the invite step', async ({ page, baseURL }) => {
   await signIn(page, baseURL!)
   await page.goto('/groups/new', { waitUntil: 'domcontentloaded' })
-  const input = page.getByLabel(/Who.s it for/)
+  const input = page.getByLabel('Their name')
   await expect
     .poll(
       async () => {
         await input.fill('')
         await input.fill(NAME)
-        return page.getByText(NAME, { exact: true }).first().isVisible()
+        return page.getByTestId('group-cover').getByText(NAME, { exact: true }).isVisible()
       },
       { timeout: 60_000, intervals: [2_000] },
     )
@@ -104,16 +104,25 @@ test('create: chip in on your own idea, then the invite step', async ({ page, ba
   await axeBoth(page)
 
   await page.getByRole('button', { name: /Birthday/ }).click()
-  await page.getByLabel(/A line for the card/).fill('Happy birthday from all of us')
-  await page.getByRole('radio', { name: 'Chip in together' }).click()
-  await page.getByRole('button', { name: 'Continue to set up gift' }).click()
-  await page.getByRole('tab', { name: 'Your own idea' }).click()
+  await page.getByLabel(/A line underneath/).fill('Happy birthday from all of us')
+  await page.getByRole('button', { name: 'Next: add people' }).click()
+  await axeBoth(page)
+  await page.getByRole('button', { name: 'Next: a gift' }).click()
+  await page.getByText('Chip in together').click()
+  await axeBoth(page)
+  await page.getByRole('button', { name: 'Add from shop' }).click()
+  await expect(page.getByRole('dialog').locator('button[aria-pressed]').first()).toBeVisible({ timeout: 20_000 })
+  await axeBoth(page, '[role="dialog"]')
+  await page.keyboard.press('Escape')
+  await page.getByRole('button', { name: 'Add custom' }).click()
   await page.getByLabel('What is it?').fill('Weekend spa voucher')
   await page.getByLabel('Roughly how much?').fill('60000')
-  await page.getByLabel(/Where people send their pledge/).fill('GTBank 0123456789 Ada Fund')
+  await axeBoth(page, '[role="dialog"]')
+  await page.getByRole('button', { name: 'Add gift' }).click()
+  await page.getByLabel(/Where to send it/).fill('GTBank 0123456789 Ada Fund')
   await axeBoth(page)
 
-  await page.getByRole('button', { name: `Create ${NAME}'s card` }).click()
+  await page.getByRole('button', { name: `Create ${NAME}’s nod` }).click()
   await expect(page).toHaveURL(/\/groups\/[0-9a-f-]{36}\/invite$/, { timeout: 30_000 })
   groupId = page.url().match(/groups\/([0-9a-f-]{36})\/invite/)![1]!
   const [g] = await sql`select invite_code from group_nods where id = ${groupId}`
@@ -128,7 +137,7 @@ test('a guest opens the link, signs and chips in', async ({ page }) => {
   await axeBoth(page)
 
   await page.goto(`/group/${inviteCode}/contribute`, { waitUntil: 'domcontentloaded' })
-  const box = page.getByPlaceholder(/Write your message/)
+  const box = page.getByLabel('Your message')
   const message = 'Happy birthday Ada, from the Phase 7 e2e'
   await expect
     .poll(
@@ -140,15 +149,15 @@ test('a guest opens the link, signs and chips in', async ({ page }) => {
       { timeout: 60_000, intervals: [2_000] },
     )
     .toBe(`${message.length}/3000`)
-  await page.getByLabel('Your name').fill('Bola Guest')
+  await page.getByLabel(/your name/).fill('Bola Guest')
 
   const chipIn = page.getByTestId('chip-in')
   await clickUntil(page.getByRole('button', { name: /Chip in/ }), chipIn)
   await chipIn.getByRole('button', { name: /5,000/ }).click()
   await axeBoth(page)
 
-  await page.getByRole('button', { name: 'Sign the card' }).click()
-  await expect(page.getByRole('heading', { name: 'Your card is in' })).toBeVisible({ timeout: 30_000 })
+  await page.getByRole('button', { name: 'Sign the nod' }).click()
+  await expect(page.getByRole('heading', { name: 'It’s on the nod' })).toBeVisible({ timeout: 30_000 })
   await axeBoth(page)
 
   const [row] = await sql`select chip_in_amount, nod_id from group_nod_contributors
@@ -168,19 +177,35 @@ test('the organizer: dashboard, list, sheets trap focus and close on Escape, the
   await expect(page.locator('[aria-current="step"]')).toHaveCount(1)
   await axeBoth(page, 'main')
 
-  // Settings sheet: focus moves in, Tab stays in, Escape closes and returns focus.
-  const trigger = page.getByRole('button', { name: 'Card settings' })
+  // People page, then the settings panel: every section open in turn, then the delete dialog traps focus and gives it back.
   const dialog = page.getByRole('dialog')
-  await clickUntil(trigger, dialog)
-  await expect(dialog.getByRole('heading', { name: 'Card settings' })).toBeVisible()
+  await page.goto(`/groups/${groupId}/people`, { waitUntil: 'domcontentloaded' })
+  await expect(page.getByRole('heading', { level: 1, name: `2 people on ${NAME}’s nod` })).toBeVisible({ timeout: 30_000 })
+  await axeBoth(page)
+  await page.getByRole('link', { name: `${NAME}’s nod` }).click()
+  const settings = page.getByRole('button', { name: 'Settings', exact: true })
+  await clickUntil(settings, page.getByRole('button', { name: /^Sign by/ }))
+  await clickUntil(page.getByRole('button', { name: /^Sign by/ }), page.getByLabel('Last day to sign'))
+  for (const section of [/^Who can sign/, /^Reminders/, /^Gift/, /^Design/, /^Send to/]) {
+    const button = page.getByRole('button', { name: section })
+    await button.click()
+    await expect(button).toHaveAttribute('aria-expanded', 'true')
+    expect(await axe(page, '[role="dialog"]'), String(section)).toEqual([])
+  }
+  const trigger = page.getByRole('button', { name: 'Delete this nod' })
+  await trigger.click()
+  const confirm = page.getByRole('dialog', { name: 'Delete this nod?' })
   expect(await axe(page, '[role="dialog"]')).toEqual([])
-  for (let i = 0; i < 40; i++) {
+  for (let i = 0; i < 6; i++) {
     await page.keyboard.press('Tab')
-    expect(await dialog.evaluate((d) => d.contains(document.activeElement)), `focus left the sheet after ${i + 1} tabs`).toBe(true)
+    expect(await confirm.evaluate((d) => d.contains(document.activeElement)), `focus left the dialog after ${i + 1} tabs`).toBe(true)
   }
   await page.keyboard.press('Escape')
-  await expect(dialog).toHaveCount(0)
+  await expect(confirm).toHaveCount(0)
   await expect(trigger).toBeFocused()
+  await page.keyboard.press('Escape')
+  await expect(dialog).toHaveCount(0)
+  await expect(settings).toBeFocused()
 
   // Send sheet: same checks, then send now with a link.
   const send = page.getByRole('banner').getByRole('button', { name: 'Review & send' })
@@ -199,8 +224,14 @@ test('the organizer: dashboard, list, sheets trap focus and close on Escape, the
 test('the recipient reads it without an account', async ({ page }) => {
   await page.goto(`/n/group/${groupId}`, { waitUntil: 'domcontentloaded' })
   await expect(page.getByRole('heading', { level: 1 })).toContainText(NAME, { timeout: 30_000 })
+  await clickUntil(page.getByRole('button', { name: 'Open it' }), page.getByRole('button', { name: 'Read it' }))
+  await axeBoth(page)
+  await page.getByRole('button', { name: 'Read it' }).click()
   await expect(page.getByText('Happy birthday Ada, from the Phase 7 e2e')).toBeVisible()
-  await expect(page.getByText('1 person signed')).toBeVisible()
-  await expect(page.getByText('Log in to leave a comment.')).toBeVisible({ timeout: 30_000 })
+  await axeBoth(page)
+  // One signer: nothing to choose between.
+  await expect(page.getByRole('button', { name: /See all/ })).toHaveCount(0)
+  await page.getByRole('button', { name: 'Leave a comment' }).click()
+  await expect(page.getByRole('textbox', { name: 'Write a comment' })).toBeVisible({ timeout: 30_000 })
   await axeBoth(page)
 })

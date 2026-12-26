@@ -1,6 +1,6 @@
 /**
  * Group card covers: the shared shapes and pure helpers used by the create
- * flow, the loaders (src/lib/services/group-cover.ts) and <GroupCover />.
+ * flow, the loaders (src/lib/services/group-cover.ts) and <NodCover />.
  *
  * A cover is four optional choices stored on `group_nods`: a design (a
  * `design_assets` row tagged `metadata.groupCover`), an accent colour, a name
@@ -35,12 +35,6 @@ export type GroupCoverData = {
 /** Accent dots in the cover picker (Soft Luxe coral first). */
 export const COVER_ACCENTS = ['#c2553a', '#c98a2b', '#d0607e', '#2f7f86', '#3d6b4f', '#5a4fa0', '#1e1a17'] as const
 
-/**
- * The name styles offered besides the default (the brand face, Plus Jakarta Sans), by `fonts.name`.
- * Missing rows are simply not offered.
- */
-export const COVER_FONT_NAMES = { modern: 'Montserrat', handwritten: 'Caveat' } as const
-
 export const HEX_COLOR_RE = /^#[0-9a-fA-F]{6}$/
 
 type DesignMetadata = { groupCover?: unknown; pattern?: unknown; accent?: unknown; occasions?: unknown }
@@ -64,13 +58,6 @@ export function toCoverDesign(row: {
     accent: typeof meta.accent === 'string' && HEX_COLOR_RE.test(meta.accent) ? meta.accent : null,
     occasions: Array.isArray(meta.occasions) ? meta.occasions.filter((o): o is string => typeof o === 'string') : [],
   }
-}
-
-/** The occasion's designs first, then the rest, keeping their order within each. */
-export function sortDesignsForOccasion(designs: CoverDesign[], occasion: string | null): CoverDesign[] {
-  if (!occasion) return designs
-  const own = designs.filter((d) => d.occasions.includes(occasion))
-  return [...own, ...designs.filter((d) => !d.occasions.includes(occasion))]
 }
 
 /**

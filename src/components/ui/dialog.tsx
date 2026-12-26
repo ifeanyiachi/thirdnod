@@ -1,7 +1,7 @@
 import * as React from 'react'
 import { cn } from '@/lib/utils'
 import { X } from 'lucide-react'
-import { useScrollLock, useInertBackground } from '@/components/ui/overlay-utils'
+import { useEscape, useScrollLock, useInertBackground } from '@/components/ui/overlay-utils'
 
 const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
 
@@ -80,14 +80,7 @@ function Dialog({
   useScrollLock(open)
   useInertBackground(overlayRef, open)
 
-  React.useEffect(() => {
-    if (!open) return
-    function onKeyDown(e: KeyboardEvent) {
-      if (e.key === 'Escape') onOpenChange(false)
-    }
-    document.addEventListener('keydown', onKeyDown)
-    return () => document.removeEventListener('keydown', onKeyDown)
-  }, [open, onOpenChange])
+  useEscape(open, () => onOpenChange(false))
 
   useFocusTrap(overlayRef, open)
 

@@ -1,34 +1,25 @@
 import { createFileRoute, Link, useNavigate } from '@tanstack/react-router'
-import { useState, useCallback } from 'react'
+import { useState, useSyncExternalStore } from 'react'
 import { MessageCircle, Plus, Search } from 'lucide-react'
 import { EmptyState } from '@/components/workspace/empty-state'
 import { getWallNods } from '@/lib/wall.functions'
 import { getDesignDefaults, type ResolvedDefaults } from '@/lib/assets.functions'
 import { CoverBackground, useCoverFont } from '@/components/nods/group-cover'
+import { PublicNav } from '@/components/layout/public-nav'
 import { hasCover } from '@/lib/group-cover'
-import { GiftMark, PinboardPage, StaffPick, Tape } from '@/components/pinboard/board'
-import {
-  backgroundStyle,
-  fontStyle,
-  paperInk,
-  paperStyle,
-  resolvePaper,
-  tiltFor,
-} from '@/components/pinboard/design'
+import { wallColumns } from '@/lib/wall-columns'
+import { GiftMark } from '@/components/pinboard/board'
+import { backgroundStyle, fontStyle, paperInk, paperStyle, resolvePaper } from '@/components/pinboard/design'
 import { cn } from '@/lib/utils'
 
 type WallSearchParams = {
   search?: string
-  time?: 'all' | 'week' | 'month'
   sort?: 'recent' | 'popular' | 'featured'
 }
 
 export const Route = createFileRoute('/wall')({
   validateSearch: (search: Record<string, unknown>): WallSearchParams => ({
     search: typeof search.search === 'string' ? search.search : undefined,
-    time: ['all', 'week', 'month'].includes(search.time as string)
-      ? (search.time as WallSearchParams['time'])
-      : undefined,
     sort: ['recent', 'popular', 'featured'].includes(search.sort as string)
       ? (search.sort as WallSearchParams['sort'])
       : undefined,
@@ -36,14 +27,7 @@ export const Route = createFileRoute('/wall')({
   loaderDeps: ({ search }) => search,
   loader: async ({ deps }) => {
     const [wallData, defaults] = await Promise.all([
-      getWallNods({
-        data: {
-          search: deps.search,
-          time: deps.time,
-          sort: deps.sort,
-          cursor: undefined,
-        },
-      }),
+      getWallNods({ data: { search: deps.search, sort: deps.sort } }),
       getDesignDefaults(),
     ])
     return { ...wallData, defaults }
@@ -81,325 +65,383 @@ const SORTS = [
   { value: 'featured', label: 'Featured' },
 ] as const
 
-const TIMES = [
-  { value: 'all', label: 'All time' },
-  { value: 'week', label: 'This week' },
-  { value: 'month', label: 'This month' },
-] as const
+const SEND_NOD_SEARCH = {
+  draftId: undefined,
+  fromCart: undefined,
+  recipientName: undefined,
+  recipientEmail: undefined,
+}
 
 function WallPage() {
-  const initialData = Route.useLoaderData()
+  const data = Route.useLoaderData()
   const searchParams = Route.useSearch()
   const navigate = useNavigate()
-
-  const [nods, setNods] = useState<WallNod[]>(initialData.items)
-  const [hasMore, setHasMore] = useState(initialData.hasMore)
-  const [nextCursor, setNextCursor] = useState(initialData.nextCursor)
-  const [loading, setLoading] = useState(false)
   const [searchInput, setSearchInput] = useState(searchParams.search ?? '')
-  const defaults = initialData.defaults
-
-  const currentTime = searchParams.time ?? 'all'
   const currentSort = searchParams.sort ?? 'recent'
 
-  const updateFilters = useCallback(
-    (updates: Partial<WallSearchParams>) => {
-      const next = { ...searchParams, ...updates }
-      if (!next.search) delete next.search
-      if (next.time === 'all') delete next.time
-      if (next.sort === 'recent') delete next.sort
-      navigate({ to: '/wall', search: next, replace: true })
-    },
-    [searchParams, navigate],
-  )
+  const updateFilters = (updates: WallSearchParams) => {
+    const next = { ...searchParams, ...updates }
+    if (!next.search) delete next.search
+    if (next.sort === 'recent') delete next.sort
+    navigate({ to: '/wall', search: next, replace: true })
+  }
 
   const handleSearch = (e: React.SyntheticEvent<HTMLFormElement>) => {
     e.preventDefault()
     updateFilters({ search: searchInput.trim() || undefined })
   }
 
+  return (
+    <div className="min-h-screen bg-white text-foreground">
+      <PublicNav activePage="wall" />
+      <main className="mx-auto max-w-[1290px] px-4 pb-16 sm:px-[clamp(16px,4vw,56px)]">
+        <header className="pb-8 pt-8 lg:pb-10 lg:pt-14">
+          <h1 className="m-0 text-display">The wall of gratitude</h1>
+          <p className="m-0 mt-2.5 text-body-lg text-ink-soft">Thank-you notes for everyone to read.</p>
+          <div className="mt-6 flex flex-wrap items-center justify-between gap-x-6 gap-y-3 lg:mt-8">
+            <div role="group" aria-label="Sort nods" className="flex gap-6">
+              {SORTS.map((s) => {
+                const active = currentSort === s.value
+                return (
+                  <button
+                    key={s.value}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() => updateFilters({ sort: s.value })}
+                    className={cn(
+                      'min-h-11 whitespace-nowrap border-b-2 text-body',
+                      active
+                        ? 'border-foreground font-semibold text-foreground'
+                        : 'border-transparent font-medium text-ink-soft hover:text-foreground',
+                    )}
+                  >
+                    {s.label}
+                  </button>
+                )
+              })}
+            </div>
+            <form
+              role="search"
+              onSubmit={handleSearch}
+              className="flex min-h-11 w-full items-center gap-2.5 border-b border-paper-edge focus-within:border-foreground sm:w-56"
+            >
+              <Search aria-hidden="true" className="size-[17px] shrink-0 text-ink-soft" />
+              <label htmlFor="wall-search" className="sr-only">
+                Search nods
+              </label>
+              <input
+                id="wall-search"
+                type="search"
+                value={searchInput}
+                onChange={(e) => setSearchInput(e.target.value)}
+                placeholder="Search nods"
+                className="min-w-0 flex-1 border-none bg-transparent text-body-lg text-foreground outline-none placeholder:text-muted-foreground"
+              />
+            </form>
+          </div>
+        </header>
+
+        {data.items.length === 0 && !data.lead ? (
+          <WallEmptyState hasSearch={!!searchParams.search} />
+        ) : (
+          // A new sort or search starts a fresh board, dropping the extra pages loaded for the last one.
+          <WallBoard key={`${currentSort}:${searchParams.search ?? ''}`} data={data} filters={searchParams} />
+        )}
+      </main>
+    </div>
+  )
+}
+
+/* ─── Board ─────────────────────────────────────────────────────────────── */
+
+const COLUMN_LAYOUTS = [
+  { count: 2, grid: 'grid-cols-2', visible: 'grid lg:hidden' },
+  { count: 3, grid: 'grid-cols-3', visible: 'hidden lg:grid xl:hidden' },
+  { count: 4, grid: 'grid-cols-4', visible: 'hidden xl:grid' },
+]
+
+const LG = '(min-width: 64rem)'
+const XL = '(min-width: 80rem)'
+
+function subscribeToWidth(onChange: () => void) {
+  const queries = [window.matchMedia(LG), window.matchMedia(XL)]
+  queries.forEach((q) => q.addEventListener('change', onChange))
+  return () => queries.forEach((q) => q.removeEventListener('change', onChange))
+}
+
+/** Columns that fit the screen; null on the server, which can't know. */
+function useColumnCount(): number | null {
+  return useSyncExternalStore(
+    subscribeToWidth,
+    () => (window.matchMedia(XL).matches ? 4 : window.matchMedia(LG).matches ? 3 : 2),
+    () => null,
+  )
+}
+
+/** Rough height in pixels, only to keep the columns even. */
+function estimateHeight(nod: WallNod): number {
+  if (nod.kind === 'group') return 280
+  const [charsPerLine, lineHeight] = isScript(nod.font) ? [20, 30] : [25, 26]
+  const lines = Math.min(nod.clampLines, Math.ceil(nod.messagePreview.length / charsPerLine))
+  return 190 + lines * lineHeight
+}
+
+const LEAD_HEIGHT = 480
+
+function WallBoard({
+  data,
+  filters,
+}: {
+  data: ReturnType<typeof Route.useLoaderData>
+  filters: WallSearchParams
+}) {
+  const { lead, defaults } = data
+  const [more, setMore] = useState<{ items: WallNod[]; hasMore: boolean; nextCursor: string | null } | null>(null)
+  const [loading, setLoading] = useState(false)
+  const [failed, setFailed] = useState(false)
+  const columnCount = useColumnCount()
+
+  const { hasMore, nextCursor } = more ?? data
+  const nods = [...data.items, ...(more?.items ?? [])].filter((nod) => nod.id !== lead?.id)
+
   const loadMore = async () => {
-    if (loading || !hasMore || nextCursor == null) return
+    if (loading || !nextCursor) return
     setLoading(true)
+    setFailed(false)
     try {
-      const result = await getWallNods({
-        data: {
-          search: searchParams.search,
-          time: searchParams.time,
-          sort: searchParams.sort,
-          cursor: nextCursor,
-        },
-      })
-      setNods((prev) => [...prev, ...result.items])
-      setHasMore(result.hasMore)
-      setNextCursor(result.nextCursor)
+      const result = await getWallNods({ data: { ...filters, cursor: nextCursor } })
+      setMore((prev) => ({
+        items: [...(prev?.items ?? []), ...result.items],
+        hasMore: result.hasMore,
+        nextCursor: result.nextCursor,
+      }))
+    } catch {
+      setFailed(true)
     } finally {
       setLoading(false)
     }
   }
 
+  const renderColumn = (column: WallNod[]) =>
+    column.map((nod) =>
+      nod.kind === 'group' ? (
+        <GroupNote key={`group-${nod.id}`} group={nod} />
+      ) : (
+        <NodNote key={`individual-${nod.id}`} nod={nod} defaults={defaults} />
+      ),
+    )
+
   return (
-    <PinboardPage>
-      <main className="mx-auto max-w-[1240px] px-[clamp(16px,4vw,40px)]">
-        {/* Hero */}
-        <section className="flex flex-wrap items-end justify-between gap-8 pb-9 pt-14">
-          <div className="flex max-w-[640px] flex-col gap-2.5">
-            <h1 className="m-0 text-display-lg font-bold">
-              The wall of <span className="text-brand">gratitude</span>
-            </h1>
-            <p className="m-0 text-title-sm leading-relaxed text-ink-soft font-normal">
-              Thank-you notes for everyone to read. Leave a reaction, write back, or send one of your own.
-            </p>
-          </div>
-          <Link
-            to="/nods/new"
-            search={{ draftId: undefined, fromCart: undefined, recipientName: undefined, recipientEmail: undefined }}
-            className="inline-flex -rotate-2 items-center gap-2.5 rounded bg-highlight px-6 py-4 text-body-lg font-semibold text-foreground no-underline shadow-[0_8px_18px_-8px_rgba(60,40,20,0.45)]"
-          >
-            <Plus className="size-[18px]" />
-            Send a nod
-          </Link>
-        </section>
-
-        {/* Filters */}
-        <section
-          aria-label="Filter nods"
-          className="flex flex-wrap items-center justify-between gap-4 rounded-[14px] bg-background px-5 py-[18px] shadow-[0_1px_0_#d8cab9]"
-        >
-          <div className="flex flex-wrap items-center gap-2">
-            {SORTS.map((s) => {
-              const active = currentSort === s.value
-              return (
-                <button
-                  key={s.value}
-                  type="button"
-                  aria-pressed={active}
-                  onClick={() => updateFilters({ sort: s.value })}
-                  className={cn(
-                    'rounded-full px-[18px] py-3 text-body',
-                    active
-                      ? 'bg-foreground font-semibold text-white'
-                      : 'border border-paper-edge bg-white text-foreground',
-                  )}
-                >
-                  {s.label}
-                </button>
-              )
-            })}
-            <span aria-hidden="true" className="mx-1.5 h-6 w-px bg-paper-edge" />
-            {TIMES.map((t) => {
-              const active = currentTime === t.value
-              return (
-                <button
-                  key={t.value}
-                  type="button"
-                  aria-pressed={active}
-                  onClick={() => updateFilters({ time: t.value })}
-                  className={cn(
-                    'rounded-full border px-4 py-3 text-body',
-                    active
-                      ? 'border-brand-edge bg-brand-soft font-semibold text-brand-deep'
-                      : 'border-transparent text-ink-soft',
-                  )}
-                >
-                  {t.label}
-                </button>
-              )
-            })}
-          </div>
-          <form
-            onSubmit={handleSearch}
-            className="flex min-h-[46px] flex-[0_1_300px] items-center gap-2.5 rounded-full border border-paper-edge bg-white px-4"
-          >
-            <Search aria-hidden="true" className="size-[18px] text-ink-soft" />
-            <label htmlFor="wall-search" className="sr-only">
-              Search nods
-            </label>
-            <input
-              id="wall-search"
-              type="search"
-              value={searchInput}
-              onChange={(e) => setSearchInput(e.target.value)}
-              placeholder="Search nods, tags"
-              className="min-w-0 flex-1 border-none bg-transparent text-body-lg text-foreground outline-none placeholder:text-muted-foreground"
-            />
-          </form>
-        </section>
-
-        {/* Board */}
-        {nods.length === 0 ? (
-          <WallEmptyState hasSearch={!!searchParams.search} />
-        ) : (
-          <>
-            <section aria-label="Nods" className="columns-1 gap-9 px-2 pb-6 pt-12 sm:columns-2 lg:columns-4">
-              {nods.map((nod) =>
-                nod.kind === 'group' ? (
-                  <GroupNote key={`group-${nod.id}`} group={nod} />
-                ) : (
-                  <NodNote key={`individual-${nod.id}`} nod={nod} defaults={defaults} />
-                ),
-              )}
-            </section>
-
-            {hasMore && (
-              <div className="flex justify-center pb-[88px] pt-2">
-                <button
-                  type="button"
-                  onClick={loadMore}
-                  disabled={loading}
-                  className="rounded-full border border-paper-edge bg-background px-8 py-3.5 text-body-lg font-semibold text-foreground shadow-[0_6px_14px_-8px_rgba(60,40,20,0.4)] disabled:opacity-50"
-                >
-                  {loading ? 'Loading…' : 'Show more notes'}
-                </button>
+    <>
+      <section aria-label="Nods">
+        {/* The server sends every layout and CSS shows the one that fits; the browser then keeps only that one. */}
+        {COLUMN_LAYOUTS.filter((l) => columnCount === null || l.count === columnCount).map((layout) => {
+          const [first, second, ...rest] = wallColumns(nods, layout.count, estimateHeight, lead ? LEAD_HEIGHT : 0)
+          return (
+            <div key={layout.count} className={cn('items-start gap-x-3.5 lg:gap-x-6', layout.visible, layout.grid)}>
+              <div className="col-span-2">
+                {lead && <NodNote nod={lead} defaults={defaults} lead />}
+                <div className="grid grid-cols-2 items-start gap-x-3.5 lg:gap-x-6">
+                  <div className="min-w-0">{renderColumn(first!)}</div>
+                  <div className="min-w-0">{renderColumn(second!)}</div>
+                </div>
               </div>
-            )}
-          </>
+              {rest.map((column, i) => (
+                <div key={i} className="min-w-0">
+                  {renderColumn(column)}
+                </div>
+              ))}
+            </div>
+          )
+        })}
+      </section>
+
+      <div className="flex flex-col items-center gap-4 pt-2">
+        {failed && (
+          <p role="alert" className="m-0 text-body text-destructive-strong">
+            Those nods didn’t load. Try again.
+          </p>
         )}
-        {!hasMore && <div className="pb-16" />}
-      </main>
-    </PinboardPage>
+        {hasMore && (
+          <button
+            type="button"
+            onClick={loadMore}
+            disabled={loading}
+            className="min-h-11 rounded-full border border-paper-edge bg-white px-5 text-body font-semibold text-foreground transition-colors hover:border-foreground disabled:opacity-50"
+          >
+            {loading ? 'Loading…' : 'Show more nods'}
+          </button>
+        )}
+        {/* On phones the nav's own "Send a nod" is behind the menu. */}
+        <Link
+          to="/nods/new"
+          search={SEND_NOD_SEARCH}
+          className="inline-flex min-h-13 w-full items-center justify-center gap-2 rounded-full bg-brand-strong px-6 text-body-lg font-semibold text-white no-underline md:hidden"
+        >
+          <Plus aria-hidden="true" className="size-[18px]" />
+          Send a nod
+        </Link>
+      </div>
+    </>
   )
 }
 
-/* ─── Note footer: reactions, gift, comments ───────────────────────────── */
+/* ─── A nod on the wall: paper on its background, caption underneath ────── */
 
-function NoteFooter({
-  topEmojis,
-  reactions,
-  comments,
-  gift,
-  soft,
-  rule,
-}: {
-  topEmojis: string[]
-  reactions: number
-  comments: number
-  gift: boolean
-  soft: string
-  rule: string
-}) {
-  return (
-    <div
-      className="mt-3.5 flex items-center justify-between gap-2 border-t border-dashed pt-3 font-sans text-body-sm"
-      style={{ color: soft, borderColor: rule }}
-    >
-      <span className="inline-flex items-center gap-1.5">
-        {topEmojis.length > 0 && (
-          <span aria-hidden="true" className="text-body-lg">
-            {topEmojis.join('')}
-          </span>
-        )}
-        <span aria-label={`${reactions} reactions`}>{reactions}</span>
-      </span>
-      <span className="inline-flex items-center gap-2.5">
-        {gift && <GiftMark />}
-        <span className="inline-flex items-center gap-1" aria-label={`${comments} comments`}>
-          <MessageCircle aria-hidden="true" className="size-3.5" />
-          {comments}
-        </span>
-      </span>
-    </div>
-  )
+/** Script faces run small, so they get a bigger role. */
+const SCRIPT_FONTS = ['Caveat', 'Dancing Script', 'Pacifico', 'Satisfy']
+
+function isScript(font: { familyName: string } | null) {
+  return !!font && SCRIPT_FONTS.includes(font.familyName)
 }
 
-/* ─── Individual nod: its background, its paper, its font ──────────────── */
+const NOTE_LINK = 'group mb-7 block text-foreground no-underline lg:mb-9'
+const PAPER =
+  'relative shadow-[0_1px_2px_rgba(40,30,20,0.16),0_18px_30px_-18px_rgba(40,30,20,0.45)] transition-shadow duration-200 group-hover:shadow-[0_1px_2px_rgba(40,30,20,0.16),0_22px_36px_-16px_rgba(40,30,20,0.36)] motion-reduce:transition-none'
+const PAPER_PADDING = 'px-3.5 py-[18px] lg:px-6 lg:py-[30px]'
 
-function NodNote({ nod, defaults }: { nod: WallIndividual; defaults: ResolvedDefaults }) {
+/** Softens the background so the paper stands out; the outline keeps pale ones visible on the white page. */
+function MountVeil() {
+  return <span aria-hidden="true" className="absolute inset-0 border border-foreground/10 bg-white/70" />
+}
+
+function NodNote({ nod, defaults, lead = false }: { nod: WallIndividual; defaults: ResolvedDefaults; lead?: boolean }) {
   const font = nod.font ?? defaults.font
   useCoverFont(font)
-  const tilt = tiltFor(nod.id)
+  const script = isScript(font)
   const paper = resolvePaper({ colorHex: nod.swatchColorHex, previewUrl: nod.swatchPreviewUrl }, defaults)
-  const { ink, soft, rule } = paperInk(paper)
 
   return (
-    <Link
-      to="/n/$nodId"
-      params={{ nodId: nod.slug || nod.id }}
-      className="group relative mb-11 block break-inside-avoid rounded-lg p-3 no-underline shadow-[0_10px_20px_-12px_rgba(60,40,20,0.5)] transition-[rotate,translate,box-shadow] duration-200 hover:-translate-y-1 hover:!rotate-0 hover:shadow-[0_18px_30px_-12px_rgba(60,40,20,0.35)]"
-      style={{
-        ...backgroundStyle(
-          { colorHex: nod.backgroundColorHex, fileUrl: nod.backgroundFileUrl },
-          defaults,
-        ),
-        rotate: `${tilt.rotate}deg`,
-      }}
-    >
-      <Tape rotate={tilt.tape} className="-top-3 h-[26px] w-[88px]" />
-      {nod.featured && <StaffPick className="-right-3.5 -top-4 size-16 text-title-sm font-normal" />}
-      <div className="rounded-[5px] px-5 pb-4 pt-[26px]" style={{ ...paperStyle(paper), color: ink }}>
-        <p
-          className="m-0 text-body-lg leading-relaxed"
-          style={{
-            ...fontStyle(font),
-            display: '-webkit-box',
-            WebkitBoxOrient: 'vertical',
-            WebkitLineClamp: nod.clampLines,
-            overflow: 'hidden',
-          }}
+    <Link to="/n/$nodId" params={{ nodId: nod.slug || nod.id }} className={NOTE_LINK}>
+      <div
+        className={cn('relative overflow-hidden', lead ? 'p-5 lg:p-[34px]' : 'p-2.5 lg:p-[18px]')}
+        style={backgroundStyle({ colorHex: nod.backgroundColorHex, fileUrl: nod.backgroundFileUrl }, defaults)}
+      >
+        <MountVeil />
+        <div
+          className={cn(PAPER, lead ? 'px-6 py-8 lg:px-11 lg:py-[52px]' : PAPER_PADDING)}
+          style={{ ...paperStyle(paper), color: paperInk(paper).ink }}
         >
-          {nod.messagePreview}
-        </p>
-        <NoteFooter
-          topEmojis={nod.topEmojis}
-          reactions={nod.reactionCount}
-          comments={nod.commentCount}
-          gift={nod.hasGiftCard}
-          soft={soft}
-          rule={rule}
-        />
+          <p
+            className={cn(
+              // The right padding leaves room for script letters that lean past the line's end.
+              'm-0 pr-1.5 font-normal wrap-break-word text-pretty',
+              lead
+                ? script
+                  ? 'text-headline lg:text-display'
+                  : 'text-title lg:text-headline'
+                : script
+                  ? 'text-title lg:text-title-lg'
+                  : 'text-body lg:text-body-lg',
+            )}
+            style={{
+              ...fontStyle(font),
+              display: '-webkit-box',
+              WebkitBoxOrient: 'vertical',
+              WebkitLineClamp: nod.clampLines,
+              overflow: 'hidden',
+            }}
+          >
+            {nod.messagePreview}
+          </p>
+        </div>
       </div>
+      <NoteCaption
+        to={nod.recipientName}
+        from={nod.senderName}
+        staffPick={nod.featured}
+        wide={lead}
+        topEmoji={nod.topEmojis[0]}
+        reactions={nod.reactionCount}
+        comments={nod.commentCount}
+        gift={nod.hasGiftCard}
+      />
     </Link>
   )
 }
 
-/* ─── Group card: its cover around a white card ─────────────────────────── */
-
 function GroupNote({ group }: { group: WallGroup }) {
-  const tilt = tiltFor(group.id)
   const cover = hasCover(group.cover) ? group.cover : null
-  const names = group.contributors.map((c) => c.name)
+  const names = group.contributors.slice(0, 3).map((c) => c.name)
   const more = group.contributorCount - names.length
-  const signatures = names.join(' · ') + (more > 0 ? ` and ${more} more` : '')
+  const signatures = names.length > 0 ? `${names.join(', ')}${more > 0 ? ` and ${more} more` : ''} signed` : null
   const accent = cover?.accent ?? null
 
   return (
-    <Link
-      to="/n/group/$groupId"
-      params={{ groupId: group.id }}
-      className="gathering-surface relative isolate mb-11 block break-inside-avoid overflow-visible rounded-lg p-3 no-underline shadow-[0_10px_20px_-12px_rgba(60,40,20,0.5)] transition-[rotate,translate,box-shadow] duration-200 hover:-translate-y-1 hover:!rotate-0"
-      data-occasion={group.occasion ?? undefined}
-      style={{
-        rotate: `${tilt.rotate}deg`,
-        ...(accent ? ({ '--cover-accent': accent } as React.CSSProperties) : {}),
-      }}
-    >
-      <span aria-hidden="true" className="absolute inset-0 -z-10 overflow-hidden rounded-lg">
+    <Link to="/n/group/$groupId" params={{ groupId: group.id }} className={NOTE_LINK}>
+      <div
+        className="gathering-surface relative isolate overflow-hidden p-2.5 lg:p-[18px]"
+        data-occasion={group.occasion ?? undefined}
+        style={accent ? ({ '--cover-accent': accent } as React.CSSProperties) : undefined}
+      >
         <CoverBackground cover={cover} />
-      </span>
-      <Tape rotate={tilt.tape} className="-top-3 h-[26px] w-[88px]" />
-      <div className="rounded-[5px] bg-white px-5 pb-4 pt-[26px] text-foreground">
-        <div className="flex flex-col gap-3">
-          <span
-            className="self-start rounded-full bg-gather-accent px-2.5 py-[5px] text-eyebrow uppercase text-white"
-            style={accent ? { backgroundColor: `color-mix(in srgb, ${accent} 70%, #1e1a17)` } : undefined}
-          >
-            Group card · {group.contributorCount} signed
-          </span>
-          <p className="m-0 text-title-lg">
+        <span aria-hidden="true" className="absolute inset-0 border border-foreground/10" />
+        <div className={cn(PAPER, PAPER_PADDING, 'bg-white text-foreground')}>
+          <p className="m-0 text-title wrap-break-word text-balance lg:text-title-lg">
             {group.title ?? `Thank you, ${group.recipientName ?? 'someone special'}`}
           </p>
-          {signatures && <p className="m-0 text-title-lg text-ink-soft">{signatures}</p>}
+          {signatures && <p className="m-0 mt-2.5 text-body wrap-break-word text-ink-soft">{signatures}</p>}
         </div>
-        <NoteFooter
-          topEmojis={group.topEmojis}
-          reactions={group.reactionCount}
-          comments={group.commentCount}
-          gift={group.hasGift}
-          soft="#4d443c"
-          rule="rgba(30,26,23,.25)"
-        />
       </div>
+      <NoteCaption
+        to={group.recipientName}
+        from={group.contributorCount > 0 ? `${group.contributorCount} ${group.contributorCount === 1 ? 'person' : 'people'}` : null}
+        topEmoji={group.topEmojis[0]}
+        reactions={group.reactionCount}
+        comments={group.commentCount}
+        gift={group.hasGift}
+      />
     </Link>
+  )
+}
+
+/** Who it is to and from, and how people responded. Two-column phones have no room for the sender. */
+function NoteCaption({
+  to,
+  from,
+  staffPick = false,
+  wide = false,
+  topEmoji,
+  reactions,
+  comments,
+  gift,
+}: {
+  to: string | null
+  from: string | null
+  staffPick?: boolean
+  wide?: boolean
+  topEmoji?: string
+  reactions: number
+  comments: number
+  gift: boolean
+}) {
+  return (
+    <div className={cn('mt-2.5 flex justify-between gap-x-3 gap-y-0.5 lg:mt-3', !wide && 'flex-col sm:flex-row')}>
+      <div className="min-w-0">
+        <p className="m-0 text-body font-semibold wrap-break-word">To {to || 'someone special'}</p>
+        <p className={cn('m-0 text-body wrap-break-word text-ink-soft', !wide && !staffPick && 'hidden sm:block')}>
+          {from && <span className={cn('mr-2', !wide && 'hidden sm:inline')}>From {from}</span>}
+          {staffPick && <span className="whitespace-nowrap text-body-sm font-semibold text-brand-strong">Staff pick</span>}
+        </p>
+      </div>
+      <div className="flex h-[21px] shrink-0 items-center gap-3 text-body text-ink-soft">
+        {gift && <GiftMark />}
+        {reactions > 0 && (
+          <span className="inline-flex items-center gap-1.5">
+            {topEmoji && <span aria-hidden="true">{topEmoji}</span>}
+            {reactions}
+            <span className="sr-only">{reactions === 1 ? 'reaction' : 'reactions'}</span>
+          </span>
+        )}
+        {comments > 0 && (
+          <span className="inline-flex items-center gap-1">
+            <MessageCircle aria-hidden="true" className="size-[15px]" />
+            {comments}
+            <span className="sr-only">{comments === 1 ? 'comment' : 'comments'}</span>
+          </span>
+        )}
+      </div>
+    </div>
   )
 }
 

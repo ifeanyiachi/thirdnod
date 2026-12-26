@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { contributorInviteUrl, groupShareMessage, whatsappReminderUrl, whatsappShareUrl } from './group-invite-links'
+import { contributorInviteUrl, groupShareMessage, personError, whatsappReminderUrl, whatsappShareUrl } from './group-invite-links'
 
 describe('contributorInviteUrl', () => {
   it('points at the group invite page and carries the row id (B5)', () => {
@@ -27,14 +27,41 @@ describe('groupShareMessage', () => {
     expect(
       groupShareMessage({ recipientName: ' Ada ', line: ' Thank you for everything ', inviteUrl: 'https://x.co/group/ab' }),
     ).toBe(
-      `We're signing a group card for Ada. "Thank you for everything" Add your message here, no account needed: https://x.co/group/ab`,
+      'We’re signing a Group Nod for Ada. “Thank you for everything” Add your message, no account needed: https://x.co/group/ab',
     )
   })
 
   it('leaves out an empty line and falls back when there is no name', () => {
     expect(groupShareMessage({ recipientName: null, line: '  ', inviteUrl: 'https://x.co/g' })).toBe(
-      "We're signing a group card for someone special. Add your message here, no account needed: https://x.co/g",
+      'We’re signing a Group Nod for someone special. Add your message, no account needed: https://x.co/g',
     )
+  })
+
+  it('says the day to sign by, as stored in UTC', () => {
+    expect(groupShareMessage({ recipientName: 'Ada', deadline: '2027-01-08T23:59:59.000Z', inviteUrl: 'https://x.co/g' })).toBe(
+      'We’re signing a Group Nod for Ada. Add your message by Friday 8 January, no account needed: https://x.co/g',
+    )
+  })
+})
+
+describe('personError', () => {
+  const add = (name: string, contact: string, people = [{ name: 'Dami', contact: 'dami@example.com' }]) =>
+    personError({ name, contact }, people)
+
+  it('takes an email or a phone number', () => {
+    expect(add('Kofi', 'kofi@example.com')).toBeNull()
+    expect(add('Kofi', ' +234 800 000 0001 ')).toBeNull()
+  })
+  it('catches missing and mistyped details', () => {
+    expect(add('', 'kofi@example.com')).toMatch(/name/)
+    expect(add('Kofi', '')).toMatch(/email or WhatsApp/)
+    expect(add('Kofi', 'kofi@example')).toMatch(/doesn’t look like/)
+    expect(add('Kofi', '1234')).toMatch(/doesn’t look like/)
+  })
+  it('catches someone already listed, and a full list', () => {
+    expect(add('Dami', 'DAMI@example.com')).toMatch(/already/)
+    const fifty = Array.from({ length: 50 }, (_, i) => ({ name: 'P', contact: `p${i}@example.com` }))
+    expect(add('Kofi', 'kofi@example.com', fifty)).toMatch(/50 people/)
   })
 })
 

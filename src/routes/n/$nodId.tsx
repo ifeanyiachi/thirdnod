@@ -9,6 +9,7 @@ import {
 } from '@/lib/reactions.functions'
 import { getPublicNod, reportPublicNod } from '@/lib/nod-view.functions'
 import { getDesignDefaults } from '@/lib/assets.functions'
+import { getGuestKey } from '@/lib/guest-key'
 import { useCoverFont } from '@/components/nods/group-cover'
 import { GiftMark, PinboardPage, StaffPick, Tape } from '@/components/pinboard/board'
 import { backgroundStyle, fontStyle, paperInk, paperStyle, resolvePaper } from '@/components/pinboard/design'
@@ -162,12 +163,13 @@ function NoteViewPage() {
 
 function NodConversation({ nod }: { nod: PublicNod }) {
   const [api] = useState(() => ({
-    load: () => getNodInteractions({ data: nod.id }),
-    toggle: (emoji: string) => toggleReaction({ data: { nodId: nod.id, emoji } }),
-    add: (responseBody: string) => addNodResponse({ data: { nodId: nod.id, responseBody } }),
-    remove: (id: string) => deleteNodResponse({ data: id }),
+    load: () => getNodInteractions({ data: { nodId: nod.id, guestKey: getGuestKey() } }),
+    toggle: (emoji: string) => toggleReaction({ data: { nodId: nod.id, emoji, guestKey: getGuestKey() } }),
+    add: (responseBody: string, guestName?: string) =>
+      addNodResponse({ data: { nodId: nod.id, responseBody, guestName, guestKey: getGuestKey() } }),
+    remove: (responseId: string) => deleteNodResponse({ data: { responseId, guestKey: getGuestKey() } }),
   }))
-  const { reactions, responses, currentUserId, loaded, toggleReaction: toggle, post, deleteResponse } =
+  const { reactions, responses, currentUserId, canInteract, loaded, toggleReaction: toggle, post, deleteResponse } =
     useInteractions(api)
 
   const names = [nod.recipientName, nod.senderName].filter(Boolean).join(' and ')
@@ -178,7 +180,8 @@ function NodConversation({ nod }: { nod: PublicNod }) {
         {loaded ? (
           <CommentThread
             responses={responses}
-            currentUserId={currentUserId}
+            signedIn={!!currentUserId}
+            canInteract={canInteract}
             placeholder={names ? `Write a comment to ${names}…` : 'Write a comment…'}
             onPost={post}
             onDelete={deleteResponse}
@@ -189,7 +192,7 @@ function NodConversation({ nod }: { nod: PublicNod }) {
         )}
 
         <aside className="flex flex-[1_1_300px] flex-col gap-6">
-          {loaded && <ReactionsPanel reactions={reactions} signedIn={!!currentUserId} onToggle={toggle} />}
+          {loaded && <ReactionsPanel reactions={reactions} canInteract={canInteract} onToggle={toggle} />}
           <ShareActions nodId={nod.id} signedIn={!!currentUserId} />
           <SendANodCard fromNodId={nod.id} />
         </aside>

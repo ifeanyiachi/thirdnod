@@ -133,7 +133,7 @@
 /* Group card covers (groupredo Phase 2). Keys match design_assets
    metadata.pattern (drizzle/0045). Every colour derives from --cover-accent
    so any accent dot works with any pattern; the base stays pale so ink text
-   reads on it. Rendered by <GroupCover />. */
+   reads on it. Rendered by <NodCover />. */
 .cover-pattern,
 .cover-pattern-veil {
   /* --cover-accent is inherited from the cover; never set it here or it masks the parent's. */

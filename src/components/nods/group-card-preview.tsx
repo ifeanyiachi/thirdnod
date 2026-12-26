@@ -1,21 +1,11 @@
 import { useEffect, useState } from 'react'
-import { fontStack } from '@/lib/hooks/use-load-fonts'
-import { Eye, Heart } from 'lucide-react'
+import { getDesignDefaults, type ResolvedDefaults } from '@/lib/assets.functions'
 import { getGroupNodPreview } from '@/lib/group-publish.functions'
-import { backdropTone, PANEL } from '@/lib/group-reveal'
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
-import { Avatar } from '@/components/ui/avatar'
-import { GroupCover, useCoverFont } from './group-cover'
-import { cn } from '@/lib/utils'
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog'
+import { GroupEnvelope } from './group-envelope'
+import type { EnvelopeData } from './group-envelope-parts'
 
-type PreviewData = NonNullable<Awaited<ReturnType<typeof getGroupNodPreview>>>
-type PreviewCard = PreviewData['cards'][number]
-
-function rgba([r, g, b]: readonly number[], alpha: number) {
-  return `rgba(${r}, ${g}, ${b}, ${alpha})`
-}
-
-/** Organizer-only preview of the cover and cards that would be sent today. */
+/** Organizer-only: the envelope as the recipient would open it today. Nothing done in it is saved. */
 export function GroupCardPreview({
   groupId,
   open,
@@ -25,163 +15,60 @@ export function GroupCardPreview({
   open: boolean
   onOpenChange: (open: boolean) => void
 }) {
-  const [data, setData] = useState<PreviewData | null>(null)
-  const [loading, setLoading] = useState(false)
+  const [loaded, setLoaded] = useState<{ data: EnvelopeData; defaults: ResolvedDefaults } | null>(null)
   const [error, setError] = useState<string | null>(null)
 
   useEffect(() => {
     if (!open) return
     let cancelled = false
-    setLoading(true)
+    setLoaded(null)
     setError(null)
-    getGroupNodPreview({ data: groupId })
-      .then((next) => {
+    Promise.all([getGroupNodPreview({ data: groupId }), getDesignDefaults()])
+      .then(([data, defaults]) => {
         if (cancelled) return
-        if (!next) {
-          setError('This preview is no longer available.')
-          return
-        }
-        setData(next)
+        if (data) setLoaded({ data, defaults })
+        else setError('This preview is no longer available.')
       })
-      .catch((err) => {
-        if (!cancelled) setError(err instanceof Error ? err.message : 'Could not load the preview')
-      })
-      .finally(() => {
-        if (!cancelled) setLoading(false)
+      .catch(() => {
+        if (!cancelled) setError('The preview didn’t load. Close it and try again.')
       })
     return () => {
       cancelled = true
     }
   }, [groupId, open])
 
-  const name = data?.recipientName?.trim() || 'someone special'
+  const name = loaded?.data.recipientName?.trim()
+  const empty = loaded?.data.cards.length === 0
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent
-        className="max-h-[92dvh] max-w-5xl overflow-y-auto rounded-[28px] bg-gather-surface p-0"
-        onClose={() => onOpenChange(false)}
-      >
-        <div className="gathering-surface min-h-full rounded-[28px] p-5 sm:p-8" data-occasion={data?.occasion ?? undefined}>
-          <DialogHeader className="pr-8">
-            <DialogTitle className="flex items-center gap-2 text-gather-ink">
-              <Eye className="size-4 text-gather-accent" />
-              Preview {name}’s card
-            </DialogTitle>
-            <DialogDescription className="text-gather-ink-soft">
-              This is what the recipient will see when you send it. Only approved signed cards are included.
-            </DialogDescription>
-          </DialogHeader>
-
-          {loading && <PreviewMessage>Loading the latest cards…</PreviewMessage>}
-          {error && <PreviewMessage>{error}</PreviewMessage>}
-          {!loading && !error && data && (
-            <div className="mt-6 space-y-8">
-              <div className="mx-auto w-full max-w-sm">
-                <GroupCover
-                  occasion={data.occasion}
-                  cover={data.cover}
-                  recipientName={data.recipientName ?? ''}
-                  title={data.group.title}
-                  line={data.group.description}
-                  giftTag={data.collectiveGift?.name}
-                  className="py-10 shadow-[0_18px_42px_rgba(60,20,10,0.14)]"
-                />
-                <p className="mt-3 text-center text-caption text-gather-ink-soft">
-                  {data.cards.length === 0
-                    ? 'No signed cards yet'
-                    : `${data.cards.length} signed card${data.cards.length === 1 ? '' : 's'} ready to send`}
-                </p>
-              </div>
-
-              {data.cards.length > 0 ? (
-                <section aria-labelledby="preview-cards-heading">
-                  <div className="mb-3 flex items-center justify-between gap-3">
-                    <h2 id="preview-cards-heading" className="text-title text-gather-ink">
-                      The cards
-                    </h2>
-                    <span className="rounded-full bg-gather-accent/10 px-3 py-1 text-micro font-medium text-gather-accent">
-                      Draft preview
-                    </span>
-                  </div>
-                  <div className="grid gap-4 md:grid-cols-2">
-                    {data.cards.map((card) => <PreviewCard key={card.nodId} card={card} />)}
-                  </div>
-                </section>
-              ) : (
-                <div className="rounded-2xl border border-dashed border-gather-seat-dim bg-gather-card/60 px-6 py-10 text-center">
-                  <Heart className="mx-auto size-5 text-gather-accent" />
-                  <p className="mt-3 text-title-sm text-gather-ink">Your card is waiting for its first signature</p>
-                  <p className="mt-1 text-body text-gather-ink-soft">Invite someone or sign it yourself to see the message here.</p>
-                </div>
-              )}
-
-              <p className="text-center text-caption text-gather-ink-soft">
-                Pending or unapproved cards will stay out of the sent card until they’re approved.
-              </p>
-            </div>
+      <DialogContent className="mx-0 flex h-dvh max-w-none flex-col rounded-none bg-background p-0">
+        <div className="flex h-16 shrink-0 items-center justify-between gap-4 border-b border-border px-5 lg:px-8">
+          <div className="min-w-0">
+            <DialogTitle className="truncate">{name ? `What ${name} will open` : 'Preview'}</DialogTitle>
+            <DialogDescription className="truncate text-body-sm">Approved cards only. Nothing is saved.</DialogDescription>
+          </div>
+          <button
+            type="button"
+            onClick={() => onOpenChange(false)}
+            className="inline-flex min-h-11 shrink-0 items-center rounded-full border border-border bg-white px-5 text-body font-semibold text-foreground"
+          >
+            Close<span className="max-sm:sr-only"> preview</span>
+          </button>
+        </div>
+        <div className="min-h-0 flex-1 overflow-y-auto">
+          {loaded && !empty ? (
+            <GroupEnvelope data={loaded.data} defaults={loaded.defaults} recipientKey={undefined} preview />
+          ) : (
+            <p role="status" className="m-0 flex h-full items-center justify-center px-8 text-center text-body-lg text-ink-soft">
+              {error ??
+                (empty
+                  ? 'No approved cards yet. Sign it yourself or invite someone, and you’ll see it here.'
+                  : 'Loading the latest cards…')}
+            </p>
           )}
         </div>
       </DialogContent>
     </Dialog>
-  )
-}
-
-function PreviewMessage({ children }: { children: React.ReactNode }) {
-  return (
-    <div className="flex min-h-48 items-center justify-center px-6 text-center text-body text-gather-ink-soft">
-      {children}
-    </div>
-  )
-}
-
-function PreviewCard({ card }: { card: PreviewCard }) {
-  useCoverFont(card.font ?? null)
-
-  const image = card.swatch?.previewUrl ?? card.background?.fileUrl ?? null
-  const colorHex = card.background?.colorHex ?? null
-  const tone = backdropTone(colorHex, !!image)
-  const backdrop: React.CSSProperties = image
-    ? { backgroundImage: `url(${image})`, backgroundSize: 'cover', backgroundPosition: 'center' }
-    : colorHex
-      ? { backgroundColor: colorHex }
-      : { backgroundImage: 'linear-gradient(to bottom, var(--gather-surface), var(--gather-surface-2))' }
-  const panel = PANEL[tone]
-
-  return (
-    <article
-      className="relative overflow-hidden rounded-[22px] p-5 shadow-[0_16px_35px_rgba(60,20,10,0.16)] sm:p-6"
-      style={backdrop}
-      data-testid="preview-card"
-    >
-      {image && <div aria-hidden="true" className="absolute inset-0 bg-black/35" />}
-      <div className="relative rounded-2xl p-5" style={{ backgroundColor: rgba(panel.bg, panel.alpha), color: rgba(panel.text, 1) }}>
-        <div className="flex items-center gap-2.5">
-          <Avatar
-            src={card.avatarUrl}
-            name={card.contributorName || 'A friend'}
-            size="md"
-            className="bg-gather-seat-dim [&_span]:text-gather-ink"
-          />
-          <p className={cn('text-eyebrow uppercase ', tone === 'pale' && 'text-gather-accent')}>
-            From {card.contributorName || 'a friend'}
-          </p>
-        </div>
-        <p
-          className="mt-4 whitespace-pre-wrap break-words text-title-sm leading-relaxed font-normal"
-          style={card.font ? { fontFamily: fontStack(card.font) } : undefined}
-        >
-          {card.messageBody}
-        </p>
-        {card.photoUrl && <img src={card.photoUrl} alt={`Photo from ${card.contributorName || 'a friend'}`} className="mt-5 max-h-64 w-full rounded-xl object-cover" />}
-        {card.audioUrl && <audio controls src={card.audioUrl} className="mt-4 h-10 w-full" aria-label={`Voice note from ${card.contributorName || 'a friend'}`} />}
-        {(card.gift || card.ownGiftNote) && (
-          <div className="mt-4 flex flex-wrap gap-2">
-            {card.gift && <span className="inline-flex max-w-full items-center gap-2 rounded-full bg-current/10 px-3 py-1.5 text-caption font-medium">🎁 {card.gift.name}</span>}
-            {card.ownGiftNote && <span className="inline-flex max-w-full items-center rounded-full bg-current/10 px-3 py-1.5 text-caption font-medium">🎁 {card.ownGiftNote}</span>}
-          </div>
-        )}
-      </div>
-    </article>
   )
 }

@@ -1,90 +1,75 @@
 import { describe, expect, it } from 'vitest'
-import { buildGiftPayload, isGiftDraftReady, suggestedGoal, type GiftDraft } from './group-gift-payload'
+import { buildGiftBoxPayload, giftBoxFromGroup, giftLabel, type GiftBoxItem } from './group-gift-payload'
 
 const SHOP_ID = '7b0c2f3e-1d4a-4c5b-9e8f-0a1b2c3d4e5f'
 
-const draft = (over: Partial<GiftDraft> = {}): GiftDraft => ({
-  giftMode: 'collective',
-  source: 'shop',
-  shopGiftId: null,
-  customItems: [],
-  goal: '',
-  fundingAccountDetails: '',
-  ...over,
-})
+describe('buildGiftBoxPayload', () => {
+  const basket: GiftBoxItem = { key: 'a', productId: SHOP_ID, name: 'Basket', note: '', price: 45000, imageUrl: 'https://x.co/b.webp' }
+  const spa: GiftBoxItem = { key: 'b', name: 'A spa day', note: 'Her favourite', price: 30000, imageUrl: null }
+  const box = (items: GiftBoxItem[], goal: string | null = null) => ({ items, goal, fundingAccountDetails: '' })
 
-const item = (name: string, price: string) => ({ name, description: '', price, imageUrl: null })
-
-describe('buildGiftPayload', () => {
-  it('clears every gift field for no gift and for individual gifts', () => {
-    for (const giftMode of ['none', 'individual'] as const) {
-      expect(
-        buildGiftPayload(draft({ giftMode, shopGiftId: SHOP_ID, goal: '5000', fundingAccountDetails: 'GTB' })),
-      ).toEqual({
-        giftMode,
-        collectiveGiftId: null,
-        collectiveGiftTarget: null,
-        customGiftItems: null,
-        fundingAccountDetails: null,
-      })
-    }
-  })
-
-  it('sends the shop pick and drops own-idea items', () => {
-    const payload = buildGiftPayload(
-      draft({ shopGiftId: SHOP_ID, customItems: [item('Lunch', '9000')], goal: '25000.4', fundingAccountDetails: '  GTB 0123  ' }),
-    )
-    expect(payload).toEqual({
-      giftMode: 'collective',
+  it('stores one shop product as the collective gift, with its price as the goal', () => {
+    expect(buildGiftBoxPayload('collective', box([basket]))).toMatchObject({
       collectiveGiftId: SHOP_ID,
-      collectiveGiftTarget: 25000,
+      collectiveGiftTarget: 45000,
       customGiftItems: null,
-      fundingAccountDetails: 'GTB 0123',
     })
   })
 
-  it('stores an own idea as a one-item array and drops the shop pick', () => {
-    const payload = buildGiftPayload(
-      draft({
-        source: 'custom',
-        shopGiftId: SHOP_ID,
-        customItems: [{ name: ' Spa day ', description: ' Her favourite ', price: '40000', imageUrl: 'https://x/y.webp' }],
-      }),
-    )
-    expect(payload.collectiveGiftId).toBeNull()
-    expect(payload.customGiftItems).toEqual([
-      { name: 'Spa day', description: 'Her favourite', price: 40000, imageUrl: 'https://x/y.webp' },
-    ])
-    expect(payload.collectiveGiftTarget).toBeNull()
+  it('stores a mix as items, keeping which came from the shop', () => {
+    expect(buildGiftBoxPayload('collective', box([basket, spa]))).toMatchObject({
+      collectiveGiftId: null,
+      collectiveGiftTarget: 75000,
+      customGiftItems: [
+        { name: 'Basket', price: 45000, imageUrl: 'https://x.co/b.webp', productId: SHOP_ID },
+        { name: 'A spa day', description: 'Her favourite', price: 30000 },
+      ],
+    })
   })
 
-  it('keeps every item of an older multi-item gift and skips blank rows', () => {
-    const payload = buildGiftPayload(
-      draft({ source: 'custom', customItems: [item('Cake', '8000'), item('', '100'), item('Flowers', '6000')] }),
-    )
-    expect(payload.customGiftItems?.map((i) => i.name)).toEqual(['Cake', 'Flowers'])
+  it('uses the organizer’s own goal, and none when they clear it', () => {
+    expect(buildGiftBoxPayload('collective', box([spa], '50000')).collectiveGiftTarget).toBe(50000)
+    expect(buildGiftBoxPayload('collective', box([spa], '')).collectiveGiftTarget).toBeNull()
+  })
+
+  it('drops the box when people aren’t chipping in', () => {
+    expect(buildGiftBoxPayload('none', box([basket, spa]))).toMatchObject({ giftMode: 'none', collectiveGiftId: null, customGiftItems: null })
   })
 })
 
-describe('suggestedGoal', () => {
-  it('uses the shop price, rounded', () => {
-    expect(suggestedGoal(draft(), '15000.50')).toBe(15001)
-    expect(suggestedGoal(draft(), null)).toBeNull()
-  })
-
-  it('totals the own-idea items', () => {
-    expect(suggestedGoal(draft({ source: 'custom', customItems: [item('A', '1000'), item('B', '2500')] }), null)).toBe(3500)
-    expect(suggestedGoal(draft({ source: 'custom', customItems: [item('A', '')] }), null)).toBeNull()
+describe('giftLabel', () => {
+  it('names the first gift and counts the rest', () => {
+    expect(giftLabel([])).toBeNull()
+    expect(giftLabel([{ name: 'Basket' }])).toBe('Basket')
+    expect(giftLabel([{ name: 'Basket' }, { name: 'Spa' }, { name: 'Mug' }])).toBe('Basket + 2 more')
   })
 })
 
-describe('isGiftDraftReady', () => {
-  it('needs a pick for a shared gift only', () => {
-    expect(isGiftDraftReady(draft({ giftMode: 'none' }))).toBe(true)
-    expect(isGiftDraftReady(draft({ giftMode: 'individual' }))).toBe(true)
-    expect(isGiftDraftReady(draft())).toBe(false)
-    expect(isGiftDraftReady(draft({ shopGiftId: SHOP_ID }))).toBe(true)
-    expect(isGiftDraftReady(draft({ source: 'custom', customItems: [item('Lunch', '')] }))).toBe(false)
-    expect(isGiftDraftReady(draft({ source: 'custom', customItems: [item('Lunch', '0')] }))).toBe(true)
+describe('giftBoxFromGroup', () => {
+  const none = { collectiveGiftId: null, collectiveGiftTarget: null, customGiftItems: null, fundingAccountDetails: null }
+
+  it('reads back what was saved, unchanged', () => {
+    const saved = {
+      collectiveGiftId: null,
+      collectiveGiftTarget: 14000,
+      customGiftItems: [
+        { name: 'Cake', price: 8000 },
+        { name: 'Flowers', description: 'Roses', price: 6000, productId: SHOP_ID },
+      ],
+      fundingAccountDetails: 'GTB 0123',
+    }
+    expect(buildGiftBoxPayload('collective', giftBoxFromGroup(saved, null))).toEqual({ giftMode: 'collective', ...saved })
+
+    const shop = { ...none, collectiveGiftId: SHOP_ID, collectiveGiftTarget: 20000 }
+    const box = giftBoxFromGroup(shop, { name: 'Basket', imageUrl: null, price: '45000.00' })
+    expect(box.goal).toBe('20000')
+    expect(buildGiftBoxPayload('collective', box)).toEqual({ giftMode: 'collective', ...shop })
+  })
+
+  it('keeps following the total only when the goal matched it', () => {
+    const items = [{ name: 'Cake', price: 8000 }]
+    expect(giftBoxFromGroup({ ...none, customGiftItems: items, collectiveGiftTarget: 8000 }, null).goal).toBeNull()
+    expect(giftBoxFromGroup({ ...none, customGiftItems: items }, null).goal).toBe('')
+    expect(giftBoxFromGroup(none, null)).toEqual({ items: [], goal: null, fundingAccountDetails: '' })
   })
 })

@@ -1,6 +1,6 @@
 /**
  * Group card redo Phase 4 — the dashboard as a checklist: exactly one next step
- * per stage, real card thumbnails, one Remind button, the settings sheet (B2
+ * per stage, real card thumbnails, one Remind button, the settings panel (B2
  * recipient contact included), Review & send, and the /groups rows.
  *
  * Writes to the database: run only against STAGING (a dev server started with a
@@ -16,8 +16,8 @@ import { randomBytes, randomUUID } from 'node:crypto'
 const databaseUrl = process.env.DATABASE_URL ?? ''
 const sql = neon(databaseUrl)
 
-const ORGANIZER_EMAIL = 'ify950@gmail.com'
-const ORGANIZER_PASSWORD = 'password'
+const ORGANIZER_EMAIL = process.env.E2E_EMAIL ?? 'ify950@gmail.com'
+const ORGANIZER_PASSWORD = process.env.E2E_PASSWORD ?? 'password'
 const RUN = randomBytes(3).toString('hex')
 
 type Guest = { name: string; signed?: boolean; approved?: boolean; opened?: boolean }
@@ -76,6 +76,7 @@ test.beforeAll(async () => {
   await seedGroup({ label: 'Ready', organizerSigned: true, voice: true, guests: [{ name: 'Tayo Notyet' }] })
   await seedGroup({ label: 'Sent', status: 'published', organizerSigned: true })
   await seedGroup({ label: 'Send', organizerSigned: true, guests: [{ name: 'Femi Late' }] })
+  await seedGroup({ label: 'People', guests: [{ name: 'Uche Pending', signed: true, approved: false }, { name: 'Ngozi Waiting' }] })
 })
 
 test.afterAll(async () => {
@@ -134,7 +135,7 @@ test('exactly one next step for each stage of a card', async ({ page }) => {
   }
 })
 
-test('cards show as thumbnails with style and voice; the +N tile opens the people list', async ({ page }) => {
+test('cards show as thumbnails with style and voice; the +N tile opens the people page', async ({ page }) => {
   await openDashboard(page, 'Ready')
   await expect(page.getByText('1 of 2 signed')).toBeVisible()
   await expect(page.getByText('6 days left')).toBeVisible()
@@ -152,24 +153,35 @@ test('cards show as thumbnails with style and voice; the +N tile opens the peopl
   const tile = page.getByRole('button', { name: /1 still to sign/ })
   await expect(tile).toContainText('+1')
   await expect(tile).toContainText('1 invited')
-  const people = page.getByRole('heading', { name: /People on the card/ })
+  const people = page.getByRole('heading', { level: 1, name: /^2 people on/ })
   await clickUntil(tile, people)
-  await expect(page.getByTestId('settings-person')).toHaveCount(2)
-  await expect(page.getByRole('dialog').getByRole('button', { name: 'Remind Tayo' })).toBeVisible()
-  // The dashboard behind the sheet is out of reach while it's open.
-  await expect(page.locator('main')).toHaveAttribute('inert', '')
+  await expect(page).toHaveURL(new RegExp(`/groups/${seeded.Ready!.id}/people$`))
+  await expect(page.getByTestId('nod-person')).toHaveCount(2)
+  await expect(page.getByRole('button', { name: 'Remind Tayo' })).toBeVisible()
 })
 
-test('organizer can preview the cover and approved cards before sending', async ({ page }) => {
+test('organizer can preview the envelope before sending, and nothing they do in it is saved', async ({ page }) => {
   await openDashboard(page, 'Early')
   const dialog = page.getByRole('dialog')
   await clickUntil(page.getByRole('button', { name: 'Preview' }), dialog)
 
-  await expect(dialog.getByRole('heading', { name: /Preview .*’s card/ })).toBeVisible()
-  await expect(dialog.getByText('Draft preview')).toBeVisible()
-  await expect(dialog.getByTestId('group-cover')).toBeVisible()
-  await expect(dialog.getByTestId('preview-card')).toContainText(`A card from ${organizerName}`)
-  await expect(dialog).toContainText('Only approved signed cards are included.')
+  await expect(dialog.getByRole('heading', { name: /^What .* will open$/ })).toBeVisible({ timeout: 30_000 })
+  await expect(dialog).toContainText('Approved cards only. Nothing is saved.')
+  const writes: string[] = []
+  page.on('request', (r) => r.method() === 'POST' && writes.push(r.url()))
+  await dialog.getByRole('button', { name: 'Open it' }).click()
+  await dialog.getByRole('button', { name: /^Read (it|the first one)$/ }).click()
+  await expect(dialog.getByText(`A card from ${organizerName}`)).toBeVisible()
+  await dialog.getByRole('button', { name: 'Love it' }).click()
+  const end = dialog.getByRole('heading', { name: 'Say something back' })
+  for (let i = 0; i < 6 && !(await end.isVisible()); i++) {
+    await dialog.getByRole('button', { name: /^(Next: .*|One more thing|Say something back)$/ }).click()
+  }
+  await expect(end).toBeVisible()
+  await expect(dialog.getByRole('button', { name: /^(Thank everyone|Send thanks)$/ })).toBeDisabled()
+  await expect(dialog.getByRole('region', { name: 'Reactions' })).toHaveCount(0)
+  expect(writes).toEqual([])
+  expect(await page.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith('thirdnod:group-read')))).toEqual([])
 
   await page.keyboard.press('Escape')
   await expect(dialog).toHaveCount(0)
@@ -195,43 +207,101 @@ test('a card waiting for approval can be approved from its thumbnail', async ({ 
   await expect(page.getByRole('button', { name: 'Remind Bola' })).toBeVisible()
 })
 
-test('settings sheet saves the recipient contact, who can sign and the deadline', async ({ page }) => {
-  const { id, recipient } = seeded.Fresh!
+test('settings save as they change, and the dashboard shows them on the way back', async ({ page }) => {
+  const { id } = seeded.Fresh!
   await openDashboard(page, 'Fresh')
-  const title = page.getByRole('heading', { name: 'Card settings' })
-  await clickUntil(page.getByRole('button', { name: 'Card settings' }), title)
-  // The cover the server resolved is the one the card was given.
-  await expect(page.getByRole('dialog').getByTestId('group-cover')).toHaveAttribute('data-cover-pattern', 'grid')
+  await clickUntil(page.getByRole('button', { name: 'Settings' }), page.getByRole('dialog', { name: 'Settings' }))
+  // Only the options: people have their own page.
+  await expect(page.getByRole('button', { name: /^Sign by/ })).toBeVisible({ timeout: 20_000 })
+  await expect(page.getByRole('dialog').getByText(organizerName)).toHaveCount(0)
+  const field = async (column: string) => (await sql.query(`select ${column} as v from group_nods where id = $1`, [id]))[0]!.v
 
-  // B2: where the card goes, editable after create.
-  await page.getByLabel('Recipient email').fill(`ada.p4.${RUN}@example.com`)
-  await page.getByLabel('Recipient WhatsApp number').fill('+234 803 555 0100')
-  await page.getByRole('button', { name: 'Save contact' }).click()
-  await expect(page.getByText('Saved', { exact: true })).toBeVisible({ timeout: 20_000 })
-  const [r] = await sql`select email from nod_recipients where group_nod_id = ${id}`
-  expect(r!.email).toBe(`ada.p4.${RUN}@example.com`)
-  await expect(page.getByRole('dialog').getByRole('heading', { name: `Send to ${recipient}` })).toBeVisible()
-
-  await page.getByRole('switch', { name: 'Anyone with the link can sign' }).click()
-  await expect.poll(async () => (await sql`select is_open from group_nods where id = ${id}`)[0]!.is_open, { timeout: 20_000 }).toBe(false)
-
-  await page.getByLabel('Sign by').fill('2030-01-15')
-  await page.getByRole('button', { name: 'Save', exact: true }).click()
+  // B2: where the nod goes, editable after create. A half-typed address isn't saved.
+  await clickUntil(page.getByRole('button', { name: /^Send to/ }), page.getByLabel('Email', { exact: true }))
+  await page.getByLabel('Email', { exact: true }).fill('ada.p4')
+  await expect(page.getByText('Saves once it’s a full email address.')).toBeVisible()
+  await page.getByLabel('Email', { exact: true }).fill(`ada.p4.${RUN}@example.com`)
+  await page.getByLabel('WhatsApp number', { exact: true }).fill('+234 803 555 0100')
   await expect
-    .poll(async () => {
-      const [g] = await sql`select submission_deadline::date::text as d from group_nods where id = ${id}`
-      return g!.d
-    }, { timeout: 20_000 })
-    .toBe('2030-01-15')
+    .poll(
+      // The number is stored encrypted; it's read back on the page below.
+      async () => (await sql`select email, phone_number is not null as has_phone from nod_recipients where group_nod_id = ${id}`)[0],
+      { timeout: 20_000 },
+    )
+    .toEqual({ email: `ada.p4.${RUN}@example.com`, has_phone: true })
+  await expect(page.getByText('Saved', { exact: true })).toBeVisible({ timeout: 20_000 })
 
-  // Every old dashboard control is still here.
-  await expect(page.getByRole('switch', { name: 'Automatic reminders' })).toBeVisible()
-  await expect(page.getByRole('link', { name: /Add a gift/ })).toBeVisible()
-  await expect(page.getByRole('button', { name: 'Change cover' })).toBeVisible()
-  await expect(page.getByRole('button', { name: 'Delete this card' })).toBeVisible()
+  await page.getByRole('button', { name: /^Who can sign/ }).click()
+  await page.getByRole('switch', { name: 'Anyone with the link can sign' }).click()
+  await expect.poll(() => field('is_open'), { timeout: 20_000 }).toBe(false)
+  await expect(page.getByRole('button', { name: /^Who can sign/ })).toContainText('You approve each card')
 
-  await page.keyboard.press('Escape')
-  await expect(title).toHaveCount(0)
+  await page.getByRole('button', { name: /^Reminders/ }).click()
+  await page.getByRole('switch', { name: 'Automatic reminders' }).click()
+  await expect.poll(() => field('auto_nudge_enabled'), { timeout: 20_000 }).toBe(false)
+
+  // A past date is refused; the whole last day counts.
+  await page.getByRole('button', { name: /^Sign by/ }).click()
+  await page.getByLabel('Last day to sign').fill('2020-01-15')
+  await expect(page.getByText('Pick today or a later date.')).toBeVisible()
+  await page.getByLabel('Last day to sign').fill('2030-01-15')
+  await expect
+    .poll(() => field(`to_char(submission_deadline, 'YYYY-MM-DD HH24:MI')`), { timeout: 20_000 })
+    .toBe('2030-01-15 23:59')
+
+  // The design the server resolved is the one the nod was given; a new one saves.
+  await page.getByRole('button', { name: /^Design/ }).click()
+  await expect(page.getByTestId('group-cover')).toHaveAttribute('data-cover-pattern', 'grid')
+  await page.getByRole('button', { name: 'Waves' }).click()
+  await expect(page.getByTestId('group-cover')).toHaveAttribute('data-cover-pattern', 'waves')
+  const [waves] = await sql`select id from design_assets where name = 'Cover: Waves'`
+  await expect.poll(() => field('cover_design_id'), { timeout: 20_000 }).toBe(waves!.id)
+
+  // Closing straight after typing still saves, and the dashboard isn't stale.
+  await page.getByRole('button', { name: /^Send to/ }).click()
+  await page.getByLabel('Email', { exact: true }).fill(`ada2.p4.${RUN}@example.com`)
+  await page.getByRole('button', { name: 'Close settings' }).click()
+  await expect(page.getByRole('dialog')).toHaveCount(0, { timeout: 20_000 })
+  expect((await sql`select email from nod_recipients where group_nod_id = ${id}`)[0]!.email).toBe(`ada2.p4.${RUN}@example.com`)
+  await clickUntil(page.getByRole('button', { name: 'Settings' }), page.getByRole('button', { name: /^Sign by/ }))
+  await expect(page.getByRole('button', { name: /^Sign by/ })).toContainText('Tuesday 15 January')
+  await expect(page.getByRole('button', { name: /^Send to/ })).toContainText(`ada2.p4.${RUN}@example.com`)
+  const phone = page.getByLabel('WhatsApp number', { exact: true })
+  await clickUntil(page.getByRole('button', { name: /^Send to/ }), phone)
+  await expect(phone).toHaveValue('+234 803 555 0100')
+})
+
+test('people: invite, reorder, approve and remove; deleting asks first', async ({ page }) => {
+  const { id } = seeded.People!
+  await page.goto(`/groups/${id}/people`, { waitUntil: 'domcontentloaded' })
+  const names = async () =>
+    (await sql`select contributor_name as n from group_nod_contributors where group_nod_id = ${id} order by display_order`).map((r) => r.n)
+
+  await clickUntil(page.getByRole('button', { name: 'Invite', exact: true }), page.getByRole('alert'))
+  await page.getByLabel('Name', { exact: true }).fill('Zainab New')
+  await page.getByLabel('Email or WhatsApp number').fill('+234 803 555 0111')
+  await page.getByRole('button', { name: 'Invite', exact: true }).click()
+  await expect(page.getByRole('link', { name: 'Open WhatsApp for Zainab New' })).toBeVisible({ timeout: 20_000 })
+  await expect(page.getByTestId('nod-person')).toHaveCount(4)
+
+  await page.getByRole('button', { name: 'Move Zainab New up' }).click()
+  await expect.poll(names, { timeout: 20_000 }).toEqual([organizerName, 'Uche Pending', 'Zainab New', 'Ngozi Waiting'])
+
+  await page.getByRole('button', { name: 'Approve' }).click()
+  await expect(page.getByRole('button', { name: 'Approve' })).toHaveCount(0)
+  await page.getByRole('button', { name: 'Remove Ngozi Waiting' }).click()
+  await page.getByRole('button', { name: 'Remove', exact: true }).click()
+  await expect(page.getByTestId('nod-person')).toHaveCount(3)
+  expect(await names()).toEqual([organizerName, 'Uche Pending', 'Zainab New'])
+  const [uche] = await sql`select is_approved from group_nod_contributors where group_nod_id = ${id} and contributor_name = 'Uche Pending'`
+  expect(uche!.is_approved).toBe(true)
+
+  await page.getByRole('link', { name: `${seeded.People!.recipient}’s nod` }).click()
+  await clickUntil(page.getByRole('button', { name: 'Settings' }), page.getByRole('button', { name: 'Delete this nod' }))
+  await page.getByRole('button', { name: 'Delete this nod' }).click()
+  await page.getByRole('button', { name: 'Delete the nod' }).click()
+  await expect(page).toHaveURL(/\/groups$/, { timeout: 30_000 })
+  expect((await sql`select status from group_nods where id = ${id}`)[0]!.status).toBe('deleted')
 })
 
 test('/groups shows who each card is for, progress and time left', async ({ page }) => {
@@ -257,6 +327,6 @@ test('Review & send names who has not signed, needs a contact or the link, then 
   await expect(send).toBeDisabled()
   await dialog.getByLabel('I’ll share the link myself').check()
   await send.click()
-  await expect(dialog.getByTestId('reveal-link')).toHaveText(new RegExp(`/n/group/${id}$`), { timeout: 30_000 })
+  await expect(dialog.getByTestId('reveal-link')).toHaveText(new RegExp(`/n/group/${id}\\?for=[\\w-]{24}$`), { timeout: 30_000 })
   expect((await sql`select status from group_nods where id = ${id}`)[0]!.status).toBe('published')
 })

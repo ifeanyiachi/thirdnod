@@ -1,7 +1,6 @@
 /**
  * Pure rules for the recipient's reveal (Phase 6): which reactions exist, how a
- * card's message stays readable on its backdrop (U6), and the once-per-device
- * intro flag (B11).
+ * text stays readable on a card's colour (U6).
  */
 
 /** The reactions a recipient can leave on a card. Stored by emoji in nod_reactions. */
@@ -23,11 +22,6 @@ export function revealReactionLabel(emoji: string): string {
 
 /** A guest's browser key: random, URL-safe, long enough not to collide. */
 export const GUEST_KEY_PATTERN = /^[A-Za-z0-9_-]{16,64}$/
-
-/** localStorage key marking that this device has seen a card's intro. */
-export function introSeenKey(groupId: string): string {
-  return `thirdnod:group-opened:${groupId}`
-}
 
 type Rgb = [number, number, number]
 
@@ -72,9 +66,3 @@ export function backdropTone(colorHex: string | null | undefined, hasImage: bool
   if (!rgb) return 'pale'
   return contrastRatio(INK, rgb) > contrastRatio(WHITE, rgb) ? 'pale' : 'dark'
 }
-
-/** Panel + text colours per tone. Opaque enough that the backdrop can't sink the text. */
-export const PANEL = {
-  pale: { bg: WHITE, alpha: 0.94, text: INK },
-  dark: { bg: INK, alpha: 0.82, text: [250, 247, 244] as Rgb },
-} as const

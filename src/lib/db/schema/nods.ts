@@ -32,6 +32,8 @@ export const nods = pgTable(
   {
     id: uuid().primaryKey().defaultRandom(),
     senderId: uuid('sender_id').references(() => users.id),
+    /** Who it's from when no user sent it (nods the admin panel sends from Thirdnod). */
+    senderName: varchar('sender_name', { length: 100 }),
     groupNodId: uuid('group_nod_id').references(() => groupNods.id, {
       onDelete: 'cascade',
     }),
@@ -204,7 +206,7 @@ export const nodReactions = pgTable(
       onDelete: 'set null',
     }),
     emoji: varchar({ length: 10 }).notNull(),
-    // sha256 of a guest's browser key (group card reveal, no account); null for users.
+    // sha256 of a guest's browser key (no account); null for users.
     guestKey: varchar('guest_key', { length: 64 }),
     createdAt: timestamp('created_at').defaultNow(),
   },
@@ -227,6 +229,9 @@ export const nodResponses = pgTable(
       onDelete: 'set null',
     }),
     responseBody: text('response_body').notNull(),
+    // A commenter without an account: sha256 of their browser key, and the name they gave.
+    guestKey: varchar('guest_key', { length: 64 }),
+    guestName: varchar('guest_name', { length: 80 }),
     createdAt: timestamp('created_at').defaultNow(),
     updatedAt: timestamp('updated_at').defaultNow(),
   },

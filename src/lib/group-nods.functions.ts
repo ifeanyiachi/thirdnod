@@ -1,7 +1,7 @@
 import { randomBytes } from 'node:crypto'
 import { z } from 'zod/v4'
 import { createServerFn } from '@tanstack/react-start'
-import { eq, and, ne, desc, count, asc, inArray, isNull, or } from 'drizzle-orm'
+import { eq, and, ne, desc, count, asc, inArray, isNull, max, or } from 'drizzle-orm'
 import { getSession, ensureSession } from './auth.functions'
 import { db } from './db'
 import {
@@ -15,6 +15,7 @@ import {
   productImages,
 } from './db/schema'
 import { env } from './env'
+import { recipientKey } from './recipient-link'
 import { sendEmail, escapeHtml } from './email'
 import { resolveOccasionKey } from './occasions'
 import { hashContributorEmail } from './contributor-email-hash'
@@ -38,6 +39,7 @@ const customGiftItemSchema = z.object({
   description: z.string().max(1000).optional(),
   price: z.number().min(0),
   imageUrl: z.string().max(500).optional(),
+  productId: z.uuid().optional(),
 })
 
 const coverFields = {
@@ -424,9 +426,12 @@ export const getGroupNod = createServerFn({ method: 'GET' })
         recipientName: nodRecipients.recipientName,
         email: nodRecipients.email,
         phoneNumber: nodRecipients.phoneNumber,
+        deliveryAddress: nodRecipients.deliveryAddress,
       })
       .from(nodRecipients)
       .where(eq(nodRecipients.groupNodId, groupId))
+    // Given by the recipient once they've opened their card.
+    const giftAddress = (recipient?.deliveryAddress as { address?: string } | null | undefined)?.address ?? null
 
     let collectiveGift: { name: string; imageUrl: string | null; price: string } | null = null
     if (group.giftMode === 'collective' && group.collectiveGiftId) {
@@ -456,7 +461,16 @@ export const getGroupNod = createServerFn({ method: 'GET' })
       group: isOrganizer ? group : { ...group, inviteCode: undefined },
       contributors: contributorsWithNods,
       // Only the organizer needs the recipient's contact details.
-      recipient: recipient ? (isOrganizer ? recipient : { ...recipient, email: null, phoneNumber: null }) : null,
+      recipient: recipient
+        ? {
+            recipientName: recipient.recipientName,
+            email: isOrganizer ? recipient.email : null,
+            phoneNumber: isOrganizer ? recipient.phoneNumber : null,
+            giftAddress: isOrganizer ? giftAddress : null,
+          }
+        : null,
+      // Opens the card as the recipient sees it.
+      recipientKey: isOrganizer ? recipientKey(groupId) : undefined,
       isOrganizer,
       inviteUrl: isOrganizer ? `${appUrl}/group/${group.inviteCode}` : null,
       collectiveGift,
@@ -620,7 +634,7 @@ export const inviteContributors = createServerFn({ method: 'POST' })
     const recipientName = recipient?.recipientName ?? 'someone special'
 
     const [maxOrder] = await db
-      .select({ max: groupNodContributors.displayOrder })
+      .select({ max: max(groupNodContributors.displayOrder) })
       .from(groupNodContributors)
       .where(eq(groupNodContributors.groupNodId, data.groupId))
     let order = (maxOrder?.max ?? 0) + 1

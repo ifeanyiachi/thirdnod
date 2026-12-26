@@ -1,501 +1,403 @@
 import { createFileRoute, Link, useNavigate } from '@tanstack/react-router'
-import { useEffect, useState } from 'react'
-import { ArrowLeft } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
+import { ArrowLeft, X } from 'lucide-react'
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog'
 import { Spinner } from '@/components/ui/spinner'
-import { createGroupNod, getGroupCoverOptions } from '@/lib/group-nods.functions'
-import { OCCASIONS, getOccasion, type OccasionKey } from '@/lib/occasions'
-import { Button, buttonVariants } from '@/components/ui/button'
+import { NodCover, OccasionIcon, occasionLabel } from '@/components/nods/group-cover'
+import { coverFromChoice, type CoverChoice } from '@/components/nods/group-cover-picker'
+import { flow, flowBackClass, FlowPage, NodDesigner, PersonForm, Signers } from '@/components/nods/group-flow'
+import { GiftStep } from '@/components/nods/group-gift-step'
+import { pickDefaultDesign } from '@/lib/group-cover'
+import { buildGiftBoxPayload, giftLabel, type GiftBox, type GiftMode } from '@/lib/group-gift-payload'
+import { isEmail, personError, type Person } from '@/lib/group-invite-links'
+import { createGroupNod, getGroupCoverOptions, inviteContributors } from '@/lib/group-nods.functions'
+import { useEarlyTyping } from '@/lib/hooks/use-early-typing'
+import { getOccasion, OCCASIONS, type OccasionKey } from '@/lib/occasions'
 import { cn } from '@/lib/utils'
-import { Textarea } from '@/components/ui/textarea'
-import {
-  GIFT_MODE_LABELS,
-  GiftConfigForm,
-  GiftModeToggle,
-  type GiftMode,
-} from '@/components/nods/gift-config-form'
-import type { GiftPayload } from '@/lib/group-gift-payload'
-import { pickDefaultDesign, sortDesignsForOccasion, type GroupCoverData } from '@/lib/group-cover'
-import { GroupCover, CoverBackground } from '@/components/nods/group-cover'
-import {
-  CoverPicker,
-  CoverQuickPicks,
-  coverFromChoice,
-  type CoverChoice,
-} from '@/components/nods/group-cover-picker'
+import type { GroupInvitesState } from './$groupId.invite'
 
 export const Route = createFileRoute('/_protected/groups/new')({
   loader: () => getGroupCoverOptions(),
-  component: CreateGroupNotePage,
+  component: CreateGroupNodPage,
 })
 
-const DESCRIPTION_MAX = 100
+const LINE_MAX = 100
+const SIGN_BY_DAYS = 14
 
-/** Left-pane steps; `cover` is a side trip from details. */
-type Step = 'details' | 'cover' | 'gift'
+/** 0: who and words, 1: people, 2: gift. The invite page is the fourth screen. */
+type Step = 0 | 1 | 2
 
-const NO_GIFT: GiftPayload = {
-  giftMode: 'none',
-  collectiveGiftId: null,
-  collectiveGiftTarget: null,
-  customGiftItems: null,
-  fundingAccountDetails: null,
+const NO_ONE: Person = { name: '', contact: '' }
+
+/** yyyy-mm-dd in the organizer's own timezone, `days` from now. */
+function dayFromNow(days: number) {
+  const d = new Date()
+  d.setDate(d.getDate() + days)
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
 }
 
-const GIFT_MODE_HINTS: Record<GiftMode, string> = {
-  none: 'Just the card. You can add a gift later.',
-  collective: 'Everyone pledges toward one gift.',
-  individual: 'Each person can attach their own gift when they sign.',
-}
-
-const inputClass =
-  'mt-2 w-full rounded-xl border border-gather-seat-dim bg-gather-card px-3.5 py-2.5 text-body text-gather-ink placeholder:text-gather-ink-soft/60 focus:outline-none focus:ring-2 focus:ring-gather-accent/40'
-
-function CreateGroupNotePage() {
+function CreateGroupNodPage() {
   const navigate = useNavigate()
   const coverOptions = Route.useLoaderData()
 
-  const [step, setStep] = useState<Step>('details')
+  const [step, setStep] = useState<Step>(0)
+  const [leaving, setLeaving] = useState(false)
 
-  const [occasion, setOccasion] = useState<OccasionKey | null>(null)
   const [recipientName, setRecipientName] = useState('')
-  const [title, setTitle] = useState('')
-  const [description, setDescription] = useState('')
+  const [occasion, setOccasion] = useState<OccasionKey | null>(null)
+  // Null until the organizer writes their own; it follows the name and occasion until then.
+  const [title, setTitle] = useState<string | null>(null)
+  const [line, setLine] = useState('')
+  const [signBy, setSignBy] = useState('')
+
+  const [people, setPeople] = useState<Person[]>([])
+  const [person, setPerson] = useState<Person>(NO_ONE)
+  const [personProblem, setPersonProblem] = useState<string | null>(null)
+
   const [giftMode, setGiftMode] = useState<GiftMode>('none')
-  const [coverChoice, setCoverChoice] = useState<CoverChoice>({
-    designId: null,
-    accent: null,
-    fontId: null,
-    photoUrl: null,
-  })
-  // Until the organizer touches the cover, each occasion gets a random design
-  // from its set, so two cards for the same occasion needn't look alike.
-  const [coverCustomized, setCoverCustomized] = useState(false)
+  const [giftBox, setGiftBox] = useState<GiftBox>({ items: [], goal: null, fundingAccountDetails: '' })
+
+  const [coverChoice, setCoverChoice] = useState<CoverChoice>({ designId: null, accent: null, fontId: null, photoUrl: null })
+  // Until the organizer picks a design or photo, each occasion gets a random
+  // design from its set, so two nods for the same occasion needn't look alike.
+  const [designPicked, setDesignPicked] = useState(false)
 
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
   const name = recipientName.trim()
-  const canCreate = name.length > 0
-  const createLabel = name && name.length <= 24 ? `Create ${name}'s card` : 'Create the card'
+  const whose = name && name.length <= 24 ? `${name}’s` : 'the'
+  const headline = title ?? (name ? (getOccasion(occasion)?.title(name) ?? '') : '')
+  const chipIn = giftMode === 'collective'
+  const pastSignBy = !!signBy && signBy < dayFromNow(0)
+  const blocked = !name || pastSignBy || (step === 2 && chipIn && giftBox.items.length === 0)
 
-  const rollDefaultCover = (forOccasion: OccasionKey | null) => {
+  const nameRef = useRef<HTMLInputElement>(null)
+  const titleRef = useRef<HTMLInputElement>(null)
+  const lineRef = useRef<HTMLTextAreaElement>(null)
+  useEarlyTyping(nameRef, recipientName, setRecipientName)
+  useEarlyTyping(titleRef, headline, setTitle)
+  useEarlyTyping(lineRef, line, setLine)
+
+  const rollDefaultDesign = (forOccasion: OccasionKey | null) => {
     const design = pickDefaultDesign(coverOptions.designs, forOccasion)
     setCoverChoice((c) => ({ ...c, designId: design?.id ?? null }))
   }
 
-  // First default on the client only: a random pick during SSR would not match hydration.
+  // Client only: a random pick, or today's date, during SSR would not match hydration.
   useEffect(() => {
-    rollDefaultCover(null)
+    rollDefaultDesign(null)
+    setSignBy(dayFromNow(SIGN_BY_DAYS))
   }, [])
 
-  const changeCover = (next: Partial<CoverChoice>) => {
-    setCoverCustomized(true)
-    setCoverChoice((c) => ({ ...c, ...next }))
-  }
-
-  const designs = sortDesignsForOccasion(coverOptions.designs, occasion)
-  const cover: GroupCoverData = coverFromChoice(coverChoice, coverOptions)
-
-  const handleOccasionSelect = (key: OccasionKey) => {
-    setOccasion(key)
-    if (!coverCustomized) rollDefaultCover(key)
-    const occ = getOccasion(key)
-    if (occ && recipientName.trim()) {
-      const suggested = occ.title(recipientName.trim())
-      setTitle(suggested)
-    }
-  }
-
-  const handleRecipientBlur = () => {
-    if (occasion && recipientName.trim() && !title) {
-      const occ = getOccasion(occasion)
-      if (occ) {
-        const suggested = occ.title(recipientName.trim())
-        if (suggested) setTitle(suggested)
-      }
-    }
-  }
-
+  // Each step starts at its heading, for the eye and for screen readers.
+  const headingRef = useRef<HTMLHeadingElement>(null)
   const goToStep = (next: Step) => {
     setError(null)
     setStep(next)
+  }
+  const shownStep = useRef<Step>(0)
+  useEffect(() => {
+    if (shownStep.current === step) return
+    shownStep.current = step
     window.scrollTo({ top: 0 })
+    headingRef.current?.focus({ preventScroll: true })
+  }, [step])
+
+  /** Adds the typed person. False when something about them needs fixing. */
+  const addPerson = () => {
+    const problem = personError(person, people)
+    setPersonProblem(problem)
+    if (problem) return false
+    setPeople([...people, { name: person.name.trim(), contact: person.contact.trim() }])
+    setPerson(NO_ONE)
+    return true
   }
 
-  /** One request: details and gift together. Throws so the gift form can show the error. */
-  const createCard = async (gift: GiftPayload) => {
-    const result = await createGroupNod({
-      data: {
-        title: title.trim() || name,
-        description: description.trim() || undefined,
-        occasion: occasion ?? undefined,
-        recipientName: name,
-        giftMode: gift.giftMode,
-        collectiveGiftId: gift.collectiveGiftId ?? undefined,
-        collectiveGiftTarget: gift.collectiveGiftTarget ?? undefined,
-        customGiftItems: gift.customGiftItems ?? undefined,
-        fundingAccountDetails: gift.fundingAccountDetails ?? undefined,
-        coverDesignId: coverChoice.designId ?? undefined,
-        coverAccent: coverChoice.accent ?? undefined,
-        coverFontId: coverChoice.fontId ?? undefined,
-        coverPhotoUrl: coverChoice.photoUrl ?? undefined,
-      },
-    })
-    navigate({ to: '/groups/$groupId/invite', params: { groupId: result.groupId } })
-  }
-
-  const handleDetailsContinue = async () => {
-    if (!canCreate || submitting) return
-    if (giftMode !== 'none') {
-      goToStep('gift')
-      return
-    }
+  const create = async () => {
     setError(null)
     setSubmitting(true)
+    let groupId: string
     try {
-      await createCard(NO_GIFT)
+      const gift = buildGiftBoxPayload(giftMode, giftBox)
+      const result = await createGroupNod({
+        data: {
+          title: headline.trim() || name,
+          description: line.trim() || undefined,
+          occasion: occasion ?? undefined,
+          recipientName: name,
+          // The whole sign-by day counts.
+          submissionDeadline: signBy ? `${signBy}T23:59:59.000Z` : undefined,
+          giftMode: gift.giftMode,
+          collectiveGiftId: gift.collectiveGiftId ?? undefined,
+          collectiveGiftTarget: gift.collectiveGiftTarget ?? undefined,
+          customGiftItems: gift.customGiftItems ?? undefined,
+          fundingAccountDetails: gift.fundingAccountDetails ?? undefined,
+          coverDesignId: coverChoice.designId ?? undefined,
+          coverAccent: coverChoice.accent ?? undefined,
+          coverFontId: coverChoice.fontId ?? undefined,
+          coverPhotoUrl: coverChoice.photoUrl ?? undefined,
+        },
+      })
+      groupId = result.groupId
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to create the card')
+      setError(err instanceof Error ? err.message : 'Failed to create the nod')
       setSubmitting(false)
+      return
     }
+
+    // The nod exists now, so a failed invite is retried from the invite page, not by creating again.
+    let groupInvites: GroupInvitesState = { invited: [], unsent: [] }
+    if (people.length > 0) {
+      try {
+        const { invited } = await inviteContributors({ data: { groupId, people } })
+        groupInvites = { invited, unsent: [] }
+      } catch {
+        groupInvites = { invited: [], unsent: people }
+      }
+    }
+    navigate({
+      to: '/groups/$groupId/invite',
+      params: { groupId },
+      replace: true,
+      state: (prev) => ({ ...prev, groupInvites }),
+    })
   }
 
+  const handleNext = () => {
+    if (blocked || submitting) return
+    if (step === 0) return goToStep(1)
+    if (step === 1) {
+      // Someone typed but not added yet still counts.
+      if ((person.name.trim() || person.contact.trim()) && !addPerson()) return
+      return goToStep(2)
+    }
+    void create()
+  }
+
+  const nextLabel =
+    step === 0
+      ? 'Next: add people'
+      : step === 1
+        ? 'Next: a gift'
+        : people.some((p) => isEmail(p.contact))
+          ? 'Create and send invites'
+          : `Create ${whose} nod`
+
+  const heading = (text: string, sub: string) => (
+    <div className="flex flex-col gap-2">
+      <h1 ref={headingRef} tabIndex={-1} className="text-balance text-headline outline-none">
+        {text}
+      </h1>
+      <p className="text-body-lg text-muted-foreground">{sub}</p>
+    </div>
+  )
+
   return (
-    <div
-      className="gathering-surface min-h-screen"
-      data-occasion={occasion ?? undefined}
-      style={{ backgroundImage: 'linear-gradient(to bottom, var(--gather-surface), var(--gather-surface-2))' }}
-    >
-      <header className="sticky top-0 z-10 flex h-14 items-center gap-3 border-b border-gather-seat-dim bg-gather-surface/85 px-4 backdrop-blur md:px-6">
-        {step === 'details' ? (
-          <Link
-            to="/groups"
-            aria-label="Go back"
-            className={cn(buttonVariants({ variant: 'outline', size: 'sm' }), 'h-8 gap-1.5 rounded-full border-gather-seat-dim bg-transparent px-3.5 text-caption font-medium text-gather-ink')}
-          >
-            <ArrowLeft className="size-3.5" />
-            <span className="hidden sm:inline">Go back</span>
-          </Link>
-        ) : (
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => goToStep('details')}
-            aria-label={step === 'cover' ? 'Done' : 'Back to details'}
-            className="h-8 gap-1.5 rounded-full border-gather-seat-dim bg-transparent px-3.5 text-caption font-medium text-gather-ink"
-          >
-            <ArrowLeft className="size-3.5" />
-            <span className="hidden sm:inline">{step === 'cover' ? 'Done' : 'Back to details'}</span>
-          </Button>
-        )}
-        <p className="text-body font-medium text-gather-ink-soft">
-          Group card
-          <span className="ml-2 tabular-nums text-gather-ink-soft/70">
-            {step === 'cover'
-              ? 'Cover'
-              : step === 'details'
-                ? giftMode === 'none'
-                  ? ''
-                  : 'Step 1 of 2'
-                : 'Step 2 of 2'}
-          </span>
-        </p>
-      </header>
-
-      {error && (
-        <div
-          role="alert"
-          className="border-b border-destructive/20 bg-destructive/5 px-4 py-2 text-center text-caption text-destructive"
-        >
-          {error}
-        </div>
-      )}
-
-      <div className="mx-auto grid w-full max-w-5xl gap-8 px-4 pb-16 pt-6 md:pt-12 lg:grid-cols-[minmax(0,1fr)_360px]">
-        {/* --- Left pane: details, then gift --- */}
-        <div className="order-2 lg:order-1">
-          <div hidden={step !== 'details'} className="space-y-8">
-            <div>
-              <h1 className="text-headline text-gather-ink">Create a group card</h1>
-              <p className="mt-1.5 text-body text-gather-ink-soft">
-                Everyone signs one card for {name || 'them'}. You send it when it&rsquo;s ready.
-              </p>
-            </div>
-
-            <div>
-              <label htmlFor="recipient-name" className="text-body font-medium text-gather-ink">
-                Who&rsquo;s it for? <span className="text-destructive">*</span>
-              </label>
-              <input
-                id="recipient-name"
-                type="text"
-                value={recipientName}
-                onChange={(e) => setRecipientName(e.target.value)}
-                onBlur={handleRecipientBlur}
-                placeholder="Their name"
-                maxLength={255}
-                className={cn(inputClass, 'py-3 text-body-lg')}
-              />
-            </div>
-
-            <fieldset>
-              <legend className="text-body font-medium text-gather-ink">Occasion</legend>
-              <div className="mt-2 flex flex-wrap gap-2">
-                {OCCASIONS.map((occ) => (
-                  <button
-                    key={occ.key}
-                    type="button"
-                    aria-pressed={occasion === occ.key}
-                    onClick={() => handleOccasionSelect(occ.key)}
-                    className={cn(
-                      'flex items-center gap-1.5 rounded-full border px-3.5 py-2 text-body transition-all',
-                      occasion === occ.key
-                        ? 'border-gather-accent bg-gather-card font-medium text-gather-ink ring-1 ring-gather-accent/40'
-                        : 'border-gather-seat-dim bg-gather-card/50 text-gather-ink-soft hover:border-gather-accent/50',
-                    )}
-                  >
-                    <span aria-hidden="true">{occ.emoji}</span>
-                    {occ.label}
-                  </button>
-                ))}
-              </div>
-            </fieldset>
-
-            <div>
-              <label htmlFor="card-title" className="text-body font-medium text-gather-ink">
-                Headline
-              </label>
-              <input
-                id="card-title"
-                type="text"
-                value={title}
-                onChange={(e) => setTitle(e.target.value)}
-                placeholder="e.g. Happy Birthday, Sarah!"
-                maxLength={255}
-                className={inputClass}
-              />
-            </div>
-
-            <div>
-              <div className="flex items-baseline justify-between">
-                <label htmlFor="card-line" className="text-body font-medium text-gather-ink">
-                  A line for the card <span className="font-normal text-gather-ink-soft">(optional)</span>
-                </label>
-                <span
-                  className={cn(
-                    'text-caption tabular-nums',
-                    description.length >= DESCRIPTION_MAX
-                      ? 'text-gather-accent'
-                      : 'text-gather-ink-soft',
-                  )}
-                >
-                  {description.length}/{DESCRIPTION_MAX}
-                </span>
-              </div>
-              <Textarea
-                id="card-line"
-                value={description}
-                onChange={(e) => setDescription(e.target.value.slice(0, DESCRIPTION_MAX))}
-                maxLength={DESCRIPTION_MAX}
-                placeholder={`A warm one-liner ${name || 'they'}'ll read under the headline`}
-                rows={2}
-                className="mt-2 resize-none rounded-xl border-gather-seat-dim bg-gather-card text-body text-gather-ink"
-              />
-            </div>
-
-            <div>
-              <p id="gift-mode-label" className="text-body font-medium text-gather-ink">
-                Add a gift?
-              </p>
-              <div className="mt-2">
-                <GiftModeToggle value={giftMode} onChange={setGiftMode} labelledBy="gift-mode-label" />
-              </div>
-              <p className="mt-2 text-caption text-gather-ink-soft">{GIFT_MODE_HINTS[giftMode]}</p>
-            </div>
-
-            <div className="space-y-2 border-t border-gather-seat-dim pt-6">
-              <Button
-                onClick={handleDetailsContinue}
-                disabled={!canCreate || submitting}
-                className="h-12 w-full rounded-full bg-gather-accent text-body font-medium text-white hover:bg-gather-accent/90"
-              >
-                {submitting ? (
-                  <>
-                    <Spinner size="sm" className="mr-1.5" />
-                    Creating&hellip;
-                  </>
-                ) : giftMode === 'none' ? (
-                  createLabel
-                ) : (
-                  'Continue to set up gift'
-                )}
-              </Button>
-              {!canCreate && (
-                <p className="text-center text-caption text-gather-ink-soft">Add their name to get started.</p>
-              )}
-            </div>
-          </div>
-
-          {step === 'cover' && (
-            <div className="space-y-6">
-              <div className="flex items-baseline justify-between gap-3">
-                <h1 className="text-headline text-gather-ink">Customize cover</h1>
-                <button
-                  type="button"
-                  onClick={() => goToStep('details')}
-                  className="text-body font-medium text-gather-accent underline-offset-4 hover:underline"
-                >
-                  Done
-                </button>
-              </div>
-              <CoverPicker
-                options={coverOptions}
-                designs={designs}
-                choice={coverChoice}
-                onChange={changeCover}
-                recipientName={name}
-              />
-              <Button
-                onClick={() => goToStep('details')}
-                className="h-12 w-full rounded-full bg-gather-accent text-body font-medium text-white hover:bg-gather-accent/90"
-              >
-                Use this cover
-              </Button>
-            </div>
-          )}
-
-          {/* Kept mounted while hidden so a trip back to details keeps the gift as entered. */}
-          <div hidden={step !== 'gift'} className="space-y-6">
-            <div>
-              <div className="flex items-baseline gap-3">
-                <h1 className="text-headline text-gather-ink">
-                  {GIFT_MODE_LABELS[giftMode]}
-                </h1>
-                <button
-                  type="button"
-                  onClick={() => goToStep('details')}
-                  className="text-body font-medium text-gather-accent underline-offset-4 hover:underline"
-                >
-                  Change
-                </button>
-              </div>
-              <p className="mt-1.5 text-body text-gather-ink-soft">
-                {giftMode === 'collective'
-                  ? `Pick one gift everyone pledges toward for ${name}.`
-                  : `For ${name}'s card.`}
-              </p>
-            </div>
-
-            <GiftConfigForm
-              mode={giftMode}
+    <FlowPage
+      occasion={occasion}
+      back={
+        <button type="button" onClick={() => setLeaving(true)} className={flowBackClass}>
+          <ArrowLeft aria-hidden="true" className="size-4.5" />
+          Back to dashboard
+        </button>
+      }
+      aside={
+        <>
+          <div className="w-80 max-w-full">
+            <NodCover
               occasion={occasion}
-              initial={{
-                giftMode: 'none',
-                collectiveGift: null,
-                collectiveGiftTarget: null,
-                customGiftItems: null,
-                fundingAccountDetails: null,
-              }}
-              onSubmit={createCard}
-              submitLabel={createLabel}
+              cover={coverFromChoice(coverChoice, coverOptions)}
+              recipientName={name}
+              title={headline.trim()}
+              line={line.trim()}
+              giftTag={chipIn ? giftLabel(giftBox.items) : null}
             />
           </div>
-        </div>
-
-        {/* --- Right pane: what they'll open (a strip on mobile during the gift step) --- */}
-        <div className="order-1 lg:order-2">
-          <div className="lg:sticky lg:top-20">
-            <div className={cn('space-y-3', step === 'gift' && 'hidden lg:block')}>
-              <DestinationPreview
-                occasion={occasion}
-                cover={cover}
-                recipientName={name}
-                title={title.trim()}
-                description={description.trim()}
-              />
-              {step === 'details' && designs.length > 0 && (
-                <CoverQuickPicks
-                  designs={designs}
-                  choice={coverChoice}
-                  onPick={(designId) => changeCover({ designId, photoUrl: null })}
-                  onCustomize={() => goToStep('cover')}
-                />
-              )}
+          <Signers names={people.map((p) => p.name)} />
+          <NodDesigner
+            options={coverOptions}
+            choice={coverChoice}
+            onChange={(next) => {
+              if ('designId' in next || 'photoUrl' in next) setDesignPicked(true)
+              setCoverChoice((c) => ({ ...c, ...next }))
+            }}
+          />
+        </>
+      }
+    >
+      {step === 0 && (
+        <>
+          {heading('Who’s it for?', 'Everyone signs one nod. You send it when it’s ready.')}
+          <label className={flow.label}>
+            Their name
+            <input
+              ref={nameRef}
+              value={recipientName}
+              onChange={(e) => setRecipientName(e.target.value)}
+              placeholder="Their name"
+              maxLength={255}
+              className={flow.input}
+            />
+          </label>
+          <fieldset>
+            <legend className="pb-2.5 text-body-lg font-semibold">Occasion</legend>
+            <div className="flex flex-wrap gap-2">
+              {OCCASIONS.map((o) => {
+                const on = o.key === occasion
+                return (
+                  <button
+                    key={o.key}
+                    type="button"
+                    aria-pressed={on}
+                    onClick={() => {
+                      setOccasion(o.key)
+                      if (!designPicked) rollDefaultDesign(o.key)
+                    }}
+                    className={cn(
+                      'inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-full border-[1.5px] bg-card px-4 text-body-lg font-semibold',
+                      on ? 'border-gather-accent text-gather-ink' : 'border-gather-seat-dim text-gather-ink-soft',
+                    )}
+                  >
+                    <OccasionIcon occasion={o.key} className="size-4" />
+                    {occasionLabel(o.label)}
+                  </button>
+                )
+              })}
             </div>
-            {step === 'gift' && (
-              <PreviewStrip occasion={occasion} cover={cover} recipientName={name} title={title.trim()} />
+          </fieldset>
+          <label className={flow.label}>
+            Headline
+            <input
+              ref={titleRef}
+              value={headline}
+              onChange={(e) => setTitle(e.target.value)}
+              placeholder="Headline"
+              maxLength={255}
+              className={flow.input}
+            />
+          </label>
+          <label className={flow.label}>
+            <span className="flex justify-between gap-3">
+              <span>
+                A line underneath <span className={flow.optional}>(optional)</span>
+              </span>
+              <span className={cn(flow.optional, 'tabular-nums')}>
+                {line.length}/{LINE_MAX}
+              </span>
+            </span>
+            <textarea
+              ref={lineRef}
+              rows={2}
+              value={line}
+              onChange={(e) => setLine(e.target.value)}
+              placeholder="Something warm"
+              maxLength={LINE_MAX}
+              className={cn(flow.input, 'resize-none py-3')}
+            />
+          </label>
+          <div className="flex flex-col gap-2">
+            <label className={flow.label}>
+              Sign by
+              <input
+                type="date"
+                value={signBy}
+                onChange={(e) => setSignBy(e.target.value)}
+                aria-invalid={pastSignBy}
+                aria-describedby={pastSignBy ? 'sign-by-error' : undefined}
+                className={flow.input}
+              />
+            </label>
+            {pastSignBy && (
+              <p id="sign-by-error" role="alert" className={flow.error}>
+                Pick today or a later date.
+              </p>
             )}
           </div>
-        </div>
-      </div>
-    </div>
-  )
-}
+        </>
+      )}
 
-// --- Destination preview: the cover the recipient opens ---
+      {step === 1 && (
+        <>
+          {heading(`Who should sign ${whose} nod?`, 'Add a few now. You can add more, or share one link, later.')}
+          <PersonForm
+            draft={person}
+            onDraft={(next) => {
+              setPerson(next)
+              setPersonProblem(null)
+            }}
+            onAdd={addPerson}
+            error={personProblem}
+            label="Add"
+          />
+          {people.length > 0 && (
+            <ul>
+              {people.map((p) => (
+                <li key={p.contact} className="flex min-h-14 items-center gap-3.5 border-b border-border">
+                  <span className="w-24 shrink-0 truncate text-body-lg font-semibold">{p.name}</span>
+                  <span className="min-w-0 flex-1 truncate text-body-lg text-muted-foreground">{p.contact}</span>
+                  <button
+                    type="button"
+                    aria-label={`Remove ${p.name}`}
+                    onClick={() => setPeople(people.filter((q) => q !== p))}
+                    className="grid size-11 shrink-0 cursor-pointer place-items-center text-muted-foreground"
+                  >
+                    <X aria-hidden="true" className="size-4.5" />
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </>
+      )}
 
-function DestinationPreview({
-  occasion,
-  cover,
-  recipientName,
-  title,
-  description,
-}: {
-  occasion: OccasionKey | null
-  cover: GroupCoverData
-  recipientName: string
-  title: string
-  description: string
-}) {
-  return (
-    <div className="space-y-2">
-      <p className="text-eyebrow uppercase text-gather-ink-soft">
-        What {recipientName || 'they'}&rsquo;ll open
-      </p>
-      <GroupCover
-        occasion={occasion}
-        cover={cover}
-        recipientName={recipientName}
-        title={title}
-        line={description}
-        footer={
-          <span className="mt-4 rounded-full bg-gather-ink/8 px-3 py-1 text-micro font-medium text-gather-ink-soft backdrop-blur-sm">
-            Sealed until you send it
-          </span>
-        }
-      />
-    </div>
-  )
-}
+      {step === 2 && (
+        <>
+          {heading('Add a gift?', 'It’s up to you. The nod works on its own.')}
+          <GiftStep mode={giftMode} onMode={setGiftMode} box={giftBox} onBox={(next) => setGiftBox((b) => ({ ...b, ...next }))} />
+        </>
+      )}
 
-/** Mobile gift step: the preview shrinks to one line so the gift picker gets the screen. */
-function PreviewStrip({
-  occasion,
-  cover,
-  recipientName,
-  title,
-}: {
-  occasion: OccasionKey | null
-  cover: GroupCoverData
-  recipientName: string
-  title: string
-}) {
-  const occ = getOccasion(occasion)
-  return (
-    <div className="flex items-center gap-3 rounded-2xl border border-gather-seat-dim bg-gather-card/70 px-4 py-3 lg:hidden">
-      <span
-        className="relative isolate size-10 shrink-0 overflow-hidden rounded-xl"
-        style={cover.accent ? ({ '--cover-accent': cover.accent } as React.CSSProperties) : undefined}
-      >
-        <CoverBackground cover={cover} />
-      </span>
-      <div className="min-w-0">
-        <p className="truncate text-body font-medium text-gather-ink">
-          {occ ? `${occ.emoji} ` : ''}
-          {recipientName || 'Someone special'}
+      {error && (
+        <p role="alert" className={flow.error}>
+          {error}
         </p>
-        {title && <p className="truncate text-caption text-gather-ink-soft">{title}</p>}
+      )}
+      <div className="flex flex-wrap items-center gap-3">
+        <button type="button" onClick={handleNext} disabled={blocked || submitting} className={flow.primary}>
+          {submitting && <Spinner size="sm" />}
+          {submitting ? 'Creating…' : nextLabel}
+        </button>
+        {step > 0 && (
+          <button
+            type="button"
+            onClick={() => goToStep((step - 1) as Step)}
+            disabled={submitting}
+            className="min-h-13 cursor-pointer px-4 text-title-sm text-foreground disabled:opacity-45"
+          >
+            Back
+          </button>
+        )}
       </div>
-    </div>
+
+      <Dialog open={leaving} onOpenChange={setLeaving}>
+        <DialogContent className="flex max-w-[440px] flex-col gap-5 rounded-3xl p-7">
+          <div className="flex flex-col gap-2">
+            <DialogTitle className="text-title-lg">Cancel this nod?</DialogTitle>
+            <DialogDescription className="text-body-lg">
+              It hasn’t been created yet. If you go back to your dashboard now, you’ll lose what you’ve added.
+            </DialogDescription>
+          </div>
+          <div className="flex flex-col gap-2.5">
+            <button type="button" onClick={() => setLeaving(false)} className={flow.primary}>
+              Stay on this page
+            </button>
+            <Link to="/dashboard" className={cn(flow.neutral, 'px-4 text-center')}>
+              Cancel and go to dashboard
+            </Link>
+          </div>
+        </DialogContent>
+      </Dialog>
+    </FlowPage>
   )
 }

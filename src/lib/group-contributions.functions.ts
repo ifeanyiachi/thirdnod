@@ -1,6 +1,6 @@
 import { z } from 'zod/v4'
 import { createServerFn } from '@tanstack/react-start'
-import { eq, and, ne, isNull, isNotNull, asc } from 'drizzle-orm'
+import { eq, and, ne, isNull, isNotNull, asc, max } from 'drizzle-orm'
 import { customizationSchema } from '@/lib/schemas'
 import { resolveOccasionKey } from './occasions'
 import { resolveGroupCover } from './services/group-cover'
@@ -377,7 +377,7 @@ export const contributeToGroupNod = createServerFn({ method: 'POST' })
       if (replacing && userRow?.nodId) await discardCard(userRow.nodId)
     } else {
       const [maxOrder] = await db
-        .select({ max: groupNodContributors.displayOrder })
+        .select({ max: max(groupNodContributors.displayOrder) })
         .from(groupNodContributors)
         .where(eq(groupNodContributors.groupNodId, data.groupId))
 
@@ -711,7 +711,7 @@ export const contributeToGroupNodViaInvite = createServerFn({ method: 'POST' })
       if (replacing) await discardCard(invitedRow!.nodId!)
     } else {
       const [maxOrder] = await db
-        .select({ max: groupNodContributors.displayOrder })
+        .select({ max: max(groupNodContributors.displayOrder) })
         .from(groupNodContributors)
         .where(eq(groupNodContributors.groupNodId, group.id))
 

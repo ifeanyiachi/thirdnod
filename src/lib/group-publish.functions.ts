@@ -12,14 +12,16 @@ import {
   productImages,
   users,
 } from './db/schema'
-import { env } from './env'
 import { scheduleEventIfNotExists } from './event-queue'
 import { sendProblem } from './group-send'
 import { whatsappReminderUrl } from './group-invite-links'
 import { countSendableCards, publishGroup } from './services/group-send'
 import { resolveOccasionKey } from './occasions'
 import { resolveGroupCover } from './services/group-cover'
+import { giftLabel } from './group-gift-payload'
 import { resolveCardStyles } from './services/group-card-style'
+import { resolveRecipientGifts, type RecipientGift } from './services/group-gifts'
+import { isRecipientKey, recipientKey, recipientLink } from './recipient-link'
 
 const sendSchema = z.object({
   groupId: z.uuid(),
@@ -81,7 +83,7 @@ export const sendGroupCard = createServerFn({ method: 'POST' })
         .update(groupNods)
         .set({ scheduledPublishAt: scheduledAt, updatedAt: new Date() })
         .where(and(eq(groupNods.id, data.groupId), eq(groupNods.status, 'draft')))
-      return { status: 'scheduled' as const, scheduledAt: scheduledAt.toISOString(), revealUrl: null, whatsappUrl: null }
+      return { status: 'scheduled' as const, scheduledAt: scheduledAt.toISOString(), revealUrl: null, recipientKey: null, whatsappUrl: null }
     }
 
     const sent = await publishGroup(data.groupId, {
@@ -90,13 +92,13 @@ export const sendGroupCard = createServerFn({ method: 'POST' })
     })
     if (!sent) throw new Error('This card has already been sent')
 
-    const revealUrl = `${env.APP_URL}/n/group/${data.groupId}`
+    const revealUrl = recipientLink(data.groupId)
     const name = recipient?.recipientName ?? 'you'
     const whatsappUrl =
       data.delivery === 'whatsapp'
         ? whatsappReminderUrl(phone, `${name}, a few of us made you something. Open it here: ${revealUrl}`)
         : null
-    return { status: 'sent' as const, scheduledAt: null, revealUrl, whatsappUrl }
+    return { status: 'sent' as const, scheduledAt: null, revealUrl, recipientKey: recipientKey(data.groupId), whatsappUrl }
   })
 
 /** Stop a scheduled send; the card stays open for signing. */
@@ -263,9 +265,9 @@ async function loadGroupCardView(groupId: string, status: 'draft' | 'published')
         collectiveGift = { name: product.name, imageUrl: img?.imageUrl ?? null, note: null, target: group.collectiveGiftTarget }
       }
     } else if (group.giftMode === 'collective' && group.customGiftItems?.length) {
-      // "Your own idea" gifts: the pool item is the organizer's first item.
+      // Several gifts, or a custom one: the first stands for the pool, named with how many more.
       const [item] = group.customGiftItems
-      collectiveGift = { name: item!.name, imageUrl: item!.imageUrl ?? null, note: item!.description ?? null, target: group.collectiveGiftTarget }
+      collectiveGift = { name: giftLabel(group.customGiftItems)!, imageUrl: item!.imageUrl ?? null, note: item!.description ?? null, target: group.collectiveGiftTarget }
     }
 
     let totalPledged = 0
@@ -296,13 +298,53 @@ async function loadGroupCardView(groupId: string, status: 'draft' | 'published')
     }
 }
 
-export const getPublishedGroupNod = createServerFn({ method: 'GET' })
-  .inputValidator((data: unknown) => z.uuid().parse(data))
-  .handler(({ data: groupId }) => loadGroupCardView(groupId, 'published'))
+/** What the envelope draws. Gifts are filled in only for the recipient's side of it. */
+function toEnvelope(
+  view: NonNullable<Awaited<ReturnType<typeof loadGroupCardView>>>,
+  side: { isRecipient: boolean; gifts: RecipientGift[]; addressSaved: boolean },
+) {
+  return {
+    id: view.group.id,
+    title: view.group.title,
+    description: view.group.description,
+    occasion: view.occasion,
+    recipientName: view.recipientName,
+    organizerName: view.organizerName,
+    cover: view.cover,
+    hasGift: view.hasGift,
+    cards: view.cards.map(({ gift: _gift, ownGiftNote: _ownGiftNote, ...card }) => card),
+    ...side,
+  }
+}
 
 /**
- * The organizer's read-only view of a draft, using the same cover and card
- * data shape as the recipient reveal. Drafts never pass through a public
+ * A sent card's public page. Anyone can open it, so it only says that a gift exists; what the
+ * gifts are goes to the recipient alone (their link carries `recipientKey`).
+ */
+export const getPublishedGroupNod = createServerFn({ method: 'GET' })
+  .inputValidator((data: unknown) => z.object({ groupId: z.uuid(), recipientKey: z.string().max(64).optional() }).parse(data))
+  .handler(async ({ data }) => {
+    const view = await loadGroupCardView(data.groupId, 'published')
+    if (!view) return null
+
+    const isRecipient = isRecipientKey(data.groupId, data.recipientKey)
+    const [gifts, [recipient]] = isRecipient
+      ? await Promise.all([
+          resolveRecipientGifts(data.groupId),
+          db
+            .select({ deliveryAddress: nodRecipients.deliveryAddress })
+            .from(nodRecipients)
+            .where(eq(nodRecipients.groupNodId, data.groupId)),
+        ])
+      : [[], []]
+
+    // Only that there is an address: a forwarded link shouldn't give away where they live.
+    return toEnvelope(view, { isRecipient, gifts, addressSaved: !!recipient?.deliveryAddress })
+  })
+
+/**
+ * The organizer's read-only view of a draft: the envelope as its recipient
+ * will open it, gifts included. Drafts never pass through a public
  * loader: the organizer check happens before the view is assembled.
  */
 export const getGroupNodPreview = createServerFn({ method: 'GET' })
@@ -315,5 +357,6 @@ export const getGroupNodPreview = createServerFn({ method: 'GET' })
       .where(and(eq(groupNods.id, groupId), eq(groupNods.status, 'draft')))
 
     if (!group || group.organizerId !== session.user.id) return null
-    return loadGroupCardView(groupId, 'draft')
+    const [view, gifts] = await Promise.all([loadGroupCardView(groupId, 'draft'), resolveRecipientGifts(groupId)])
+    return view && toEnvelope(view, { isRecipient: true, gifts, addressSaved: false })
   })

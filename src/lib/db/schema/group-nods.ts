@@ -1,3 +1,4 @@
+import { sql } from 'drizzle-orm'
 import {
   pgTable,
   uuid,
@@ -51,7 +52,7 @@ export const groupNods = pgTable(
       () => products.id,
     ),
     collectiveGiftTarget: integer('collective_gift_target'),
-    customGiftItems: jsonb('custom_gift_items').$type<{ name: string; description?: string; price: number; imageUrl?: string }[] | null>(),
+    customGiftItems: jsonb('custom_gift_items').$type<{ name: string; description?: string; price: number; imageUrl?: string; productId?: string }[] | null>(),
     fundingAccountDetails: text('funding_account_details'),
     // Cover (all optional; none set = the occasion palette). See lib/group-cover.ts.
     coverDesignId: uuid('cover_design_id').references(() => designAssets.id, { onDelete: 'set null' }),
@@ -132,11 +133,16 @@ export const groupNodReactions = pgTable(
       .references(() => groupNods.id, { onDelete: 'cascade' }),
     userId: uuid('user_id').references(() => users.id, { onDelete: 'set null' }),
     emoji: varchar({ length: 10 }).notNull(),
+    // sha256 of a guest's browser key (no account); null for users.
+    guestKey: varchar('guest_key', { length: 64 }),
     createdAt: timestamp('created_at').defaultNow(),
   },
   (t) => [
     index('idx_group_nod_reactions_group_id').on(t.groupNodId),
     uniqueIndex('uq_group_nod_reactions').on(t.groupNodId, t.userId, t.emoji),
+    uniqueIndex('uq_group_nod_reactions_guest')
+      .on(t.groupNodId, t.guestKey, t.emoji)
+      .where(sql`${t.guestKey} IS NOT NULL`),
   ],
 )
 
@@ -149,6 +155,9 @@ export const groupNodResponses = pgTable(
       .references(() => groupNods.id, { onDelete: 'cascade' }),
     userId: uuid('user_id').references(() => users.id, { onDelete: 'set null' }),
     responseBody: text('response_body').notNull(),
+    // A commenter without an account: sha256 of their browser key, and the name they gave.
+    guestKey: varchar('guest_key', { length: 64 }),
+    guestName: varchar('guest_name', { length: 80 }),
     createdAt: timestamp('created_at').defaultNow(),
     updatedAt: timestamp('updated_at').defaultNow(),
   },

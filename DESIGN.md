@@ -229,9 +229,10 @@ congratulations, just-because and custom were darkened to meet this. Darken by l
 
 Use these tokens on group screens instead of `bg-white border-black/5` boxes or green/amber/purple/blue utility pills.
 
-## Group cards: covers (`GroupCover`)
+## Group cards: covers (`NodCover`)
 
-One renderer, `src/components/nods/group-cover.tsx`, used on create, invite, landing, dashboard and reveal.
+One renderer, `src/components/nods/group-cover.tsx`: a 4:5 card led by its headline, used on create, invite,
+the signing page, settings and the send preview.
 
 - **Patterns** are `.cover-pattern[data-pattern="…"]`: confetti, sunburst, polka, waves, stripes, petals,
   arches, grid. Each is stored as a `design_assets` row (`metadata.pattern`). Every colour derives from
@@ -240,14 +241,19 @@ One renderer, `src/components/nods/group-cover.tsx`, used on create, invite, lan
 - **Accent dots** (`COVER_ACCENTS` in `src/lib/group-cover.ts`): `#c2553a` `#c98a2b` `#d0607e`
   `#2f7f86` `#3d6b4f` `#5a4fa0` `#1e1a17`. Small accent-coloured text on a cover is mixed
   `color-mix(in srgb, <accent> 55%, var(--foreground))`, because the amber and pink are too light alone.
-- **Name styles:** default Plus Jakarta Sans (bold, from the type role), plus Montserrat (modern) and Caveat
-  (handwritten), if those `fonts` rows exist. User-picked faces render at regular weight.
+- **Headline font:** default Plus Jakarta Sans, bold; or any active `fonts` row, at regular weight. Its size is a
+  share of the card's width (`HEADLINE_SIZES`), because the faces run wide or narrow.
 - **Photo covers** get a black gradient scrim (25% → 60%), and their text is white.
 
-## Group cards: the recipient's reveal
+## Group cards: the envelope (`/n/group/$groupId`)
 
-`src/lib/group-reveal.ts` decides each card's panel from its background:
+`src/components/nods/group-envelope*.tsx`: sealed envelope → opened cover → one nod per screen → gift → end.
 
-- Solid colours are measured: **pale** when ink out-contrasts white, which gives a white panel (94%) with ink text. Otherwise the card is **dark**: an ink panel (82%) with off-white text.
-- Image backgrounds count as dark and get a black/35 scrim.
-- Panel text stays ≥ 4.5:1 over any backdrop (unit-tested across every grey).
+- **Two views.** The recipient's own link carries a key (`src/lib/recipient-link.ts`); only it shows what the gifts
+  are, takes a delivery address and sends the thank-you. Everyone else sees that a gift exists, and ends at the comments.
+- **Screen colour** is the nod's own background. `groundColor` picks ink or white text and nudges a mid-tone
+  until small text reaches 4.5:1; picture backgrounds get a black/60 scrim. The envelope screen uses the cover accent.
+- **"See all N"** shows from two nods up. Above 10 nods, one bar replaces the progress marks and the desktop
+  name list shows 8 names around the current one.
+- Which nods were read is kept in the browser only (`readNodsKey`).
+- **The organizer's draft Preview** is the same component, full screen (`preview`): the recipient's side, with nothing saved.

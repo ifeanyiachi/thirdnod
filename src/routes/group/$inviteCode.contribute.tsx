@@ -4,7 +4,7 @@ import {
   contributeToGroupNodViaInvite,
 } from '@/lib/group-contributions.functions'
 import { getActiveAssets } from '@/lib/assets.functions'
-import { ComposeBackLabel, GroupCompose } from '@/components/nods/group-compose'
+import { afterSignLink, ComposeBackLabel, GroupCompose } from '@/components/nods/group-compose'
 import type { Background, Swatch } from '@/components/nods/nod-editor.types'
 import { Skeleton } from '@/components/ui/skeleton'
 
@@ -37,8 +37,8 @@ export const Route = createFileRoute('/group/$inviteCode/contribute')({
   ),
   head: () => ({
     meta: [
-      { title: 'Sign the card — Thirdnod' },
-      { name: 'description', content: 'Add your message to a group card on Thirdnod' },
+      { title: 'Sign the nod — Thirdnod' },
+      { name: 'description', content: 'Add your message to a Group Nod on Thirdnod' },
     ],
   }),
   component: GuestComposePage,
@@ -54,7 +54,7 @@ function GuestComposePage() {
       <div className="flex min-h-screen flex-col items-center justify-center bg-background px-4">
         <h1 className="text-title-lg text-foreground">Unable to sign</h1>
         <p className="mt-2 text-center text-body text-muted-foreground">
-          This card may have been deleted or already sent, or you&rsquo;ve already signed it.
+          This nod may have been deleted or already sent, or you&rsquo;ve already signed it.
         </p>
         <Link
           to="/group/$inviteCode"
@@ -74,6 +74,8 @@ function GuestComposePage() {
     <GroupCompose
       group={{
         occasion: groupData.occasion,
+        title: group.title,
+        cover: groupData.cover,
         recipientName: groupData.recipientName,
         inviteCode,
         themeLocked: group.themeLocked ?? false,
@@ -111,13 +113,13 @@ function GuestComposePage() {
         <>
           {editLink ? (
             // Their personal link is the key to their card (decision 7).
-            <a href={editLink} className="text-body font-medium text-gather-ink underline-offset-4 hover:underline">
+            <a href={editLink} className={afterSignLink}>
               Edit my card
             </a>
           ) : groupData.isAuthenticated ? (
             <a
               href={`/groups/${group.id}/contribute?rewrite=true`}
-              className="text-body font-medium text-gather-ink underline-offset-4 hover:underline"
+              className={afterSignLink}
             >
               Edit my card
             </a>
@@ -125,7 +127,7 @@ function GuestComposePage() {
             // Shared link: signing in with the email they gave finds their card.
             <a
               href={`/login?redirect=${encodeURIComponent(`/groups/${group.id}/contribute?rewrite=true`)}`}
-              className="text-body text-gather-ink-soft underline-offset-4 hover:text-gather-ink hover:underline"
+              className={afterSignLink}
             >
               Sign in as {email} to edit your card later
             </a>
@@ -133,7 +135,7 @@ function GuestComposePage() {
           {!groupData.isAuthenticated && (
             <a
               href={`/signup?redirect=${encodeURIComponent(`/group/${inviteCode}`)}`}
-              className="text-caption text-gather-ink-soft underline-offset-4 hover:underline"
+              className={afterSignLink}
             >
               Create a free account to hear when {groupData.recipientName ?? 'they'} reacts
             </a>

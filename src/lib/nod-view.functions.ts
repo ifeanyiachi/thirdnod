@@ -48,6 +48,7 @@ export const getPublicNod = createServerFn({ method: 'GET' })
         senderId: nods.senderId,
         featured: nods.featuredOnWall,
         senderName: users.name,
+        sentAs: nods.senderName,
         senderDisplayName: users.displayName,
         // Only that a gift exists is public; what it is stays with the sender.
         hasGift: sql<boolean>`EXISTS (
@@ -122,7 +123,7 @@ export const getPublicNod = createServerFn({ method: 'GET' })
       audioUrl: nod.audioUrl,
       audioDurationSecs: nod.audioDurationSecs,
       recipientName: recipient?.recipientName ?? null,
-      senderName: nod.senderDisplayName || nod.senderName || null,
+      senderName: nod.senderDisplayName || nod.senderName || nod.sentAs || null,
       featured: nod.featured ?? false,
       hasGift: nod.hasGift ?? false,
       tags: tagRows.map((t) => t.tag),

@@ -58,8 +58,8 @@ async function roster() {
 }
 
 async function signFromContributePage(page: import('@playwright/test').Page, opts: { name?: string; email?: string; message: string }) {
-  const submit = page.getByRole('button', { name: 'Sign the card' })
-  const messageBox = page.getByPlaceholder(/Write your message/)
+  const submit = page.getByRole('button', { name: 'Sign the nod' })
+  const messageBox = page.getByLabel('Your message')
   // Hydration gate: the dev client can hydrate late or not at all when a
   // dynamic import fails, and input typed before then never reaches React
   // state. Keep typing the message until React's character counter reflects
@@ -85,11 +85,11 @@ async function signFromContributePage(page: import('@playwright/test').Page, opt
   }
   await expect(page.getByText(/^\d+\/3000$/).first()).toHaveText(expected)
 
-  if (opts.name !== undefined) await page.getByPlaceholder('Enter your name').fill(opts.name)
+  if (opts.name !== undefined) await page.getByLabel(/your name/).fill(opts.name)
   if (opts.email !== undefined) {
     // The email field sits behind a link since Phase 5 (F4).
-    const emailBox = page.getByPlaceholder('Get notified when they read your message')
-    if (!(await emailBox.isVisible())) await page.getByRole('button', { name: /Add your email/ }).click()
+    const emailBox = page.getByLabel(/Your email/)
+    if (!(await emailBox.isVisible())) await page.getByRole('button', { name: /^Email me when/ }).click()
     await emailBox.fill(opts.email)
   }
   await expect(submit).toBeEnabled()
@@ -108,13 +108,13 @@ test('public invite page shows no invited names (B10)', async ({ page }) => {
 
 test('signing from a personal invite link fills that seat (B1)', async ({ page }) => {
   await page.goto(`/group/${inviteCode}?c=${bayoId}`, { waitUntil: 'domcontentloaded' })
-  const takeSeat = page.getByRole('link', { name: 'Sign the card' })
+  const takeSeat = page.getByRole('link', { name: /^Write/ })
   await expect(takeSeat).toHaveAttribute('href', new RegExp(`c=${bayoId}`), { timeout: 15_000 })
   // Follow the link's href rather than clicking: the Vite dev error overlay
   // (transient ECONNRESETs while compiling) can sit over the page.
   await page.goto((await takeSeat.getAttribute('href'))!, { waitUntil: 'domcontentloaded' })
   // Greeted by the name they were invited under.
-  await expect(page.getByPlaceholder('Enter your name')).toHaveValue('Bayo Secretsurname', { timeout: 15_000 })
+  await expect(page.getByLabel(/your name/)).toHaveValue('Bayo Secretsurname', { timeout: 15_000 })
 
   await signFromContributePage(page, { name: 'Bayo A.', message: 'Congratulations Ada! — from the e2e test' })
   await expect.poll(async () => (await roster()).find((r) => r.id === bayoId)?.nod_id ?? null, { timeout: 20_000 }).not.toBeNull()
@@ -129,8 +129,8 @@ test('signing from a personal invite link fills that seat (B1)', async ({ page }
 test('a used personal link reopens that card for editing, never a second card (decision 7)', async ({ page }) => {
   await page.goto(`/group/${inviteCode}/contribute?c=${bayoId}`, { waitUntil: 'domcontentloaded' })
   await expect(page.getByRole('heading', { name: 'Edit your card' })).toBeVisible({ timeout: 15_000 })
-  await expect(page.getByPlaceholder(/Write your message/)).toHaveValue('Congratulations Ada! — from the e2e test')
-  await expect(page.getByRole('button', { name: 'Sign the card' })).toHaveCount(0)
+  await expect(page.getByLabel('Your message')).toHaveValue('Congratulations Ada! — from the e2e test')
+  await expect(page.getByRole('button', { name: 'Sign the nod' })).toHaveCount(0)
   expect(await roster()).toHaveLength(3)
 })
 

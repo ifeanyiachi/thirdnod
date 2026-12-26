@@ -1,4 +1,4 @@
-import { createFileRoute, Link } from '@tanstack/react-router'
+import { createFileRoute, Link, useNavigate } from '@tanstack/react-router'
 import { useState } from 'react'
 import { ArrowLeft, Bell, Check, Eye, Gift, Heart, MessageSquare, SlidersHorizontal } from 'lucide-react'
 import { Spinner } from '@/components/ui/spinner'
@@ -6,21 +6,24 @@ import { getGroupNod, sendNudge } from '@/lib/group-nods.functions'
 import { approveContribution } from '@/lib/group-contributions.functions'
 import { cancelScheduledSend } from '@/lib/group-publish.functions'
 import { sendTimeLabel } from '@/lib/group-send'
+import { GroupSettingsSheet } from '@/components/nods/group-settings-sheet'
 import { GroupSendSheet } from '@/components/nods/group-send-sheet'
 import { deadlineLabel, groupChecklist, waitingGuests, type ChecklistStep } from '@/lib/group-checklist'
 import { resolveOccasionKey } from '@/lib/occasions'
 import { GroupCardThumb, PendingTile } from '@/components/nods/group-card-thumb'
 import { GroupCardPreview } from '@/components/nods/group-card-preview'
-import { GroupSettingsSheet, type ManualReminder } from '@/components/nods/group-settings-sheet'
 import { cn, formatPrice } from '@/lib/utils'
 
 export const Route = createFileRoute('/_protected/groups/$groupId/')({
   loader: ({ params }) => getGroupNod({ data: params.groupId }),
+  // The page keeps its own copy, so coming back from the people page must load afresh.
+  gcTime: 0,
   component: GroupCardDashboard,
 })
 
 type GroupData = Awaited<ReturnType<typeof getGroupNod>>
 type Contributor = GroupData['contributors'][number]
+type ManualReminder = { id: string; name: string; whatsappUrl: string | null }
 
 const accentButton =
   'inline-flex items-center justify-center gap-1.5 rounded-full bg-gather-accent font-medium text-white transition-opacity hover:opacity-90 disabled:cursor-default disabled:opacity-50'
@@ -29,17 +32,17 @@ const outlineButton =
 const panel = 'rounded-2xl border border-gather-seat-dim bg-gather-card'
 
 function GroupCardDashboard() {
-  const data = Route.useLoaderData()
-  const { isOrganizer, collectiveGift, totalPledged } = data
+  const loaded = Route.useLoaderData()
+  const [data, setData] = useState(loaded)
+  const { isOrganizer, collectiveGift, totalPledged, recipientKey } = data
 
   const [group, setGroup] = useState(data.group)
   const [contributors, setContributors] = useState(data.contributors)
   const [recipient, setRecipient] = useState(data.recipient)
-  const [cover, setCover] = useState(data.cover)
+  const navigate = useNavigate()
 
-  const [settingsOpen, setSettingsOpen] = useState(false)
-  const [settingsFocus, setSettingsFocus] = useState<'people' | null>(null)
   const [sendOpen, setSendOpen] = useState(false)
+  const [settingsOpen, setSettingsOpen] = useState(false)
   const [previewOpen, setPreviewOpen] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [approvingId, setApprovingId] = useState<string | null>(null)
@@ -71,9 +74,19 @@ function GroupCardDashboard() {
   const progress = contributors.length > 0 ? (signed.length / contributors.length) * 100 : 0
   const timeLeft = sent ? null : deadlineLabel(group.submissionDeadline)
 
-  const openPeople = () => {
-    setSettingsFocus('people')
-    setSettingsOpen(true)
+  const openPeople = () => navigate({ to: '/groups/$groupId/people', params: { groupId: group.id } })
+
+  const closeSettings = async () => {
+    setSettingsOpen(false)
+    try {
+      const fresh = await getGroupNod({ data: group.id })
+      setData(fresh)
+      setGroup(fresh.group)
+      setContributors(fresh.contributors)
+      setRecipient(fresh.recipient)
+    } catch {
+      setError('Your settings are saved, but this page didn’t refresh. Reload to see them.')
+    }
   }
 
   const handleApprove = async (id: string) => {
@@ -117,6 +130,7 @@ function GroupCardDashboard() {
               <button
                 type="button"
                 onClick={() => setPreviewOpen(true)}
+                aria-label="Preview"
                 className={cn(outlineButton, 'h-9 px-3 text-caption sm:px-4 sm:text-body')}
               >
                 <Eye className="size-3.5" />
@@ -133,7 +147,7 @@ function GroupCardDashboard() {
             </>
           )}
           {isOrganizer && sent && (
-            <Link to="/n/group/$groupId" params={{ groupId: group.id }} className={cn(outlineButton, 'h-9 px-4 text-caption')}>
+            <Link to="/n/group/$groupId" params={{ groupId: group.id }} search={{ for: recipientKey }} aria-label={`See what ${name ?? 'they'} opened`} className={cn(outlineButton, 'h-9 px-4 text-caption')}>
               <Eye className="size-3.5" />
               <span className="hidden sm:inline">See what {name ?? 'they'} opened</span>
             </Link>
@@ -141,14 +155,11 @@ function GroupCardDashboard() {
           {isOrganizer && (
             <button
               type="button"
-              aria-label="Card settings"
-              onClick={() => {
-                setSettingsFocus(null)
-                setSettingsOpen(true)
-              }}
-              className={cn(outlineButton, 'size-9 bg-transparent')}
+              onClick={() => setSettingsOpen(true)}
+              className={cn(outlineButton, 'h-9 px-3 text-caption sm:px-4 sm:text-body')}
             >
-              <SlidersHorizontal className="size-4" />
+              <SlidersHorizontal aria-hidden="true" className="size-3.5" />
+              Settings
             </button>
           )}
         </div>
@@ -196,6 +207,15 @@ function GroupCardDashboard() {
                   {pendingApproval.length} card{pendingApproval.length === 1 ? '' : 's'} need{pendingApproval.length === 1 ? 's' : ''} your ok
                 </p>
               )}
+              {isOrganizer && (
+                <Link
+                  to="/groups/$groupId/people"
+                  params={{ groupId: group.id }}
+                  className={cn(outlineButton, 'mt-3 h-8 px-3.5 text-caption')}
+                >
+                  Manage people
+                </Link>
+              )}
             </section>
 
             {sent && group.thankYouNote && (
@@ -207,6 +227,16 @@ function GroupCardDashboard() {
                 <p className="mt-2 whitespace-pre-wrap break-words text-title-sm text-gather-ink">
                   {group.thankYouNote}
                 </p>
+              </section>
+            )}
+
+            {sent && recipient?.giftAddress && (
+              <section className={cn(panel, 'p-4')} aria-labelledby="address-heading" data-testid="gift-address">
+                <h2 id="address-heading" className="flex items-center gap-1.5 text-eyebrow uppercase text-gather-accent">
+                  <Gift className="size-3.5" />
+                  Where to send {name ? `${name}’s` : 'their'} gift
+                </h2>
+                <p className="mt-2 whitespace-pre-wrap break-words text-body-lg text-gather-ink">{recipient.giftAddress}</p>
               </section>
             )}
 
@@ -303,23 +333,6 @@ function GroupCardDashboard() {
         </div>
       </main>
 
-      {isOrganizer && (
-        <GroupSettingsSheet
-          open={settingsOpen}
-          onOpenChange={setSettingsOpen}
-          focus={settingsFocus}
-          group={group}
-          onGroupChange={(patch) => setGroup((g) => ({ ...g, ...patch }))}
-          contributors={contributors}
-          onContributorsChange={setContributors}
-          recipient={recipient}
-          onRecipientChange={(patch) => setRecipient((r) => (r ? { ...r, ...patch } : r))}
-          cover={cover}
-          onCoverChange={setCover}
-          onManualReminders={addManualReminders}
-        />
-      )}
-
       {isOrganizer && sendOpen && (
         <GroupSendSheet
           open={sendOpen}
@@ -342,6 +355,8 @@ function GroupCardDashboard() {
           onSent={() => setGroup((g) => ({ ...g, status: 'published', scheduledPublishAt: null }))}
         />
       )}
+
+      {isOrganizer && settingsOpen && <GroupSettingsSheet groupId={group.id} onClose={closeSettings} />}
 
       {isOrganizer && draftOrganizer && (
         <GroupCardPreview

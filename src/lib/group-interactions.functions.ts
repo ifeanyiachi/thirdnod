@@ -2,41 +2,56 @@ import { z } from 'zod/v4'
 import { createServerFn } from '@tanstack/react-start'
 import { getRequestHeaders } from '@tanstack/react-start/server'
 import { and, count, eq } from 'drizzle-orm'
-import { ensureSession, getSession } from './auth.functions'
 import { db } from './db'
 import { rateLimitByHeaders } from './rate-limit'
 import { groupNodReactions, groupNodResponses, groupNods, nodRecipients, users } from './db/schema'
+import { canModerateComments } from './comment-moderation'
+import { commenterName, currentVisitor, guestKeySchema, guestNameSchema, isOwnRow, limitGuest, type Visitor } from './visitor'
 import { ALLOWED_EMOJIS, type NodResponse, type ReactionSummary } from './reactions.functions'
 
-/** Reactions and comments only exist on a group card once it is published. */
-async function assertPublished(groupId: string) {
+/**
+ * Reactions and comments only exist on a group card once it is published. Guests can join in on
+ * personal ones; workspace cards stay with people who are signed in.
+ */
+async function canInteractWith(groupId: string, userId: string | null) {
   const [group] = await db
-    .select({ id: groupNods.id })
+    .select({ workspaceId: groupNods.workspaceId })
     .from(groupNods)
     .where(and(eq(groupNods.id, groupId), eq(groupNods.status, 'published')))
-  if (!group) throw new Error('Group card not found')
+  return !!group && (!!userId || !group.workspaceId)
 }
 
+async function assertCanInteract(who: Visitor, groupId: string) {
+  if (!(await canInteractWith(groupId, who.userId))) throw new Error('Group card not found')
+}
+
+const interactionsSchema = z.object({ groupId: z.uuid(), guestKey: guestKeySchema.optional() })
+
 export const getGroupNodInteractions = createServerFn({ method: 'GET' })
-  .inputValidator((data: unknown) => z.uuid().parse(data))
-  .handler(async ({ data: groupId }) => {
+  .inputValidator((data: unknown) => interactionsSchema.parse(data))
+  .handler(async ({ data: { groupId, guestKey } }) => {
     const { ok } = await rateLimitByHeaders(getRequestHeaders(), { name: 'public-interactions', limit: 60, windowMs: 60_000 })
     if (!ok) throw new Error('Too many requests')
 
-    const session = await getSession()
-    const userId = session?.user.id ?? null
+    const who = await currentVisitor(guestKey).catch(() => null)
+    const userId = who?.userId ?? null
 
-    const [rawReactions, userReactions, rows, recipientRows] = await Promise.all([
+    const [rawReactions, userReactions, rows, recipientRows, canInteract, canModerate] = await Promise.all([
       db
         .select({ emoji: groupNodReactions.emoji, count: count() })
         .from(groupNodReactions)
         .where(eq(groupNodReactions.groupNodId, groupId))
         .groupBy(groupNodReactions.emoji),
-      userId
+      who
         ? db
             .select({ emoji: groupNodReactions.emoji })
             .from(groupNodReactions)
-            .where(and(eq(groupNodReactions.groupNodId, groupId), eq(groupNodReactions.userId, userId)))
+            .where(
+              and(
+                eq(groupNodReactions.groupNodId, groupId),
+                who.userId !== null ? eq(groupNodReactions.userId, who.userId) : eq(groupNodReactions.guestKey, who.guestKey),
+              ),
+            )
         : [],
       db
         .select({
@@ -44,6 +59,8 @@ export const getGroupNodInteractions = createServerFn({ method: 'GET' })
           userId: groupNodResponses.userId,
           userName: users.name,
           userImage: users.image,
+          guestKey: groupNodResponses.guestKey,
+          guestName: groupNodResponses.guestName,
           responseBody: groupNodResponses.responseBody,
           createdAt: groupNodResponses.createdAt,
         })
@@ -55,6 +72,8 @@ export const getGroupNodInteractions = createServerFn({ method: 'GET' })
         .select({ claimedByUserId: nodRecipients.claimedByUserId })
         .from(nodRecipients)
         .where(eq(nodRecipients.groupNodId, groupId)),
+      canInteractWith(groupId, userId),
+      userId ? canModerateComments({ groupId }) : false,
     ])
 
     const mine = new Set(userReactions.map((r) => r.emoji))
@@ -65,29 +84,34 @@ export const getGroupNodInteractions = createServerFn({ method: 'GET' })
     }))
 
     const recipientIds = new Set(recipientRows.map((r) => r.claimedByUserId).filter(Boolean))
-    const responses: NodResponse[] = rows.map((r) => ({
+    const responses: NodResponse[] = rows.map(({ guestKey: key, guestName, ...r }) => ({
       ...r,
+      userName: commenterName({ userName: r.userName, guestName, guestKey: key }),
+      isGuest: !!key,
+      isMine: isOwnRow(who, { userId: r.userId, guestKey: key }),
+      canDelete: canModerate || isOwnRow(who, { userId: r.userId, guestKey: key }),
       isRecipient: !!r.userId && recipientIds.has(r.userId),
     }))
 
-    return { reactions, responses, currentUserId: userId }
+    return { reactions, responses, currentUserId: userId, canInteract }
   })
 
 const toggleSchema = z.object({
   groupId: z.uuid(),
   emoji: z.string().max(10),
+  guestKey: guestKeySchema.optional(),
 })
 
 export const toggleGroupNodReaction = createServerFn({ method: 'POST' })
   .inputValidator((data: unknown) => toggleSchema.parse(data))
   .handler(async ({ data }) => {
-    const session = await ensureSession()
-    const userId = session.user.id
+    const who = await currentVisitor(data.guestKey)
 
     if (!ALLOWED_EMOJIS.includes(data.emoji as (typeof ALLOWED_EMOJIS)[number])) {
       throw new Error('Invalid emoji')
     }
-    await assertPublished(data.groupId)
+    await limitGuest(who, 'react')
+    await assertCanInteract(who, data.groupId)
 
     const [existing] = await db
       .select({ id: groupNodReactions.id })
@@ -95,7 +119,7 @@ export const toggleGroupNodReaction = createServerFn({ method: 'POST' })
       .where(
         and(
           eq(groupNodReactions.groupNodId, data.groupId),
-          eq(groupNodReactions.userId, userId),
+          who.userId !== null ? eq(groupNodReactions.userId, who.userId) : eq(groupNodReactions.guestKey, who.guestKey),
           eq(groupNodReactions.emoji, data.emoji),
         ),
       )
@@ -107,42 +131,55 @@ export const toggleGroupNodReaction = createServerFn({ method: 'POST' })
 
     await db
       .insert(groupNodReactions)
-      .values({ groupNodId: data.groupId, userId, emoji: data.emoji })
+      .values({ groupNodId: data.groupId, userId: who.userId, guestKey: who.guestKey, emoji: data.emoji })
       .onConflictDoNothing()
     return { action: 'added' as const }
   })
 
 const addResponseSchema = z.object({
   groupId: z.uuid(),
-  responseBody: z.string().min(1).max(2000),
+  responseBody: z.string().trim().min(1).max(2000),
+  guestKey: guestKeySchema.optional(),
+  guestName: guestNameSchema.optional(),
 })
 
 export const addGroupNodResponse = createServerFn({ method: 'POST' })
   .inputValidator((data: unknown) => addResponseSchema.parse(data))
   .handler(async ({ data }) => {
-    const session = await ensureSession()
-    await assertPublished(data.groupId)
+    const who = await currentVisitor(data.guestKey)
+    await limitGuest(who, 'comment')
+    await assertCanInteract(who, data.groupId)
 
     const [response] = await db
       .insert(groupNodResponses)
-      .values({ groupNodId: data.groupId, userId: session.user.id, responseBody: data.responseBody })
+      .values({
+        groupNodId: data.groupId,
+        userId: who.userId,
+        guestKey: who.guestKey,
+        guestName: who.userId ? null : data.guestName || null,
+        responseBody: data.responseBody,
+      })
       .returning({ id: groupNodResponses.id })
 
     return { responseId: response!.id }
   })
 
+const deleteResponseSchema = z.object({ responseId: z.uuid(), guestKey: guestKeySchema.optional() })
+
 export const deleteGroupNodResponse = createServerFn({ method: 'POST' })
-  .inputValidator((data: unknown) => z.uuid().parse(data))
-  .handler(async ({ data: responseId }) => {
-    const session = await ensureSession()
+  .inputValidator((data: unknown) => deleteResponseSchema.parse(data))
+  .handler(async ({ data: { responseId, guestKey } }) => {
+    const who = await currentVisitor(guestKey)
 
     const [response] = await db
-      .select({ userId: groupNodResponses.userId })
+      .select({ groupNodId: groupNodResponses.groupNodId, userId: groupNodResponses.userId, guestKey: groupNodResponses.guestKey })
       .from(groupNodResponses)
       .where(eq(groupNodResponses.id, responseId))
 
     if (!response) throw new Error('Response not found')
-    if (response.userId !== session.user.id) throw new Error('Not your response')
+    if (!isOwnRow(who, response) && !(await canModerateComments({ groupId: response.groupNodId }))) {
+      throw new Error('Not your response')
+    }
 
     await db.delete(groupNodResponses).where(eq(groupNodResponses.id, responseId))
     return { deleted: true }

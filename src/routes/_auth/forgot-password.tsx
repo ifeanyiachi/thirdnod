@@ -1,16 +1,17 @@
 import { createFileRoute, Link } from '@tanstack/react-router'
 import { useState } from 'react'
 import { authClient } from '@/lib/auth-client'
-import { Button } from '@/components/ui/button'
 import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from '@/components/ui/card'
-const inputClass =
-  'w-full rounded-lg border border-border bg-transparent px-3 py-2 text-body text-foreground placeholder:text-muted-foreground/50 focus:outline-none focus:ring-1 focus:ring-border'
+  AuthSplit,
+  FormError,
+  authButtonClass,
+  authInputClass,
+  authLabelClass,
+  authLinkClass,
+} from '@/components/auth/auth-form'
+import { Button, buttonVariants } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { cn } from '@/lib/utils'
 
 export const Route = createFileRoute('/_auth/forgot-password')({
   component: ForgotPasswordPage,
@@ -44,76 +45,50 @@ function ForgotPasswordPage() {
 
   if (sent) {
     return (
-      <>
-        <div className="mb-8 text-center">
-          <h1 className="text-title-sm">Thirdnod</h1>
-        </div>
-        <Card>
-          <CardHeader>
-            <CardTitle>Check your email</CardTitle>
-            <CardDescription>
-              If an account exists for {email}, we sent a password reset link.
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <Link to="/login">
-              <Button variant="outline" className="w-full">
-                Back to sign in
-              </Button>
-            </Link>
-          </CardContent>
-        </Card>
-      </>
+      <AuthSplit
+        art="bud"
+        title="Check your email"
+        description={`If an account exists for ${email}, we sent a password reset link.`}
+      >
+        <Link to="/login" className={cn(buttonVariants({ variant: 'outline', size: 'lg' }), authButtonClass, 'bg-card')}>
+          Back to sign in
+        </Link>
+      </AuthSplit>
     )
   }
 
   return (
-    <>
-      <div className="mb-8 text-center">
-        <h1 className="text-title-sm">Thirdnod</h1>
-      </div>
+    <AuthSplit
+      art="wilted"
+      title="Reset your password"
+      description="Enter your email and we’ll send you a reset link."
+    >
+      <form onSubmit={handleSubmit} className="grid gap-4">
+        {error && <FormError>{error}</FormError>}
+        <div className="grid gap-1.5">
+          <label htmlFor="email" className={authLabelClass}>Email</label>
+          <Input
+            id="email"
+            type="email"
+            size="lg"
+            placeholder="you@example.com"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            required
+            autoComplete="email"
+            className={authInputClass}
+          />
+        </div>
+        <Button type="submit" size="lg" className={authButtonClass} disabled={loading}>
+          {loading ? 'Sending…' : 'Send reset link'}
+        </Button>
+      </form>
 
-      <Card>
-        <CardHeader>
-          <CardTitle>Reset your password</CardTitle>
-          <CardDescription>
-            Enter your email and we&apos;ll send you a reset link
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          <form onSubmit={handleSubmit} className="grid gap-4">
-            {error && (
-              <div className="rounded-sm bg-destructive/10 px-3 py-2 text-caption text-destructive">
-                {error}
-              </div>
-            )}
-            <div className="grid gap-1.5">
-              <label htmlFor="email" className="text-body font-medium text-foreground">Email</label>
-              <input
-                id="email"
-                type="email"
-                placeholder="you@example.com"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                required
-                autoComplete="email"
-                className={inputClass}
-              />
-            </div>
-            <Button type="submit" disabled={loading}>
-              {loading ? 'Sending…' : 'Send reset link'}
-            </Button>
-          </form>
-          <p className="mt-4 text-center text-caption text-muted-foreground">
-            <Link
-              to="/login"
-              className="font-medium text-foreground hover:underline"
-            >
-              Back to sign in
-            </Link>
-          </p>
-        </CardContent>
-      </Card>
-    </>
+      <p className="text-body">
+        <Link to="/login" className={cn('inline-block py-2.5', authLinkClass)}>
+          Back to sign in
+        </Link>
+      </p>
+    </AuthSplit>
   )
 }

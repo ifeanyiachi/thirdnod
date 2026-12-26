@@ -18,8 +18,8 @@ const databaseUrl = process.env.DATABASE_URL ?? ''
 const sql = neon(databaseUrl)
 const cronSecret = process.env.CRON_SECRET ?? ''
 
-const ORGANIZER_EMAIL = 'ify950@gmail.com'
-const ORGANIZER_PASSWORD = 'password'
+const ORGANIZER_EMAIL = process.env.E2E_EMAIL ?? 'ify950@gmail.com'
+const ORGANIZER_PASSWORD = process.env.E2E_PASSWORD ?? 'password'
 const RUN = randomBytes(3).toString('hex')
 const ACCOUNT = 'Bank: GTBank\nAccount: 0123456789\nName: Ada Fund'
 
@@ -90,7 +90,7 @@ async function signIn(page: Page, baseURL: string) {
 
 /** Type the message until React's counter shows it (hydration gate). */
 async function typeMessage(page: Page, message: string) {
-  const box = page.getByPlaceholder(/Write your message/)
+  const box = page.getByLabel('Your message')
   for (let round = 0; round < 3; round++) {
     try {
       await expect
@@ -137,7 +137,7 @@ test('a guest chips in on an "own idea" gift and sees the account details (B4), 
   await page.goto(`/group/${codes.pool}/contribute`, { waitUntil: 'domcontentloaded' })
   await expect(page.getByText('Short summary')).toHaveCount(0) // F4
   await typeMessage(page, 'Happy birthday Ada — from the Phase 5 e2e')
-  await page.getByLabel('Your name').fill('Bola Guest')
+  await page.getByLabel(/your name/).fill('Bola Guest')
 
   const chipIn = page.getByTestId('chip-in')
   await openExtra(page, /Chip in/, chipIn)
@@ -146,8 +146,8 @@ test('a guest chips in on an "own idea" gift and sees the account details (B4), 
   await chipIn.getByRole('button', { name: /5,000/ }).click()
   await expect(page.getByRole('button', { name: /Chip in.*5,000/ })).toBeVisible()
 
-  await page.getByRole('button', { name: 'Sign the card' }).click()
-  await expect(page.getByRole('heading', { name: 'Your card is in' })).toBeVisible({ timeout: 30_000 })
+  await page.getByRole('button', { name: 'Sign the nod' }).click()
+  await expect(page.getByRole('heading', { name: 'It’s on the nod' })).toBeVisible({ timeout: 30_000 })
   const [row] = await sql`select chip_in_amount from group_nod_contributors where group_nod_id = ${ids.pool} and contributor_name = 'Bola Guest'`
   expect(row!.chip_in_amount).toBe(5000)
 
@@ -160,14 +160,14 @@ test('a guest chips in on an "own idea" gift and sees the account details (B4), 
 
 test('a personal-link guest promises "something else", then edits the card through the same link (decision 7)', async ({ page }) => {
   await page.goto(`/group/${codes.own}/contribute?c=${kemiId}`, { waitUntil: 'domcontentloaded' })
-  await expect(page.getByLabel('Your name')).toHaveValue('Kemi Lawal', { timeout: 15_000 })
+  await expect(page.getByLabel(/your name/)).toHaveValue('Kemi Lawal', { timeout: 15_000 })
   await typeMessage(page, 'First version from Kemi')
   const note = page.getByLabel('Your gift')
   await openExtra(page, /^Gift/, page.getByRole('tab', { name: 'Something else' }))
   await page.getByRole('tab', { name: 'Something else' }).click()
   await note.fill('Lunch on me this Friday')
-  await page.getByRole('button', { name: 'Sign the card' }).click()
-  await expect(page.getByRole('heading', { name: 'Your card is in' })).toBeVisible({ timeout: 30_000 })
+  await page.getByRole('button', { name: 'Sign the nod' }).click()
+  await expect(page.getByRole('heading', { name: 'It’s on the nod' })).toBeVisible({ timeout: 30_000 })
 
   const [first] = await sql`select nod_id, own_gift_note from group_nod_contributors where id = ${kemiId}`
   expect(first!.own_gift_note).toBe('Lunch on me this Friday')

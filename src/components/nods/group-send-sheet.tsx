@@ -67,7 +67,7 @@ export function GroupSendSheet({
   const [at, setAt] = useState(() => toLocalInput(scheduledAt ? new Date(scheduledAt) : defaultSendTime(deadline)))
   const [sending, setSending] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const [sent, setSent] = useState<{ revealUrl: string; whatsappUrl: string | null } | null>(null)
+  const [sent, setSent] = useState<{ revealUrl: string; recipientKey: string; whatsappUrl: string | null } | null>(null)
   const [copied, setCopied] = useState(false)
 
   const atDate = at ? new Date(at) : null
@@ -106,7 +106,7 @@ export function GroupSendSheet({
         onScheduled(result.scheduledAt!, { email: emailValue.trim() })
         onOpenChange(false)
       } else {
-        setSent({ revealUrl: result.revealUrl!, whatsappUrl: result.whatsappUrl })
+        setSent({ revealUrl: result.revealUrl!, recipientKey: result.recipientKey!, whatsappUrl: result.whatsappUrl })
         onSent()
       }
     } catch (err) {
@@ -197,6 +197,7 @@ export function GroupSendSheet({
             <Link
               to="/n/group/$groupId"
               params={{ groupId }}
+              search={{ for: sent.recipientKey }}
               className="block text-center text-body font-medium text-gather-ink-soft underline-offset-4 hover:text-gather-ink hover:underline"
             >
               See what {who} opens

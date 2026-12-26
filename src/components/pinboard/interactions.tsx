@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useLocation } from '@tanstack/react-router'
 import { Trash2 } from 'lucide-react'
 import { Avatar } from '@/components/ui/avatar'
@@ -15,9 +15,10 @@ const EMOJI_NAMES: Record<string, string> = {
 }
 
 type InteractionsApi = {
-  load: () => Promise<{ reactions: ReactionSummary[]; responses: NodResponse[]; currentUserId: string | null }>
+  load: () => Promise<{ reactions: ReactionSummary[]; responses: NodResponse[]; currentUserId: string | null; canInteract: boolean }>
   toggle: (emoji: string) => Promise<unknown>
-  add: (body: string) => Promise<unknown>
+  /** `guestName` only counts for someone without an account. */
+  add: (body: string, guestName?: string) => Promise<unknown>
   remove: (responseId: string) => Promise<unknown>
 }
 
@@ -26,16 +27,21 @@ export function useInteractions(api: InteractionsApi) {
   const [reactions, setReactions] = useState<ReactionSummary[]>([])
   const [responses, setResponses] = useState<NodResponse[]>([])
   const [currentUserId, setCurrentUserId] = useState<string | null>(null)
+  const [canInteract, setCanInteract] = useState(false)
   const [loaded, setLoaded] = useState(false)
   const [toggling, setToggling] = useState<string | null>(null)
   const { load, toggle, add, remove } = api
+  // Goes up with every tap, so a load that started before one can't undo it on screen.
+  const taps = useRef(0)
 
   const reload = useCallback(async () => {
+    const before = taps.current
     try {
       const data = await load()
-      setReactions(data.reactions)
+      if (taps.current === before) setReactions(data.reactions)
       setResponses(data.responses)
       setCurrentUserId(data.currentUserId)
+      setCanInteract(data.canInteract)
     } catch {
       // interactions are non-critical
     } finally {
@@ -48,8 +54,9 @@ export function useInteractions(api: InteractionsApi) {
   }, [reload])
 
   const toggleReaction = async (emoji: string) => {
-    if (!currentUserId || toggling) return
+    if (!canInteract || toggling) return
     setToggling(emoji)
+    taps.current++
     setReactions((prev) => {
       const existing = prev.find((r) => r.emoji === emoji)
       if (existing?.userReacted) {
@@ -62,6 +69,7 @@ export function useInteractions(api: InteractionsApi) {
     })
     try {
       await toggle(emoji)
+      taps.current++
     } catch {
       reload()
     } finally {
@@ -69,8 +77,8 @@ export function useInteractions(api: InteractionsApi) {
     }
   }
 
-  const post = async (body: string) => {
-    await add(body)
+  const post = async (body: string, guestName?: string) => {
+    await add(body, guestName)
     await reload()
   }
 
@@ -79,23 +87,23 @@ export function useInteractions(api: InteractionsApi) {
     await reload()
   }
 
-  return { reactions, responses, currentUserId, loaded, toggleReaction, post, deleteResponse }
+  return { reactions, responses, currentUserId, canInteract, loaded, toggleReaction, post, deleteResponse }
 }
 
 /** Log in, then come back to this page. */
 function useLoginHref() {
-  const { pathname } = useLocation()
-  return `/login?redirect=${encodeURIComponent(pathname)}`
+  const { href } = useLocation()
+  return `/login?redirect=${encodeURIComponent(href)}`
 }
 
 export function ReactionsPanel({
   reactions,
-  signedIn,
+  canInteract,
   onToggle,
   wide = false,
 }: {
   reactions: ReactionSummary[]
-  signedIn: boolean
+  canInteract: boolean
   onToggle: (emoji: string) => void
   /** One row across the page instead of a 3-column block. */
   wide?: boolean
@@ -130,7 +138,7 @@ export function ReactionsPanel({
               type="button"
               aria-pressed={on}
               aria-label={`${name}, ${count}${on ? ', you reacted' : ''}`}
-              disabled={!signedIn}
+              disabled={!canInteract}
               onClick={() => onToggle(emoji)}
               className={cn(
                 'flex flex-col items-center gap-1 rounded-[14px] border-2 border-dashed px-1 py-3 transition-transform enabled:hover:scale-105 disabled:cursor-default',
@@ -146,7 +154,7 @@ export function ReactionsPanel({
         })}
       </div>
       <p className="m-0 text-body-sm text-ink-soft">
-        {signedIn ? (
+        {canInteract ? (
           'Tap to react. Tap again to take it back.'
         ) : (
           <>
@@ -163,22 +171,25 @@ export function ReactionsPanel({
 
 export function CommentThread({
   responses,
-  currentUserId,
+  signedIn,
+  canInteract,
   placeholder,
   onPost,
   onDelete,
   className,
 }: {
   responses: NodResponse[]
-  currentUserId: string | null
+  signedIn: boolean
+  canInteract: boolean
   placeholder: string
-  onPost: (body: string) => Promise<void>
+  onPost: (body: string, guestName?: string) => Promise<void>
   onDelete: (id: string) => Promise<void>
   className?: string
 }) {
   const loginHref = useLoginHref()
   const [newestFirst, setNewestFirst] = useState(false)
   const [draft, setDraft] = useState('')
+  const [guestName, setGuestName] = useState('')
   const [posting, setPosting] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
@@ -192,10 +203,15 @@ export function CommentThread({
     setPosting(true)
     setError(null)
     try {
-      await onPost(body)
+      await onPost(body, signedIn ? undefined : guestName.trim() || undefined)
       setDraft('')
-    } catch {
-      setError('Your comment could not be posted. Try again.')
+    } catch (err) {
+      const tooMany = err instanceof Error && err.message.startsWith('Too many requests')
+      setError(
+        tooMany
+          ? 'You’ve posted a lot of comments. Try again in a few minutes.'
+          : 'Your comment could not be posted. Try again.',
+      )
     } finally {
       setPosting(false)
     }
@@ -229,10 +245,27 @@ export function CommentThread({
         </div>
       </div>
 
-      {currentUserId ? (
+      {canInteract ? (
         <form onSubmit={submit} className="flex items-start gap-3">
-          <Avatar name="You" size="lg" className="bg-border text-ink-soft" />
+          <Avatar name={signedIn ? 'You' : guestName || 'Guest'} size="lg" className="bg-border text-ink-soft" />
           <div className="flex min-w-0 flex-1 flex-col gap-2.5">
+            {!signedIn && (
+              <>
+                <label htmlFor="pb-guest-name" className="sr-only">
+                  Your name (optional)
+                </label>
+                <input
+                  id="pb-guest-name"
+                  type="text"
+                  autoComplete="name"
+                  maxLength={80}
+                  value={guestName}
+                  onChange={(e) => setGuestName(e.target.value)}
+                  placeholder="Your name (optional)"
+                  className="rounded-[14px] border border-border bg-background px-3.5 py-3 text-body-lg text-foreground placeholder:text-muted-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-brand/50"
+                />
+              </>
+            )}
             <label htmlFor="pb-draft" className="sr-only">
               Write a comment
             </label>
@@ -250,7 +283,15 @@ export function CommentThread({
                 {error}
               </p>
             )}
-            <div className="flex justify-end">
+            <div className="flex flex-wrap items-center justify-end gap-3">
+              {!signedIn && (
+                <p className="m-0 mr-auto text-body-sm text-ink-soft">
+                  Have an account?{' '}
+                  <a href={loginHref} className="font-semibold">
+                    Log in
+                  </a>
+                </p>
+              )}
               <button
                 type="submit"
                 disabled={!draft.trim() || posting}
@@ -281,9 +322,12 @@ export function CommentThread({
                   Recipient
                 </span>
               )}
+              {c.isGuest && (
+                <span className="rounded-full bg-secondary px-2 py-[3px] text-eyebrow uppercase text-ink-soft">Guest</span>
+              )}
               {c.createdAt && <span className="text-body-sm text-muted-foreground">· {formatRelativeDate(c.createdAt)}</span>}
-              {currentUserId && c.userId === currentUserId && (
-                <DeleteButton onDelete={() => onDelete(c.id)} />
+              {c.canDelete && (
+                <DeleteCommentButton mine={c.isMine} author={c.userName ?? 'Someone'} onDelete={() => onDelete(c.id)} />
               )}
             </div>
             <p className="m-0 whitespace-pre-wrap break-words text-body-lg leading-relaxed text-foreground">{c.responseBody}</p>
@@ -294,25 +338,59 @@ export function CommentThread({
   )
 }
 
-function DeleteButton({ onDelete }: { onDelete: () => Promise<void> }) {
-  const [deleting, setDeleting] = useState(false)
+/** Deletes your own comment at once; someone else's only after a second tap, since it can't be undone. */
+export function DeleteCommentButton({ mine, author, onDelete }: { mine: boolean; author: string; onDelete: () => Promise<unknown> }) {
+  const [state, setState] = useState<'idle' | 'confirm' | 'deleting' | 'failed'>('idle')
+
+  const run = async () => {
+    setState('deleting')
+    try {
+      await onDelete()
+    } catch {
+      setState('failed')
+    }
+  }
+
+  if (state === 'confirm') {
+    return (
+      <span className="ml-auto inline-flex items-center gap-1 text-body-sm">
+        <button
+          type="button"
+          autoFocus
+          onClick={run}
+          aria-label={`Delete the comment from ${author} for good`}
+          className="rounded-full px-2.5 py-1.5 font-semibold text-destructive-strong hover:bg-secondary"
+        >
+          Delete
+        </button>
+        <button
+          type="button"
+          onClick={() => setState('idle')}
+          className="rounded-full px-2.5 py-1.5 font-semibold text-ink-soft hover:bg-secondary"
+        >
+          Keep
+        </button>
+      </span>
+    )
+  }
+
   return (
-    <button
-      type="button"
-      aria-label="Delete your comment"
-      disabled={deleting}
-      onClick={async () => {
-        setDeleting(true)
-        try {
-          await onDelete()
-        } catch {
-          setDeleting(false)
-        }
-      }}
-      className="ml-auto inline-flex size-8 items-center justify-center rounded-full text-muted-foreground hover:bg-secondary hover:text-brand-strong"
-    >
-      <Trash2 className="size-3.5" />
-    </button>
+    <span className="ml-auto inline-flex items-center gap-2">
+      {state === 'failed' && (
+        <span role="alert" className="text-body-sm text-destructive-strong">
+          Couldn't delete. Try again.
+        </span>
+      )}
+      <button
+        type="button"
+        aria-label={mine ? 'Delete your comment' : `Delete the comment from ${author}`}
+        disabled={state === 'deleting'}
+        onClick={mine ? run : () => setState('confirm')}
+        className="inline-flex size-8 items-center justify-center rounded-full text-muted-foreground hover:bg-secondary hover:text-brand-strong"
+      >
+        <Trash2 className="size-3.5" />
+      </button>
+    </span>
   )
 }
 
