@@ -49,7 +49,8 @@ test.describe('badges', () => {
       .insert(badgeDefinitions)
       .values({
         workspaceId,
-        name: 'Giver',
+        // Names are unique in a workspace, and these tests share one when they run in turn.
+        name: `Giver ${uuid().slice(0, 8)}`,
         category: 'automatic',
         triggerRule: { type: 'recognition_given_count', threshold: 100 },
         bonusPoints: 5,
