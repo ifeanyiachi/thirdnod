@@ -9,13 +9,12 @@ import {
 } from '@/components/auth/auth-form'
 import { Button, buttonVariants } from '@/components/ui/app-button'
 import { Input } from '@/components/ui/input'
+import { safeRedirectPath } from '@/lib/safe-redirect'
 import { cn } from '@/lib/utils'
 
 export const Route = createFileRoute('/_auth/verify-email')({
   validateSearch: (search: Record<string, unknown>) => {
-    const raw = (search.callbackURL as string) || '/nods'
-    const callbackURL = raw.startsWith('/') && !raw.startsWith('//') ? raw : '/nods'
-    return { token: (search.token as string) || '', callbackURL }
+    return { token: (search.token as string) || '', callbackURL: safeRedirectPath(search.callbackURL) ?? '/nods' }
   },
   component: VerifyEmailPage,
 })

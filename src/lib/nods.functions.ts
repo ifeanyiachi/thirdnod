@@ -9,7 +9,7 @@ import { PHYSICAL_COPY_PRICES_KEY, copyTypeFromNote, parseCopyPrices } from './p
 import { getPlatformSettingValue } from './services/platform-settings'
 import type { PhysicalDeliveryType } from './schemas/enums'
 import { generateSlug } from './slug'
-import { saveRecipientAsContact } from './nod-publish'
+import { findNodEmailAddress, saveRecipientAsContact } from './nod-publish'
 import { deliverNodEmail } from './services/email-dispatch'
 import { validateThemeSelection } from './theme-validation'
 
@@ -214,8 +214,9 @@ export const saveNod = createServerFn({ method: 'POST' })
       }
     })
 
-    const emailing = data.publish && recipientData.email
-      ? deliverNodEmail(nodId, slug ?? null, recipientData.email, recipientData.recipientName, userId).catch((err) => {
+    const emailAddress = data.publish ? await findNodEmailAddress(recipientData) : null
+    const emailing = emailAddress
+      ? deliverNodEmail(nodId, slug ?? null, emailAddress, recipientData.recipientName, userId).catch((err) => {
           console.error('[saveNod] Emailing the nod failed:', err)
           return false
         })
@@ -275,6 +276,7 @@ export const getNod = createServerFn({ method: 'GET' })
       .select({
         recipientName: nodRecipients.recipientName,
         email: nodRecipients.email,
+        recipientUserId: nodRecipients.recipientUserId,
         phoneNumber: nodRecipients.phoneNumber,
         instagramHandle: nodRecipients.instagramHandle,
         twitterHandle: nodRecipients.twitterHandle,

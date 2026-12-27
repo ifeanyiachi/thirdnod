@@ -1,5 +1,13 @@
-# Local env files — real values are configured as Vercel Environment Variables.
-# Never upload these to the build (a stray NODE_ENV here breaks the prod build).
-.env
-.env.local
-.env.*.local
+# Files a CLI deploy must never upload. The CLI doesn't read .gitignore, so anything secret or
+# private in this folder has to be listed here too. Real values are Vercel Environment Variables
+# (a stray NODE_ENV here also breaks the prod build).
+.env*
+/*.txt
+/*.md
+/*.png
+docs/
+knowledge/
+.playwright-mcp/
+playwright-report/
+test-results/
+tests/e2e/.auth

@@ -70,7 +70,7 @@ export function DeliveryFields({
           value={recipient.email}
           onChange={(e) => onChange({ email: e.target.value, sendToEmail: !!e.target.value.trim() })}
           maxLength={255}
-          placeholder="We'll email them the nod"
+          placeholder={recipient.recipientUserId ? "We'll email their account" : "We'll email them the nod"}
           aria-invalid={emailInvalid || undefined}
           aria-describedby={emailInvalid ? 'delivery-email-error' : undefined}
           className={cn(fieldClass, 'mt-1.5', emailInvalid && 'border-destructive')}

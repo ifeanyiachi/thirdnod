@@ -199,6 +199,7 @@ async function getReceivedNods(userId: string, userEmail: string) {
       and(
         or(
           eq(nodRecipients.claimedByUserId, userId),
+          eq(nodRecipients.recipientUserId, userId),
           eq(nodRecipients.email, userEmail),
         ),
         eq(nods.status, 'published'),

@@ -1,10 +1,25 @@
 import { and, eq, isNull } from 'drizzle-orm'
 import { db } from './db'
-import { contacts, nodRecipients, nods, orderItems, orders } from './db/schema'
+import { contacts, nodRecipients, nods, orderItems, orders, users } from './db/schema'
 import { copyTypeFromNote } from './physical-copy'
 import { generateSlug } from './slug'
 import { contactFillUpdate, findMatchingContact, newContactValues, type RecipientForContact } from './contact-match'
 import { deliverNodEmail } from './services/email-dispatch'
+
+/**
+ * Where to email a nod: the address typed, else the account of the person picked by @username.
+ * That address is private, so it goes to the mailer and never back to the sender (not in a
+ * response, the saved recipient, or their contacts).
+ */
+export async function findNodEmailAddress(recipient: { email: string | null; recipientUserId: string | null }) {
+  if (recipient.email || !recipient.recipientUserId) return recipient.email
+  const [user] = await db
+    .select({ email: users.email })
+    .from(users)
+    .where(and(eq(users.id, recipient.recipientUserId), eq(users.status, 'active'), isNull(users.deletedAt)))
+    .limit(1)
+  return user?.email ?? null
+}
 
 /** Matches an existing contact and fills its gaps, or adds a new one. True once saved. */
 export async function saveRecipientAsContact(userId: string, recipient: RecipientForContact) {
@@ -89,6 +104,7 @@ export async function publishNodForPaidOrder(orderId: string): Promise<boolean> 
     .select({
       recipientName: nodRecipients.recipientName,
       email: nodRecipients.email,
+      recipientUserId: nodRecipients.recipientUserId,
       phoneNumber: nodRecipients.phoneNumber,
       deliveryAddress: nodRecipients.deliveryAddress,
     })
@@ -96,8 +112,9 @@ export async function publishNodForPaidOrder(orderId: string): Promise<boolean> 
     .where(eq(nodRecipients.nodId, published.id))
     .limit(1)
 
-  const emailing = recipient?.email
-    ? deliverNodEmail(published.id, slug, recipient.email, recipient.recipientName, senderId).catch(console.error)
+  const emailAddress = recipient ? await findNodEmailAddress(recipient) : null
+  const emailing = recipient && emailAddress
+    ? deliverNodEmail(published.id, slug, emailAddress, recipient.recipientName, senderId).catch(console.error)
     : null
   if (recipient) {
     try {

@@ -15,6 +15,7 @@ import {
   requireWorkspaceMember,
   requirePermission,
 } from './workspace-auth'
+import { hasPermission } from './permissions'
 import { writeAuditLog } from './audit'
 
 export const getWorkspaceMembers = createServerFn({ method: 'GET' })
@@ -204,10 +205,16 @@ const updateMemberProfileSchema = z.object({
 export const updateMemberProfile = createServerFn({ method: 'POST' })
   .inputValidator((data: unknown) => updateMemberProfileSchema.parse(data))
   .handler(async ({ data }) => {
-    const { workspace, session, member: actor } = await requireWorkspaceMember(data.slug)
+    const { workspace, session, member: actor, effectiveRole } = await requireWorkspaceMember(data.slug)
 
     const targetMemberId = data.memberId
     const isSelfUpdate = !targetMemberId
+
+    // A department head may add people to their department (checked below), and nothing else.
+    const editsProfile = data.jobTitle !== undefined || data.department !== undefined || data.workPhone !== undefined
+    if (targetMemberId && targetMemberId !== actor.id && editsProfile && !hasPermission(effectiveRole, 'members.manage')) {
+      throw new Error('Insufficient permissions')
+    }
 
     if (targetMemberId && data.departmentId !== undefined) {
       if (actor.role !== 'workspace_admin') {

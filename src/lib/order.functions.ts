@@ -6,6 +6,7 @@ import { createGiftLink, hashClaimPassword } from './gift-link.functions'
 import { creditWallet } from './store-credit.functions'
 import { rateLimit } from './rate-limit'
 import { db } from './db'
+import { assertOwnDraftNod } from './nod-ownership'
 import {
   carts,
   cartItems,
@@ -365,6 +366,7 @@ async function processOrder(
     useStoreCredit?: boolean
   },
 ) {
+  if (data.nodId) await assertOwnDraftNod(userId, data.nodId)
   const cart = await findActiveCart(userId, data.nodId)
   const physicalCopy = data.nodId ? await resolvePhysicalCopy(userId, data.nodId) : null
   // A copy can be ordered on its own; its nod then has no gift cart.
@@ -752,9 +754,17 @@ export const getOrder = createServerFn({ method: 'GET' })
     // Staff notes stay out of the response; only the kind of copy is read from them.
     const { notesInternal, ...publicRow } = row
     const copyType = copyTypeFromNote(notesInternal)
+    // A wishlist gift goes to its owner's saved address, which isn't the buyer's to see.
+    const [wishlistPayment] = await db
+      .select({ id: payments.id })
+      .from(payments)
+      .where(and(eq(payments.orderId, orderId), sql`${payments.providerResponse}->'metadata'->>'wishlistItemId' is not null`))
+      .limit(1)
+    const isWishlistGift = !!wishlistPayment
     const order = {
       ...publicRow,
-      shippingAddress: row.shippingAddress as OrderAddress | null,
+      isWishlistGift,
+      shippingAddress: isWishlistGift ? null : (row.shippingAddress as OrderAddress | null),
     }
 
     const [items, paymentRows] = await Promise.all([

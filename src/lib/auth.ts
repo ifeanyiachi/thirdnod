@@ -33,6 +33,17 @@ Expires in 10 minutes. If you didn't ask for it, you can ignore this email.`
 }
 
 export const auth = betterAuth({
+  // The email code plugin also adds these. The app only signs in with codes, and codes for the
+  // rest would be made but never emailed, so all they allow is guessing.
+  disabledPaths: [
+    '/email-otp/check-verification-otp',
+    '/email-otp/verify-email',
+    '/email-otp/request-password-reset',
+    '/email-otp/reset-password',
+    '/forget-password/email-otp',
+    '/email-otp/request-email-change',
+    '/email-otp/change-email',
+  ],
   database: drizzleAdapter(db, {
     provider: 'pg',
     usePlural: true,
@@ -111,6 +122,19 @@ export const auth = betterAuth({
     // Code sends: 5 per hour per IP and 3 per 10 minutes per email, on top of
     // the plugin's own per-path limit. Counted in Postgres so every instance agrees.
     before: createAuthMiddleware(async (ctx) => {
+      // Guesses are counted per email too: a guesser can change address, not target.
+      if (ctx.path === '/sign-in/email-otp' && typeof ctx.body?.email === 'string') {
+        const guesses = await rateLimit({
+          name: 'email-otp-guess-email',
+          key: ctx.body.email.trim().toLowerCase().slice(0, 255),
+          limit: 10,
+          windowMs: 60 * 60_000,
+        })
+        if (!guesses.ok) {
+          throw new APIError('TOO_MANY_REQUESTS', { message: 'Too many attempts. Please wait an hour, or sign in another way.' })
+        }
+        return
+      }
       if (ctx.path !== '/email-otp/send-verification-otp') return
       const tooMany = () =>
         new APIError('TOO_MANY_REQUESTS', { message: 'Too many codes requested. Please wait a few minutes and try again.' })

@@ -37,6 +37,9 @@ export default defineConfig({
       preset: process.env.NITRO_PRESET ?? (process.env.VERCEL ? 'vercel' : 'node-server'),
       // Nitro v3 only scans server/ (middleware/) when serverDir is set.
       serverDir: './server',
+      // sharp 0.35 only has 'import' and 'require' entry points. This Nitro looks for neither, and
+      // then bundles sharp without its native files, which breaks every page.
+      exportConditions: ['import'],
       experimental: { tasks: true },
       routeRules: {
         '/**': {

@@ -23,7 +23,6 @@ type UserResult = {
   displayName: string | null
   name: string
   image: string | null
-  email: string
 }
 
 /**
@@ -74,7 +73,8 @@ export function RecipientNameInput({
   }, [])
 
   function handleNameChange(value: string) {
-    onChange({ recipientName: value })
+    // Someone else's name now: don't send it to the person picked before.
+    onChange({ recipientName: value, recipientUserId: undefined })
 
     if (searchTimeout.current !== null) clearTimeout(searchTimeout.current)
     if (!allowLookup) return
@@ -121,6 +121,7 @@ export function RecipientNameInput({
       sendToEmail: !!contact.email,
       phoneNumber: contact.phoneNumber ?? '',
       isWhatsApp: !!contact.phoneNumber,
+      recipientUserId: undefined,
     })
     if (contact.streetAddress || contact.state || contact.country) {
       onAddressChange({
@@ -135,8 +136,9 @@ export function RecipientNameInput({
   function selectUser(user: UserResult) {
     onChange({
       recipientName: user.displayName || user.name,
-      email: user.email,
-      sendToEmail: true,
+      // The server emails their account's address, which we don't get to see.
+      email: '',
+      sendToEmail: false,
       recipientUserId: user.id,
     })
     setShowSuggestions(false)

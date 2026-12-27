@@ -3,6 +3,7 @@ import { createServerFn } from '@tanstack/react-start'
 import { eq, and, isNull, inArray, ne, sum, sql, or } from 'drizzle-orm'
 import { ensureSession } from './auth.functions'
 import { db } from './db'
+import { assertOwnDraftNod } from './nod-ownership'
 import {
   carts,
   cartItems,
@@ -362,6 +363,7 @@ export const syncNodGiftCart = createServerFn({ method: 'POST' })
   .handler(async ({ data }) => {
     const session = await ensureSession()
     const userId = session.user.id
+    await assertOwnDraftNod(userId, data.nodId)
 
     const resolvedItems = await Promise.all(
       data.items.map(async (item) => ({

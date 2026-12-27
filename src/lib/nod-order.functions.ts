@@ -17,7 +17,7 @@ import {
   productVariants,
 } from './db/schema'
 import type { GiftItem } from './gift-cart.types'
-import type { DeliveryAddress } from './recipient.types'
+import { emailedTo, type DeliveryAddress } from './recipient.types'
 import { nodEmailState, nodOrderState } from './nod-order-state'
 import { readNodCustomization } from './nod.types'
 import { elsewhereLabel } from './shipping-zones'
@@ -66,6 +66,7 @@ export const getNodOrder = createServerFn({ method: 'GET' })
         customization: nods.customization,
         recipientName: nodRecipients.recipientName,
         email: nodRecipients.email,
+        recipientUserId: nodRecipients.recipientUserId,
         phoneNumber: nodRecipients.phoneNumber,
         total: orders.total,
         currencyCode: orders.currencyCode,
@@ -76,7 +77,7 @@ export const getNodOrder = createServerFn({ method: 'GET' })
       .from(orders)
       .innerJoin(nods, eq(nods.id, orders.nodId))
       .leftJoin(nodRecipients, eq(nodRecipients.nodId, nods.id))
-      .where(and(eq(orders.id, orderId), eq(orders.userId, session.user.id)))
+      .where(and(eq(orders.id, orderId), eq(orders.userId, session.user.id), eq(nods.senderId, session.user.id)))
       .limit(1)
     if (!row) return null
 
@@ -124,7 +125,7 @@ export const getNodOrder = createServerFn({ method: 'GET' })
       nodUrl: `${env.APP_URL}/n/${row.slug ?? row.nodId}`,
       message: row.message,
       recipientName: row.recipientName ?? '',
-      email: row.email ?? '',
+      email: emailedTo({ email: row.email ?? '', recipientUserId: row.recipientUserId }),
       emailState: nodEmailState(delivery?.status, row.publishedAt),
       phoneNumber: row.phoneNumber ?? '',
       total: row.total,
@@ -152,6 +153,7 @@ export const getUnpaidNodOrder = createServerFn({ method: 'GET' })
         and(
           eq(orders.nodId, nodId),
           eq(orders.userId, session.user.id),
+          eq(nods.senderId, session.user.id),
           eq(nods.status, 'draft'),
           ne(orders.paymentStatus, 'completed'),
         ),

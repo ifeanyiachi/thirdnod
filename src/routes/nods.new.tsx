@@ -36,6 +36,7 @@ import { getActiveCart, clearCart, syncNodGiftCart } from '@/lib/cart.functions'
 import type { GiftItem } from '@/lib/gift-cart.types'
 import {
   EMPTY_RECIPIENT,
+  emailedTo,
   type RecipientDetails,
   type DeliveryAddress,
 } from '@/lib/recipient.types'
@@ -153,6 +154,7 @@ function NewNotePage() {
         recipientName: draft.recipient.recipientName ?? '',
         email: draft.recipient.email ?? '',
         sendToEmail: !!(draft.recipient.email),
+        recipientUserId: draft.recipient.recipientUserId ?? undefined,
         phoneNumber: draft.recipient.phoneNumber ?? '',
         isWhatsApp: false,
         instagramHandle: draft.recipient.instagramHandle ?? '',
@@ -1106,7 +1108,7 @@ ${message.trim()}`
           recipientName={recipientName}
           message={message}
           theme={{ background: selectedBg, swatch: selectedSwatch, font: selectedFont }}
-          email={recipient.email}
+          email={emailedTo(recipient)}
           emailState={successData.emailed ? 'sent' : 'failed'}
           phoneNumber={recipient.phoneNumber}
           contactSaved={successData.contactSaved}

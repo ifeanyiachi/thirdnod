@@ -29,7 +29,7 @@ const isBlank = (v: string | null | undefined) => !v || !v.trim()
 
 /**
  * Match order: email, then phone, then exact name (case- and space-insensitive).
- * (Contacts don't store a user id, so a picked @user matches through their email.)
+ * (Contacts don't store a user id, so a picked @user, whose email we never see, matches by name.)
  */
 export function findMatchingContact<T extends ExistingContact>(
   contacts: T[],
