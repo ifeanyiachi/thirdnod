@@ -223,7 +223,7 @@ function NewNotePage() {
   const [successData, setSuccessData] = useState<{
     slug: string
     contactSaved: boolean
-    emailed: boolean
+    emailState: 'sent' | 'failed' | 'limited'
   } | null>(null)
   const navigate = useNavigate()
 
@@ -468,7 +468,7 @@ ${message.trim()}`
         if (paidOrderId) {
           navigate({ to: '/nods/sent/$orderId', params: { orderId: paidOrderId } })
         } else {
-          setSuccessData({ slug: result.slug ?? result.nodId, contactSaved: result.contactSaved, emailed: result.emailed })
+          setSuccessData({ slug: result.slug ?? result.nodId, contactSaved: result.contactSaved, emailState: result.emailLimited ? 'limited' : result.emailed ? 'sent' : 'failed' })
         }
       } else {
         lastAutosaveKey.current = autosaveKey
@@ -1109,7 +1109,7 @@ ${message.trim()}`
           message={message}
           theme={{ background: selectedBg, swatch: selectedSwatch, font: selectedFont }}
           email={emailedTo(recipient)}
-          emailState={successData.emailed ? 'sent' : 'failed'}
+          emailState={successData.emailState}
           phoneNumber={recipient.phoneNumber}
           contactSaved={successData.contactSaved}
           copyNote={recipient.sendPhysicalCopy && recipient.physicalType

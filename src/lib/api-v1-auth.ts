@@ -1,5 +1,5 @@
 import { eq } from 'drizzle-orm'
-import { auth } from './auth'
+import { readSession } from './active-session'
 import { db } from './db'
 import { departments, users, workspaceMembers } from './db/schema'
 import type { Permission } from './permissions'
@@ -8,7 +8,7 @@ import { asUserId, asWorkspaceId } from '@/modules/shared/ids'
 import { isAppError } from '@/modules/shared/errors'
 
 export async function getApiSession(request: Request) {
-  return auth.api.getSession({ headers: request.headers })
+  return (await readSession(request.headers)).session
 }
 
 /**

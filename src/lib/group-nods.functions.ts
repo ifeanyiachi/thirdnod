@@ -17,6 +17,8 @@ import {
 import { env } from './env'
 import { recipientKey } from './recipient-link'
 import { sendEmail, escapeHtml } from './email'
+import { nameForEmail } from './email-templates'
+import { claimEmail } from './services/email-limits'
 import { resolveOccasionKey } from './occasions'
 import { hashContributorEmail } from './contributor-email-hash'
 import { ANONYMOUS_SIGNER, publicSignerNames, toPublicSeats } from './group-invite-public'
@@ -695,6 +697,8 @@ export const inviteContributors = createServerFn({ method: 'POST' })
       inviteUrl: string
       whatsappUrl: string | null
       emailSent: boolean
+      /** Not emailed because of the daily limit. The link still works. */
+      emailLimited: boolean
       alreadyInvited: boolean
     }[] = []
 
@@ -713,6 +717,7 @@ export const inviteContributors = createServerFn({ method: 'POST' })
           inviteUrl: contributorInviteUrl(env.APP_URL, group.inviteCode, existingId),
           whatsappUrl: null,
           emailSent: false,
+          emailLimited: false,
           alreadyInvited: true,
         })
         continue
@@ -738,13 +743,16 @@ export const inviteContributors = createServerFn({ method: 'POST' })
       const inviteUrl = contributorInviteUrl(env.APP_URL, group.inviteCode, rowId)
 
       let emailSent = false
+      let emailLimited = false
       let whatsappUrl: string | null = null
 
       if (channel === 'email') {
-        try {
-          await sendEmail({
+        emailLimited = !(await claimEmail(userId, 'invite', contact))
+        if (!emailLimited) {
+          const [toName, fromName, forName, title] = [person.name, session.user.name, recipientName, group.title ?? ''].map((v) => nameForEmail(v))
+          const result = await sendEmail({
             to: contact,
-            subject: `You're invited to sign ${recipientName}'s card`,
+            subject: `You're invited to sign ${forName}'s card`,
             html: `
 <!DOCTYPE html>
 <html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"></head>
@@ -752,8 +760,8 @@ export const inviteContributors = createServerFn({ method: 'POST' })
   <table width="100%" cellpadding="0" cellspacing="0" style="padding:40px 20px;"><tr><td align="center">
     <table width="480" cellpadding="0" cellspacing="0" style="background:#ffffff;border-radius:16px;overflow:hidden;"><tr><td style="padding:32px;">
       <p style="margin:0;font-size:15px;line-height:1.6;color:#44403c;">
-        Hi ${escapeHtml(person.name.trim())},<br><br>
-        ${escapeHtml(session.user.name)} invited you to sign a group card for <strong>${escapeHtml(recipientName)}</strong>${group.title ? ` &mdash; "${escapeHtml(group.title)}"` : ''}.
+        Hi ${escapeHtml(toName!)},<br><br>
+        ${escapeHtml(fromName!)} invited you to sign a group card for <strong>${escapeHtml(forName!)}</strong>${title ? ` &mdash; "${escapeHtml(title)}"` : ''}.
       </p>
       <table width="100%" cellpadding="0" cellspacing="0" style="margin-top:24px;"><tr><td align="center">
         <a href="${inviteUrl}" style="display:inline-block;background:#e8614d;color:#ffffff;font-size:14px;font-weight:600;padding:10px 28px;border-radius:999px;text-decoration:none;">Sign the card</a>
@@ -763,18 +771,17 @@ export const inviteContributors = createServerFn({ method: 'POST' })
     <p style="margin:16px 0 0;font-size:11px;color:#a8a29e;text-align:center;">Thirdnod</p>
   </td></tr></table>
 </body></html>`,
-            text: `Hi ${person.name.trim()}, ${session.user.name} invited you to sign a group card for ${recipientName}. Sign it here: ${inviteUrl}`,
+            text: `Hi ${toName}, ${fromName} invited you to sign a group card for ${forName}. Sign it here: ${inviteUrl}`,
           })
-          emailSent = true
-        } catch (e) {
-          console.error('[inviteContributors] email failed:', e)
+          emailSent = result.ok
+          if (!result.ok) console.error('[inviteContributors] email failed:', result.error)
         }
       } else {
         const message = `Hi ${person.name.trim()}! ${session.user.name} invited you to sign a card for ${recipientName}. Add your message here: ${inviteUrl}`
         whatsappUrl = whatsappReminderUrl(contact, message)
       }
 
-      results.push({ id: rowId, name: person.name.trim(), channel, contact, inviteUrl, whatsappUrl, emailSent, alreadyInvited: false })
+      results.push({ id: rowId, name: person.name.trim(), channel, contact, inviteUrl, whatsappUrl, emailSent, emailLimited, alreadyInvited: false })
     }
 
     return { invited: results }
@@ -939,20 +946,25 @@ export const sendNudge = createServerFn({ method: 'POST' })
         continue
       }
 
-      try {
-        await sendEmail({
+      if (!(await claimEmail(userId, 'invite', contributor.contributorEmail))) {
+        manual()
+        continue
+      }
+
+      const [toName, fromName, forName, title] = [contributor.contributorName, session.user.name, recipientName, group.title ?? ''].map((v) => nameForEmail(v))
+      const result = await sendEmail({
           to: contributor.contributorEmail,
-          subject: `Reminder: sign ${recipientName}'s card`,
+          subject: `Reminder: sign ${forName}'s card`,
           html: `
-          <p>Hey ${escapeHtml(contributor.contributorName)}!</p>
-          <p>${escapeHtml(session.user.name)} is reminding you to sign the group card for ${escapeHtml(recipientName)}${group.title ? ` ("${escapeHtml(group.title)}")` : ''}.</p>
+          <p>Hey ${escapeHtml(toName!)}!</p>
+          <p>${escapeHtml(fromName!)} is reminding you to sign the group card for ${escapeHtml(forName!)}${title ? ` ("${escapeHtml(title)}")` : ''}.</p>
           <p>It only takes a minute:</p>
           <p><a href="${link}">${link}</a></p>
           <p style="color:#666;font-size:13px;">Sent via Thirdnod</p>
         `,
-        })
-      } catch (e) {
-        console.error('[sendNudge] email failed:', e)
+      })
+      if (!result.ok) {
+        console.error('[sendNudge] email failed:', result.error)
         manual()
         continue
       }

@@ -1,7 +1,4 @@
-import { eq } from 'drizzle-orm'
-import { auth } from '@/lib/auth'
-import { db } from '@/lib/db'
-import { users } from '@/lib/db/schema'
+import { readSession } from '@/lib/active-session'
 import { AppError } from '../../shared/errors'
 import { asUserId } from '../../shared/ids'
 import type { AuthContextPort } from '../../shared/ports'
@@ -22,19 +19,9 @@ export function createBetterAuthAuthContext(
 ): AuthContextPort {
   return {
     async getCurrentContext() {
-      const headers = await getHeaders()
-      const session = await auth.api.getSession({ headers })
-      if (!session?.user) return null
-
-      const [user] = await db
-        .select({ status: users.status })
-        .from(users)
-        .where(eq(users.id, session.user.id))
-        .limit(1)
-
-      if (user?.status === 'suspended' || user?.status === 'banned') {
-        throw new AppError('FORBIDDEN', 'Account suspended')
-      }
+      const { session, suspended } = await readSession(await getHeaders())
+      if (suspended) throw new AppError('FORBIDDEN', 'Account suspended')
+      if (!session) return null
 
       return {
         userId: asUserId(session.user.id),

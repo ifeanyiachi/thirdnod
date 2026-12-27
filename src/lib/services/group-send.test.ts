@@ -21,11 +21,14 @@ vi.mock('../db', () => {
 })
 vi.mock('../db/schema', () => ({ groupNodContributors: {}, groupNods: {}, nodRecipients: {}, users: {} }))
 vi.mock('./email-dispatch', () => ({
-  deliverGroupNodEmail: vi.fn(() => Promise.resolve()),
+  deliverGroupNodEmail: vi.fn(() => Promise.resolve(true)),
   notifyContributorsOfPublish: vi.fn(() => Promise.resolve()),
 }))
 
+vi.mock('./email-limits', () => ({ claimEmail: vi.fn(() => Promise.resolve(true)) }))
+
 import { sendScheduledGroup } from './group-send'
+import { claimEmail } from './email-limits'
 import { deliverGroupNodEmail, notifyContributorsOfPublish } from './email-dispatch'
 
 describe('sendScheduledGroup', () => {
@@ -55,11 +58,19 @@ describe('sendScheduledGroup', () => {
     )
     const finished: string[] = []
     const slowly = (name: string) => () =>
-      new Promise<void>((resolve) => setTimeout(() => (finished.push(name), resolve()), 5))
+      new Promise<boolean>((resolve) => setTimeout(() => (finished.push(name), resolve(true)), 5))
     vi.mocked(deliverGroupNodEmail).mockImplementationOnce(slowly('recipient'))
-    vi.mocked(notifyContributorsOfPublish).mockImplementationOnce(slowly('contributors'))
+    vi.mocked(notifyContributorsOfPublish).mockImplementationOnce(async () => void (await slowly('contributors')()))
     await sendScheduledGroup('g1')
     expect(finished.sort()).toEqual(['contributors', 'recipient'])
+  })
+
+  it('leaves the card scheduled when the organizer is over their email limit', async () => {
+    results.push([{ id: 'g1', organizerId: 'u1', organizerName: 'Ada', recipientEmail: 'sam@example.com' }], [{ value: 2 }])
+    vi.mocked(claimEmail).mockResolvedValueOnce(false)
+    await expect(sendScheduledGroup('g1')).resolves.toBe('skipped')
+    expect(claimEmail).toHaveBeenCalledWith('u1', 'nod', 'sam@example.com')
+    expect(updates).toHaveLength(0)
   })
 
   it('does nothing for a cancelled, rescheduled or already-sent card', async () => {

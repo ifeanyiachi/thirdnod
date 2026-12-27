@@ -29,8 +29,12 @@ function ForgotPasswordPage() {
     await authClient.requestPasswordReset(
       { email, redirectTo: '/reset-password' },
       {
-        onError: () => {
-          setSent(true)
+        onError: (ctx) => {
+          setError(
+            ctx.response?.status === 429
+              ? 'Too many reset emails requested. Please try again later.'
+              : 'We couldn’t send the email. Please try again.',
+          )
           setLoading(false)
         },
         onSuccess: () => {

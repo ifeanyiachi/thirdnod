@@ -1,4 +1,5 @@
-import { PutObjectCommand } from '@aws-sdk/client-s3'
+import { DeleteObjectCommand, PutObjectCommand } from '@aws-sdk/client-s3'
+import { isOwnMediaUrl } from '../media-url'
 import { getR2Client, getR2Bucket, getR2PublicUrl } from '../r2'
 
 export async function storeInR2(
@@ -17,6 +18,13 @@ export async function storeInR2(
     }),
   )
   return `${getR2PublicUrl()}/${key}`
+}
+
+/** Deletes a stored file, given its address. Does nothing for one outside `folder` or not ours. */
+export async function deleteFromR2(url: string, folder: string) {
+  const start = `${getR2PublicUrl()}/${folder}`
+  if (!isOwnMediaUrl(url) || !url.startsWith(start)) return
+  await getR2Client().send(new DeleteObjectCommand({ Bucket: getR2Bucket(), Key: decodeURIComponent(url.slice(getR2PublicUrl().length + 1)) }))
 }
 
 export async function resizeSquare(

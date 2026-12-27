@@ -24,6 +24,18 @@ type CacheEntry = {
 const entries = new Map<string, CacheEntry>()
 const counters = new Map<string, number>()
 const CACHE_METRIC_FLUSH_THRESHOLD = 20
+// Keys include searches and page cursors, so without a cap anyone could fill the memory.
+const MAX_ENTRIES = 500
+
+function makeRoom(now: number) {
+  if (entries.size < MAX_ENTRIES) return
+  for (const [key, entry] of entries) if (entry.expiresAt <= now) entries.delete(key)
+  // A Map keeps the order things were added in: the oldest go first.
+  for (const key of entries.keys()) {
+    if (entries.size < MAX_ENTRIES) return
+    entries.delete(key)
+  }
+}
 
 function metric(
   namespace: CacheNamespace,
@@ -73,6 +85,7 @@ export async function getOrSetCached<T>(input: {
 
   const value = await input.loader()
   if (input.ttlMs > 0) {
+    makeRoom(now)
     entries.set(fullKey, { value, expiresAt: now + input.ttlMs })
   }
   return value

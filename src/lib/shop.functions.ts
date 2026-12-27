@@ -15,7 +15,7 @@ import {
 } from 'drizzle-orm'
 import { db } from './db'
 import { getOrSetCached } from './cache'
-import { auth } from './auth'
+import { readSession } from './active-session'
 import { getCurrencyForCountry } from './country'
 import { buildSendRow, lowestPrice, type SuggestionRule } from './send-row-gifts'
 import { recommendGifts } from './ai-agent.functions'
@@ -383,7 +383,7 @@ const AI_GIFTS_MAX_CANDIDATES = 150
 export const getSendRowGifts = createServerFn({ method: 'POST' })
   .inputValidator((data: unknown) => getSendRowGiftsSchema.parse(data))
   .handler(async ({ data }) => {
-    const session = await auth.api.getSession({ headers: getRequestHeaders() })
+    const { session } = await readSession(getRequestHeaders())
     let country: string | null = null
     if (session) {
       const [row] = await db

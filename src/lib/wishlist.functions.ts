@@ -5,6 +5,7 @@ import { ensureSession } from './auth.functions'
 import { db } from './db'
 import { ownMediaUrl } from './media-url'
 import { CHECKOUT_MINUTES, ORDER_HOLD_MS } from './order-hold'
+import { rateLimit } from './rate-limit'
 import {
   wishlists,
   wishlistItems,
@@ -485,7 +486,10 @@ export const getRecipientBankDetails = createServerFn({ method: 'POST' })
   .inputValidator((data: unknown) => getBankDetailsForItemSchema.parse(data))
   .handler(async ({ data }) => {
     await ensureWishlistFeatureEnabled()
-    await ensureSession()
+    const session = await ensureSession()
+    // Enough for giving gifts, too few to collect account numbers.
+    const { ok } = await rateLimit({ name: 'wishlist-bank-details', key: session.user.id, limit: 20, windowMs: 24 * 60 * 60_000 })
+    if (!ok) throw new Error('Too many bank details opened today. Please try again tomorrow.')
 
     const [item] = await db
       .select({

@@ -3,10 +3,11 @@ import { drizzleAdapter } from 'better-auth/adapters/drizzle'
 import { tanstackStartCookies } from 'better-auth/tanstack-start'
 import { emailOTP } from 'better-auth/plugins'
 import { APIError, createAuthMiddleware } from 'better-auth/api'
+import { eq } from 'drizzle-orm'
 import { db } from './db'
 import * as schema from './db/schema'
 import { sendEmail, escapeHtml } from './email'
-import { buildEmailHtml } from './email-templates'
+import { buildEmailHtml, nameForEmail } from './email-templates'
 import { env } from './env'
 import { clientIpHeaders, rateLimit, rateLimitByHeaders } from './rate-limit'
 import { captureDevOtp, devOtpCaptureEnabled } from './dev-otp-sink'
@@ -32,6 +33,27 @@ Expires in 10 minutes. If you didn't ask for it, you can ignore this email.`
   if (!result.ok) console.error('[auth] sign-in code email failed', result.error)
 }
 
+async function sendPasswordResetEmail({ user, token }: { user: { email: string; name: string }; token: string }) {
+  const resetUrl = `${env.BETTER_AUTH_URL}/reset-password?token=${encodeURIComponent(token)}`
+  const name = nameForEmail(user.name)
+  const result = await sendEmail({
+    to: user.email,
+    subject: 'Reset your Thirdnod password',
+    html: buildEmailHtml({
+      headerTitle: 'Reset your password',
+      bodyHtml: `<p style="margin:0 0 24px;font-size:15px;line-height:1.6;color:#44403c;">
+            Hi ${escapeHtml(name)},<br><br>
+            Someone asked to reset your Thirdnod password. The link works for one hour. Setting a new password signs you out on every device.<br><br>
+            If it wasn’t you, ignore this email and your password stays the same.
+          </p>`,
+      ctaUrl: resetUrl,
+      ctaLabel: 'Choose a new password',
+    }),
+    text: `Hi ${name},\n\nSomeone asked to reset your Thirdnod password. Choose a new one here within one hour:\n\n${resetUrl}\n\nIf it wasn't you, ignore this email and your password stays the same.`,
+  })
+  if (!result.ok) console.error('[auth] password reset email failed', result.error)
+}
+
 export const auth = betterAuth({
   // The email code plugin also adds these. The app only signs in with codes, and codes for the
   // rest would be made but never emailed, so all they allow is guessing.
@@ -53,6 +75,21 @@ export const auth = betterAuth({
     enabled: true,
     requireEmailVerification: true,
     minPasswordLength: 8,
+    sendResetPassword: sendPasswordResetEmail,
+    // Whoever else is signed in may be why it's being reset.
+    revokeSessionsOnPasswordReset: true,
+  },
+  databaseHooks: {
+    session: {
+      create: {
+        before: async (session) => {
+          const [user] = await db.select({ status: schema.users.status }).from(schema.users).where(eq(schema.users.id, session.userId)).limit(1)
+          if (user?.status === 'suspended' || user?.status === 'banned') {
+            throw new APIError('FORBIDDEN', { message: 'This account is closed or suspended. Email hello@thirdnod.com for help.' })
+          }
+        },
+      },
+    },
   },
   emailVerification: {
     sendOnSignUp: true,
@@ -72,14 +109,14 @@ export const auth = betterAuth({
         headerTitle: 'Verify your email',
         headerSubtitle: 'Welcome to Thirdnod!',
         bodyHtml: `<p style="margin:0 0 24px;font-size:15px;line-height:1.6;color:#44403c;">
-            Hi ${escapeHtml(user.name)},<br><br>
+            Hi ${escapeHtml(nameForEmail(user.name))},<br><br>
             Thanks for signing up. Please verify your email address to get started.
           </p>`,
         ctaUrl: verifyUrl,
         ctaLabel: 'Verify email address',
       })
 
-      const text = `Hi ${user.name},\n\nThanks for signing up for Thirdnod. Please verify your email address by visiting this link:\n\n${verifyUrl}\n\nSent with love via Thirdnod`
+      const text = `Hi ${nameForEmail(user.name)},\n\nThanks for signing up for Thirdnod. Please verify your email address by visiting this link:\n\n${verifyUrl}\n\nSent with love via Thirdnod`
 
       await sendEmail({
         to: user.email,
@@ -133,6 +170,17 @@ export const auth = betterAuth({
         if (!guesses.ok) {
           throw new APIError('TOO_MANY_REQUESTS', { message: 'Too many attempts. Please wait an hour, or sign in another way.' })
         }
+        return
+      }
+      // Counted for every address, with an account or not, so the answer doesn't say which.
+      if (ctx.path === '/request-password-reset' && typeof ctx.body?.email === 'string') {
+        const resets = await rateLimit({
+          name: 'password-reset-email',
+          key: ctx.body.email.trim().toLowerCase().slice(0, 255),
+          limit: 3,
+          windowMs: 60 * 60_000,
+        })
+        if (!resets.ok) throw new APIError('TOO_MANY_REQUESTS', { message: 'Too many reset emails requested. Please try again in an hour.' })
         return
       }
       if (ctx.path !== '/email-otp/send-verification-otp') return

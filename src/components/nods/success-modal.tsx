@@ -50,7 +50,7 @@ export function SuccessModal({
   theme: NodTheme
   email: string
   /** How that email went; ignored without an email. */
-  emailState: NodEmailState
+  emailState: NodEmailState | 'limited'
   phoneNumber: string
   /** The recipient was added to (or updated in) the sender's contacts. */
   contactSaved?: boolean
@@ -64,7 +64,7 @@ export function SuccessModal({
   const [copied, setCopied] = useState(false)
   const firstName = recipientName.split(/\s+/)[0] || 'them'
   const hasEmail = email.trim().length > 0
-  const emailed = hasEmail && emailState !== 'failed'
+  const emailed = hasEmail && (emailState === 'sent' || emailState === 'sending')
   const whatsApp = emailed ? null : whatsappReminderUrl(phoneNumber, `I sent you a nod: ${noteUrl}`)
   const shownUrl = noteUrl.replace(/^https?:\/\//, '')
 
@@ -99,7 +99,13 @@ export function SuccessModal({
 
           <ul className="flex flex-col gap-3.5">
             {emailed && <Detail icon={Mail} title={`${emailState === 'sending' ? 'Emailing' : 'Emailed to'} ${email.trim()}`} note="It opens straight to your card" />}
-            {hasEmail && !emailed && <Detail icon={Mail} title={`We couldn’t email ${email.trim()}`} note="Share the link below instead" />}
+            {hasEmail && !emailed && (
+              <Detail
+                icon={Mail}
+                title={emailState === 'limited' ? 'You’ve reached today’s email limit' : `We couldn’t email ${email.trim()}`}
+                note="Share the link below instead"
+              />
+            )}
             {copyNote && <Detail icon={Printer} title={copyNote} />}
             {contactSaved && (
               <Detail icon={UserCheck} title={`${recipientName} saved to your contacts`} note="Pick the name next time, no retyping" />

@@ -1,11 +1,12 @@
 import { createServerFn } from '@tanstack/react-start'
+import { getRequestHeaders } from '@tanstack/react-start/server'
 import { eq, and } from 'drizzle-orm'
 import { ensureSession, getSession } from './auth.functions'
 import { ALLOWED_CONTRIBUTION_IMAGE_TYPES, ALLOWED_AUDIO_TYPES, MAX_IMAGE_SIZE_MB, MAX_AUDIO_SIZE_MB } from './constants'
 import { db } from './db'
 import { groupNods } from './db/schema'
 import { storeInR2, resizeSquare, optimizeImage, sanitizeFilename, replaceExtension, audioExtension, validateFile } from './services/storage'
-import { rateLimit } from './rate-limit'
+import { getClientIp, rateLimit } from './rate-limit'
 import { requireWorkspaceMember } from './workspace-auth'
 
 export { storeInR2, resizeSquare, optimizeImage, sanitizeFilename, replaceExtension }
@@ -31,12 +32,13 @@ function releaseUploadSlot() {
   }
 }
 
+/** Lets in a signed-in person, or a guest with an open card's invite code, up to their limit. */
 async function ensureContributionAccess(formData: FormData) {
   const session = await getSession()
-  if (session) return
+  if (session) return ensureUploadAllowed([{ name: 'upload', key: session.user.id, limit: 20 }])
 
-  const inviteCode = formData.get('inviteCode') as string | null
-  if (!inviteCode) throw new Error('Unauthorized')
+  const inviteCode = formData.get('inviteCode')
+  if (typeof inviteCode !== 'string' || !inviteCode) throw new Error('Unauthorized')
 
   const [group] = await db
     .select({ id: groupNods.id })
@@ -50,15 +52,25 @@ async function ensureContributionAccess(formData: FormData) {
     .limit(1)
 
   if (!group) throw new Error('Unauthorized')
+
+  // By network first, so one guest runs out before the card's shared allowance does.
+  await ensureUploadAllowed([
+    { name: 'upload-guest', key: getClientIp(getRequestHeaders()), limit: 20 },
+    { name: 'upload-card', key: group.id, limit: 100 },
+  ])
+}
+
+async function ensureUploadAllowed(limits: { name: string; key: string; limit: number }[]) {
+  for (const limit of limits) {
+    const { ok } = await rateLimit({ ...limit, windowMs: 300_000 })
+    if (!ok) throw new Error('Upload rate limit exceeded. Please try again later.')
+  }
 }
 
 export const uploadContributionPhoto = createServerFn({ method: 'POST' })
   .inputValidator((formData: FormData) => formData)
   .handler(async ({ data: formData }) => {
     await ensureContributionAccess(formData)
-    const session = await getSession()
-    const { ok } = await rateLimit({ name: 'upload', key: session?.user?.id ?? 'anon', limit: 20, windowMs: 300_000 })
-    if (!ok) throw new Error('Upload rate limit exceeded. Please try again later.')
 
     const rawFile = formData.get('file') as File | null
     const file = await validateFile(rawFile, ALLOWED_CONTRIBUTION_IMAGE_TYPES, MAX_IMAGE_SIZE_MB)
@@ -82,9 +94,6 @@ export const uploadContributionAudio = createServerFn({ method: 'POST' })
   .inputValidator((formData: FormData) => formData)
   .handler(async ({ data: formData }) => {
     await ensureContributionAccess(formData)
-    const session = await getSession()
-    const { ok } = await rateLimit({ name: 'upload', key: session?.user?.id ?? 'anon', limit: 20, windowMs: 300_000 })
-    if (!ok) throw new Error('Upload rate limit exceeded. Please try again later.')
 
     const rawFile = formData.get('file') as File | null
     const file = await validateFile(rawFile, ALLOWED_AUDIO_TYPES, MAX_AUDIO_SIZE_MB, 'Audio')

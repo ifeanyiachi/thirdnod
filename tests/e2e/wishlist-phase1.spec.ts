@@ -81,7 +81,8 @@ test('a new item is still last after a reload', async ({ page, baseURL }) => {
 
 test('saving the address from the store prompt opens the store and does not ask again', async ({ page, baseURL }) => {
   test.setTimeout(120_000)
-  await sql`update users set shipping_address = null where id = ${userId}`
+  // With no country saved, the store asks for one over the top of itself a moment after opening.
+  await sql`update users set shipping_address = null, country_code = coalesce(country_code, 'NG') where id = ${userId}`
   await apiSignIn(page, baseURL!, { email: EMAIL, password: PASSWORD })
   await openWishlist(page)
 

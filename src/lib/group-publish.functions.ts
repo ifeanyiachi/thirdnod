@@ -16,6 +16,7 @@ import { scheduleEventIfNotExists } from './event-queue'
 import { sendProblem } from './group-send'
 import { whatsappReminderUrl } from './group-invite-links'
 import { ANONYMOUS_SIGNER } from './group-invite-public'
+import { claimEmail } from './services/email-limits'
 import { countSendableCards, publishGroup } from './services/group-send'
 import { resolveOccasionKey } from './occasions'
 import { resolveGroupCover } from './services/group-cover'
@@ -84,12 +85,13 @@ export const sendGroupCard = createServerFn({ method: 'POST' })
         .update(groupNods)
         .set({ scheduledPublishAt: scheduledAt, updatedAt: new Date() })
         .where(and(eq(groupNods.id, data.groupId), eq(groupNods.status, 'draft')))
-      return { status: 'scheduled' as const, scheduledAt: scheduledAt.toISOString(), revealUrl: null, recipientKey: null, whatsappUrl: null }
+      return { status: 'scheduled' as const, scheduledAt: scheduledAt.toISOString(), revealUrl: null, recipientKey: null, whatsappUrl: null, emailed: false, emailLimited: false }
     }
 
+    const emailLimited = data.delivery === 'email' && !(await claimEmail(session.user.id, 'nod', email!))
     const sent = await publishGroup(data.groupId, {
       organizerName: session.user.name,
-      emailRecipient: data.delivery === 'email',
+      emailRecipient: data.delivery === 'email' && !emailLimited,
     })
     if (!sent) throw new Error('This card has already been sent')
 
@@ -99,7 +101,7 @@ export const sendGroupCard = createServerFn({ method: 'POST' })
       data.delivery === 'whatsapp'
         ? whatsappReminderUrl(phone, `${name}, a few of us made you something. Open it here: ${revealUrl}`)
         : null
-    return { status: 'sent' as const, scheduledAt: null, revealUrl, recipientKey: recipientKey(data.groupId), whatsappUrl }
+    return { status: 'sent' as const, scheduledAt: null, revealUrl, recipientKey: recipientKey(data.groupId), whatsappUrl, emailed: sent.emailed, emailLimited }
   })
 
 /** Stop a scheduled send; the card stays open for signing. */

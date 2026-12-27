@@ -85,7 +85,8 @@ export async function requireWorkspaceMember(slug: string) {
   } else {
     const check = queryWorkspaceMember(slug, session.user.id)
     pendingChecks.set(cacheKey, check)
-    check.finally(() => pendingChecks.delete(cacheKey))
+    // The caller handles a failure below. This copy of the promise has to as well, or it's unhandled.
+    check.finally(() => pendingChecks.delete(cacheKey)).catch(() => {})
     row = await check
   }
 

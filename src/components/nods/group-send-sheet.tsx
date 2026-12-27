@@ -66,7 +66,7 @@ export function GroupSendSheet({
   const [at, setAt] = useState(() => toLocalInput(scheduledAt ? new Date(scheduledAt) : defaultSendTime(deadline)))
   const [sending, setSending] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const [sent, setSent] = useState<{ revealUrl: string; recipientKey: string; whatsappUrl: string | null } | null>(null)
+  const [sent, setSent] = useState<{ revealUrl: string; recipientKey: string; whatsappUrl: string | null; emailed: boolean; emailLimited: boolean } | null>(null)
   const [copied, setCopied] = useState(false)
 
   const atDate = at ? new Date(at) : null
@@ -105,7 +105,7 @@ export function GroupSendSheet({
         onScheduled(result.scheduledAt!, { email: emailValue.trim() })
         onOpenChange(false)
       } else {
-        setSent({ revealUrl: result.revealUrl!, recipientKey: result.recipientKey!, whatsappUrl: result.whatsappUrl })
+        setSent({ revealUrl: result.revealUrl!, recipientKey: result.recipientKey!, whatsappUrl: result.whatsappUrl, emailed: result.emailed, emailLimited: result.emailLimited })
         onSent()
       }
     } catch (err) {
@@ -159,13 +159,19 @@ export function GroupSendSheet({
       >
         <SheetHeader className="border-b border-gather-seat-dim pb-4">
           <SheetTitle className="text-title text-gather-ink">
-            {sent ? `Sent to ${who}` : `Send to ${who}?`}
+            {!sent ? `Send to ${who}?` : delivery === 'email' && !sent.emailed ? 'The card is ready' : `Sent to ${who}`}
           </SheetTitle>
         </SheetHeader>
 
         {sent ? (
           <div className="flex-1 space-y-4 overflow-y-auto px-5 py-5" data-testid="send-done">
-            {delivery === 'email' && <p className="text-body text-gather-ink">We&rsquo;ve emailed {who} their card.</p>}
+            {delivery === 'email' && (
+              <p className="text-body text-gather-ink">
+                {sent.emailed
+                  ? `We’ve emailed ${who} their card.`
+                  : `${sent.emailLimited ? 'You’ve reached today’s email limit' : `We couldn’t email ${who}`}. Share this link with them instead.`}
+              </p>
+            )}
             {delivery === 'whatsapp' && sent.whatsappUrl && (
               <>
                 <p className="text-body text-gather-ink">One last tap: send {who} the link on WhatsApp.</p>

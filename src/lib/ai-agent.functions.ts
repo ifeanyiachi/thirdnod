@@ -4,13 +4,12 @@ import { getRequestHeaders } from '@tanstack/react-start/server'
 import { eq } from 'drizzle-orm'
 import { createOpenAI } from '@ai-sdk/openai'
 import { generateText, Output } from 'ai'
-import { auth } from './auth'
+import { readSession } from './active-session'
 import { db } from './db'
-import { aiAgentSettings, aiAgentUsage } from './db/schema'
-import { decrypt } from './crypto'
-import { guestAiAllowed, guestAiRateLimit, type VisibilityConfig } from './ai-agent.types'
-import { rateLimitByHeaders } from './rate-limit'
+import { aiAgentSettings } from './db/schema'
+import { guestAiAllowed, type VisibilityConfig } from './ai-agent.types'
 import { OCCASIONS } from './occasions'
+import { aiConnection, openRouterUrl, reserveAiMessage } from './services/ai-usage'
 
 export const getAiAgentVisibility = createServerFn({ method: 'GET' }).handler(
   async () => {
@@ -38,109 +37,6 @@ export const getAiAgentVisibility = createServerFn({ method: 'GET' }).handler(
   },
 )
 
-function getPeriodStart(period: string): Date {
-  const now = new Date()
-  switch (period) {
-    case 'daily':
-      return new Date(now.getFullYear(), now.getMonth(), now.getDate())
-    case 'weekly': {
-      const day = now.getDay()
-      const diff = now.getDate() - day + (day === 0 ? -6 : 1)
-      return new Date(now.getFullYear(), now.getMonth(), diff)
-    }
-    case 'monthly':
-      return new Date(now.getFullYear(), now.getMonth(), 1)
-    default:
-      return new Date(now.getFullYear(), now.getMonth(), now.getDate())
-  }
-}
-
-export const checkAiRateLimit = createServerFn({ method: 'POST' }).handler(
-  async () => {
-    const headers = getRequestHeaders()
-    const session = await auth.api.getSession({ headers })
-    if (!session?.user) throw new Error('Unauthorized')
-
-    const [settings] = await db
-      .select({
-        userMessageLimit: aiAgentSettings.userMessageLimit,
-        userLimitPeriod: aiAgentSettings.userLimitPeriod,
-        userLimitExpiresAt: aiAgentSettings.userLimitExpiresAt,
-      })
-      .from(aiAgentSettings)
-      .where(eq(aiAgentSettings.id, 'default'))
-      .limit(1)
-
-    if (!settings?.userMessageLimit || !settings.userLimitPeriod) {
-      return { allowed: true, remaining: null }
-    }
-
-    if (
-      settings.userLimitExpiresAt &&
-      new Date() > settings.userLimitExpiresAt
-    ) {
-      return { allowed: true, remaining: null }
-    }
-
-    const [usage] = await db
-      .select()
-      .from(aiAgentUsage)
-      .where(eq(aiAgentUsage.userId, session.user.id))
-      .limit(1)
-
-    if (!usage) {
-      return { allowed: true, remaining: settings.userMessageLimit }
-    }
-
-    const periodStart = getPeriodStart(settings.userLimitPeriod)
-
-    if (usage.periodStart < periodStart) {
-      await db
-        .update(aiAgentUsage)
-        .set({ messageCount: 0, periodStart, updatedAt: new Date() })
-        .where(eq(aiAgentUsage.id, usage.id))
-      return { allowed: true, remaining: settings.userMessageLimit }
-    }
-
-    const remaining = settings.userMessageLimit - usage.messageCount
-    return { allowed: remaining > 0, remaining: Math.max(0, remaining) }
-  },
-)
-
-export const incrementAiUsage = createServerFn({ method: 'POST' }).handler(
-  async () => {
-    const headers = getRequestHeaders()
-    const session = await auth.api.getSession({ headers })
-    if (!session?.user) throw new Error('Unauthorized')
-
-    const [existing] = await db
-      .select()
-      .from(aiAgentUsage)
-      .where(eq(aiAgentUsage.userId, session.user.id))
-      .limit(1)
-
-    const now = new Date()
-
-    if (existing) {
-      await db
-        .update(aiAgentUsage)
-        .set({
-          messageCount: existing.messageCount + 1,
-          updatedAt: now,
-        })
-        .where(eq(aiAgentUsage.id, existing.id))
-    } else {
-      await db.insert(aiAgentUsage).values({
-        userId: session.user.id,
-        messageCount: 1,
-        periodStart: now,
-      })
-    }
-
-    return { success: true }
-  },
-)
-
 const TONE_LABELS: Record<string, string> = {
   warm: 'warm and caring',
   professional: 'professional and polished',
@@ -151,7 +47,7 @@ const TONE_LABELS: Record<string, string> = {
 }
 
 const enhanceInputSchema = z.object({
-  message: z.string().min(1),
+  message: z.string().min(1).max(5000),
   tone: z.enum(['warm', 'professional', 'playful', 'poetic', 'heartfelt', 'concise']),
 })
 
@@ -163,13 +59,14 @@ const giftRecommendationSchema = z.object({
 /**
  * The model for an AI feature in the nod composer (Enhance, gift suggestions),
  * after the access checks they share: guests follow the admin's "Require
- * authentication" toggle for nod creation and the per-IP guest limit;
- * signed-in users their per-user quota. Throws when AI can't be used.
- * Call `recordUsage` after a successful call.
+ * authentication" toggle for nod creation. Takes one message out of the caller's
+ * allowance, so call it only when the AI is about to be used. Throws when AI
+ * can't be used; null when `isOn` says the admin turned the feature off.
  */
-async function prepareComposerAi() {
+async function prepareComposerAi(isOn: (settings: typeof aiAgentSettings.$inferSelect) => boolean = () => true) {
   const headers = getRequestHeaders()
-  const session = await auth.api.getSession({ headers })
+  const { session, suspended } = await readSession(headers)
+  if (suspended) throw new Error('Account suspended')
 
   const [settings] = await db
     .select()
@@ -177,63 +74,24 @@ async function prepareComposerAi() {
     .where(eq(aiAgentSettings.id, 'default'))
     .limit(1)
 
-  if (!session?.user) {
-    if (!settings || !guestAiAllowed(settings.visibility, 'nodCreation')) throw new Error('Unauthorized')
-    const guestLimit = guestAiRateLimit(settings)
-    if (guestLimit && !(await rateLimitByHeaders(headers, guestLimit)).ok) {
-      throw new Error('AI limit reached. Create an account to keep using AI.')
-    }
+  if (!session && !guestAiAllowed(settings?.visibility, 'nodCreation')) throw new Error('Unauthorized')
+
+  const connection = aiConnection(settings)
+  if (!settings || !connection) throw new Error('AI is not available right now')
+  if (!isOn(settings)) return null
+
+  if (!(await reserveAiMessage(session?.user.id ?? null, headers, settings))) {
+    throw new Error(session ? 'You’ve reached your AI limit. Please try again later.' : 'AI limit reached. Create an account to keep using AI.')
   }
 
-  if (!settings?.openrouterApiKey) {
-    throw new Error('AI is not configured for this workspace')
-  }
-
-  // Ensure the API key is decrypted — the encryptedText custom type may
-  // silently fail to decrypt in some server contexts, returning ciphertext.
-  let apiKey = settings.openrouterApiKey
-  if (!apiKey.startsWith('sk-')) {
-    const parts = apiKey.split(':')
-    if (parts.length === 3) {
-      apiKey = decrypt(apiKey)
-    }
-  }
-
-  const activeModel =
-    settings.activeModelSlot === 'b'
-      ? settings.modelSlotB
-      : settings.modelSlotA
-
-  if (!activeModel) {
-    throw new Error('No AI model configured')
-  }
-
-  // Per-user quota; guests were already capped per IP above.
-  if (session?.user) {
-    const rateCheck = await checkAiRateLimit()
-    if (!rateCheck.allowed) {
-      throw new Error('Rate limit exceeded. Please try again later.')
-    }
-  }
-
-  const openrouter = createOpenAI({
-    baseURL: 'https://openrouter.ai/api/v1',
-    apiKey,
-  })
-
-  return {
-    model: openrouter(activeModel),
-    settings,
-    recordUsage: async () => {
-      if (session?.user) await incrementAiUsage()
-    },
-  }
+  return createOpenAI({ baseURL: openRouterUrl(), apiKey: connection.apiKey })(connection.model)
 }
 
 export const enhanceMessage = createServerFn({ method: 'POST' })
   .inputValidator((data: unknown) => enhanceInputSchema.parse(data))
   .handler(async ({ data }) => {
-    const { model, recordUsage } = await prepareComposerAi()
+    const model = await prepareComposerAi()
+    if (!model) throw new Error('AI is not available right now')
     const toneDescription = TONE_LABELS[data.tone] ?? data.tone
 
     try {
@@ -245,12 +103,11 @@ export const enhanceMessage = createServerFn({ method: 'POST' })
         temperature: 0.8,
       })
 
-      await recordUsage()
-
       return { enhanced: result.text }
     } catch (e) {
-      const message = e instanceof Error ? e.message : 'Unknown error'
-      throw new Error(`Enhancement failed: ${message}`, { cause: e })
+      // The AI company's own message can name our key or plan, so it stays in the log.
+      console.error('[ai] Rewriting a message failed:', e)
+      throw new Error('We couldn’t rewrite your message. Please try again.', { cause: e })
     }
   })
 
@@ -282,8 +139,8 @@ export const recommendGifts = createServerOnlyFn(
     candidates: GiftRecommendationCandidate[]
     timeoutMs: number
   }): Promise<{ occasion: string | null; productIds: string[] } | null> => {
-    const { model, settings, recordUsage } = await prepareComposerAi()
-    if (!settings.giftSuggestionsEnabled) return null
+    const model = await prepareComposerAi((settings) => settings.giftSuggestionsEnabled)
+    if (!model) return null
 
     const catalog = candidates
       .map((c) =>
@@ -310,7 +167,6 @@ ${catalog}`,
       timeout: timeoutMs,
     })
 
-    await recordUsage()
     return output
   },
 )

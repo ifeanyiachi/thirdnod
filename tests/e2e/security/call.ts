@@ -33,7 +33,9 @@ export async function createPerson(label: string): Promise<Person> {
     .values({ email, name, displayName: name, username, emailVerified: true, status: 'active' })
     .returning({ id: users.id })
   const token = randomBytes(24).toString('hex')
-  await db.insert(sessions).values({ userId: user!.id, token, expiresAt: new Date(Date.now() + 3_600_000) })
+  // A full-length session: a shorter one gets renewed, and the request client would keep the renewed
+  // cookie and send it with later signed-out calls.
+  await db.insert(sessions).values({ userId: user!.id, token, expiresAt: new Date(Date.now() + 30 * 24 * 3_600_000) })
   // How Better Auth signs its session cookie.
   const signature = createHmac('sha256', process.env.BETTER_AUTH_SECRET!).update(token).digest('base64')
   return { id: user!.id, email, name, username, cookie: `better-auth.session_token=${encodeURIComponent(`${token}.${signature}`)}` }
@@ -53,7 +55,8 @@ export function requestHeaders(who: Person | null, ip = randomIp(), origin = 'ht
   return {
     origin,
     'x-forwarded-for': ip,
-    ...(who ? { cookie: who.cookie } : {}),
+    // Always set: without it, the request client adds whatever cookies earlier calls left behind.
+    cookie: who?.cookie ?? '',
   }
 }
 
@@ -77,11 +80,13 @@ export async function callServerFn(
   who: Person | null,
   file: string,
   name: string,
-  options: { data?: unknown; form?: Record<string, { name: string; mimeType: string; buffer: Buffer }>; method?: 'GET' | 'POST'; ip?: string; origin?: string } = {},
+  options: { data?: unknown; form?: Record<string, { name: string; mimeType: string; buffer: Buffer }>; method?: 'GET' | 'POST'; ip?: string; origin?: string; keptCookies?: boolean } = {},
 ): Promise<CallResult> {
   const id = createHash('sha256').update(`src/lib/${file}--${name}_createServerFn_handler`).digest('hex')
   const method = options.form ? 'POST' : (options.method ?? 'POST')
   const headers = { ...requestHeaders(who, options.ip, options.origin), 'x-tsr-serverFn': 'true', accept: 'application/json' }
+  // As the browser that signed in through this request context, rather than as `who`.
+  if (options.keptCookies) delete (headers as Record<string, string>).cookie
   const payload = options.data === undefined ? undefined : JSON.stringify(toJSON({ data: options.data }))
 
   const res = await request.fetch(`/_serverFn/${id}`, {

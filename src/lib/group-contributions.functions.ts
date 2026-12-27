@@ -23,6 +23,7 @@ import {
 } from './db/schema'
 import { getRequestHeaders } from '@tanstack/react-start/server'
 import { sendEmail, escapeHtml } from './email'
+import { nameForEmail } from './email-templates'
 import { env } from './env'
 import { getClientIp, rateLimit } from './rate-limit'
 import { validateThemeSelection } from './theme-validation'
@@ -885,13 +886,19 @@ async function ensureGroupOrganizer(groupNodId: string, userId: string) {
 
 /* ─── Email Notifications ──────────────────────────────────────────────── */
 
-async function notifyOrganizerOfContribution(ctx: {
+async function notifyOrganizerOfContribution(typed: {
   groupId: string
   organizerId: string
   title: string | null
   contributorName: string
   recipientName: string | null
 }) {
+  const ctx = {
+    ...typed,
+    title: nameForEmail(typed.title ?? ''),
+    contributorName: nameForEmail(typed.contributorName),
+    recipientName: nameForEmail(typed.recipientName ?? ''),
+  }
   const [organizer] = await db
     .select({ email: users.email, name: users.name })
     .from(users)

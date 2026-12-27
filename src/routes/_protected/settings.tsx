@@ -128,6 +128,9 @@ function ProfileTab({ data, initialBankDetails }: { data: SettingsData; initialB
   const [displayName, setDisplayName] = useState(data.profile.displayName ?? '')
   const [username, setUsername] = useState(data.profile.username ?? '')
   const [bio, setBio] = useState(data.profile.bio ?? '')
+  // Only the browser knows it, so the server leaves it out.
+  const [origin, setOrigin] = useState('')
+  useEffect(() => setOrigin(window.location.origin), [])
   const [whatsapp, setWhatsapp] = useState(data.profile.whatsappNumber ?? '')
   const [avatarUrl, setAvatarUrl] = useState(data.profile.image)
   const [saving, setSaving] = useState(false)
@@ -372,7 +375,7 @@ function ProfileTab({ data, initialBankDetails }: { data: SettingsData; initialB
           )}
           {username && usernameStatus !== 'taken' && (
             <p className="text-caption text-muted-foreground">
-              {window.location.origin}/u/{username}
+              {origin}/u/{username}
             </p>
           )}
         </div>
