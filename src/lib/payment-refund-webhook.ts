@@ -111,6 +111,7 @@ export async function applyPaymentRefundWebhook(input: NormalizedPaymentRefundWe
       .update(payments)
       .set({
         refundAmount: formatMinorAmount(refundedMinor, payment.currencyCode),
+        refundReason: storedRefund.reason || undefined,
         status: fullyRefunded ? 'refunded' : 'partially_refunded',
         refundedAt: fullyRefunded ? now : null,
         providerResponse: nextResponse,
