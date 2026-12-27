@@ -3,6 +3,7 @@ import { createServerFn } from '@tanstack/react-start'
 import { eq, and, asc, gt, max, sql } from 'drizzle-orm'
 import { ensureSession } from './auth.functions'
 import { db } from './db'
+import { ownMediaUrl } from './media-url'
 import {
   wishlists,
   wishlistItems,
@@ -156,7 +157,7 @@ export const updateWishlist = createServerFn({ method: 'POST' })
 const addCustomItemSchema = z.object({
   name: z.string().min(1).max(255),
   description: z.string().max(1000).optional(),
-  imageUrl: z.string().max(500).optional(),
+  imageUrl: ownMediaUrl.optional(),
   price: z.string().regex(/^\d+(\.\d{1,2})?$/),
   currencyCode: z.string().length(3).optional(),
 })

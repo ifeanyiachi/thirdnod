@@ -3,6 +3,7 @@ import { createServerFn } from '@tanstack/react-start'
 import { eq, and, desc, sql, inArray } from 'drizzle-orm'
 import crypto from 'crypto'
 import { db } from './db'
+import { gifOrOwnMediaUrl, ownMediaUrl } from './media-url'
 import {
   cardSigningEvents,
   cardSigningRecipients,
@@ -83,8 +84,8 @@ const addCardMessageSchema = z.object({
   slug: z.string(),
   cardEventId: z.uuid(),
   messageBody: z.string().min(1).max(280),
-  gifUrl: z.string().max(500).nullable().optional(),
-  audioUrl: z.string().max(500).nullable().optional(),
+  gifUrl: gifOrOwnMediaUrl.nullable().optional(),
+  audioUrl: ownMediaUrl.nullable().optional(),
   audioDuration: z.number().int().nullable().optional(),
   emojiStamp: z.string().max(10).nullable().optional(),
 })

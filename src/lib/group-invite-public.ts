@@ -22,6 +22,8 @@ export type PublicSeat = {
 
 export const SAVED_SEAT_LABEL = 'Saved seat'
 export const ANONYMOUS_LABEL = 'Someone'
+/** Whose card it is, for a signer who asked not to be named. Only the organizer sees the real name. */
+export const ANONYMOUS_SIGNER = 'Anonymous'
 
 export function firstName(name: string): string {
   return name.trim().split(/\s+/)[0] ?? ''

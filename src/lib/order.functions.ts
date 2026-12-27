@@ -24,6 +24,7 @@ import {
   shippingRates,
   discountCodes,
   discountUsage,
+  giftLinks,
   inventoryStockHistory,
   storeCreditWallets,
 } from './db/schema'
@@ -754,17 +755,25 @@ export const getOrder = createServerFn({ method: 'GET' })
     // Staff notes stay out of the response; only the kind of copy is read from them.
     const { notesInternal, ...publicRow } = row
     const copyType = copyTypeFromNote(notesInternal)
-    // A wishlist gift goes to its owner's saved address, which isn't the buyer's to see.
-    const [wishlistPayment] = await db
-      .select({ id: payments.id })
-      .from(payments)
-      .where(and(eq(payments.orderId, orderId), sql`${payments.providerResponse}->'metadata'->>'wishlistItemId' is not null`))
-      .limit(1)
-    const isWishlistGift = !!wishlistPayment
+    // A wishlist gift goes to its owner's saved address, and a claimed gift to its claimer's.
+    // Neither is the buyer's to see.
+    const [[wishlistPayment], [claimedLink]] = await Promise.all([
+      db
+        .select({ id: payments.id })
+        .from(payments)
+        .where(and(eq(payments.orderId, orderId), sql`${payments.providerResponse}->'metadata'->>'wishlistItemId' is not null`))
+        .limit(1),
+      db
+        .select({ id: giftLinks.id })
+        .from(giftLinks)
+        .where(and(eq(giftLinks.orderId, orderId), ne(giftLinks.claimedByUserId, session.user.id)))
+        .limit(1),
+    ])
+    const shipsToSomeoneElse = !!wishlistPayment || !!claimedLink
     const order = {
       ...publicRow,
-      isWishlistGift,
-      shippingAddress: isWishlistGift ? null : (row.shippingAddress as OrderAddress | null),
+      shipsToSomeoneElse,
+      shippingAddress: shipsToSomeoneElse ? null : (row.shippingAddress as OrderAddress | null),
     }
 
     const [items, paymentRows] = await Promise.all([

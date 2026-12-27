@@ -3,6 +3,7 @@ import { createServerFn } from '@tanstack/react-start'
 import { eq, and, desc, isNull, sql, or, ilike, count, inArray } from 'drizzle-orm'
 import { customizationSchema, slugInput } from '@/lib/schemas'
 import { db } from './db'
+import { ownMediaUrl } from './media-url'
 import { publishedNodConditions, timeFilterCondition, reactionCountSubquery } from './db/query-helpers'
 import { summarize, escapeLike } from './utils'
 import { sendWorkspaceNodEmail } from './services/email-dispatch'
@@ -32,7 +33,7 @@ const saveWorkspaceNodSchema = z.object({
   recipientUserId: z.uuid(),
   messageBody: z.string().max(30000),
   summary: z.string().max(150),
-  audioUrl: z.string().max(500).optional(),
+  audioUrl: ownMediaUrl.optional(),
   audioDurationSecs: z.number().int().min(1).max(60).optional(),
   customization: customizationSchema,
   valueIds: z.array(z.uuid()).max(5).optional(),

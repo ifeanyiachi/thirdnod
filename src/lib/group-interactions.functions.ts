@@ -4,25 +4,18 @@ import { getRequestHeaders } from '@tanstack/react-start/server'
 import { and, count, eq } from 'drizzle-orm'
 import { db } from './db'
 import { rateLimitByHeaders } from './rate-limit'
-import { groupNodReactions, groupNodResponses, groupNods, nodRecipients, users } from './db/schema'
+import { groupNodReactions, groupNodResponses, nodRecipients, users } from './db/schema'
 import { canModerateComments } from './comment-moderation'
+import { canViewGroupNod } from './services/nod-access'
 import { commenterName, currentVisitor, guestKeySchema, guestNameSchema, isOwnRow, limitGuest, type Visitor } from './visitor'
 import { ALLOWED_EMOJIS, type NodResponse, type ReactionSummary } from './reactions.functions'
 
 /**
- * Reactions and comments only exist on a group card once it is published. Guests can join in on
- * personal ones; workspace cards stay with people who are signed in.
+ * Reactions and comments only exist on a group card once it is published. Whoever may see it can
+ * join in, guests included.
  */
-async function canInteractWith(groupId: string, userId: string | null) {
-  const [group] = await db
-    .select({ workspaceId: groupNods.workspaceId })
-    .from(groupNods)
-    .where(and(eq(groupNods.id, groupId), eq(groupNods.status, 'published')))
-  return !!group && (!!userId || !group.workspaceId)
-}
-
 async function assertCanInteract(who: Visitor, groupId: string) {
-  if (!(await canInteractWith(groupId, who.userId))) throw new Error('Group card not found')
+  if (!(await canViewGroupNod(groupId, who.userId))) throw new Error('Group card not found')
 }
 
 const interactionsSchema = z.object({ groupId: z.uuid(), guestKey: guestKeySchema.optional() })
@@ -35,8 +28,11 @@ export const getGroupNodInteractions = createServerFn({ method: 'GET' })
 
     const who = await currentVisitor(guestKey).catch(() => null)
     const userId = who?.userId ?? null
+    if (!(await canViewGroupNod(groupId, userId))) {
+      return { reactions: [] as ReactionSummary[], responses: [] as NodResponse[], currentUserId: userId, canInteract: false }
+    }
 
-    const [rawReactions, userReactions, rows, recipientRows, canInteract, canModerate] = await Promise.all([
+    const [rawReactions, userReactions, rows, recipientRows, canModerate] = await Promise.all([
       db
         .select({ emoji: groupNodReactions.emoji, count: count() })
         .from(groupNodReactions)
@@ -72,7 +68,6 @@ export const getGroupNodInteractions = createServerFn({ method: 'GET' })
         .select({ claimedByUserId: nodRecipients.claimedByUserId })
         .from(nodRecipients)
         .where(eq(nodRecipients.groupNodId, groupId)),
-      canInteractWith(groupId, userId),
       userId ? canModerateComments({ groupId }) : false,
     ])
 
@@ -93,7 +88,7 @@ export const getGroupNodInteractions = createServerFn({ method: 'GET' })
       isRecipient: !!r.userId && recipientIds.has(r.userId),
     }))
 
-    return { reactions, responses, currentUserId: userId, canInteract }
+    return { reactions, responses, currentUserId: userId, canInteract: true }
   })
 
 const toggleSchema = z.object({

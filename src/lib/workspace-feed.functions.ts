@@ -13,6 +13,7 @@ import {
   type SQL,
 } from 'drizzle-orm'
 import { db } from './db'
+import { gifOrOwnMediaUrl } from './media-url'
 import {
   publishedNodConditions,
   timeFilterCondition,
@@ -330,7 +331,7 @@ const createFeedPostSchema = z.object({
   summary: z.string().max(150).optional(),
   valueIds: z.array(z.uuid()).max(5).optional(),
   pointsToSend: z.number().int().min(0).max(10000).optional(),
-  mediaUrl: z.string().max(500).optional(),
+  mediaUrl: gifOrOwnMediaUrl.optional(),
   mediaType: z.enum(['image', 'gif']).optional(),
   mediaWidth: z.number().int().positive().optional(),
   mediaHeight: z.number().int().positive().optional(),

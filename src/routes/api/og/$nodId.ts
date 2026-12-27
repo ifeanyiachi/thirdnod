@@ -3,6 +3,7 @@ import satori from 'satori'
 import sharp from 'sharp'
 import { eq, and, or, isNull } from 'drizzle-orm'
 import { db } from '@/lib/db'
+import { rateLimitByIp } from '@/lib/rate-limit'
 import {
   nods,
   nodRecipients,
@@ -48,7 +49,13 @@ async function fetchFontData(url: string): Promise<ArrayBuffer> {
   return buffer
 }
 
+const fontUrlCache = new Map<string, string>()
+
 async function getGoogleFontUrl(family: string, weight: 400 | 600 = 400): Promise<string> {
+  const cacheKey = `${family}:${weight}`
+  const cached = fontUrlCache.get(cacheKey)
+  if (cached) return cached
+
   // Google Fonts CSS API returns @font-face with the font file URL. Satori can't read woff2, and any
   // browser user-agent (even an old Chrome) now gets woff2 split into subsets; a plain fetch with
   // no browser user-agent gets a single TTF.
@@ -60,6 +67,8 @@ async function getGoogleFontUrl(family: string, weight: 400 | 600 = 400): Promis
   // Extract the first font URL from the CSS
   const urlMatch = css.match(/src:\s*url\(([^)]+)\)/)
   if (!urlMatch) throw new Error('Could not parse font URL from Google Fonts CSS')
+  if (fontUrlCache.size >= FONT_CACHE_MAX) fontUrlCache.clear()
+  fontUrlCache.set(cacheKey, urlMatch[1])
   return urlMatch[1]
 }
 
@@ -231,52 +240,6 @@ function buildOgJsx(nodData: NodData) {
   }
 }
 
-function buildFallbackJsx() {
-  return {
-    type: 'div',
-    props: {
-      style: {
-        display: 'flex',
-        flexDirection: 'column',
-        alignItems: 'center',
-        justifyContent: 'center',
-        width: OG_WIDTH,
-        height: OG_HEIGHT,
-        backgroundColor: BRAND_CORAL,
-        padding: '60px',
-      },
-      children: [
-        {
-          type: 'div',
-          props: {
-            style: {
-              display: 'flex',
-              fontSize: '56px',
-              fontFamily: DEFAULT_FONT_FAMILY,
-              fontWeight: 600,
-              color: BRAND_ACCENT,
-              marginBottom: '16px',
-            },
-            children: 'Thirdnod',
-          },
-        },
-        {
-          type: 'div',
-          props: {
-            style: {
-              display: 'flex',
-              fontSize: '24px',
-              fontFamily: DEFAULT_FONT_FAMILY,
-              color: '#666666',
-            },
-            children: 'Send heartfelt nods to the people you love',
-          },
-        },
-      ],
-    },
-  }
-}
-
 async function fetchNodData(nodId: string): Promise<NodData | null> {
   const uuidRe = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
   const identifierFilter = uuidRe.test(nodId)
@@ -296,6 +259,9 @@ async function fetchNodData(nodId: string): Promise<NodData | null> {
         identifierFilter,
         eq(nods.status, 'published'),
         isNull(nods.deletedAt),
+        // Whoever fetches this is a link preview, never a signed-in person: only nods anyone may read.
+        isNull(nods.workspaceId),
+        isNull(nods.groupNodId),
       ),
     )
 
@@ -342,70 +308,44 @@ async function fetchNodData(nodId: string): Promise<NodData | null> {
   }
 }
 
-async function generateOgImage(nodId: string): Promise<Uint8Array> {
-  const nodData = await fetchNodData(nodId)
-
-  const jsx = nodData ? buildOgJsx(nodData) : buildFallbackJsx()
-
-  const fontData = nodData
-    ? await loadFonts(nodData)
-    : await loadFonts({
-        messageBody: '',
-        summary: null,
-        recipientName: null,
-        bgColor: null,
-        fontFamily: DEFAULT_FONT_FAMILY,
-        fontFileUrl: null,
-      })
-
-  const svg = await satori(jsx as React.ReactNode, {
+async function generateOgImage(nodData: NodData): Promise<Uint8Array> {
+  const svg = await satori(buildOgJsx(nodData) as React.ReactNode, {
     width: OG_WIDTH,
     height: OG_HEIGHT,
-    fonts: fontData,
+    fonts: await loadFonts(nodData),
   })
 
   const png = await sharp(Buffer.from(svg)).png({ quality: 90 }).toBuffer()
   return new Uint8Array(png.buffer, png.byteOffset, png.byteLength)
 }
 
+/** A plain Thirdnod picture (public/og-default.png), so a made-up id costs nothing to answer. */
+function defaultImage() {
+  return new Response(null, { status: 302, headers: { Location: '/og-default.png', 'Cache-Control': 'public, max-age=300' } })
+}
+
 export const Route = createFileRoute('/api/og/$nodId')({
   server: {
     handlers: {
-      GET: async ({ params }: { params: { nodId: string }; request: Request }) => {
+      GET: async ({ params, request }: { params: { nodId: string }; request: Request }) => {
+        const { ok } = await rateLimitByIp(request, { name: 'og-image', limit: 60, windowMs: 60_000 })
+        if (!ok) return new Response('Too many requests', { status: 429 })
+
         try {
-          const png = await generateOgImage(params.nodId)
+          const nodData = await fetchNodData(params.nodId)
+          if (!nodData) return defaultImage()
+          const png = await generateOgImage(nodData)
 
           return new Response(png as unknown as BodyInit, {
             headers: {
               'Content-Type': 'image/png',
-              'Cache-Control': 'public, max-age=86400, s-maxage=604800, stale-while-revalidate=86400',
+              // An hour, so the picture of a deleted nod doesn't outlive it for long.
+              'Cache-Control': 'public, max-age=3600, s-maxage=3600',
             },
           })
         } catch (error) {
           console.error('OG image generation failed:', error)
-
-          // Attempt fallback image
-          try {
-            const brandData = await fetchFontData(await getGoogleFontUrl(DEFAULT_FONT_FAMILY))
-
-            const svg = await satori(buildFallbackJsx() as React.ReactNode, {
-              width: OG_WIDTH,
-              height: OG_HEIGHT,
-              fonts: [{ name: DEFAULT_FONT_FAMILY, data: brandData, weight: 400, style: 'normal' as const }],
-            })
-
-            const pngBuf = await sharp(Buffer.from(svg)).png({ quality: 90 }).toBuffer()
-            const png = new Uint8Array(pngBuf.buffer, pngBuf.byteOffset, pngBuf.byteLength)
-
-            return new Response(png as unknown as BodyInit, {
-              headers: {
-                'Content-Type': 'image/png',
-                'Cache-Control': 'public, max-age=3600',
-              },
-            })
-          } catch {
-            return new Response('Internal Server Error', { status: 500 })
-          }
+          return defaultImage()
         }
       },
     },

@@ -19,12 +19,13 @@ import { recipientKey } from './recipient-link'
 import { sendEmail, escapeHtml } from './email'
 import { resolveOccasionKey } from './occasions'
 import { hashContributorEmail } from './contributor-email-hash'
-import { publicSignerNames, toPublicSeats } from './group-invite-public'
+import { ANONYMOUS_SIGNER, publicSignerNames, toPublicSeats } from './group-invite-public'
 import { contributorInviteUrl, whatsappReminderUrl } from './group-invite-links'
 import { HEX_COLOR_RE } from './group-cover'
 import { isCoverDesign, loadCoverOptions, resolveGroupCover, resolveGroupCovers } from './services/group-cover'
 import { resolveCardStyles } from './services/group-card-style'
 import { getR2PublicUrl } from './r2'
+import { isOwnMediaUrl } from './media-url'
 import { validateThemeSelection } from './theme-validation'
 import { scheduleGroupNudges } from './services/group-nudges'
 
@@ -34,13 +35,28 @@ function generateInviteCode(): string {
 
 const giftModeValues = ['none', 'individual', 'collective'] as const
 
-const customGiftItemSchema = z.object({
-  name: z.string().min(1).max(255),
-  description: z.string().max(1000).optional(),
-  price: z.number().min(0),
-  imageUrl: z.string().max(500).optional(),
-  productId: z.uuid().optional(),
-})
+const customGiftItemSchema = z
+  .object({
+    name: z.string().min(1).max(255),
+    description: z.string().max(1000).optional(),
+    price: z.number().min(0),
+    imageUrl: z.string().max(500).optional(),
+    productId: z.uuid().optional(),
+  })
+  // A shop item's picture is looked up instead (withProductImages).
+  .refine((item) => item.productId || !item.imageUrl || isOwnMediaUrl(item.imageUrl), 'Upload the picture first')
+
+/** Shop items show the shop's own picture, whatever address was sent with them. */
+async function withProductImages(items: z.infer<typeof customGiftItemSchema>[]) {
+  const ids = items.flatMap((item) => item.productId ?? [])
+  if (ids.length === 0) return items
+  const images = await db
+    .select({ productId: productImages.productId, imageUrl: productImages.imageUrl })
+    .from(productImages)
+    .where(and(inArray(productImages.productId, ids), eq(productImages.isPrimary, true)))
+  const byProduct = new Map(images.map((image) => [image.productId, image.imageUrl]))
+  return items.map((item) => (item.productId ? { ...item, imageUrl: byProduct.get(item.productId) } : item))
+}
 
 const coverFields = {
   coverDesignId: z.uuid().nullable().optional(),
@@ -115,7 +131,7 @@ export const createGroupNod = createServerFn({ method: 'POST' })
         giftMode: data.giftMode ?? 'none',
         collectiveGiftId: data.collectiveGiftId ?? null,
         collectiveGiftTarget: data.collectiveGiftTarget ?? null,
-        customGiftItems: data.customGiftItems ?? null,
+        customGiftItems: data.customGiftItems ? await withProductImages(data.customGiftItems) : null,
         fundingAccountDetails: data.fundingAccountDetails || null,
         coverDesignId: data.coverDesignId ?? null,
         coverAccent: data.coverAccent ?? null,
@@ -294,7 +310,7 @@ export const updateGroupNod = createServerFn({ method: 'POST' })
       if (data.giftMode === 'collective') {
         updates.collectiveGiftId = data.collectiveGiftId ?? null
         updates.collectiveGiftTarget = data.collectiveGiftTarget ?? null
-        updates.customGiftItems = data.customGiftItems ?? null
+        updates.customGiftItems = data.customGiftItems ? await withProductImages(data.customGiftItems) : null
         updates.fundingAccountDetails = data.fundingAccountDetails?.trim() || null
       } else {
         // Leaving the shared pool — its config and any pledges are meaningless.
@@ -372,6 +388,7 @@ export const getGroupNod = createServerFn({ method: 'GET' })
         openedAt: groupNodContributors.openedAt,
         inviteChannel: groupNodContributors.inviteChannel,
         ownGiftNote: groupNodContributors.ownGiftNote,
+        isAnonymous: groupNodContributors.isAnonymous,
       })
       .from(groupNodContributors)
       .where(eq(groupNodContributors.groupNodId, groupId))
@@ -459,7 +476,15 @@ export const getGroupNod = createServerFn({ method: 'GET' })
 
     return {
       group: isOrganizer ? group : { ...group, inviteCode: undefined },
-      contributors: contributorsWithNods,
+      // A row's id is the key in that person's own link, which opens their card for editing, so
+      // other signers get a stand-in. They also don't learn who chose to be anonymous.
+      contributors: isOrganizer
+        ? contributorsWithNods
+        : contributorsWithNods.map((c, i) => ({
+            ...c,
+            id: `signer-${i}`,
+            ...(c.isAnonymous && c.userId !== userId ? { contributorName: ANONYMOUS_SIGNER, userId: null } : {}),
+          })),
       // Only the organizer needs the recipient's contact details.
       recipient: recipient
         ? {

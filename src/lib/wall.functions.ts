@@ -1,7 +1,7 @@
 import { z } from 'zod/v4'
 import { createServerFn } from '@tanstack/react-start'
 import { getRequestHeaders } from '@tanstack/react-start/server'
-import { and, asc, count, desc, eq, gte, inArray, isNull, sql, or, ilike, lt } from 'drizzle-orm'
+import { and, asc, count, desc, eq, gte, inArray, isNotNull, isNull, sql, or, ilike, lt } from 'drizzle-orm'
 import { unionAll } from 'drizzle-orm/pg-core'
 import { db } from './db'
 import { rateLimitByHeaders } from './rate-limit'
@@ -483,12 +483,15 @@ export const getWallNods = createServerFn({ method: 'GET' })
             groupNodId: groupNodContributors.groupNodId,
             contributorName: groupNodContributors.contributorName,
             photoUrl: groupNodContributors.photoUrl,
+            isAnonymous: groupNodContributors.isAnonymous,
           })
           .from(groupNodContributors)
           .where(
             and(
               inArray(groupNodContributors.groupNodId, groupIds),
               eq(groupNodContributors.isApproved, true),
+              // People who were only invited haven't agreed to be shown.
+              isNotNull(groupNodContributors.nodId),
             ),
           )
           .orderBy(asc(groupNodContributors.displayOrder)),
@@ -529,7 +532,8 @@ export const getWallNods = createServerFn({ method: 'GET' })
           count: 0,
         }
         entry.count += 1
-        if (entry.contributors.length < 4) {
+        // Counted, but only named if they chose to be.
+        if (!c.isAnonymous && entry.contributors.length < 4) {
           entry.contributors.push({ name: c.contributorName, photoUrl: c.photoUrl ?? null })
         }
         contributorsByGroup.set(c.groupNodId, entry)

@@ -60,9 +60,8 @@ test('a guest reacts and comments, and only they can take it back', async ({ pag
   await expect(comments.getByText('This made my day.')).toHaveCount(0)
 })
 
-test('a workspace nod still asks guests to log in', async ({ page }) => {
+test('a workspace nod isn’t open to guests', async ({ page }) => {
   test.skip(!hasWorkspace, 'no workspace in this database')
   await page.goto(`/n/${workspaceNodId}`, { waitUntil: 'domcontentloaded' })
-  await expect(page.getByText('Sign in to leave a comment.')).toBeVisible({ timeout: 45_000 })
-  await expect(page.getByRole('region', { name: 'Reactions' }).locator('button[aria-pressed]').first()).toBeDisabled()
+  await expect(page.getByText('Nod not found')).toBeVisible({ timeout: 45_000 })
 })

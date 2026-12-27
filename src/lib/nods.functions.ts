@@ -3,6 +3,7 @@ import { createServerFn } from '@tanstack/react-start'
 import { eq, and, isNull, or, sql } from 'drizzle-orm'
 import { physicalDeliveryTypeSchema, customizationSchema } from '@/lib/schemas'
 import { ensureSession } from './auth.functions'
+import { ownMediaUrl } from './media-url'
 import { db } from './db'
 import { nods, nodRecipients, orderItems, orders } from './db/schema'
 import { PHYSICAL_COPY_PRICES_KEY, copyTypeFromNote, parseCopyPrices } from './physical-copy'
@@ -38,7 +39,7 @@ const saveNodSchema = z.object({
   nodId: z.uuid().optional(),
   messageBody: z.string().max(30000),
   summary: z.string().max(150),
-  audioUrl: z.string().max(500).optional(),
+  audioUrl: ownMediaUrl.optional(),
   audioDurationSecs: z.number().int().min(1).max(60).optional(),
   customization: customizationSchema,
   recipient: recipientSchema,

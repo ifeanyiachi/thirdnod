@@ -143,13 +143,17 @@ test('the organizer deletes a guest’s comment on a group nod', async ({ page, 
   await deleteTrollComment(page, 'Rude group one')
 })
 
-test('on a workspace nod guests must log in, and the recipient can’t delete others’ comments', async ({ page, baseURL }) => {
+test('a workspace nod opens only for its members, and the recipient can’t delete others’ comments', async ({ page, baseURL }) => {
   await sql`insert into nod_responses (nod_id, user_id, response_body) values (${workspaceNodId}, ${bystander.id}, 'Colleague comment')`
   await page.goto(`/n/${workspaceNodId}`, { waitUntil: 'domcontentloaded' })
-  await expect(page.getByText('Sign in to leave a comment.')).toBeVisible({ timeout: 45_000 })
-  await expect(page.getByRole('region', { name: 'Reactions' }).locator('button[aria-pressed]').first()).toBeDisabled()
+  await expect(page.getByText('Nod not found')).toBeVisible({ timeout: 45_000 })
 
+  // Signing in isn't enough either: they have to be in the workspace.
   await apiSignIn(page, baseURL!, { email: recipient.email, password })
+  await page.reload({ waitUntil: 'domcontentloaded' })
+  await expect(page.getByText('Nod not found')).toBeVisible({ timeout: 45_000 })
+
+  await sql`insert into workspace_members (workspace_id, user_id, status) values (${workspaceId}, ${recipient.id}, 'active')`
   await page.reload({ waitUntil: 'domcontentloaded' })
   await expect(page.getByLabel('Write a comment')).toBeVisible({ timeout: 45_000 })
   await expect(page.getByText('Colleague comment')).toBeVisible()

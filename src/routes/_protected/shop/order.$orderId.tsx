@@ -146,13 +146,13 @@ function OrderConfirmationPage() {
                 </div>
               )}
 
-              {order.isWishlistGift && (
+              {order.shipsToSomeoneElse && (
                 <div className="rounded-xl border border-border bg-card p-5">
                   <div className="flex items-center gap-2 text-body font-semibold text-foreground">
                     <MapPin className="size-4" />
                     Shipping Address
                   </div>
-                  <p className="mt-2 text-body text-muted-foreground">Sent to the address saved with their wishlist.</p>
+                  <p className="mt-2 text-body text-muted-foreground">Sent to the recipient’s own address.</p>
                 </div>
               )}
 

@@ -1,6 +1,9 @@
-import { randomBytes } from 'node:crypto'
+import { randomInt } from 'node:crypto'
 
-export function generateSlug(text: string): string {
+const SUFFIX_ALPHABET = 'abcdefghijklmnopqrstuvwxyz0123456789'
+
+/** The start of a slug can often be guessed from the text, so the random end has to be what isn't. */
+export function generateSlug(text: string, suffixLength = 10): string {
   const stripped = text.replace(/<[^>]*>/g, '').trim()
 
   let base = stripped
@@ -14,7 +17,7 @@ export function generateSlug(text: string): string {
   const words = base.split('-').slice(0, 6)
   base = words.join('-').slice(0, 60).replace(/-$/, '')
 
-  const suffix = randomBytes(3).toString('base64url').slice(0, 4).toLowerCase()
+  const suffix = Array.from({ length: suffixLength }, () => SUFFIX_ALPHABET[randomInt(SUFFIX_ALPHABET.length)]).join('')
 
   return `${base}-${suffix}`
 }

@@ -15,6 +15,7 @@ import {
 import { scheduleEventIfNotExists } from './event-queue'
 import { sendProblem } from './group-send'
 import { whatsappReminderUrl } from './group-invite-links'
+import { ANONYMOUS_SIGNER } from './group-invite-public'
 import { countSendableCards, publishGroup } from './services/group-send'
 import { resolveOccasionKey } from './occasions'
 import { resolveGroupCover } from './services/group-cover'
@@ -164,6 +165,7 @@ async function loadGroupCardView(groupId: string, status: 'draft' | 'published')
         giftProductId: groupNodContributors.giftProductId,
         ownGiftNote: groupNodContributors.ownGiftNote,
         displayOrder: groupNodContributors.displayOrder,
+        isAnonymous: groupNodContributors.isAnonymous,
         avatarUrl: users.image,
       })
       .from(groupNodContributors)
@@ -233,8 +235,8 @@ async function loadGroupCardView(groupId: string, status: 'draft' | 'published')
         const style = styles.get(nod.id)
         return {
           nodId: nod.id,
-          contributorName: c.contributorName,
-          avatarUrl: c.avatarUrl,
+          contributorName: c.isAnonymous ? ANONYMOUS_SIGNER : c.contributorName,
+          avatarUrl: c.isAnonymous ? null : c.avatarUrl,
           photoUrl: c.photoUrl,
           messageBody: nod.messageBody,
           summary: nod.summary,
