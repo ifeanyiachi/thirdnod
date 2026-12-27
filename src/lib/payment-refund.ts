@@ -3,6 +3,12 @@ import { db } from './db'
 import { orders, payments } from './db/schema'
 import { getPaymentProvider } from './payment-provider'
 import {
+  orderStoreCreditValue,
+  reclaimStoreCredit,
+  RefundRefusedError,
+  type ReclaimedCredit,
+} from './services/reclaim-store-credit'
+import {
   currencyExponent,
   parseMajorAmountToMinor,
 } from '@/modules/commerce/domain/payment'
@@ -20,6 +26,7 @@ type StoredRefund = {
   failedAt?: string
   error?: string
   response?: Record<string, unknown>
+  reclaimed?: ReclaimedCredit | null
 }
 
 export type PaymentRefundResult = {
@@ -77,6 +84,20 @@ function mergeRefundResponse(existing: unknown, refund: StoredRefund) {
   if (index >= 0) history[index] = refund
   else history.push(refund)
   return { ...current, refund, refunds: history }
+}
+
+/**
+ * Refunds the provider is known to have made. One that got no answer isn't counted, so trying it
+ * again repeats the same request instead of paying twice.
+ */
+function countProviderRefunds(providerResponse: unknown): number {
+  const history = asRecord(providerResponse).refunds
+  return Array.isArray(history) ? history.filter((item) => typeof asRecord(item).providerRefundId === 'string').length : 0
+}
+
+/** Whether a refund of this payment is done or on its way. */
+export function isRefundUnderway(payment: { status: string | null; providerResponse: unknown }): boolean {
+  return payment.status === 'refunded' || readStoredRefund(payment.providerResponse)?.status === 'pending'
 }
 
 /**
@@ -143,15 +164,27 @@ export async function requestPaymentRefund(input: {
     const provider = await getPaymentProvider(payment.provider)
     const requestedAt = new Date().toISOString()
 
+    // Goods can be refunded freely. Anything past their share is money paid for store credit.
+    const storeCredit = await orderStoreCreditValue(tx, payment.orderId)
+    const goodsMinor = totalMinor - Math.round(storeCredit * 10 ** currencyExponent(payment.currencyCode))
+    const includesStoreCredit = storeCredit > 0 && alreadyRefundedMinor + requestedMinor > goodsMinor
+
     let providerResult: Awaited<ReturnType<typeof provider.refund>>
+    let reclaimed: ReclaimedCredit | null
     try {
-      providerResult = await provider.refund({
-        providerPaymentId: payment.externalPaymentId,
-        amount: requestedAmount,
-        currency: payment.currencyCode,
-        reason,
-      })
+      // Its own step, so a refund the provider turns down also undoes taking the credit back.
+      ;({ providerResult, reclaimed } = await tx.transaction(async (step) => ({
+        reclaimed: includesStoreCredit ? await reclaimStoreCredit(step, payment.orderId, storeCredit) : null,
+        providerResult: await provider.refund({
+          providerPaymentId: payment.externalPaymentId!,
+          amount: requestedAmount,
+          currency: payment.currencyCode,
+          reason,
+          idempotencyKey: `refund:${payment.id}:${countProviderRefunds(payment.providerResponse)}`,
+        }),
+      })))
     } catch (error) {
+      if (error instanceof RefundRefusedError) throw error
       const message = error instanceof Error ? error.message : 'Provider refund failed'
       const now = new Date()
       const refund: StoredRefund = {
@@ -184,6 +217,7 @@ export async function requestPaymentRefund(input: {
       requestedAt,
       ...(providerResult.status === 'succeeded' ? { completedAt: now.toISOString() } : {}),
       response: { status: providerResult.status, providerRefundId: providerResult.providerRefundId },
+      reclaimed,
     }
 
     if (providerResult.status === 'succeeded') {

@@ -4,6 +4,7 @@ import { eq, and, asc, gt, max, sql } from 'drizzle-orm'
 import { ensureSession } from './auth.functions'
 import { db } from './db'
 import { ownMediaUrl } from './media-url'
+import { CHECKOUT_MINUTES, ORDER_HOLD_MS } from './order-hold'
 import {
   wishlists,
   wishlistItems,
@@ -13,6 +14,7 @@ import {
   products,
   productImages,
   featureFlags,
+  inventoryStockHistory,
   orders,
   orderItems,
   payments,
@@ -22,7 +24,6 @@ import {
   initializePaymentCheckout,
 } from './payment-provider'
 import {
-  WISHLIST_CHECKOUT_HOLD_MS,
   decideStoreItemPurchase,
   nextDisplayOrder,
 } from './wishlist-rules'
@@ -578,6 +579,7 @@ export const initializeWishlistPurchase = createServerFn({ method: 'POST' })
         ? await tx
             .select({
               status: products.status,
+              productType: products.productType,
               basePrice: products.basePrice,
               salePrice: products.salePrice,
             })
@@ -593,7 +595,7 @@ export const initializeWishlistPurchase = createServerFn({ method: 'POST' })
         .where(
           and(
             eq(payments.status, 'pending'),
-            gt(payments.createdAt, new Date(Date.now() - WISHLIST_CHECKOUT_HOLD_MS)),
+            gt(payments.createdAt, new Date(Date.now() - CHECKOUT_MINUTES * 60_000)),
             sql`${payments.providerResponse}->'metadata'->>'wishlistItemId' = ${item.id}`,
           ),
         )
@@ -633,6 +635,22 @@ export const initializeWishlistPurchase = createServerFn({ method: 'POST' })
       }
 
       const amount = decision.amount
+      // Held like any other order's stock, and given back if this one is never paid.
+      if (item.productId && product?.productType !== 'store_credit') {
+        const [held] = await tx
+          .update(products)
+          .set({ stockQuantity: sql`${products.stockQuantity} - 1`, updatedAt: new Date() })
+          .where(and(eq(products.id, item.productId), gt(products.stockQuantity, 0)))
+          .returning({ stockQuantity: products.stockQuantity })
+        if (!held) throw new Error('This gift is out of stock right now')
+        await tx.insert(inventoryStockHistory).values({
+          productId: item.productId,
+          quantityChange: -1,
+          quantityAfter: held.stockQuantity ?? 0,
+          reason: 'sale',
+          referenceId: orderNumber,
+        })
+      }
       // Keep the item's displayed price in step with the store.
       await tx.update(wishlistItems).set({ price: amount }).where(eq(wishlistItems.id, item.id))
 
@@ -700,7 +718,7 @@ export const initializeWishlistPurchase = createServerFn({ method: 'POST' })
     if (!result.paymentId) throw new Error('Payment record was not created')
     if (!result.resumed) {
       const { scheduleEvent } = await import('./event-queue')
-      await scheduleEvent('stale_order_check', new Date(Date.now() + WISHLIST_CHECKOUT_HOLD_MS), {
+      await scheduleEvent('stale_order_check', new Date(Date.now() + ORDER_HOLD_MS), {
         orderId: result.orderId,
         dedupeKey: result.orderId,
       }, 3, result.orderId).catch(() => {})

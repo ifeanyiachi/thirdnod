@@ -25,7 +25,8 @@ export type PaymentWebhookResult = {
   applied: boolean
   paymentId: string | null
   orderId: string | null
-  transition: 'completed' | 'failed' | 'ignored' | 'unmatched'
+  /** `late`: paid after its order was cancelled, so a refund is queued. */
+  transition: 'completed' | 'late' | 'ignored' | 'unmatched'
 }
 
 export type CommerceReconciliationMismatch = {

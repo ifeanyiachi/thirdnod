@@ -4,6 +4,8 @@ import { formatPrice } from '@/lib/utils'
 type CreditToggleProps = {
   walletBalance: number
   orderTotal: number
+  /** The part of the order the wallet may pay: all but store credit. */
+  walletPayable: number
   currencyCode: string
   enabled: boolean
   onToggle: (enabled: boolean) => void
@@ -12,13 +14,14 @@ type CreditToggleProps = {
 export function CreditToggle({
   walletBalance,
   orderTotal,
+  walletPayable,
   currencyCode,
   enabled,
   onToggle,
 }: CreditToggleProps) {
-  if (walletBalance <= 0) return null
+  if (walletBalance <= 0 || walletPayable <= 0) return null
 
-  const creditToApply = Math.min(walletBalance, orderTotal)
+  const creditToApply = Math.min(walletBalance, walletPayable)
   const remaining = orderTotal - creditToApply
 
   return (
@@ -52,6 +55,12 @@ export function CreditToggle({
             </span>
           )}
         </label>
+
+        {walletPayable < orderTotal && (
+          <p className="mt-2 text-caption text-muted-foreground">
+            It can’t be used to buy more store credit.
+          </p>
+        )}
 
         {enabled && remaining <= 0 && (
           <p className="mt-2 text-caption text-success-strong">

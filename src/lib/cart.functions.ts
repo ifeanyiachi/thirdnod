@@ -120,6 +120,7 @@ export const getActiveCart = createServerFn({ method: 'GET' }).handler(
       unitPrice: r.unitPrice,
       originalPrice: r.salePrice ? r.basePrice : null,
       quantity: r.quantity,
+      isStoreCredit: r.productType === 'store_credit',
     }))
 
     // Store credit is delivered online, so only other items need a delivery option.

@@ -1,9 +1,10 @@
 import { z } from 'zod/v4'
 import { createServerFn } from '@tanstack/react-start'
-import { eq, and, inArray, ne, sql, isNull } from 'drizzle-orm'
+import { eq, and, gt, inArray, ne, sql, isNull } from 'drizzle-orm'
 import { ensureSession } from './auth.functions'
 import { createGiftLink, hashClaimPassword } from './gift-link.functions'
-import { creditWallet } from './store-credit.functions'
+import { ORDER_HOLD_MS, ORDER_REUSE_MS } from './order-hold'
+import { isStoreCreditLine } from './store-credit-value'
 import { rateLimit } from './rate-limit'
 import { db } from './db'
 import { assertOwnDraftNod } from './nod-ownership'
@@ -159,6 +160,10 @@ async function checkDiscountCode(userId: string, code: string, subtotal: number,
     }
   }
 
+  if (subtotal <= 0) {
+    return { valid: false as const, message: "Discount codes can't be used on store credit" }
+  }
+
   if (discount.minOrderAmount && subtotal < Number(discount.minOrderAmount)) {
     return {
       valid: false as const,
@@ -188,7 +193,8 @@ async function checkDiscountCode(userId: string, code: string, subtotal: number,
   }
 }
 
-async function getCartSubtotal(userId: string, nodId?: string): Promise<number> {
+/** What a discount code applies to: everything in the cart except store credit. */
+async function getDiscountableSubtotal(userId: string, nodId?: string): Promise<number> {
   const cart = await findActiveCart(userId, nodId)
   if (!cart) return 0
 
@@ -198,13 +204,15 @@ async function getCartSubtotal(userId: string, nodId?: string): Promise<number> 
       salePrice: products.salePrice,
       variantPriceAdj: productVariants.priceAdjustment,
       quantity: cartItems.quantity,
+      itemType: cartItems.itemType,
+      productType: products.productType,
     })
     .from(cartItems)
     .innerJoin(products, eq(cartItems.productId, products.id))
     .leftJoin(productVariants, eq(cartItems.variantId, productVariants.id))
     .where(eq(cartItems.cartId, cart.id))
 
-  return rows.reduce((sum, r) => {
+  return rows.filter((r) => !isStoreCreditLine(r)).reduce((sum, r) => {
     const base = Number(r.salePrice && Number(r.salePrice) < Number(r.basePrice) ? r.salePrice : r.basePrice)
     const adj = Number(r.variantPriceAdj ?? 0)
     return sum + (base + adj) * r.quantity
@@ -226,7 +234,7 @@ export const validateDiscountCode = createServerFn({ method: 'POST' })
       return { valid: false as const, message: 'Too many attempts. Please try again later.' }
     }
 
-    const subtotal = await getCartSubtotal(session.user.id, data.nodId)
+    const subtotal = await getDiscountableSubtotal(session.user.id, data.nodId)
     return checkDiscountCode(session.user.id, data.code, subtotal)
   })
 
@@ -322,7 +330,7 @@ async function findSameUnpaidOrder(
     })
     .from(orders)
     .innerJoin(payments, and(eq(payments.orderId, orders.id), eq(payments.status, 'pending')))
-    .where(and(eq(orders.nodId, nodId), eq(orders.userId, userId), eq(orders.status, 'pending'), eq(orders.paymentStatus, 'pending')))
+    .where(and(eq(orders.nodId, nodId), eq(orders.userId, userId), eq(orders.status, 'pending'), eq(orders.paymentStatus, 'pending'), gt(orders.createdAt, new Date(Date.now() - ORDER_REUSE_MS))))
     .orderBy(sql`${orders.createdAt} desc`)
     .limit(1)
   if (!order) return null
@@ -427,14 +435,19 @@ async function processOrder(
       0,
     )
     const subtotal = giftSubtotal + (physicalCopy?.price ?? 0)
+    // Store credit is money: discounting it, or buying it with itself, would make more of it.
+    const storeCreditSubtotal = rowsWithPrice
+      .filter(isStoreCreditLine)
+      .reduce((sum, r) => sum + Number(r.unitPrice) * r.quantity, 0)
+    const discountable = giftSubtotal - storeCreditSubtotal
 
     const shippingCost = Number(deliveryRate?.price ?? 0)
 
     let discountAmount = 0
     let discountCodeId: string | null = null
     // Codes apply to gifts, not to the copy (as in validateDiscountCode).
-    if (data.discountCode && giftSubtotal > 0) {
-      const result = await checkDiscountCode(userId, data.discountCode, giftSubtotal, tx)
+    if (data.discountCode && discountable > 0) {
+      const result = await checkDiscountCode(userId, data.discountCode, discountable, tx)
       if (result.valid) {
         discountAmount = Number(result.discountAmount)
         discountCodeId = result.discountId
@@ -443,9 +456,7 @@ async function processOrder(
 
     const total = Math.max(0, subtotal + shippingCost - discountAmount)
 
-    const hasStoreCreditItems = rowsWithPrice.some(
-      (r) => r.itemType === 'store_credit' || r.productType === 'store_credit',
-    )
+    const hasStoreCreditItems = rowsWithPrice.some(isStoreCreditLine)
 
     // Back from a payment that wasn't finished, with nothing changed: pay the same order,
     // which already holds the stock, instead of taking it twice.
@@ -530,7 +541,8 @@ async function processOrder(
 
     let storeCreditApplied = 0
     let lockedWallet: { id: string; balance: string } | null = null
-    if (data.useStoreCredit && total > 0) {
+    const walletPayable = total - storeCreditSubtotal
+    if (data.useStoreCredit && walletPayable > 0) {
       const [wallet] = await tx
         .select({ id: storeCreditWallets.id, balance: storeCreditWallets.balance })
         .from(storeCreditWallets)
@@ -539,7 +551,7 @@ async function processOrder(
         .limit(1)
 
       if (wallet && Number(wallet.balance) > 0) {
-        storeCreditApplied = Math.min(Number(wallet.balance), total)
+        storeCreditApplied = Math.min(Number(wallet.balance), walletPayable)
         lockedWallet = wallet
       }
     }
@@ -669,7 +681,7 @@ async function processOrder(
 
   if (!result.fullyCoveredByCredit && !result.reused) {
     const { scheduleEvent } = await import('./event-queue')
-    await scheduleEvent('stale_order_check', new Date(Date.now() + 30 * 60 * 1000), {
+    await scheduleEvent('stale_order_check', new Date(Date.now() + ORDER_HOLD_MS), {
       orderId: result.orderId,
       dedupeKey: result.orderId,
     }, 3, result.orderId)
@@ -709,8 +721,8 @@ async function processOrder(
       metadata: {
         purpose: data.nodId ? 'nod_order' : 'shop_order',
         orderNumber: result.orderNumber,
-        ...(claimPasswordHash ? { claimPasswordHash } : {}),
       },
+      privateMetadata: claimPasswordHash ? { claimPasswordHash } : undefined,
     })
     checkoutUrl = checkout.checkoutUrl
   }
@@ -822,32 +834,3 @@ export const getOrder = createServerFn({ method: 'GET' })
     )
     return { order, items: namedItems, payment: paymentRows[0] ?? null }
   })
-
-export async function refundOrderStoreCredit(orderId: string) {
-  const [order] = await db
-    .select({
-      id: orders.id,
-      userId: orders.userId,
-      orderNumber: orders.orderNumber,
-      storeCreditApplied: orders.storeCreditApplied,
-    })
-    .from(orders)
-    .where(eq(orders.id, orderId))
-    .limit(1)
-
-  if (!order) throw new Error('Order not found')
-
-  const creditApplied = Number(order.storeCreditApplied ?? 0)
-  if (creditApplied <= 0) return { refunded: false, amount: 0 }
-
-  await creditWallet({
-    userId: order.userId,
-    amount: creditApplied,
-    txType: 'refund',
-    referenceType: 'order',
-    referenceId: order.id,
-    description: `Refund from order #${order.orderNumber}`,
-  })
-
-  return { refunded: true, amount: creditApplied }
-}

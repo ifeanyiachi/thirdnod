@@ -13,6 +13,7 @@ import {
 } from './db/schema'
 import { ensureSession } from './auth.functions'
 import { writeAuditLog } from './audit'
+import { ORDER_HOLD_MS } from './order-hold'
 import {
   configuredPaymentProviderId,
   initializePaymentCheckout,
@@ -57,8 +58,8 @@ export const getOrCreateWallet = createServerFn({ method: 'GET' }).handler(
   },
 )
 
-async function getMaxBalance(): Promise<number> {
-  const [setting] = await db
+async function getMaxBalance(client: Pick<typeof db, 'select'>): Promise<number> {
+  const [setting] = await client
     .select({ value: platformSettings.value })
     .from(platformSettings)
     .where(eq(platformSettings.key, 'store_credit_max_balance'))
@@ -121,7 +122,7 @@ async function creditWalletWithClient(
     params
   if (amount <= 0) throw new Error('Credit amount must be positive')
 
-  const maxBalance = await getMaxBalance()
+  const maxBalance = await getMaxBalance(client)
 
   const existing = await findExistingTransaction(client, params)
   if (existing) {
@@ -181,7 +182,8 @@ async function creditWalletWithClient(
   }
 
   const newBalance = currentBalance + amount
-  if (newBalance > maxBalance) {
+  // Money that was already theirs always fits: refusing it would leave its order stuck.
+  if (newBalance > maxBalance && txType !== 'refund') {
     throw new Error(
       `Would exceed maximum wallet balance of ₦${maxBalance.toLocaleString()}. Current: ₦${currentBalance.toLocaleString()}, attempted credit: ₦${amount.toLocaleString()}`,
     )
@@ -329,6 +331,10 @@ async function debitWalletWithClient(client: DebitClient, params: DebitWalletPar
     .returning()
 
   return { wallet: { id: wallet.id, balance: newBalance }, transaction: txRecord! }
+}
+
+export async function debitWalletInTransaction(tx: DebitClient, params: DebitWalletParams) {
+  return debitWalletWithClient(tx, params)
 }
 
 export async function debitWallet(params: DebitWalletParams) {
@@ -553,7 +559,7 @@ export const createSelfDeposit = createServerFn({ method: 'POST' })
 
     if (!result.paymentId) throw new Error('Payment record was not created')
     const { scheduleEvent } = await import('./event-queue')
-    await scheduleEvent('stale_order_check', new Date(Date.now() + 30 * 60 * 1000), {
+    await scheduleEvent('stale_order_check', new Date(Date.now() + ORDER_HOLD_MS), {
       orderId: result.orderId,
       dedupeKey: result.orderId,
     }, 3, result.orderId).catch(() => {})

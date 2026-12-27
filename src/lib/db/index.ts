@@ -12,7 +12,11 @@ export const db = new Proxy({} as NeonDatabase, {
   get(_, prop) {
     if (!_db) {
       useLocalNeonProxy(env.DATABASE_URL)
-      const pool = new Pool({ connectionString: env.DATABASE_URL })
+      const pool = new Pool({
+        connectionString: env.DATABASE_URL,
+        // Fail a request that can't get a connection, instead of letting every one behind it wait.
+        connectionTimeoutMillis: 10_000,
+      })
       _db = drizzle({ client: pool })
     }
     return Reflect.get(_db, prop)

@@ -3,6 +3,8 @@ import { refreshAnalyticsReadModels } from './services/analytics-read-models'
 import { recordOperationalMetric } from './operational-metrics'
 import { invalidateCacheFromEvent } from './cache'
 import { getApplicationComposition } from '@/modules/composition-root'
+import { LATE_PAYMENT_EVENT } from '@/modules/commerce/infrastructure/drizzle-commerce-repository'
+import { refundLatePayment } from './services/late-payment'
 import type { OutboxPayload } from './db/schema'
 
 // Canonical, versioned analytics-refresh event. The payload mirrors the
@@ -118,6 +120,12 @@ registerOutboxHandler('payment.completed.v1', async (payload) => {
   }
   await getApplicationComposition().commerce.fulfillCompletedPayment(paymentId)
   await invalidateCacheFromEvent({ namespace: 'catalog' })
+})
+
+// Its order was cancelled before the money came, so nothing was delivered: send the money back.
+registerOutboxHandler(LATE_PAYMENT_EVENT, async (payload) => {
+  if (typeof payload.paymentId !== 'string') throw new Error(`Invalid ${LATE_PAYMENT_EVENT} payload: paymentId is required`)
+  await refundLatePayment(payload.paymentId)
 })
 
 // ── Notification consumers (Phase 5) ───────────────────────────────────────

@@ -136,9 +136,14 @@ function CheckoutPage() {
   const discountAmount =
     discountResult?.valid ? Number(discountResult.discountAmount) : 0
   const totalBeforeCredit = Math.max(0, subtotal + shippingCost - discountAmount)
+  // The wallet pays for everything but store credit itself.
+  const walletPayable = totalBeforeCredit - items.reduce(
+    (sum, item) => sum + (item.isStoreCredit ? Number(item.unitPrice) * item.quantity : 0),
+    0,
+  )
   const creditApplied =
     useStoreCredit && walletBalance
-      ? Math.min(walletBalance, totalBeforeCredit)
+      ? Math.min(walletBalance, walletPayable)
       : 0
   const total = Math.max(0, totalBeforeCredit - creditApplied)
 
@@ -449,6 +454,7 @@ function CheckoutPage() {
                 <CreditToggle
                   walletBalance={walletBalance}
                   orderTotal={totalBeforeCredit}
+                  walletPayable={walletPayable}
                   currencyCode={currencyCode}
                   enabled={useStoreCredit}
                   onToggle={setUseStoreCredit}

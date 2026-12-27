@@ -2,9 +2,10 @@
  * The built server as a VPS would run it: NODE_ENV not set, workspaces not switched on. Starts its
  * own copy, because the one the other specs use runs with NODE_ENV=test.
  */
-import { spawn, type ChildProcess } from 'node:child_process'
+import type { ChildProcess } from 'node:child_process'
 import { expect, test, type APIRequestContext } from '@playwright/test'
 import { callServerFn, canRun, createPerson, requestHeaders, type Person } from './call'
+import { startServer, waitUntilUp } from './server'
 
 test.skip(!canRun, 'needs the local CI database (db.localtest.me)')
 test.describe.configure({ mode: 'serial' })
@@ -12,20 +13,18 @@ test.describe.configure({ mode: 'serial' })
 const PORT = 3190
 const origin = `http://localhost:${PORT}`
 
-function start(extra: Record<string, string>) {
-  const env: Record<string, string | undefined> = { ...process.env, PORT: String(PORT), APP_URL: origin, BETTER_AUTH_URL: origin }
-  for (const name of ['NODE_ENV', 'WORKSPACES_ENABLED', 'CLIENT_IP_HEADER', 'VERCEL', 'VERCEL_ENV', 'VERCEL_REGION', 'VERCEL_DEPLOYMENT_ID']) delete env[name]
-  return spawn(process.execPath, ['.output/server/index.mjs'], { env: { ...env, ...extra } as NodeJS.ProcessEnv })
-}
+const UNSET = Object.fromEntries(
+  ['NODE_ENV', 'WORKSPACES_ENABLED', 'CLIENT_IP_HEADER', 'VERCEL', 'VERCEL_ENV', 'VERCEL_REGION', 'VERCEL_DEPLOYMENT_ID'].map((name) => [name, undefined]),
+)
 
 let server: ChildProcess
 let api: APIRequestContext
 let person: Person
 
 test.beforeAll(async ({ playwright }) => {
-  server = start({ CLIENT_IP_HEADER: 'x-forwarded-for' })
+  server = startServer(PORT, { ...UNSET, CLIENT_IP_HEADER: 'x-forwarded-for' })
   api = await playwright.request.newContext({ baseURL: origin })
-  await expect.poll(() => api.get('/api/v1/health').then((r) => r.status(), () => 0), { timeout: 20_000 }).toBe(200)
+  await waitUntilUp(api)
   person = await createPerson('vps')
 })
 
@@ -88,7 +87,7 @@ test('other sites still can’t call server functions', async () => {
 })
 
 test("it serves nothing until told which header holds the client's address", async () => {
-  const other = start({ PORT: String(PORT + 1) })
+  const other = startServer(PORT + 1, UNSET)
   let output = ''
   other.stderr?.on('data', (chunk) => (output += chunk))
   other.stdout?.on('data', (chunk) => (output += chunk))

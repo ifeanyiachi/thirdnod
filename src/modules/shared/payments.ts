@@ -50,6 +50,8 @@ export type PaymentProvider = {
     returnUrl: string
     cancelUrl: string
     metadata: Record<string, string>
+    /** The checkout stops taking payment after this. */
+    expiresInMinutes: number
   }): Promise<{
     checkoutUrl: string
     providerCheckoutId: string
@@ -74,6 +76,8 @@ export type PaymentProvider = {
     amount: string | null
     currency?: string
     reason: string
+    /** The same for a repeat of one refund, different for another refund of the same amount. */
+    idempotencyKey: string
   }): Promise<{
     providerRefundId: string
     status: 'pending' | 'succeeded'

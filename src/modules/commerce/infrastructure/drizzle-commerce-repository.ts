@@ -20,6 +20,7 @@ import {
   assertPaymentAmountMajor,
   decidePaymentTransition,
   parseMajorAmountToMinor,
+  type PaymentLifecycleStatus,
 } from '../domain/payment'
 import type {
   CommercePaymentWebhook,
@@ -29,6 +30,9 @@ import type {
 } from '../application/contracts'
 
 type CommerceDatabase = typeof db
+
+/** Handled in outbox-handlers.ts: refund a payment whose order was cancelled before it arrived. */
+export const LATE_PAYMENT_EVENT = 'payment.late.v1'
 
 function getStringMetadata(metadata: Record<string, unknown>, key: string) {
   return typeof metadata[key] === 'string' && metadata[key].trim().length > 0
@@ -191,17 +195,21 @@ export function createDrizzleCommerceRepository(database: CommerceDatabase): Com
         }
 
         const orderId = payment.orderId
+        // Locked after the payment, in the same order as cancelling (cancel-order.ts), so one waits
+        // for the other and then sees what it did.
+        const [order] = await tx.select({ status: orders.status }).from(orders).where(eq(orders.id, orderId)).for('update').limit(1)
         const externalPaymentId = input.providerPaymentId ?? input.providerReference
         const amountMinor = input.amountMinor ?? (
           input.amount ? parseMajorAmountToMinor(input.amount, input.currency || payment.currencyCode) : undefined
         )
 
         const transition = decidePaymentTransition(
-          payment.status as 'pending' | 'completed' | 'failed',
+          payment.status as PaymentLifecycleStatus,
           input.status,
+          order?.status === 'cancelled',
         )
 
-        if (transition.kind === 'complete') {
+        if (transition.kind === 'complete' || transition.kind === 'late') {
           if (amountMinor === undefined) throw new Error('Payment webhook is missing an amount')
           if (input.amount) {
             assertPaymentAmountMajor({
@@ -229,7 +237,24 @@ export function createDrizzleCommerceRepository(database: CommerceDatabase): Com
               updatedAt: new Date(),
             })
             .where(eq(payments.id, payment.id))
+        }
 
+        if (transition.kind === 'late') {
+          await enqueueOutboxEvent(
+            {
+              eventType: LATE_PAYMENT_EVENT,
+              aggregateType: 'payment',
+              aggregateId: payment.id,
+              dedupeKey: `payment:${payment.id}:late`,
+              payload: { paymentId: payment.id, orderId },
+              // The provider may be down for a while, and this is someone's money.
+              maxAttempts: 12,
+            },
+            tx,
+          )
+        }
+
+        if (transition.kind === 'complete') {
           await tx
             .update(orders)
             .set({
@@ -251,7 +276,7 @@ export function createDrizzleCommerceRepository(database: CommerceDatabase): Com
                 paymentId: payment.id,
                 orderId,
                 providerReference: input.providerReference,
-                amountMinor,
+                amountMinor: amountMinor!,
                 currency: input.currency.toUpperCase(),
               },
             },
@@ -276,21 +301,6 @@ export function createDrizzleCommerceRepository(database: CommerceDatabase): Com
             },
             tx,
           )
-        } else if (transition.kind === 'fail') {
-          await tx
-            .update(payments)
-            .set({
-              status: 'failed',
-              externalPaymentId,
-              providerResponse: mergeProviderResponse(payment.providerResponse, input.payload, input.metadata),
-              updatedAt: new Date(),
-            })
-            .where(eq(payments.id, payment.id))
-
-          await tx
-            .update(orders)
-            .set({ paymentStatus: 'failed', updatedAt: new Date() })
-            .where(eq(orders.id, orderId))
         }
 
         await tx
@@ -300,13 +310,13 @@ export function createDrizzleCommerceRepository(database: CommerceDatabase): Com
 
         return {
           duplicate: false,
-          applied: transition.kind === 'complete' || transition.kind === 'fail',
+          applied: transition.kind === 'complete' || transition.kind === 'late',
           paymentId: payment.id,
           orderId,
           transition: transition.kind === 'complete'
             ? 'completed'
-            : transition.kind === 'fail'
-              ? 'failed'
+            : transition.kind === 'late'
+              ? 'late'
               : 'ignored',
         }
       })
@@ -474,12 +484,16 @@ export function createDrizzleCommerceRepository(database: CommerceDatabase): Com
           userId: payments.userId,
           status: payments.status,
           providerResponse: payments.providerResponse,
+          orderStatus: orders.status,
         })
         .from(payments)
+        .innerJoin(orders, eq(orders.id, payments.orderId))
         .where(eq(payments.id, paymentId))
         .limit(1)
 
       if (!payment || payment.status !== 'completed') return
+      // Its money is on the way back (see LATE_PAYMENT_EVENT), or an admin stopped it.
+      if (payment.orderStatus === 'cancelled' || payment.orderStatus === 'refunded') return
 
       // Normally already done by the payment webhook; a no-op once published.
       await publishNodForPaidOrder(payment.orderId)
@@ -490,10 +504,9 @@ export function createDrizzleCommerceRepository(database: CommerceDatabase): Com
         .leftJoin(products, eq(orderItems.productId, products.id))
         .where(eq(orderItems.orderId, payment.orderId))
 
-      const metadata = (payment.providerResponse as { data?: { metadata?: Record<string, unknown> }; metadata?: Record<string, unknown> } | null)
-        ?.data?.metadata
-        ?? (payment.providerResponse as { metadata?: Record<string, unknown> } | null)?.metadata
-        ?? {}
+      // `metadata` is ours, saved at checkout and merged with what the provider sent back.
+      const response = payment.providerResponse as { data?: { metadata?: Record<string, unknown> }; metadata?: Record<string, unknown> } | null
+      const metadata = { ...response?.data?.metadata, ...response?.metadata }
 
       const hasStoreCredit = items.some(
         (item) => item.itemType === 'store_credit' || item.productType === 'store_credit',

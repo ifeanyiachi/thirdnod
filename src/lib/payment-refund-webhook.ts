@@ -2,6 +2,7 @@ import { and, eq, or, sql } from 'drizzle-orm'
 import { db } from './db'
 import { orders, payments } from './db/schema'
 import { currencyExponent, parseMajorAmountToMinor } from '@/modules/commerce/domain/payment'
+import { restoreStoreCredit, type ReclaimedCredit } from './services/reclaim-store-credit'
 import type { NormalizedPaymentRefundWebhook } from '@/modules/shared/payments'
 
 function asRecord(value: unknown): Record<string, unknown> {
@@ -25,6 +26,8 @@ function getStoredRefund(value: unknown, providerRefundId: string) {
   const refundRecord = asRecord(refund)
   return {
     status: refundRecord.status,
+    // One we had no answer to is recorded as failed, without an id, and may turn out to have worked.
+    isThisRefund: refundRecord.providerRefundId === providerRefundId,
     requestedAmount: typeof refundRecord.requestedAmount === 'string' ? refundRecord.requestedAmount : null,
     reason: typeof refundRecord.reason === 'string' ? refundRecord.reason : '',
   }
@@ -57,7 +60,8 @@ export async function applyPaymentRefundWebhook(input: NormalizedPaymentRefundWe
 
     const storedRefund = getStoredRefund(payment.providerResponse, input.providerRefundId)
     if (!storedRefund.requestedAmount) return { applied: false, paymentId: payment.id }
-    if (storedRefund.status === 'succeeded') {
+    // Both are final. Repeats of a failure must not give credit back twice.
+    if (storedRefund.status === 'succeeded' || (storedRefund.status === 'failed' && storedRefund.isThisRefund)) {
       return { applied: false, paymentId: payment.id }
     }
 
@@ -80,6 +84,10 @@ export async function applyPaymentRefundWebhook(input: NormalizedPaymentRefundWe
     if (historyIndex >= 0) nextHistory[historyIndex] = nextRefund
     else nextHistory.push(nextRefund)
     const nextResponse = { ...currentResponse, refund: nextRefund, refunds: nextHistory }
+
+    if (input.status === 'failed' && currentRefund.reclaimed) {
+      await restoreStoreCredit(tx, currentRefund.reclaimed as ReclaimedCredit)
+    }
 
     if (input.status !== 'succeeded') {
       await tx
