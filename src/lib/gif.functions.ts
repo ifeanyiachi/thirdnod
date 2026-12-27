@@ -1,5 +1,7 @@
 import { z } from 'zod/v4'
 import { createServerFn } from '@tanstack/react-start'
+import { ensureSession } from './auth.functions'
+import { rateLimit } from './rate-limit'
 
 type TenorResult = {
   id: string
@@ -7,6 +9,13 @@ type TenorResult = {
   preview: string
   width: number
   height: number
+}
+
+/** Tenor gives us a shared quota. Only signed-in screens have the picker. */
+async function ensureCanSearch() {
+  const { user } = await ensureSession()
+  const { ok } = await rateLimit({ name: 'gif-search', key: user.id, limit: 60, windowMs: 60_000 })
+  if (!ok) throw new Error('Too many searches. Please wait a minute.')
 }
 
 type TenorResponse = {
@@ -36,12 +45,13 @@ function mapTenorResults(
 const searchGifsSchema = z.object({
   query: z.string().min(1).max(100),
   limit: z.number().int().min(1).max(30).default(20),
-  pos: z.string().optional(),
+  pos: z.string().max(200).optional(),
 })
 
 export const searchGifs = createServerFn({ method: 'GET' })
   .inputValidator((data: unknown) => searchGifsSchema.parse(data))
   .handler(async ({ data }): Promise<TenorResponse> => {
+    await ensureCanSearch()
     const key = process.env.TENOR_API_KEY
     if (!key) return { results: [], next: null }
 
@@ -73,6 +83,7 @@ const trendingGifsSchema = z.object({
 export const getTrendingGifs = createServerFn({ method: 'GET' })
   .inputValidator((data: unknown) => trendingGifsSchema.parse(data))
   .handler(async ({ data }): Promise<TenorResponse> => {
+    await ensureCanSearch()
     const key = process.env.TENOR_API_KEY
     if (!key) return { results: [], next: null }
 

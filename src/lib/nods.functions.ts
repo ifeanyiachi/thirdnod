@@ -3,14 +3,16 @@ import { createServerFn } from '@tanstack/react-start'
 import { eq, and, isNull, or, sql } from 'drizzle-orm'
 import { physicalDeliveryTypeSchema, customizationSchema } from '@/lib/schemas'
 import { ensureSession } from './auth.functions'
+import { ownMediaUrl } from './media-url'
 import { db } from './db'
 import { nods, nodRecipients, orderItems, orders } from './db/schema'
 import { PHYSICAL_COPY_PRICES_KEY, copyTypeFromNote, parseCopyPrices } from './physical-copy'
 import { getPlatformSettingValue } from './services/platform-settings'
 import type { PhysicalDeliveryType } from './schemas/enums'
 import { generateSlug } from './slug'
-import { saveRecipientAsContact } from './nod-publish'
+import { findNodEmailAddress, saveRecipientAsContact } from './nod-publish'
 import { deliverNodEmail } from './services/email-dispatch'
+import { claimEmail } from './services/email-limits'
 import { validateThemeSelection } from './theme-validation'
 
 const deliveryAddressSchema = z.object({
@@ -38,7 +40,7 @@ const saveNodSchema = z.object({
   nodId: z.uuid().optional(),
   messageBody: z.string().max(30000),
   summary: z.string().max(150),
-  audioUrl: z.string().max(500).optional(),
+  audioUrl: ownMediaUrl.optional(),
   audioDurationSecs: z.number().int().min(1).max(60).optional(),
   customization: customizationSchema,
   recipient: recipientSchema,
@@ -214,8 +216,12 @@ export const saveNod = createServerFn({ method: 'POST' })
       }
     })
 
-    const emailing = data.publish && recipientData.email
-      ? deliverNodEmail(nodId, slug ?? null, recipientData.email, recipientData.recipientName, userId).catch((err) => {
+    const emailAddress = data.publish ? await findNodEmailAddress(recipientData) : null
+    // A nod with a physical copy was paid for, so it doesn't count.
+    const emailLimited =
+      !!emailAddress && !recipientData.sendPhysicalCopy && !(await claimEmail(userId, 'nod', emailAddress))
+    const emailing = emailAddress && !emailLimited
+      ? deliverNodEmail(nodId, slug ?? null, emailAddress, recipientData.recipientName, userId).catch((err) => {
           console.error('[saveNod] Emailing the nod failed:', err)
           return false
         })
@@ -238,7 +244,7 @@ export const saveNod = createServerFn({ method: 'POST' })
     }
 
     // Awaited: Vercel can freeze the function once the response is sent.
-    return { nodId, slug: slug ?? null, status, contactSaved, emailed: await emailing }
+    return { nodId, slug: slug ?? null, status, contactSaved, emailed: await emailing, emailLimited }
   })
 
 import { readNodCustomization } from './nod.types'
@@ -275,6 +281,7 @@ export const getNod = createServerFn({ method: 'GET' })
       .select({
         recipientName: nodRecipients.recipientName,
         email: nodRecipients.email,
+        recipientUserId: nodRecipients.recipientUserId,
         phoneNumber: nodRecipients.phoneNumber,
         instagramHandle: nodRecipients.instagramHandle,
         twitterHandle: nodRecipients.twitterHandle,

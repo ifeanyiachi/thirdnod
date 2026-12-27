@@ -168,7 +168,7 @@ export const createWorkspace = createServerFn({ method: 'POST' })
   .inputValidator((data: unknown) => createWorkspaceSchema.parse(data))
   .handler(async ({ data }) => {
     const session = await ensureSession()
-    const slug = generateSlug(data.name)
+    const slug = generateSlug(data.name, 4)
 
     const [workspace] = await db
       .insert(workspaces)

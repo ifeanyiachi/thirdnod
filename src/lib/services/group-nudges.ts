@@ -2,6 +2,7 @@ import { and, eq, isNull, lt, ne, or } from 'drizzle-orm'
 import { db } from '../db'
 import { groupNods, groupNodContributors } from '../db/schema'
 import { sendEmail, escapeHtml } from '../email'
+import { nameForEmail } from '../email-templates'
 import { env } from '../env'
 import { scheduleEventIfNotExists } from '../event-queue'
 import { contributorInviteUrl } from '../group-invite-links'
@@ -152,8 +153,8 @@ async function nudgeGroupContributors(group: NudgeGroup, nudgeType: NudgeType, n
     try {
       await sendNudgeEmail({
         to: contributor.contributorEmail,
-        contributorName: contributor.contributorName,
-        groupTitle: group.title ?? 'Group card',
+        contributorName: nameForEmail(contributor.contributorName),
+        groupTitle: nameForEmail(group.title ?? 'Group card'),
         inviteUrl: contributorInviteUrl(env.APP_URL, group.inviteCode, contributor.id),
         nudgeType,
         deadline: group.submissionDeadline,

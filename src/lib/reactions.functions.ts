@@ -1,12 +1,13 @@
 import { z } from 'zod/v4'
 import { createServerFn } from '@tanstack/react-start'
 import { getRequestHeaders } from '@tanstack/react-start/server'
-import { eq, and, count, inArray, isNull } from 'drizzle-orm'
+import { eq, and, count } from 'drizzle-orm'
 import { db } from './db'
 import { rateLimitByHeaders } from './rate-limit'
 import { nodReactions, nodResponses, users, nods, nodRecipients, workspaceMembers } from './db/schema'
 import { checkAndAwardBadges } from './workspace-badges.functions'
 import { canModerateComments } from './comment-moderation'
+import { findViewableNod } from './services/nod-access'
 import { commenterName, currentVisitor, guestKeySchema, guestNameSchema, isOwnRow, limitGuest, type Visitor } from './visitor'
 
 export const ALLOWED_EMOJIS = ['❤️', '😊', '🎉', '👏', '🙏', '😍'] as const
@@ -34,17 +35,9 @@ export type NodResponse = {
   createdAt: Date | null
 }
 
-/** Guests can join in on published personal nods; workspace nods stay with people who are signed in. */
-async function isOpenToGuests(nodId: string) {
-  const [nod] = await db
-    .select({ id: nods.id })
-    .from(nods)
-    .where(and(eq(nods.id, nodId), eq(nods.status, 'published'), isNull(nods.deletedAt), isNull(nods.workspaceId)))
-  return !!nod
-}
-
+/** Whoever may see a nod can join in, guests included. */
 async function assertCanInteract(who: Visitor, nodId: string) {
-  if (!who.userId && !(await isOpenToGuests(nodId))) throw new Error('Nod not found')
+  if (!(await findViewableNod(nodId, who.userId))) throw new Error('Nod not found')
 }
 
 const interactionsSchema = z.object({ nodId: z.uuid(), guestKey: guestKeySchema.optional() })
@@ -57,6 +50,9 @@ export const getNodInteractions = createServerFn({ method: 'GET' })
 
     const who = await currentVisitor(guestKey).catch(() => null)
     const userId = who?.userId ?? null
+    if (!(await findViewableNod(nodId, userId))) {
+      return { reactions: [] as ReactionSummary[], responses: [] as NodResponse[], currentUserId: userId, canInteract: false }
+    }
 
     const rawReactions = await db
       .select({
@@ -87,7 +83,7 @@ export const getNodInteractions = createServerFn({ method: 'GET' })
       userReacted: userEmojis.includes(r.emoji),
     }))
 
-    const [rows, recipientRows, canInteract, canModerate] = await Promise.all([
+    const [rows, recipientRows, canModerate] = await Promise.all([
       db
         .select({
           id: nodResponses.id,
@@ -107,7 +103,6 @@ export const getNodInteractions = createServerFn({ method: 'GET' })
         .select({ claimedByUserId: nodRecipients.claimedByUserId })
         .from(nodRecipients)
         .where(eq(nodRecipients.nodId, nodId)),
-      userId ? true : isOpenToGuests(nodId),
       userId ? canModerateComments({ nodId }) : false,
     ])
 
@@ -121,7 +116,7 @@ export const getNodInteractions = createServerFn({ method: 'GET' })
       isRecipient: !!r.userId && recipientIds.has(r.userId),
     }))
 
-    return { reactions, responses, currentUserId: userId, canInteract }
+    return { reactions, responses, currentUserId: userId, canInteract: true }
   })
 
 const toggleReactionSchema = z.object({
@@ -259,27 +254,4 @@ export const deleteNodResponse = createServerFn({ method: 'POST' })
 
     await db.delete(nodResponses).where(eq(nodResponses.id, responseId))
     return { deleted: true }
-  })
-
-const nodIdsSchema = z.array(z.uuid()).max(100)
-
-export const getReactionCounts = createServerFn({ method: 'GET' })
-  .inputValidator((data: unknown) => nodIdsSchema.parse(data))
-  .handler(async ({ data: nodIds }) => {
-    if (nodIds.length === 0) return {}
-
-    const rows = await db
-      .select({
-        nodId: nodReactions.nodId,
-        count: count(),
-      })
-      .from(nodReactions)
-      .where(inArray(nodReactions.nodId, nodIds))
-      .groupBy(nodReactions.nodId)
-
-    const result: Record<string, number> = {}
-    for (const row of rows) {
-      result[row.nodId] = Number(row.count)
-    }
-    return result
   })

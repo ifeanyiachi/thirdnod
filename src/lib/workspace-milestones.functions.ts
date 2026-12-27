@@ -2,6 +2,7 @@ import { z } from 'zod/v4'
 import { createServerFn } from '@tanstack/react-start'
 import { eq, and, desc, sql, gte, lte, inArray, asc } from 'drizzle-orm'
 import { db } from './db'
+import { gifOrOwnMediaUrl, ownMediaUrl } from './media-url'
 import {
   workspaces,
   workspaceMembers,
@@ -120,8 +121,8 @@ const addMessageSchema = z.object({
   slug: z.string(),
   milestoneEventId: z.uuid(),
   messageBody: z.string().min(1).max(5000),
-  gifUrl: z.string().max(500).nullable().optional(),
-  audioUrl: z.url().max(500).nullable().optional(),
+  gifUrl: gifOrOwnMediaUrl.nullable().optional(),
+  audioUrl: ownMediaUrl.nullable().optional(),
   audioDuration: z.number().int().min(1).max(60).nullable().optional(),
   emojiStamp: z.string().max(10).nullable().optional(),
   celebrationFormat: z.enum(['pile_on', 'card_signing']).optional(),
@@ -131,7 +132,7 @@ const updateMessageSchema = z.object({
   slug: z.string(),
   messageId: z.uuid(),
   messageBody: z.string().min(1).max(5000).optional(),
-  gifUrl: z.string().max(500).nullable().optional(),
+  gifUrl: gifOrOwnMediaUrl.nullable().optional(),
 })
 
 const deleteMessageSchema = z.object({

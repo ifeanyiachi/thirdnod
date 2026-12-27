@@ -19,15 +19,13 @@ import {
   desc,
   sql,
 } from 'drizzle-orm'
-import { auth } from '@/lib/auth'
-import { guestAiAllowed, guestAiRateLimit } from '@/lib/ai-agent.types'
-import { rateLimitByIp } from '@/lib/rate-limit'
-import { decrypt } from '@/lib/crypto'
+import { readSession } from '@/lib/active-session'
+import { guestAiAllowed } from '@/lib/ai-agent.types'
+import { aiConnection, openRouterUrl, reserveAiMessage } from '@/lib/services/ai-usage'
 import { db } from '@/lib/db'
 import { apiError, getRequestId, hasExceededBodyLimit } from '@/lib/api-v1'
 import {
   aiAgentSettings,
-  aiAgentUsage,
   products,
   productVariants,
   productImages,
@@ -36,24 +34,54 @@ import {
   vendors,
 } from '@/lib/db/schema'
 
+/**
+ * The only parts of a chat message we pass to the AI. The AI library downloads the address in a
+ * file part from our server, so anything not listed here is dropped, never passed on.
+ */
+const partSchema = z.union([
+  z.object({ type: z.literal('text'), text: z.string().max(8000) }),
+  z.object({
+    type: z.enum(['tool-searchProducts', 'tool-getProductCategories', 'tool-addGiftToNod']),
+    toolCallId: z.string().max(200),
+    state: z.literal('output-available'),
+    input: z.record(z.string(), z.unknown()),
+    output: z.record(z.string(), z.unknown()),
+  }),
+])
+
+const messageSchema = z.object({
+  id: z.string().max(200),
+  role: z.enum(['user', 'assistant']),
+  parts: z
+    .array(z.unknown())
+    .max(100)
+    .transform((parts) => parts.flatMap((part) => partSchema.safeParse(part).data ?? [])),
+})
+
 const bodySchema = z.object({
-  messages: z.array(z.record(z.string(), z.unknown())),
+  messages: z
+    .array(messageSchema)
+    .max(200)
+    .transform((messages) => messages.filter((m) => m.id !== 'greeting' && m.parts.length > 0))
+    .refine((messages) => messages.at(-1)?.role === 'user'),
   nodContext: z
     .object({
       message: z.string().optional().default(''),
-      recipientName: z.string().optional().default(''),
-      giftItems: z.array(z.record(z.string(), z.unknown())).optional().default([]),
+      recipientName: z.string().max(255).optional().default(''),
+      giftItems: z.array(z.object({ productName: z.string().max(255).optional() })).max(50).optional().default([]),
     })
     .optional(),
-  placement: z.string().optional().default('nodCreation'),
+  placement: z.enum(['nodCreation', 'shop', 'workspaceNods']).optional().default('nodCreation'),
 })
 
 const MAX_AI_REQUEST_BYTES = 64 * 1024
 const AI_TIMEOUT_MS = 60_000
+// The AI company's own message can name our key or plan, so it stays in the log.
+const AI_FAILED = 'Something went wrong. Please try again.'
 
 function buildSystemPrompt(
   adminInstructions: string | null,
-  nodContext?: { message: string; recipientName: string; giftItems: Array<Record<string, unknown>> },
+  nodContext?: { message: string; recipientName: string; giftItems: Array<{ productName?: string }> },
   allowAddGifts?: boolean,
 ) {
   const parts = [
@@ -117,66 +145,6 @@ function buildSystemPrompt(
   return parts.join('\n\n')
 }
 
-function getPeriodStart(period: string): Date {
-  const now = new Date()
-  switch (period) {
-    case 'daily':
-      return new Date(now.getFullYear(), now.getMonth(), now.getDate())
-    case 'weekly': {
-      const day = now.getDay()
-      const diff = now.getDate() - day + (day === 0 ? -6 : 1)
-      return new Date(now.getFullYear(), now.getMonth(), diff)
-    }
-    case 'monthly':
-      return new Date(now.getFullYear(), now.getMonth(), 1)
-    default:
-      return new Date(now.getFullYear(), now.getMonth(), now.getDate())
-  }
-}
-
-async function reserveAiUsage(
-  userId: string,
-  settings: {
-    userMessageLimit: number | null
-    userLimitPeriod: string | null
-    userLimitExpiresAt: Date | null
-  },
-) {
-  if (!settings.userMessageLimit || !settings.userLimitPeriod) return true
-  if (settings.userLimitExpiresAt && new Date() > settings.userLimitExpiresAt) return true
-
-  const periodStart = getPeriodStart(settings.userLimitPeriod)
-  return db.transaction(async (tx) => {
-    await tx
-      .insert(aiAgentUsage)
-      .values({ userId, messageCount: 0, periodStart })
-      .onConflictDoNothing({ target: aiAgentUsage.userId })
-
-    const [usage] = await tx
-      .select()
-      .from(aiAgentUsage)
-      .where(eq(aiAgentUsage.userId, userId))
-      .for('update')
-      .limit(1)
-
-    if (!usage) return false
-    if (usage.periodStart < periodStart) {
-      await tx
-        .update(aiAgentUsage)
-        .set({ messageCount: 1, periodStart, updatedAt: new Date() })
-        .where(eq(aiAgentUsage.id, usage.id))
-      return true
-    }
-    if (usage.messageCount >= settings.userMessageLimit!) return false
-
-    await tx
-      .update(aiAgentUsage)
-      .set({ messageCount: usage.messageCount + 1, updatedAt: new Date() })
-      .where(eq(aiAgentUsage.id, usage.id))
-    return true
-  })
-}
-
 export const Route = createFileRoute('/api/ai/chat')({
   server: {
     handlers: {
@@ -187,9 +155,8 @@ export const Route = createFileRoute('/api/ai/chat')({
             return apiError(413, 'BAD_REQUEST', 'Request body is too large', requestId)
           }
 
-          const session = await auth.api.getSession({
-            headers: request.headers,
-          })
+          const { session, suspended } = await readSession(request.headers)
+          if (suspended) return apiError(403, 'FORBIDDEN', 'Account suspended', requestId)
 
           const [settings] = await db
             .select()
@@ -197,27 +164,9 @@ export const Route = createFileRoute('/api/ai/chat')({
             .where(eq(aiAgentSettings.id, 'default'))
             .limit(1)
 
-          if (!settings?.openrouterApiKey) {
-            return apiError(503, 'INTERNAL_ERROR', 'AI agent not configured', requestId)
-          }
-
-          // Ensure the API key is decrypted — the encryptedText custom type may
-          // silently fail to decrypt in some server contexts, returning ciphertext.
-          let apiKey = settings.openrouterApiKey
-          if (!apiKey.startsWith('sk-')) {
-            const parts = apiKey.split(':')
-            if (parts.length === 3) {
-              apiKey = decrypt(apiKey)
-            }
-          }
-
-          const activeModel =
-            settings.activeModelSlot === 'b'
-              ? settings.modelSlotB
-              : settings.modelSlotA
-
-          if (!activeModel) {
-            return apiError(503, 'INTERNAL_ERROR', 'No model configured', requestId)
+          const connection = aiConnection(settings)
+          if (!settings || !connection) {
+            return apiError(503, 'INTERNAL_ERROR', 'AI is not available right now', requestId)
           }
 
           let body
@@ -234,16 +183,12 @@ export const Route = createFileRoute('/api/ai/chat')({
           // Guests follow the admin's "Require authentication" toggle for the
           // placement, and the admin's per-IP guest limit instead of the
           // per-user quota.
-          if (!session?.user && !guestAiAllowed(settings.visibility, body.placement)) {
+          if (!session && !guestAiAllowed(settings.visibility, body.placement)) {
             return apiError(401, 'UNAUTHORIZED', 'Unauthorized', requestId)
           }
 
-          const guestLimit = guestAiRateLimit(settings)
-          const allowed = session?.user
-            ? await reserveAiUsage(session.user.id, settings)
-            : !guestLimit || (await rateLimitByIp(request, guestLimit)).ok
-          if (!allowed) {
-            return apiError(429, 'RATE_LIMITED', 'Rate limit exceeded. Please try again later.', requestId)
+          if (!(await reserveAiMessage(session?.user.id ?? null, request.headers, settings))) {
+            return apiError(429, 'RATE_LIMITED', 'You’ve reached your AI limit. Please try again later.', requestId)
           }
 
           const systemPrompt = buildSystemPrompt(
@@ -253,8 +198,8 @@ export const Route = createFileRoute('/api/ai/chat')({
           )
 
           const openrouter = createOpenAI({
-            baseURL: 'https://openrouter.ai/api/v1',
-            apiKey,
+            baseURL: openRouterUrl(),
+            apiKey: connection.apiKey,
           })
 
           // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -458,15 +403,12 @@ export const Route = createFileRoute('/api/ai/chat')({
             }
           }
 
-          const chatMessages = (body.messages as unknown as UIMessage[]).filter(
-            (m) => m.id !== 'greeting',
-          )
-          const modelMessages = await convertToModelMessages(chatMessages)
+          const modelMessages = await convertToModelMessages(body.messages as unknown as UIMessage[])
 
           let result
           try {
             result = streamText({
-              model: openrouter(activeModel),
+              model: openrouter(connection.model),
               system: systemPrompt,
               messages: modelMessages,
               tools,
@@ -478,8 +420,8 @@ export const Route = createFileRoute('/api/ai/chat')({
               ]),
             })
           } catch (e) {
-            const message = e instanceof Error ? e.message : 'AI service error'
-            return apiError(502, 'INTERNAL_ERROR', `Failed to connect to AI service: ${message}`, requestId)
+            console.error('[ai/chat] Starting the reply failed:', e)
+            return apiError(502, 'INTERNAL_ERROR', AI_FAILED, requestId)
           }
 
           return createUIMessageStreamResponse({
@@ -488,7 +430,7 @@ export const Route = createFileRoute('/api/ai/chat')({
               tools,
               onError: (error) => {
                 console.error('[ai/chat] Stream error:', error)
-                return error instanceof Error ? error.message : 'An error occurred.'
+                return AI_FAILED
               },
             }),
             headers: { 'x-request-id': requestId },

@@ -1,27 +1,31 @@
 import type { NormalizedPaymentStatus } from '../../shared/payments'
 
-export type PaymentLifecycleStatus = 'pending' | 'completed' | 'failed'
+export type PaymentLifecycleStatus = 'pending' | 'completed' | 'failed' | 'refunded' | 'partially_refunded'
 
 export type PaymentWebhookStatus = NormalizedPaymentStatus
 
 export type PaymentTransition =
   | { kind: 'complete' }
-  | { kind: 'fail' }
-  | { kind: 'hold'; reason: 'underpaid' | 'overpaid' | 'incomplete' }
-  | { kind: 'ignore'; reason: 'already_completed' | 'already_failed' }
+  /** Paid after the order was cancelled: the money has to go back. */
+  | { kind: 'late' }
+  | { kind: 'hold'; reason: 'underpaid' | 'overpaid' | 'incomplete' | 'attempt_failed' }
+  | { kind: 'ignore'; reason: 'already_completed' }
 
 /**
  * Provider statuses are translated here so the Commerce application never
  * needs to know how Paystack (or a future provider) names its states.
+ *
+ * A failed attempt isn't the end: the provider's checkout stays open for another card. Only
+ * cancelling the order marks a payment failed, and a payment can still arrive after that.
  */
 export function decidePaymentTransition(
   current: PaymentLifecycleStatus,
   webhook: PaymentWebhookStatus,
+  orderCancelled: boolean,
 ): PaymentTransition {
-  if (current === 'completed') return { kind: 'ignore', reason: 'already_completed' }
-  if (current === 'failed') return { kind: 'ignore', reason: 'already_failed' }
-  if (webhook === 'succeeded') return { kind: 'complete' }
-  if (webhook === 'failed') return { kind: 'fail' }
+  if (current !== 'pending' && current !== 'failed') return { kind: 'ignore', reason: 'already_completed' }
+  if (webhook === 'succeeded') return { kind: orderCancelled ? 'late' : 'complete' }
+  if (webhook === 'failed') return { kind: 'hold', reason: 'attempt_failed' }
   return { kind: 'hold', reason: webhook }
 }
 

@@ -11,7 +11,8 @@ import {
   notificationPreferences,
 } from './db/schema'
 import { ALLOWED_AVATAR_TYPES, MAX_AVATAR_SIZE_MB } from './constants'
-import { sanitizeFilename, replaceExtension, resizeSquare, storeInR2 } from './services/storage'
+import { sanitizeFilename, replaceExtension, resizeSquare, storeInR2, validateFile } from './services/storage'
+import { rateLimit } from './rate-limit'
 import { enqueueCacheInvalidation } from './cache-events'
 import { kickQueue } from './queue-kick'
 
@@ -194,14 +195,10 @@ export const uploadProfileImage = createServerFn({ method: 'POST' })
   .handler(async ({ data: formData }) => {
     const session = await ensureSession()
 
-    const file = formData.get('file') as File | null
-    if (!file) throw new Error('Missing file')
-    if (!ALLOWED_AVATAR_TYPES.includes(file.type)) {
-      throw new Error(`File type not allowed: ${file.type}`)
-    }
-    if (file.size > MAX_AVATAR_SIZE_MB * 1024 * 1024) {
-      throw new Error(`File too large (max ${MAX_AVATAR_SIZE_MB}MB)`)
-    }
+    const { ok } = await rateLimit({ name: 'upload', key: session.user.id, limit: 20, windowMs: 300_000 })
+    if (!ok) throw new Error('Upload rate limit exceeded. Please try again later.')
+
+    const file = await validateFile(formData.get('file') as File | null, ALLOWED_AVATAR_TYPES, MAX_AVATAR_SIZE_MB)
 
     const rawBuffer = Buffer.from(await file.arrayBuffer())
     const resized = await resizeSquare(rawBuffer, 512)

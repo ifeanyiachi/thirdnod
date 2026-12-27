@@ -37,6 +37,9 @@ export default defineConfig({
       preset: process.env.NITRO_PRESET ?? (process.env.VERCEL ? 'vercel' : 'node-server'),
       // Nitro v3 only scans server/ (middleware/) when serverDir is set.
       serverDir: './server',
+      // sharp 0.35 only has 'import' and 'require' entry points. This Nitro looks for neither, and
+      // then bundles sharp without its native files, which breaks every page.
+      exportConditions: ['import'],
       experimental: { tasks: true },
       routeRules: {
         '/**': {
@@ -46,7 +49,6 @@ export default defineConfig({
             'Referrer-Policy': 'strict-origin-when-cross-origin',
             'Permissions-Policy': 'camera=(), microphone=(self), geolocation=()',
             'Strict-Transport-Security': 'max-age=63072000; includeSubDomains',
-            'Content-Security-Policy': "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; img-src 'self' data: blob: https:; font-src 'self' https://fonts.gstatic.com https:; connect-src 'self' https://api.paystack.co; media-src 'self' blob: https:; frame-ancestors 'none'; object-src 'none'; base-uri 'self'",
           },
         },
       },

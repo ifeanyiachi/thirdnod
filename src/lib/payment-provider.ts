@@ -1,6 +1,7 @@
 import { and, eq } from 'drizzle-orm'
 import { db } from './db'
 import { payments } from './db/schema'
+import { CHECKOUT_MINUTES } from './order-hold'
 import type { ExternalPaymentProviderId, PaymentProvider } from '@/modules/shared/payments'
 import { createBachsPaymentProvider } from '@/modules/commerce/infrastructure/bachs-provider'
 import { createPaystackPaymentProvider } from '@/modules/commerce/infrastructure/paystack-provider'
@@ -20,6 +21,8 @@ export type InitializePaymentCheckoutInput = {
   returnUrl: string
   cancelUrl: string
   metadata: PaymentCheckoutMetadata
+  /** Kept with the payment here and never sent to the provider. */
+  privateMetadata?: PaymentCheckoutMetadata
 }
 
 export type InitializedPaymentCheckout = {
@@ -79,6 +82,7 @@ async function startProviderCheckout(expectedProvider: string, input: Initialize
       customerEmail: input.customerEmail,
       returnUrl: input.returnUrl,
       cancelUrl: input.cancelUrl,
+      expiresInMinutes: CHECKOUT_MINUTES,
       metadata: {
         ...input.metadata,
         orderId: input.orderId,
@@ -126,6 +130,7 @@ export async function initializePaymentCheckout(
     providerReference: checkout.providerReference,
     metadata: {
       ...input.metadata,
+      ...input.privateMetadata,
       orderId: input.orderId,
       paymentId: input.paymentId,
     },

@@ -130,7 +130,7 @@ function People({
           result.channel === 'email'
             ? result.emailSent
               ? { text: 'Email sent' }
-              : { text: 'Email failed', failed: true }
+              : { text: result.emailLimited ? 'Daily email limit reached' : 'Email failed', failed: true }
             : { whatsappUrl: result.whatsappUrl },
       }))
       setPerson({ name: '', contact: '' })

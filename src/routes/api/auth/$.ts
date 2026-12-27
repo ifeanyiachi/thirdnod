@@ -11,7 +11,13 @@ async function checkAuthRateLimit(request: Request): Promise<Response | null> {
     if (!ok) return new Response('Too many attempts. Please try again later.', { status: 429 })
   }
 
-  if (path.includes('/forget-password') || path.includes('/reset-password')) {
+  // Each sign-up emails whatever address it was given.
+  if (path.includes('/sign-up')) {
+    const { ok } = await rateLimitByIp(request, { name: 'auth:sign-up', limit: 30, windowMs: 60 * 60_000 })
+    if (!ok) return new Response('Too many attempts. Please try again later.', { status: 429 })
+  }
+
+  if (path.includes('/request-password-reset') || path.includes('/reset-password')) {
     const { ok } = await rateLimitByIp(request, { name: 'auth:password-reset', limit: 5, windowMs: 300_000 })
     if (!ok) return new Response('Too many attempts. Please try again later.', { status: 429 })
   }

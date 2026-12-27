@@ -8,20 +8,24 @@ import {
   nodRecipients,
 } from '../db/schema'
 import { sendEmail } from '../email'
-import { buildEmailHtml, buildNotificationEmailHtml, escapeHtml } from '../email-templates'
+import { buildEmailHtml, buildNotificationEmailHtml, escapeHtml, nameForEmail } from '../email-templates'
 import { env } from '../env'
 import { BRAND_COLOR } from '../constants'
 import { buildGroupThanksEmail } from '../group-thanks-email'
 import { recipientLink } from '../recipient-link'
 
-/** Emails the recipient and records the outcome. Resolves to whether the mail server took it. */
+/**
+ * Emails the recipient and records the outcome. Resolves to whether the mail server took it.
+ * Callers check the sender's allowance first (see claimEmail).
+ */
 export async function deliverNodEmail(
   nodId: string,
   slug: string | null,
   recipientEmail: string,
-  recipientName: string,
+  typedName: string,
   senderId: string,
 ): Promise<boolean> {
+  const recipientName = nameForEmail(typedName)
   const appUrl = env.APP_URL
   const nodUrl = `${appUrl}/n/${slug ?? nodId}`
 
@@ -31,7 +35,7 @@ export async function deliverNodEmail(
     .where(eq(users.id, senderId))
     .limit(1)
 
-  const senderName = sender?.name || 'Someone'
+  const senderName = nameForEmail(sender?.name ?? '') || 'Someone'
 
   const html = buildEmailHtml({
     headerTitle: senderName,
@@ -66,9 +70,11 @@ export async function deliverNodEmail(
 export async function deliverGroupNodEmail(
   groupId: string,
   recipientEmail: string,
-  recipientName: string,
-  organizerName: string,
-) {
+  typedName: string,
+  organizer: string,
+): Promise<boolean> {
+  const recipientName = nameForEmail(typedName)
+  const organizerName = nameForEmail(organizer)
   const nodUrl = recipientLink(groupId)
 
   const html = buildEmailHtml({
@@ -98,13 +104,16 @@ export async function deliverGroupNodEmail(
     deliveredAt: result.ok ? new Date() : null,
     errorMessage: result.error ?? null,
   })
+  return result.ok
 }
 
 export async function notifyContributorsOfPublish(
   groupId: string,
-  recipientName: string,
-  organizerName: string,
+  typedName: string,
+  organizer: string,
 ) {
+  const recipientName = nameForEmail(typedName)
+  const organizerName = nameForEmail(organizer)
   const contributors = await db
     .select({
       contributorEmail: groupNodContributors.contributorEmail,
@@ -128,7 +137,7 @@ export async function notifyContributorsOfPublish(
     const html = buildNotificationEmailHtml({
       headerTitle: 'The card has been sent!',
       bodyHtml: `<p style="margin:0;font-size:15px;line-height:1.6;color:#44403c;">
-            Hi ${escapeHtml(c.contributorName)},<br><br>
+            Hi ${escapeHtml(nameForEmail(c.contributorName))},<br><br>
             The group card for <strong>${escapeHtml(recipientName)}</strong>, organized by ${escapeHtml(organizerName)}, has been sent. Your message is part of it!
           </p>`,
       ctaUrl: viewUrl,
@@ -176,9 +185,9 @@ export async function notifyContributorsOfThanks(groupId: string, note: string) 
       .filter((contributor) => !!contributor.contributorEmail)
       .map(async (contributor) => {
         const email = buildGroupThanksEmail({
-          recipientName: group.recipientName,
-          contributorName: contributor.contributorName,
-          note,
+          recipientName: nameForEmail(group.recipientName),
+          contributorName: nameForEmail(contributor.contributorName),
+          note: nameForEmail(note, 1000),
           viewUrl,
         })
         await sendEmail({ to: contributor.contributorEmail!, ...email })

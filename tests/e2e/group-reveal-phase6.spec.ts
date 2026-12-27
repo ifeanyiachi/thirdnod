@@ -117,6 +117,10 @@ async function skipToEnd(page: Page) {
 }
 
 const contrast = async (page: Page) => {
+  // Buttons fade between colours even with reduced motion, and half-way colours aren't what people read.
+  await page.evaluate(() =>
+    Promise.all(document.getAnimations().filter((a) => a instanceof CSSTransition).map((a) => a.finished.catch(() => null))),
+  )
   const results = await new AxeBuilder({ page }).withRules(['color-contrast', 'scrollable-region-focusable', 'button-name', 'label']).analyze()
   return results.violations.flatMap((v) => v.nodes.map((n) => `${v.id}: ${n.target.join(' ')}`))
 }

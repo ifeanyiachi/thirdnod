@@ -18,6 +18,17 @@ type ProductResult = {
   variants: Array<{ id: string; name: string; priceAdjustment: string }>
 }
 
+/** A refused request arrives as the API's JSON; the words to show are inside it. */
+function chatErrorText(error: Error): string {
+  const fallback = 'Something went wrong. Please try again.'
+  if (!error.message.startsWith('{')) return error.message || fallback
+  try {
+    return (JSON.parse(error.message) as { error?: { message?: string } }).error?.message ?? fallback
+  } catch {
+    return fallback
+  }
+}
+
 export function AiChatWidget({
   nodContext,
   onApplyMessage,
@@ -166,7 +177,7 @@ export function AiChatWidget({
         {error && (
           <div className="flex items-center gap-2 rounded-lg bg-destructive/10 px-3 py-2 text-caption text-destructive">
             <AlertCircle className="size-3.5 shrink-0" />
-            <span>{error.message || 'Something went wrong. Please try again.'}</span>
+            <span>{chatErrorText(error)}</span>
           </div>
         )}
       </div>

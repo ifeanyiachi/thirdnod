@@ -36,6 +36,7 @@ import { getActiveCart, clearCart, syncNodGiftCart } from '@/lib/cart.functions'
 import type { GiftItem } from '@/lib/gift-cart.types'
 import {
   EMPTY_RECIPIENT,
+  emailedTo,
   type RecipientDetails,
   type DeliveryAddress,
 } from '@/lib/recipient.types'
@@ -153,6 +154,7 @@ function NewNotePage() {
         recipientName: draft.recipient.recipientName ?? '',
         email: draft.recipient.email ?? '',
         sendToEmail: !!(draft.recipient.email),
+        recipientUserId: draft.recipient.recipientUserId ?? undefined,
         phoneNumber: draft.recipient.phoneNumber ?? '',
         isWhatsApp: false,
         instagramHandle: draft.recipient.instagramHandle ?? '',
@@ -221,7 +223,7 @@ function NewNotePage() {
   const [successData, setSuccessData] = useState<{
     slug: string
     contactSaved: boolean
-    emailed: boolean
+    emailState: 'sent' | 'failed' | 'limited'
   } | null>(null)
   const navigate = useNavigate()
 
@@ -466,7 +468,7 @@ ${message.trim()}`
         if (paidOrderId) {
           navigate({ to: '/nods/sent/$orderId', params: { orderId: paidOrderId } })
         } else {
-          setSuccessData({ slug: result.slug ?? result.nodId, contactSaved: result.contactSaved, emailed: result.emailed })
+          setSuccessData({ slug: result.slug ?? result.nodId, contactSaved: result.contactSaved, emailState: result.emailLimited ? 'limited' : result.emailed ? 'sent' : 'failed' })
         }
       } else {
         lastAutosaveKey.current = autosaveKey
@@ -1106,8 +1108,8 @@ ${message.trim()}`
           recipientName={recipientName}
           message={message}
           theme={{ background: selectedBg, swatch: selectedSwatch, font: selectedFont }}
-          email={recipient.email}
-          emailState={successData.emailed ? 'sent' : 'failed'}
+          email={emailedTo(recipient)}
+          emailState={successData.emailState}
           phoneNumber={recipient.phoneNumber}
           contactSaved={successData.contactSaved}
           copyNote={recipient.sendPhysicalCopy && recipient.physicalType

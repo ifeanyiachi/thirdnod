@@ -1,4 +1,5 @@
-import { PutObjectCommand } from '@aws-sdk/client-s3'
+import { DeleteObjectCommand, PutObjectCommand } from '@aws-sdk/client-s3'
+import { isOwnMediaUrl } from '../media-url'
 import { getR2Client, getR2Bucket, getR2PublicUrl } from '../r2'
 
 export async function storeInR2(
@@ -17,6 +18,13 @@ export async function storeInR2(
     }),
   )
   return `${getR2PublicUrl()}/${key}`
+}
+
+/** Deletes a stored file, given its address. Does nothing for one outside `folder` or not ours. */
+export async function deleteFromR2(url: string, folder: string) {
+  const start = `${getR2PublicUrl()}/${folder}`
+  if (!isOwnMediaUrl(url) || !url.startsWith(start)) return
+  await getR2Client().send(new DeleteObjectCommand({ Bucket: getR2Bucket(), Key: decodeURIComponent(url.slice(getR2PublicUrl().length + 1)) }))
 }
 
 export async function resizeSquare(
@@ -72,10 +80,12 @@ export function audioExtension(mimeType: string): string {
   return '.webm'
 }
 
-const MAGIC_BYTES: Record<string, { offset: number; bytes: number[] }[]> = {
+/** `null` is any byte. */
+const MAGIC_BYTES: Record<string, { offset: number; bytes: (number | null)[] }[]> = {
   'image/jpeg': [{ offset: 0, bytes: [0xff, 0xd8, 0xff] }],
   'image/png': [{ offset: 0, bytes: [0x89, 0x50, 0x4e, 0x47] }],
-  'image/webp': [{ offset: 0, bytes: [0x52, 0x49, 0x46, 0x46] }],
+  // RIFF, the size, then WEBP: "RIFF" alone could start a file of another kind.
+  'image/webp': [{ offset: 0, bytes: [0x52, 0x49, 0x46, 0x46, null, null, null, null, 0x57, 0x45, 0x42, 0x50] }],
   'image/gif': [
     { offset: 0, bytes: [0x47, 0x49, 0x46, 0x38, 0x37] },
     { offset: 0, bytes: [0x47, 0x49, 0x46, 0x38, 0x39] },
@@ -96,7 +106,7 @@ function matchesMagicBytes(header: Uint8Array, mime: string): boolean {
   const signatures = MAGIC_BYTES[mime]
   if (!signatures) return true
   return signatures.some((sig) =>
-    sig.bytes.every((b, i) => header[sig.offset + i] === b),
+    sig.bytes.every((b, i) => b === null || header[sig.offset + i] === b),
   )
 }
 

@@ -1,6 +1,7 @@
 import { and, asc, eq, inArray } from 'drizzle-orm'
 import { db } from '../db'
 import { groupNodContributors, groupNods, productImages, products } from '../db/schema'
+import { ANONYMOUS_SIGNER } from '../group-invite-public'
 
 /** One gift as its recipient sees it: never a price or who paid what. */
 export type RecipientGift = {
@@ -34,13 +35,13 @@ export async function resolveRecipientGifts(groupId: string): Promise<RecipientG
         }))
   } else if (group?.giftMode === 'individual') {
     const rows = await db
-      .select({ from: groupNodContributors.contributorName, productId: groupNodContributors.giftProductId, own: groupNodContributors.ownGiftNote })
+      .select({ from: groupNodContributors.contributorName, isAnonymous: groupNodContributors.isAnonymous, productId: groupNodContributors.giftProductId, own: groupNodContributors.ownGiftNote })
       .from(groupNodContributors)
       .where(and(eq(groupNodContributors.groupNodId, groupId), eq(groupNodContributors.isApproved, true)))
       .orderBy(asc(groupNodContributors.displayOrder))
     entries = rows
       .filter((r) => r.productId || r.own)
-      .map((r) => ({ productId: r.productId, name: r.own, note: null, imageUrl: null, from: r.from }))
+      .map((r) => ({ productId: r.productId, name: r.own, note: null, imageUrl: null, from: r.isAnonymous ? ANONYMOUS_SIGNER : r.from }))
   }
 
   const ids = entries.flatMap((e) => (e.productId ? [e.productId] : []))

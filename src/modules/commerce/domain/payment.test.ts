@@ -3,18 +3,21 @@ import { assertPaymentAmount, decidePaymentTransition } from './payment'
 
 describe('Commerce payment state machine', () => {
   it('completes a pending payment once', () => {
-    expect(decidePaymentTransition('pending', 'succeeded')).toEqual({ kind: 'complete' })
-    expect(decidePaymentTransition('completed', 'succeeded')).toEqual({
-      kind: 'ignore',
-      reason: 'already_completed',
-    })
+    expect(decidePaymentTransition('pending', 'succeeded', false)).toEqual({ kind: 'complete' })
+    for (const paid of ['completed', 'refunded', 'partially_refunded'] as const) {
+      expect(decidePaymentTransition(paid, 'succeeded', false)).toEqual({ kind: 'ignore', reason: 'already_completed' })
+      expect(decidePaymentTransition(paid, 'succeeded', true)).toEqual({ kind: 'ignore', reason: 'already_completed' })
+    }
   })
 
-  it('does not move a failed payment back to completed', () => {
-    expect(decidePaymentTransition('failed', 'succeeded')).toEqual({
-      kind: 'ignore',
-      reason: 'already_failed',
-    })
+  it('waits after a failed attempt, because another card can still work', () => {
+    expect(decidePaymentTransition('pending', 'failed', false)).toEqual({ kind: 'hold', reason: 'attempt_failed' })
+    expect(decidePaymentTransition('failed', 'succeeded', false)).toEqual({ kind: 'complete' })
+  })
+
+  it('sends money back when the order was already cancelled', () => {
+    expect(decidePaymentTransition('failed', 'succeeded', true)).toEqual({ kind: 'late' })
+    expect(decidePaymentTransition('pending', 'succeeded', true)).toEqual({ kind: 'late' })
   })
 
   it('rejects a provider amount or currency mismatch', () => {

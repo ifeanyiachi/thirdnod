@@ -2,6 +2,7 @@ import { and, count, eq, isNotNull, lte } from 'drizzle-orm'
 import { db } from '../db'
 import { groupNodContributors, groupNods, nodRecipients, users } from '../db/schema'
 import { deliverGroupNodEmail, notifyContributorsOfPublish } from './email-dispatch'
+import { claimEmail } from './email-limits'
 
 /** Approved cards with a message: the ones the recipient will see. */
 export async function countSendableCards(groupId: string): Promise<number> {
@@ -22,7 +23,9 @@ export async function countSendableCards(groupId: string): Promise<number> {
  * Sends a draft group card: marks it published, emails the recipient when asked
  * to, and tells contributors. The status change is a single conditional update,
  * so a card is published at most once even if "send now" and the scheduled-send
- * cron race. Returns false when someone else already sent (or it's no longer due).
+ * cron race. Returns false when someone else already sent (or it's no longer due),
+ * else whether the recipient was emailed. Callers check the organizer's email
+ * allowance first (see claimEmail).
  */
 export async function publishGroup(
   groupId: string,
@@ -37,7 +40,7 @@ export async function publishGroup(
     /** Scheduled sends only: publish just when its scheduled time is at or before this. */
     dueBy?: Date
   },
-): Promise<boolean> {
+): Promise<false | { emailed: boolean }> {
   const now = new Date()
   const claimed = await db
     .update(groupNods)
@@ -58,13 +61,16 @@ export async function publishGroup(
     .where(eq(nodRecipients.groupNodId, groupId))
 
   // Awaited: Vercel can freeze the function once it responds, losing unsent email.
-  await Promise.all([
+  const [emailed] = await Promise.all([
     emailRecipient && recipient?.email
-      ? deliverGroupNodEmail(groupId, recipient.email, recipient.recipientName, organizerName).catch(console.error)
-      : undefined,
+      ? deliverGroupNodEmail(groupId, recipient.email, recipient.recipientName, organizerName).catch((err) => {
+          console.error('[publishGroup] Emailing the card failed:', err)
+          return false
+        })
+      : false,
     notifyContributorsOfPublish(groupId, recipient?.recipientName ?? 'someone special', organizerName).catch(console.error),
   ])
-  return true
+  return { emailed }
 }
 
 /**
@@ -74,9 +80,10 @@ export async function publishGroup(
  */
 export async function sendScheduledGroup(groupId: string, now = new Date()): Promise<'sent' | 'skipped' | 'not_due'> {
   const [group] = await db
-    .select({ id: groupNods.id, organizerName: users.name })
+    .select({ id: groupNods.id, organizerId: users.id, organizerName: users.name, recipientEmail: nodRecipients.email })
     .from(groupNods)
     .innerJoin(users, eq(users.id, groupNods.organizerId))
+    .leftJoin(nodRecipients, eq(nodRecipients.groupNodId, groupNods.id))
     .where(
       and(
         eq(groupNods.id, groupId),
@@ -93,6 +100,10 @@ export async function sendScheduledGroup(groupId: string, now = new Date()): Pro
     await db.update(groupNods).set({ scheduledPublishAt: null, updatedAt: now }).where(eq(groupNods.id, groupId))
     return 'skipped'
   }
+  // Over today's email limit: nobody is here to share the link instead, so leave it scheduled.
+  // The daily backup cron tries again.
+  if (group.recipientEmail && !(await claimEmail(group.organizerId, 'nod', group.recipientEmail))) return 'skipped'
+
   // Scheduling always delivers by email (see sendProblem).
   const sent = await publishGroup(groupId, { organizerName: group.organizerName, emailRecipient: true, dueBy: now })
   return sent ? 'sent' : 'skipped'

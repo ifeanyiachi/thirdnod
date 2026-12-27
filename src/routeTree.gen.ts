@@ -50,6 +50,7 @@ import { Route as ProtectedShopCheckoutRouteImport } from './routes/_protected/s
 import { Route as ProtectedWorkspaceSlugRouteImport } from './routes/_protected/workspace.$slug'
 import { Route as ApiAiChatRouteImport } from './routes/api/ai/chat'
 import { Route as ApiAuthSplatRouteImport } from './routes/api/auth/$'
+import { Route as ApiCronAccountCleanupRouteImport } from './routes/api/cron/account-cleanup'
 import { Route as ApiCronAnalyticsReadModelsRouteImport } from './routes/api/cron/analytics-read-models'
 import { Route as ApiCronAwardCyclesRouteImport } from './routes/api/cron/award-cycles'
 import { Route as ApiCronBonusBudgetResetRouteImport } from './routes/api/cron/bonus-budget-reset'
@@ -334,6 +335,11 @@ const ApiAiChatRoute = ApiAiChatRouteImport.update({
 const ApiAuthSplatRoute = ApiAuthSplatRouteImport.update({
   id: '/api/auth/$',
   path: '/api/auth/$',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiCronAccountCleanupRoute = ApiCronAccountCleanupRouteImport.update({
+  id: '/api/cron/account-cleanup',
+  path: '/api/cron/account-cleanup',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiCronAnalyticsReadModelsRoute =
@@ -844,6 +850,7 @@ export interface FileRoutesByFullPath {
   '/workspace/$slug': typeof ProtectedWorkspaceSlugRouteWithChildren
   '/api/ai/chat': typeof ApiAiChatRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
+  '/api/cron/account-cleanup': typeof ApiCronAccountCleanupRoute
   '/api/cron/analytics-read-models': typeof ApiCronAnalyticsReadModelsRoute
   '/api/cron/award-cycles': typeof ApiCronAwardCyclesRoute
   '/api/cron/bonus-budget-reset': typeof ApiCronBonusBudgetResetRoute
@@ -965,6 +972,7 @@ export interface FileRoutesByTo {
   '/workspace/$slug': typeof ProtectedWorkspaceSlugRouteWithChildren
   '/api/ai/chat': typeof ApiAiChatRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
+  '/api/cron/account-cleanup': typeof ApiCronAccountCleanupRoute
   '/api/cron/analytics-read-models': typeof ApiCronAnalyticsReadModelsRoute
   '/api/cron/award-cycles': typeof ApiCronAwardCyclesRoute
   '/api/cron/bonus-budget-reset': typeof ApiCronBonusBudgetResetRoute
@@ -1087,6 +1095,7 @@ export interface FileRoutesById {
   '/_protected/workspace/$slug': typeof ProtectedWorkspaceSlugRouteWithChildren
   '/api/ai/chat': typeof ApiAiChatRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
+  '/api/cron/account-cleanup': typeof ApiCronAccountCleanupRoute
   '/api/cron/analytics-read-models': typeof ApiCronAnalyticsReadModelsRoute
   '/api/cron/award-cycles': typeof ApiCronAwardCyclesRoute
   '/api/cron/bonus-budget-reset': typeof ApiCronBonusBudgetResetRoute
@@ -1212,6 +1221,7 @@ export interface FileRouteTypes {
     | '/workspace/$slug'
     | '/api/ai/chat'
     | '/api/auth/$'
+    | '/api/cron/account-cleanup'
     | '/api/cron/analytics-read-models'
     | '/api/cron/award-cycles'
     | '/api/cron/bonus-budget-reset'
@@ -1333,6 +1343,7 @@ export interface FileRouteTypes {
     | '/workspace/$slug'
     | '/api/ai/chat'
     | '/api/auth/$'
+    | '/api/cron/account-cleanup'
     | '/api/cron/analytics-read-models'
     | '/api/cron/award-cycles'
     | '/api/cron/bonus-budget-reset'
@@ -1454,6 +1465,7 @@ export interface FileRouteTypes {
     | '/_protected/workspace/$slug'
     | '/api/ai/chat'
     | '/api/auth/$'
+    | '/api/cron/account-cleanup'
     | '/api/cron/analytics-read-models'
     | '/api/cron/award-cycles'
     | '/api/cron/bonus-budget-reset'
@@ -1562,6 +1574,7 @@ export interface RootRouteChildren {
   WorkspaceJoinTokenRoute: typeof WorkspaceJoinTokenRoute
   ApiAiChatRoute: typeof ApiAiChatRoute
   ApiAuthSplatRoute: typeof ApiAuthSplatRoute
+  ApiCronAccountCleanupRoute: typeof ApiCronAccountCleanupRoute
   ApiCronAnalyticsReadModelsRoute: typeof ApiCronAnalyticsReadModelsRoute
   ApiCronAwardCyclesRoute: typeof ApiCronAwardCyclesRoute
   ApiCronBonusBudgetResetRoute: typeof ApiCronBonusBudgetResetRoute
@@ -1882,6 +1895,13 @@ declare module '@tanstack/react-router' {
       path: '/api/auth/$'
       fullPath: '/api/auth/$'
       preLoaderRoute: typeof ApiAuthSplatRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/cron/account-cleanup': {
+      id: '/api/cron/account-cleanup'
+      path: '/api/cron/account-cleanup'
+      fullPath: '/api/cron/account-cleanup'
+      preLoaderRoute: typeof ApiCronAccountCleanupRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/cron/analytics-read-models': {
@@ -2790,6 +2810,7 @@ const rootRouteChildren: RootRouteChildren = {
   WorkspaceJoinTokenRoute: WorkspaceJoinTokenRoute,
   ApiAiChatRoute: ApiAiChatRoute,
   ApiAuthSplatRoute: ApiAuthSplatRoute,
+  ApiCronAccountCleanupRoute: ApiCronAccountCleanupRoute,
   ApiCronAnalyticsReadModelsRoute: ApiCronAnalyticsReadModelsRoute,
   ApiCronAwardCyclesRoute: ApiCronAwardCyclesRoute,
   ApiCronBonusBudgetResetRoute: ApiCronBonusBudgetResetRoute,
@@ -2832,10 +2853,11 @@ export const routeTree = rootRouteImport
   ._addFileTypes<FileRouteTypes>()
 
 import type { getRouter } from './router.tsx'
-import type { createStart } from '@tanstack/react-start'
+import type { startInstance } from './start.ts'
 declare module '@tanstack/react-start' {
   interface Register {
     ssr: true
     router: Awaited<ReturnType<typeof getRouter>>
+    config: Awaited<ReturnType<typeof startInstance.getOptions>>
   }
 }

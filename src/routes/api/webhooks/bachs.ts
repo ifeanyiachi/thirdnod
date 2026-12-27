@@ -89,6 +89,8 @@ export const Route = createFileRoute('/api/webhooks/bachs')({
             // Run the committed payment.completed.v1 now, not at the next process-queue.
             kickQueue()
           }
+          // The refund of a payment for a cancelled order.
+          if (result.transition === 'late') kickQueue()
 
           await writeAuditLog({
             action: 'payment.webhook.received',

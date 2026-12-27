@@ -52,6 +52,9 @@ const DEFAULT_LEVELS = [
 
 // ── Schemas ──────────────────────────────────────────────────────────────
 
+// Badges pay points nobody is charged for, so one badge can't pay more than this.
+const MAX_BADGE_BONUS_POINTS = 1000
+
 const getBadgeDefsSchema = z.object({
   slug: z.string(),
   category: z.enum(['automatic', 'manual']).optional(),
@@ -81,7 +84,7 @@ const createBadgeSchema = z.object({
   iconUrl: z.url().max(500).optional(),
   category: z.enum(['automatic', 'manual']),
   triggerRule: triggerRuleSchema.optional(),
-  bonusPoints: z.number().int().min(0).optional().default(0),
+  bonusPoints: z.number().int().min(0).max(MAX_BADGE_BONUS_POINTS).optional().default(0),
 })
 
 const updateBadgeSchema = z.object({
@@ -92,7 +95,7 @@ const updateBadgeSchema = z.object({
   emoji: z.string().max(10).optional(),
   iconUrl: z.url().max(500).nullable().optional(),
   triggerRule: triggerRuleSchema.optional(),
-  bonusPoints: z.number().int().min(0).optional(),
+  bonusPoints: z.number().int().min(0).max(MAX_BADGE_BONUS_POINTS).optional(),
   isActive: z.boolean().optional(),
   displayOrder: z.number().int().optional(),
 })
@@ -254,7 +257,7 @@ export const createBadgeDefinition = createServerFn({ method: 'POST' })
 export const updateBadgeDefinition = createServerFn({ method: 'POST' })
   .inputValidator((d: unknown) => updateBadgeSchema.parse(d))
   .handler(async ({ data }) => {
-    await requirePermission(data.slug, 'badges.manage')
+    const { workspace } = await requirePermission(data.slug, 'badges.manage')
 
     const { slug: _s, badgeDefinitionId, ...updates } = data
     const setValues: Record<string, unknown> = { updatedAt: new Date() }
@@ -271,21 +274,25 @@ export const updateBadgeDefinition = createServerFn({ method: 'POST' })
     const [updated] = await db
       .update(badgeDefinitions)
       .set(setValues)
-      .where(eq(badgeDefinitions.id, badgeDefinitionId))
+      .where(and(eq(badgeDefinitions.id, badgeDefinitionId), eq(badgeDefinitions.workspaceId, workspace.id)))
       .returning()
 
-    return updated ? { ...updated, triggerRule: updated.triggerRule as TriggerRule | null } : null
+    if (!updated) throw new Error('Badge not found')
+    return { ...updated, triggerRule: updated.triggerRule as TriggerRule | null }
   })
 
 export const deleteBadgeDefinition = createServerFn({ method: 'POST' })
   .inputValidator((d: unknown) => deleteBadgeSchema.parse(d))
   .handler(async ({ data }) => {
-    await requirePermission(data.slug, 'badges.manage')
+    const { workspace } = await requirePermission(data.slug, 'badges.manage')
 
-    await db
+    const retired = await db
       .update(badgeDefinitions)
       .set({ retiredAt: new Date(), isActive: false, updatedAt: new Date() })
-      .where(eq(badgeDefinitions.id, data.badgeDefinitionId))
+      .where(and(eq(badgeDefinitions.id, data.badgeDefinitionId), eq(badgeDefinitions.workspaceId, workspace.id)))
+      .returning({ id: badgeDefinitions.id })
+
+    if (retired.length === 0) throw new Error('Badge not found')
 
     return { success: true }
   })

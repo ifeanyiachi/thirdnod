@@ -25,11 +25,11 @@ export const Route = createFileRoute('/api/admin/payments/refund')({
         }
 
         const [admin] = await db
-          .select({ adminRole: users.adminRole })
+          .select({ adminRole: users.adminRole, status: users.status })
           .from(users)
           .where(eq(users.id, adminUserId))
           .limit(1)
-        if (admin?.adminRole !== 'admin' && admin?.adminRole !== 'super_admin') {
+        if (admin?.status !== 'active' || (admin.adminRole !== 'admin' && admin.adminRole !== 'super_admin')) {
           return Response.json({ error: 'Insufficient permissions' }, { status: 403 })
         }
 

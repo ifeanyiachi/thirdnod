@@ -231,7 +231,7 @@ function InviteStatus({ result }: { result: Invited | undefined }) {
         Email sent
       </span>
     ) : (
-      <span className={cn(text, 'text-destructive-strong')}>Email failed</span>
+      <span className={cn(text, 'text-destructive-strong')}>{result.emailLimited ? 'Daily email limit reached' : 'Email failed'}</span>
     )
   }
   return <span className={cn(text, 'text-muted-foreground')}>Invited</span>

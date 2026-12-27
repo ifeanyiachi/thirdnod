@@ -2,10 +2,11 @@ import { z } from 'zod/v4'
 import { createServerFn } from '@tanstack/react-start'
 import { getRequestHeaders } from '@tanstack/react-start/server'
 import { eq, and, or, isNull, sql, inArray } from 'drizzle-orm'
-import { ensureSession } from './auth.functions'
+import { ensureSession, getSession } from './auth.functions'
 import { db } from './db'
 import { env } from './env'
 import { rateLimitByHeaders } from './rate-limit'
+import { canViewNod, findViewableNod } from './services/nod-access'
 import {
   nods,
   nodRecipients,
@@ -46,6 +47,8 @@ export const getPublicNod = createServerFn({ method: 'GET' })
         customization: nods.customization,
         publishedAt: nods.publishedAt,
         senderId: nods.senderId,
+        workspaceId: nods.workspaceId,
+        groupNodId: nods.groupNodId,
         featured: nods.featuredOnWall,
         senderName: users.name,
         sentAs: nods.senderName,
@@ -66,7 +69,7 @@ export const getPublicNod = createServerFn({ method: 'GET' })
         ),
       )
 
-    if (!nod) return null
+    if (!nod || !(await canViewNod(nod, (await getSession())?.user.id ?? null))) return null
 
     const [[recipient], tagRows] = await Promise.all([
       db
@@ -146,11 +149,7 @@ export const reportPublicNod = createServerFn({ method: 'POST' })
   .handler(async ({ data }) => {
     const session = await ensureSession()
 
-    const [nod] = await db
-      .select({ id: nods.id })
-      .from(nods)
-      .where(and(eq(nods.id, data.nodId), eq(nods.status, 'published'), isNull(nods.deletedAt)))
-    if (!nod) throw new Error('Nod not found')
+    if (!(await findViewableNod(data.nodId, session.user.id))) throw new Error('Nod not found')
 
     const [existing] = await db
       .select({ id: flagReports.id })

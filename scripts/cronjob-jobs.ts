@@ -41,6 +41,7 @@ export const CRON_JOBS: CronJob[] = [
   { title: 'stale-orders', path: '/api/cron/stale-orders', crontab: '0 * * * *', schedule: s({ minutes: [0] }) },
   { title: 'gift-link-expiry', path: '/api/cron/gift-link-expiry', crontab: '0 * * * *', schedule: s({ minutes: [0] }) },
   { title: 'credit-expiry', path: '/api/cron/credit-expiry', crontab: '0 * * * *', schedule: s({ minutes: [0] }) },
+  { title: 'account-cleanup', path: '/api/cron/account-cleanup', crontab: '0 3 * * *', schedule: s({ minutes: [0], hours: [3] }) },
   { title: 'highlight-publish', path: '/api/cron/highlight-publish', crontab: '0 * * * *', schedule: s({ minutes: [0] }), ...WORKSPACE },
   { title: 'highlight-unpin', path: '/api/cron/highlight-unpin', crontab: '0 3 * * *', schedule: s({ minutes: [0], hours: [3] }), ...WORKSPACE },
   { title: 'highlight-budget-reset', path: '/api/cron/highlight-budget-reset', crontab: '0 0 * * *', schedule: s({ minutes: [0], hours: [0] }), ...WORKSPACE },

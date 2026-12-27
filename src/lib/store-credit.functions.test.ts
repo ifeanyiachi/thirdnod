@@ -12,18 +12,21 @@ const mockTxUpdate = vi.fn()
 
 const mockTransaction = vi.fn(async (fn: (tx: unknown) => unknown) =>
   fn({
-    select: mockTxSelect,
+    // Everything a transaction reads has to go through it: a second connection from inside one can
+    // use up the pool. Reading the setting through `db` would leave these mocks unused.
+    select: () => ({
+      from: (table: object) => ('value' in table ? mockSettingSelect() : mockTxSelect()).from(table),
+    }),
     insert: mockTxInsert,
     update: mockTxUpdate,
   }),
 )
 
-const mockDbSelect = vi.fn()
+const mockSettingSelect = vi.fn()
 
 vi.mock('./db', () => ({
   db: {
     transaction: (fn: (tx: unknown) => unknown) => mockTransaction(fn),
-    select: () => mockDbSelect(),
   },
 }))
 
@@ -73,7 +76,7 @@ function updateChain() {
 }
 
 function setupMaxBalanceMock(amount: number) {
-  mockDbSelect.mockReturnValue(
+  mockSettingSelect.mockReturnValue(
     selectChain([{ value: { amount, currency: 'NGN' } }]),
   )
 }
@@ -117,6 +120,16 @@ describe('creditWallet', () => {
         txType: 'purchase_self',
       }),
     ).rejects.toThrow('Would exceed maximum wallet balance')
+  })
+
+  it('gives refunded money back even above the max balance', async () => {
+    setupMaxBalanceMock(100_000)
+    mockTxSelect.mockReturnValue(selectChain([{ id: 'wallet-1', balance: '90000', userId: 'user-1' }]))
+    mockTxUpdate.mockReturnValue(updateChain())
+    mockTxInsert.mockReturnValue(insertChain([{ id: 'tx-1', walletId: 'wallet-1', type: 'refund', amount: '20000', balanceAfter: '110000' }]))
+
+    const result = await creditWallet({ userId: 'user-1', amount: 20_000, txType: 'refund' })
+    expect(result.wallet.balance).toBe(110_000)
   })
 
   it('should create wallet if none exists and credit it', async () => {

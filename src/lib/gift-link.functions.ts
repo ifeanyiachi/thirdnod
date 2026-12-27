@@ -11,10 +11,9 @@ import {
   platformSettings,
 } from './db/schema'
 import { ensureSession } from './auth.functions'
-import {
-  creditWallet,
-  creditWalletInTransaction,
-} from './store-credit.functions'
+import { rateLimit } from './rate-limit'
+import { creditWalletInTransaction } from './store-credit.functions'
+import { isStoreCreditLine, storeCreditValue } from './store-credit-value'
 
 function generateToken(): string {
   const bytes = crypto.getRandomValues(new Uint8Array(32))
@@ -215,6 +214,15 @@ export const getGiftLink = createServerFn({ method: 'GET' })
     }
   })
 
+/** Counted per gift, however many people or addresses the guesses come from. */
+async function limitPasswordGuesses(token: string) {
+  const { createHash } = await getNodeCrypto()
+  // The token opens the gift, so it isn't written down here as it is.
+  const key = createHash('sha256').update(token).digest('hex')
+  const { ok } = await rateLimit({ name: 'gift-password', key, limit: 10, windowMs: 60 * 60_000 })
+  if (!ok) throw new Error('Too many attempts. Please try again in an hour.')
+}
+
 export const validateClaimPassword = createServerFn({ method: 'POST' })
   .inputValidator(
     (input: unknown) => input as { token: string; password: string },
@@ -228,6 +236,7 @@ export const validateClaimPassword = createServerFn({ method: 'POST' })
 
     if (!link) throw new Error('Gift link not found')
     if (!link.claimPasswordHash) return { valid: true }
+    await limitPasswordGuesses(data.token)
 
     const valid = await verifyClaimPassword(data.password, link.claimPasswordHash)
     return { valid }
@@ -245,6 +254,7 @@ export const claimGiftLink = createServerFn({ method: 'POST' })
   .handler(async ({ data }) => {
     const session = await ensureSession()
     const userId = session.user.id
+    if (data.password) await limitPasswordGuesses(data.token)
 
     await db.transaction(async (tx) => {
       const [link] = await tx
@@ -306,9 +316,7 @@ export const claimGiftLink = createServerFn({ method: 'POST' })
       )
 
       for (const item of storeCreditItems) {
-        const amount = item.storeCreditAmount
-          ? Number(item.storeCreditAmount)
-          : Number(item.unitPrice) * item.quantity
+        const amount = storeCreditValue(item)
         if (amount > 0) {
           await creditWalletInTransaction(tx, {
             userId,
@@ -394,9 +402,7 @@ export async function claimGiftLinkInternal(params: {
     )
 
     for (const item of storeCreditItems) {
-      const amount = item.storeCreditAmount
-        ? Number(item.storeCreditAmount)
-        : Number(item.unitPrice) * item.quantity
+      const amount = storeCreditValue(item)
       if (amount > 0) {
         await creditWalletInTransaction(tx, {
           userId: params.claimedByUserId,
@@ -463,47 +469,42 @@ export const getUserGiftLinks = createServerFn({ method: 'GET' })
     }
   })
 
+/** Returns the credit of gifts nobody claimed in time. Each link is settled once, however often this runs. */
 export async function expireGiftLinks() {
-  const now = new Date()
-
-  const expired = await db
-    .select({
-      id: giftLinks.id,
-      orderId: giftLinks.orderId,
-      createdByUserId: giftLinks.createdByUserId,
-    })
+  const due = await db
+    .select({ id: giftLinks.id })
     .from(giftLinks)
-    .where(and(eq(giftLinks.status, 'pending'), lt(giftLinks.expiresAt, now)))
+    .where(and(eq(giftLinks.status, 'pending'), lt(giftLinks.expiresAt, new Date())))
 
-  for (const link of expired) {
-    await db
-      .update(giftLinks)
-      .set({ status: 'expired' })
-      .where(eq(giftLinks.id, link.id))
+  let expiredCount = 0
+  for (const { id } of due) {
+    await db.transaction(async (tx) => {
+      // Someone may be claiming it right now: whoever changes the status first settles it.
+      const [link] = await tx
+        .update(giftLinks)
+        .set({ status: 'expired' })
+        .where(and(eq(giftLinks.id, id), eq(giftLinks.status, 'pending')))
+        .returning({ orderId: giftLinks.orderId, createdByUserId: giftLinks.createdByUserId })
+      if (!link) return
+      expiredCount++
 
-    const items = await db
-      .select({
-        id: orderItems.id,
-        itemType: orderItems.itemType,
-        storeCreditAmount: orderItems.storeCreditAmount,
-        unitPrice: orderItems.unitPrice,
-        quantity: orderItems.quantity,
-        productType: products.productType,
-      })
-      .from(orderItems)
-      .leftJoin(products, eq(orderItems.productId, products.id))
-      .where(eq(orderItems.orderId, link.orderId))
+      const items = await tx
+        .select({
+          id: orderItems.id,
+          itemType: orderItems.itemType,
+          storeCreditAmount: orderItems.storeCreditAmount,
+          unitPrice: orderItems.unitPrice,
+          quantity: orderItems.quantity,
+          productType: products.productType,
+        })
+        .from(orderItems)
+        .leftJoin(products, eq(orderItems.productId, products.id))
+        .where(eq(orderItems.orderId, link.orderId))
 
-    const storeCreditItems = items.filter(
-      (i) => i.itemType === 'store_credit' || i.productType === 'store_credit',
-    )
-
-    for (const item of storeCreditItems) {
-      const amount = item.storeCreditAmount
-        ? Number(item.storeCreditAmount)
-        : Number(item.unitPrice) * item.quantity
-      if (amount > 0) {
-        await creditWallet({
+      for (const item of items.filter(isStoreCreditLine)) {
+        const amount = storeCreditValue(item)
+        if (amount <= 0) continue
+        await creditWalletInTransaction(tx, {
           userId: link.createdByUserId,
           amount,
           txType: 'refund',
@@ -512,8 +513,8 @@ export async function expireGiftLinks() {
           description: 'Refund from expired gift link',
         })
       }
-    }
+    })
   }
 
-  return { expiredCount: expired.length }
+  return { expiredCount }
 }

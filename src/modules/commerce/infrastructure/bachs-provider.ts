@@ -93,10 +93,14 @@ function verifySignature(input: {
   return legacy ? safeEqualHex(expected, legacy) : false
 }
 
-function statusForEvent(eventType: string): NormalizedPaymentStatus {
+function statusForEvent(eventType: string, data: Record<string, unknown>): NormalizedPaymentStatus {
   switch (eventType) {
     case 'collection.succeeded':
       return 'succeeded'
+    // Sent as well as collection.succeeded, but the only event promised for a transfer that lands
+    // after checkout.expired. Whichever comes second finds the payment already completed.
+    case 'checkout.completed':
+      return data.payment_status === 'paid' ? 'succeeded' : 'incomplete'
     case 'collection.failed':
       return 'failed'
     case 'collection.underpaid':
@@ -163,6 +167,7 @@ export function createBachsPaymentProvider(options: BachsProviderOptions): Payme
           success_url: input.returnUrl,
           cancel_url: input.cancelUrl,
           reference: input.localPaymentId,
+          expires_in_minutes: input.expiresInMinutes,
           metadata: {
             ...input.metadata,
             orderId: input.metadata.orderId ?? input.localOrderId,
@@ -206,7 +211,9 @@ export function createBachsPaymentProvider(options: BachsProviderOptions): Payme
 
       const data = asRecord(event.data)
       const metadata = getMetadata(data)
+      const status = statusForEvent(eventType, data)
       const providerPaymentId = asString(data.charge_id)
+        ?? asString(asRecord(data.charge).id)
         ?? asString(data.payment_id)
         ?? asString(data.checkout_id)
         ?? asString(data.reference)
@@ -216,7 +223,7 @@ export function createBachsPaymentProvider(options: BachsProviderOptions): Payme
       const localOrderId = asString(metadata.orderId) ?? asString(metadata.order_id)
       const reference = asString(data.reference) ?? providerPaymentId
       const paidAt = asDate(data.paid_at) ?? (
-        statusForEvent(eventType) === 'succeeded' ? asDate(event.created_at) : null
+        status === 'succeeded' ? asDate(event.created_at) : null
       )
 
       return [{
@@ -228,8 +235,9 @@ export function createBachsPaymentProvider(options: BachsProviderOptions): Payme
         providerCheckoutId,
         localPaymentId,
         localOrderId,
-        status: statusForEvent(eventType),
-        amount: asAmount(data.amount),
+        status,
+        // Someone who paid too much has still paid for the order.
+        amount: asAmount(asString(data.status)?.toUpperCase() === 'OVERPAID' ? data.expected_amount ?? data.amount : data.amount),
         currency: (asString(data.currency) ?? '').toUpperCase(),
         paidAt,
         metadata,
@@ -261,7 +269,7 @@ export function createBachsPaymentProvider(options: BachsProviderOptions): Payme
     },
 
     async refund(input) {
-      const idempotencyKey = `refund:${input.providerPaymentId}:${input.amount ?? 'full'}`
+      const { idempotencyKey } = input
       const response = await request(apiUrl(options.apiBaseUrl, '/v1/refunds'), {
         method: 'POST',
         headers: {

@@ -1,10 +1,13 @@
 import { createFileRoute } from '@tanstack/react-router'
 import { z } from 'zod/v4'
-import { apiError, apiResponse, getIdempotencyKey, getRequestId, hashRequestBody } from '@/lib/api-v1'
+import { apiError, apiResponse, getIdempotencyKey, getRequestId, hasExceededBodyLimit, hashRequestBody } from '@/lib/api-v1'
 import { getApiWorkspaceAccess } from '@/lib/api-v1-auth'
 import { claimIdempotencyKey, completeIdempotencyKey, releaseIdempotencyKey } from '@/lib/idempotency'
 import { getApplicationComposition } from '@/modules/composition-root'
 import { asMemberId, asUserId, asWorkspaceId } from '@/modules/shared/ids'
+
+// Room for the longest message in any alphabet.
+const MAX_BODY_BYTES = 256 * 1024
 
 const recognitionSchema = z.object({
   recipientUserId: z.uuid(),
@@ -26,24 +29,27 @@ export const Route = createFileRoute('/api/v1/workspaces/$workspaceId/recognitio
     handlers: {
       POST: async ({ request, params }: { request: Request; params: { workspaceId: string } }) => {
         const requestId = getRequestId(request)
-        const rawBody = await request.text()
-        const idempotencyHeader = request.headers.get('idempotency-key')
-        const idempotencyKey = getIdempotencyKey(request)
-        if (!idempotencyHeader || !idempotencyKey) {
-          return apiError(400, 'BAD_REQUEST', 'Idempotency-Key header is required and must be at most 255 characters', requestId)
-        }
-
-        let payload: z.infer<typeof recognitionSchema>
         try {
-          payload = recognitionSchema.parse(JSON.parse(rawBody))
-        } catch (error) {
-          return apiError(400, 'BAD_REQUEST', 'Invalid recognition payload', requestId, error instanceof z.ZodError ? error.flatten() : undefined)
-        }
-
-        try {
+          // Before reading the body: a stranger shouldn't be able to make the server hold a large one.
           const access = await getApiWorkspaceAccess(request, params.workspaceId, 'nods.send')
           if (access.status === 401) return apiError(401, 'UNAUTHORIZED', 'Authentication required', requestId)
           if (access.status === 403) return apiError(403, 'FORBIDDEN', 'Recognition access denied', requestId)
+
+          const idempotencyKey = getIdempotencyKey(request)
+          if (!idempotencyKey) {
+            return apiError(400, 'BAD_REQUEST', 'Idempotency-Key header is required and must be at most 255 characters', requestId)
+          }
+          if (hasExceededBodyLimit(request, MAX_BODY_BYTES)) {
+            return apiError(413, 'BAD_REQUEST', 'Request body is too large', requestId)
+          }
+
+          const rawBody = await request.text()
+          let payload: z.infer<typeof recognitionSchema>
+          try {
+            payload = recognitionSchema.parse(JSON.parse(rawBody))
+          } catch (error) {
+            return apiError(400, 'BAD_REQUEST', 'Invalid recognition payload', requestId, error instanceof z.ZodError ? error.flatten() : undefined)
+          }
 
           const scope = `workspace:${params.workspaceId}:recognitions:${access.session.user.id}`
           const claim = await claimIdempotencyKey({

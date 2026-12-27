@@ -4,6 +4,7 @@ import { eq, and, asc, ilike, or, ne, isNull } from 'drizzle-orm'
 import { ensureSession } from './auth.functions'
 import { db } from './db'
 import { contacts, users } from './db/schema'
+import { rateLimit } from './rate-limit'
 import { escapeLike } from './utils'
 
 const contactSchema = z.object({
@@ -126,11 +127,16 @@ export const deleteContact = createServerFn({ method: 'POST' })
       )
   })
 
+/** Finds people by the start of their username. Never by, or with, their email address. */
 export const searchUsersByUsername = createServerFn({ method: 'GET' })
   .inputValidator((data: unknown) => z.object({ query: z.string().max(50) }).parse(data))
   .handler(async ({ data }) => {
     const session = await ensureSession()
-    const term = `%${escapeLike(data.query.toLowerCase())}%`
+    const query = data.query.trim().toLowerCase()
+    // Shorter searches would only be useful for listing everyone.
+    if (query.length < 3) return []
+    const { ok } = await rateLimit({ name: 'user-search', key: session.user.id, limit: 30, windowMs: 60_000 })
+    if (!ok) throw new Error('Too many searches. Please wait a minute.')
 
     return db
       .select({
@@ -139,12 +145,11 @@ export const searchUsersByUsername = createServerFn({ method: 'GET' })
         displayName: users.displayName,
         name: users.name,
         image: users.image,
-        email: users.email,
       })
       .from(users)
       .where(
         and(
-          ilike(users.username, term),
+          ilike(users.username, `${escapeLike(query)}%`),
           eq(users.status, 'active'),
           isNull(users.deletedAt),
           ne(users.id, session.user.id),

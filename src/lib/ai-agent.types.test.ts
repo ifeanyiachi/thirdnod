@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { guestAiAllowed, guestAiRateLimit } from './ai-agent.types'
+import { guestAiAllowed, guestAiRateLimit, userAiLimit } from './ai-agent.types'
 
 describe('guestAiAllowed', () => {
   it('allows guests only when the placement is enabled and auth is not required', () => {
@@ -30,9 +30,22 @@ describe('guestAiRateLimit', () => {
     expect(guestAiRateLimit({ guestMessageLimit: 50, guestLimitPeriod: 'daily' })?.windowMs).toBe(86_400_000)
   })
 
-  it('is unlimited when the limit or period is unset or unknown', () => {
-    expect(guestAiRateLimit({ guestMessageLimit: null, guestLimitPeriod: 'hourly' })).toBeNull()
-    expect(guestAiRateLimit({ guestMessageLimit: 20, guestLimitPeriod: null })).toBeNull()
-    expect(guestAiRateLimit({ guestMessageLimit: 20, guestLimitPeriod: 'weekly' })).toBeNull()
+  it('falls back to 20 a day when the limit or period is unset or unknown', () => {
+    const fallback = { name: 'ai-guest:daily', limit: 20, windowMs: 86_400_000 }
+    expect(guestAiRateLimit({ guestMessageLimit: null, guestLimitPeriod: 'hourly' })).toEqual(fallback)
+    expect(guestAiRateLimit({ guestMessageLimit: 20, guestLimitPeriod: null })).toEqual(fallback)
+    expect(guestAiRateLimit({ guestMessageLimit: 500, guestLimitPeriod: 'weekly' })).toEqual(fallback)
+  })
+})
+
+describe('userAiLimit', () => {
+  const set = { userMessageLimit: 200, userLimitPeriod: 'monthly', userLimitExpiresAt: null }
+
+  it("uses the admin's limit, and 50 a day without a complete or current one", () => {
+    expect(userAiLimit(set)).toEqual({ limit: 200, period: 'monthly' })
+    expect(userAiLimit({ ...set, userLimitExpiresAt: new Date(Date.now() + 60_000) })).toEqual({ limit: 200, period: 'monthly' })
+    for (const change of [{ userMessageLimit: null }, { userLimitPeriod: null }, { userLimitExpiresAt: new Date(0) }]) {
+      expect(userAiLimit({ ...set, ...change })).toEqual({ limit: 50, period: 'daily' })
+    }
   })
 })

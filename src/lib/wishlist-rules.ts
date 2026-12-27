@@ -1,8 +1,5 @@
 /** Pure rules for wishlist purchases, kept free of db access so they can be unit-tested. */
 
-/** A checkout for an item older than this is cancelled by the stale_order_check event. */
-export const WISHLIST_CHECKOUT_HOLD_MS = 30 * 60 * 1000
-
 /** Position for a newly added item: one past the current highest, or 0 for an empty list. */
 export function nextDisplayOrder(currentMax: number | null | undefined): number {
   return (currentMax ?? -1) + 1
@@ -14,7 +11,7 @@ export type StoreItemPurchaseInput = {
   ownerId: string
   buyerId: string
   isVisible: boolean
-  /** A pending payment for this item made within WISHLIST_CHECKOUT_HOLD_MS, if any. */
+  /** A pending payment for this item made while its checkout is still open, if any. */
   pendingPayment: { userId: string; orderId: string; paymentId: string } | null
 }
 

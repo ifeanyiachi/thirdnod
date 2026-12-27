@@ -159,11 +159,15 @@ async function getProfileReceivedNods(userId: string, userEmail: string) {
       and(
         or(
           eq(nodRecipients.claimedByUserId, userId),
+          eq(nodRecipients.recipientUserId, userId),
           eq(nodRecipients.email, userEmail),
         ),
         eq(nods.status, 'published'),
         isNull(nods.deletedAt),
         eq(nods.hiddenFromWall, false),
+        // A profile is public: company posts and cards on group nods have their own audience.
+        isNull(nods.workspaceId),
+        isNull(nods.groupNodId),
       ),
     )
     .orderBy(desc(nods.publishedAt))
@@ -221,6 +225,9 @@ async function getProfileSentNods(userId: string) {
         eq(nods.status, 'published'),
         isNull(nods.deletedAt),
         eq(nods.hiddenFromWall, false),
+        // A profile is public: company posts and cards on group nods have their own audience.
+        isNull(nods.workspaceId),
+        isNull(nods.groupNodId),
       ),
     )
     .orderBy(desc(nods.publishedAt))

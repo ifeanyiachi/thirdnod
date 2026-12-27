@@ -37,6 +37,7 @@ describe('Bachs payment provider', () => {
       returnUrl: 'https://thirdnod.test/order/order-1',
       cancelUrl: 'https://thirdnod.test/cart',
       metadata: { purpose: 'shop_order' },
+      expiresInMinutes: 30,
     })).resolves.toEqual({
       checkoutUrl: 'https://checkout.bachs.io/c/test',
       providerCheckoutId: 'chk_123',
@@ -51,6 +52,7 @@ describe('Bachs payment provider', () => {
     expect(JSON.parse(String(request?.init?.body))).toMatchObject({
       pricing: { currency: 'NGN', amount: '1250.00' },
       reference: 'payment-1',
+      expires_in_minutes: 30,
       metadata: { orderId: 'order-1', paymentId: 'payment-1', purpose: 'shop_order' },
     })
   })
@@ -73,6 +75,7 @@ describe('Bachs payment provider', () => {
       returnUrl: 'http://localhost:3100/order/order-1',
       cancelUrl: 'http://localhost:3100/cart',
       metadata: {},
+      expiresInMinutes: 30,
     })).rejects.toThrow('success_url must be a publicly accessible URL')
   })
 
@@ -161,6 +164,18 @@ describe('Bachs payment provider', () => {
     expect(expired.status).toBe('incomplete')
   })
 
+  it('counts a paid checkout and an overpayment as paid in full', () => {
+    const provider = createBachsPaymentProvider({ ...configuration })
+    const parse = (type: string, data: object) => provider.parseWebhook({ rawBody: JSON.stringify({ id: 'evt_1', type, data }) })[0]
+
+    const paid = { checkout_id: 'chk_1', payment_status: 'paid', amount: '19.00', currency: 'USD', charge: { id: 'ch_1' } }
+    expect(parse('checkout.completed', paid)).toMatchObject({ status: 'succeeded', providerPaymentId: 'ch_1', amount: '19.00' })
+    expect(parse('checkout.completed', { ...paid, payment_status: 'no_payment_required', charge: null }).status).toBe('incomplete')
+
+    const over = { charge_id: 'ch_1', status: 'OVERPAID', amount: '25.00', expected_amount: '19.00', currency: 'USD' }
+    expect(parse('collection.succeeded', over)).toMatchObject({ status: 'succeeded', amount: '19.00' })
+  })
+
   it('creates asynchronous refunds with a stable idempotency key', async () => {
     let request: { url: string; init?: RequestInit } | undefined
     const provider = createBachsPaymentProvider({
@@ -175,11 +190,12 @@ describe('Bachs payment provider', () => {
       providerPaymentId: 'ch_123',
       amount: '1250.00',
       reason: 'Customer requested cancellation',
+      idempotencyKey: 'refund:payment-1:0',
     })).resolves.toEqual({ providerRefundId: 'rfnd_1', status: 'pending' })
     expect(request?.url).toBe('https://sandbox-api.bachs.io/v1/refunds')
     expect(request?.init?.headers).toMatchObject({
       Authorization: 'Bearer sk_sandbox_test',
-      'Idempotency-Key': 'refund:ch_123:1250.00',
+      'Idempotency-Key': 'refund:payment-1:0',
     })
   })
 })

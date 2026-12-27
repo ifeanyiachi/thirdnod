@@ -1,14 +1,6 @@
 import { eq, and, sql, isNotNull, lte, isNull } from 'drizzle-orm'
 import { db } from './db'
 import {
-  orders,
-  orderItems,
-  payments,
-  products,
-  productVariants,
-  inventoryStockHistory,
-  discountCodes,
-  discountUsage,
   nods,
   nodRecipients,
   workspaceMembers,
@@ -18,126 +10,18 @@ import {
   storeCreditWallets,
   users,
 } from './db/schema'
-import { creditWallet, debitWallet } from './store-credit.functions'
+import { debitWallet } from './store-credit.functions'
 import { createNotification } from './notification.functions'
 import { sendHighlightReceivedEmail } from './services/email-dispatch'
 import { expireGiftLinks } from './gift-link.functions'
+import { cancelUnpaidOrder } from './services/cancel-order'
 import { sendScheduledGroup } from './services/group-send'
 import { sendGroupNudge, type NudgeType } from './services/group-nudges'
 import { registerEventHandler } from './event-queue'
 
 registerEventHandler('stale_order_check', async (payload) => {
   const orderId = payload.orderId as string
-  if (!orderId) return
-
-  const [staleOrder] = await db
-    .select({
-      id: orders.id,
-      userId: orders.userId,
-      orderNumber: orders.orderNumber,
-      discountCodeId: orders.discountCodeId,
-      storeCreditApplied: orders.storeCreditApplied,
-      status: orders.status,
-      paymentStatus: orders.paymentStatus,
-    })
-    .from(orders)
-    .where(eq(orders.id, orderId))
-    .limit(1)
-
-  if (!staleOrder) return
-  if (staleOrder.status !== 'pending' || staleOrder.paymentStatus !== 'pending') return
-
-  const [pendingPayment] = await db
-    .select({ id: payments.id })
-    .from(payments)
-    .where(and(eq(payments.orderId, orderId), eq(payments.status, 'pending')))
-    .limit(1)
-
-  if (!pendingPayment) return
-
-  await db.transaction(async (tx) => {
-    const items = await tx
-      .select({
-        productId: orderItems.productId,
-        variantId: orderItems.variantId,
-        quantity: orderItems.quantity,
-      })
-      .from(orderItems)
-      .where(eq(orderItems.orderId, orderId))
-
-    for (const item of items) {
-      if (!item.productId) continue
-
-      const [updated] = await tx
-        .update(products)
-        .set({
-          stockQuantity: sql`${products.stockQuantity} + ${item.quantity}`,
-          updatedAt: new Date(),
-        })
-        .where(eq(products.id, item.productId))
-        .returning({ stockQuantity: products.stockQuantity })
-
-      await tx.insert(inventoryStockHistory).values({
-        productId: item.productId,
-        variantId: item.variantId,
-        quantityChange: item.quantity,
-        quantityAfter: updated?.stockQuantity ?? 0,
-        reason: 'return',
-        referenceId: staleOrder.orderNumber,
-      })
-
-      if (item.variantId) {
-        await tx
-          .update(productVariants)
-          .set({
-            stockQuantity: sql`${productVariants.stockQuantity} + ${item.quantity}`,
-            updatedAt: new Date(),
-          })
-          .where(eq(productVariants.id, item.variantId))
-      }
-    }
-
-    if (staleOrder.discountCodeId) {
-      await tx
-        .delete(discountUsage)
-        .where(
-          and(
-            eq(discountUsage.discountCodeId, staleOrder.discountCodeId),
-            eq(discountUsage.orderId, orderId),
-          ),
-        )
-      await tx
-        .update(discountCodes)
-        .set({ usageCount: sql`greatest(${discountCodes.usageCount} - 1, 0)` })
-        .where(eq(discountCodes.id, staleOrder.discountCodeId))
-    }
-
-    await tx
-      .update(payments)
-      .set({ status: 'failed', updatedAt: new Date() })
-      .where(and(eq(payments.orderId, orderId), eq(payments.status, 'pending')))
-
-    await tx
-      .update(orders)
-      .set({
-        status: 'cancelled',
-        paymentStatus: 'failed',
-        updatedAt: new Date(),
-      })
-      .where(eq(orders.id, orderId))
-  })
-
-  const creditApplied = Number(staleOrder.storeCreditApplied ?? 0)
-  if (creditApplied > 0) {
-    await creditWallet({
-      userId: staleOrder.userId,
-      amount: creditApplied,
-      txType: 'refund',
-      referenceType: 'order',
-      referenceId: orderId,
-      description: `Refund from expired order #${staleOrder.orderNumber}`,
-    })
-  }
+  if (orderId) await cancelUnpaidOrder(orderId)
 })
 
 registerEventHandler('highlight_publish', async (payload) => {

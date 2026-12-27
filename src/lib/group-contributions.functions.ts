@@ -9,6 +9,7 @@ import { resolveContributionTarget, type CandidateRow } from './group-contributi
 import { publicSignerNames } from './group-invite-public'
 import { getSession, ensureSession } from './auth.functions'
 import { db } from './db'
+import { ownMediaUrl } from './media-url'
 import {
   groupNods,
   groupNodContributors,
@@ -22,6 +23,7 @@ import {
 } from './db/schema'
 import { getRequestHeaders } from '@tanstack/react-start/server'
 import { sendEmail, escapeHtml } from './email'
+import { nameForEmail } from './email-templates'
 import { env } from './env'
 import { getClientIp, rateLimit } from './rate-limit'
 import { validateThemeSelection } from './theme-validation'
@@ -31,8 +33,8 @@ const contributeSchema = z.object({
   groupId: z.uuid(),
   messageBody: z.string().min(1).max(3000),
   summary: z.string().max(150).optional(),
-  photoUrl: z.string().max(500).optional(),
-  audioUrl: z.string().max(500).optional(),
+  photoUrl: ownMediaUrl.optional(),
+  audioUrl: ownMediaUrl.optional(),
   audioDurationSecs: z.number().int().min(1).max(60).optional(),
   customization: customizationSchema,
   giftProductId: z.uuid().optional(),
@@ -161,6 +163,11 @@ export const getGroupNodForContribute = createServerFn({ method: 'GET' })
           eq(groupNodContributors.userId, userId),
         ),
       )
+
+    // A card's id isn't an invitation: they organize it, or hold a seat (perhaps under their email).
+    if (group.organizerId !== userId && existing.length === 0 && (await findRowsByEmail(groupId, session.user.email)).length === 0) {
+      throw new Error('Group card not found')
+    }
 
     const contributedRow =
       existing.find((r) => r.nodId !== null) ?? (await findGuestCardByEmail(groupId, session.user.email))
@@ -305,6 +312,9 @@ export const contributeToGroupNod = createServerFn({ method: 'POST' })
         ),
       findRowsByEmail(data.groupId, session.user.email),
     ])
+    if (group.organizerId !== userId && userRows.length === 0 && emailRows.length === 0) {
+      throw new Error('Group card not found')
+    }
     const replacing = !!data.replaceExisting
     // Rewriting a card they signed as a guest before having an account.
     const guestCard = replacing && !userRows.some((r) => r.nodId) ? await findGuestCardByEmail(data.groupId, session.user.email) : null
@@ -420,8 +430,8 @@ const guestContributeSchema = z.object({
   contributorEmail: z.string().max(255).optional(),
   messageBody: z.string().min(1).max(3000),
   summary: z.string().max(150).optional(),
-  photoUrl: z.string().max(500).optional(),
-  audioUrl: z.string().max(500).optional(),
+  photoUrl: ownMediaUrl.optional(),
+  audioUrl: ownMediaUrl.optional(),
   audioDurationSecs: z.number().int().min(1).max(60).optional(),
   customization: customizationSchema,
   giftProductId: z.uuid().optional(),
@@ -876,13 +886,19 @@ async function ensureGroupOrganizer(groupNodId: string, userId: string) {
 
 /* ─── Email Notifications ──────────────────────────────────────────────── */
 
-async function notifyOrganizerOfContribution(ctx: {
+async function notifyOrganizerOfContribution(typed: {
   groupId: string
   organizerId: string
   title: string | null
   contributorName: string
   recipientName: string | null
 }) {
+  const ctx = {
+    ...typed,
+    title: nameForEmail(typed.title ?? ''),
+    contributorName: nameForEmail(typed.contributorName),
+    recipientName: nameForEmail(typed.recipientName ?? ''),
+  }
   const [organizer] = await db
     .select({ email: users.email, name: users.name })
     .from(users)

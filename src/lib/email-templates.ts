@@ -7,6 +7,22 @@ export function escapeHtml(s: string): string {
     .replace(/'/g, '&#39;')
 }
 
+/**
+ * A name or title someone typed, made safe to put in an email from us. Mail apps turn anything
+ * shaped like an address into a link, so "Payroll: visit evil.example" would be a working link
+ * from our domain. A space after each dot stops that and still reads right ("St. John").
+ */
+export function nameForEmail(name: string, maxLength = 100): string {
+  return name
+    .replace(/[\p{Cc}\u202a-\u202e\u2066-\u2069]+/gu, ' ')
+    .replace(/\b[a-z][a-z0-9+.-]*:\/\//gi, '')
+    .replace(/([.\u3002\uff0e\uff61])(?=[^\s.])/gu, '$1 ')
+    .replace(/@/g, ' at ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, maxLength)
+}
+
 type EmailTemplateOptions = {
   /** Plain text, like every field but bodyHtml: it is escaped here. */
   headerTitle: string

@@ -12,15 +12,13 @@ import {
 } from '@/components/auth/auth-form'
 import { Button } from '@/components/ui/app-button'
 import { Input } from '@/components/ui/input'
+import { safeRedirectPath } from '@/lib/safe-redirect'
 import { cn } from '@/lib/utils'
 
 export const Route = createFileRoute('/_auth/signup')({
   validateSearch: (search: Record<string, unknown>): { redirect?: string } => {
-    const raw = search.redirect as string | undefined
-    if (raw && raw.startsWith('/') && !raw.startsWith('//')) {
-      return { redirect: raw }
-    }
-    return {}
+    const path = safeRedirectPath(search.redirect)
+    return path ? { redirect: path } : {}
   },
   component: SignupPage,
 })
