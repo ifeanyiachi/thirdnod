@@ -202,7 +202,7 @@ test('scheduling: change, cancel, and a near-future send published exactly once 
   await expect
     .poll(
       async () => {
-        if (!(await dialog.isVisible())) await page.getByRole('banner').getByRole('button', { name: 'Review & send' }).click()
+        if (!(await dialog.isVisible())) await page.getByRole('button', { name: 'Review & send' }).first().click()
         return dialog.isVisible()
       },
       { timeout: 30_000, intervals: [1_500] },

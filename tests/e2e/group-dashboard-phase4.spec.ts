@@ -317,7 +317,7 @@ test('Review & send names who has not signed, needs a contact or the link, then 
   const { id, recipient } = seeded.Send!
   await openDashboard(page, 'Send')
   const dialog = page.getByRole('dialog')
-  await clickUntil(page.getByRole('banner').getByRole('button', { name: 'Review & send' }), dialog)
+  await clickUntil(page.getByRole('button', { name: 'Review & send' }).first(), dialog)
   await expect(dialog).toContainText(`Send to ${recipient}?`)
   await expect(dialog).toContainText('1 card')
   await expect(dialog).toContainText('Femi hasn’t signed yet')
