@@ -71,7 +71,7 @@ export function TopBar({
             }}
           >
             <LogOut className="size-4" />
-            Log out
+            Sign out
           </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>

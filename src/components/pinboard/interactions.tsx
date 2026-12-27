@@ -4,6 +4,9 @@ import { Trash2 } from 'lucide-react'
 import { Avatar } from '@/components/ui/avatar'
 import { ALLOWED_EMOJIS, type NodResponse, type ReactionSummary } from '@/lib/reactions.functions'
 import { cn, formatRelativeDate } from '@/lib/utils'
+import { fieldClass, textareaFieldClass } from '@/components/ui/input'
+import { Button, buttonVariants } from '@/components/ui/app-button'
+import { Badge } from '@/components/ui/badge'
 
 const EMOJI_NAMES: Record<string, string> = {
   '❤️': 'Love',
@@ -90,7 +93,7 @@ export function useInteractions(api: InteractionsApi) {
   return { reactions, responses, currentUserId, canInteract, loaded, toggleReaction, post, deleteResponse }
 }
 
-/** Log in, then come back to this page. */
+/** Sign in, then come back to this page. */
 function useLoginHref() {
   const { href } = useLocation()
   return `/login?redirect=${encodeURIComponent(href)}`
@@ -141,7 +144,7 @@ export function ReactionsPanel({
               disabled={!canInteract}
               onClick={() => onToggle(emoji)}
               className={cn(
-                'flex flex-col items-center gap-1 rounded-[14px] border-2 border-dashed px-1 py-3 transition-transform enabled:hover:scale-105 disabled:cursor-default',
+                'flex flex-col items-center gap-1 rounded-xl border-2 border-dashed px-1 py-3 transition-transform enabled:hover:scale-105 disabled:cursor-default',
                 on ? 'border-brand bg-brand-soft text-brand-deep' : 'border-paper-edge bg-white text-foreground',
               )}
             >
@@ -159,7 +162,7 @@ export function ReactionsPanel({
         ) : (
           <>
             <a href={loginHref} className="font-semibold">
-              Log in
+              Sign in
             </a>{' '}
             to react.
           </>
@@ -227,7 +230,7 @@ export function CommentThread({
     <section
       aria-labelledby="pb-comments"
       className={cn(
-        'flex flex-col gap-5 rounded-[22px] border border-border bg-white px-[clamp(20px,4vw,36px)] py-6',
+        'flex flex-col gap-5 rounded-3xl border border-border bg-white px-[clamp(20px,4vw,36px)] py-6',
         className,
       )}
     >
@@ -262,7 +265,7 @@ export function CommentThread({
                   value={guestName}
                   onChange={(e) => setGuestName(e.target.value)}
                   placeholder="Your name (optional)"
-                  className="rounded-[14px] border border-border bg-background px-3.5 py-3 text-body-lg text-foreground placeholder:text-muted-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-brand/50"
+                  className={fieldClass}
                 />
               </>
             )}
@@ -276,7 +279,7 @@ export function CommentThread({
               value={draft}
               onChange={(e) => setDraft(e.target.value)}
               placeholder={placeholder}
-              className="resize-y rounded-[14px] border border-border bg-background px-3.5 py-3 text-body-lg text-foreground placeholder:text-muted-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-brand/50"
+              className={cn(textareaFieldClass, 'resize-y')}
             />
             {error && (
               <p role="alert" className="m-0 text-body-sm text-brand-strong">
@@ -288,24 +291,24 @@ export function CommentThread({
                 <p className="m-0 mr-auto text-body-sm text-ink-soft">
                   Have an account?{' '}
                   <a href={loginHref} className="font-semibold">
-                    Log in
+                    Sign in
                   </a>
                 </p>
               )}
-              <button
+              <Button
+                variant="brand"
                 type="submit"
                 disabled={!draft.trim() || posting}
-                className="rounded-full bg-brand px-5 py-3 text-body font-semibold text-white transition-opacity hover:opacity-90 disabled:opacity-50"
               >
                 {posting ? 'Posting…' : 'Comment'}
-              </button>
+              </Button>
             </div>
           </div>
         </form>
       ) : (
-        <p className="m-0 rounded-[14px] bg-background px-4 py-3.5 text-body-lg text-ink-soft">
+        <p className="m-0 rounded-xl bg-background px-4 py-3.5 text-body-lg text-ink-soft">
           <a href={loginHref} className="font-semibold">
-            Log in
+            Sign in
           </a>{' '}
           to leave a comment.
         </p>
@@ -318,12 +321,12 @@ export function CommentThread({
             <div className="flex flex-wrap items-center gap-2">
               <strong className="text-body-lg">{c.userName ?? 'Someone'}</strong>
               {c.isRecipient && (
-                <span className="rounded-full bg-brand-soft px-2 py-[3px] text-eyebrow uppercase text-brand-deep">
+                <Badge variant="count" shape="pill" className="bg-brand-soft text-brand-deep">
                   Recipient
-                </span>
+                </Badge>
               )}
               {c.isGuest && (
-                <span className="rounded-full bg-secondary px-2 py-[3px] text-eyebrow uppercase text-ink-soft">Guest</span>
+                <Badge variant="count" shape="pill" className="bg-secondary text-ink-soft">Guest</Badge>
               )}
               {c.createdAt && <span className="text-body-sm text-muted-foreground">· {formatRelativeDate(c.createdAt)}</span>}
               {c.canDelete && (
@@ -412,7 +415,7 @@ export function SendANodCard({ fromNodId }: { fromNodId?: string } = {}) {
           recipientEmail: undefined,
           ...(fromNodId ? { fromNod: fromNodId } : {}),
         }}
-        className="self-start rounded-full bg-highlight px-[22px] py-[13px] text-body-lg font-semibold text-foreground no-underline"
+        className={cn(buttonVariants(), 'self-start bg-highlight text-foreground no-underline hover:bg-highlight/85')}
       >
         Send a nod
       </Link>

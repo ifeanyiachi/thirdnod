@@ -28,7 +28,7 @@ import {
 } from '@/lib/reactions.functions'
 import { ResponseForm } from '@/components/nods/response-form'
 import { DeleteCommentButton } from '@/components/pinboard/interactions'
-import { Button } from '@/components/ui/button'
+import { Button } from '@/components/ui/app-button'
 import { Spinner } from '@/components/ui/spinner'
 import {
   DropdownMenu,
@@ -43,6 +43,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/u
 import { cn } from '@/lib/utils'
 import { FALLBACK_BG_COLOR } from '@/lib/constants'
 import { PHYSICAL_COPY_LABELS } from '@/lib/physical-copy'
+import { chipVariants } from '@/components/ui/chip'
 const FALLBACK_SWATCH_COLOR = color.paper
 
 export const Route = createFileRoute('/_protected/nods/$nodId')({
@@ -84,7 +85,7 @@ function SenderNodDetailPage() {
         </p>
         <Button
           variant="outline"
-          className="mt-6 rounded-full"
+          className="mt-6"
           onClick={() => navigate({ to: '/dashboard' })}
         >
           Go back
@@ -288,7 +289,6 @@ function SenderNodDetailPage() {
           <Button
             variant="outline"
             size="sm"
-            className="gap-1.5 rounded-full"
             onClick={() => navigate({ to: '/dashboard' })}
           >
             <ArrowLeft className="size-3.5" />
@@ -342,24 +342,22 @@ function SenderNodDetailPage() {
           <Button
             variant="outline"
             size="sm"
-            className="rounded-full"
             onClick={handleDuplicate}
           >
-            <CopyIcon className="size-3.5 mr-1.5" />
+            <CopyIcon className="size-3.5" />
             Duplicate
           </Button>
           <Button
             variant="outline"
             size="sm"
-            className="rounded-full"
             onClick={handleToggleArchive}
             disabled={archiving}
             title={isArchived ? 'Unarchive nod' : 'Archive nod'}
           >
             {isArchived ? (
-              <ArchiveRestore className="size-3.5 mr-1.5" />
+              <ArchiveRestore className="size-3.5" />
             ) : (
-              <Archive className="size-3.5 mr-1.5" />
+              <Archive className="size-3.5" />
             )}
             {isArchived ? 'Unarchive' : 'Archive'}
           </Button>
@@ -542,13 +540,7 @@ function NodInteractions({
                 onClick={() => handleToggleReaction(emoji)}
                 disabled={!currentUserId}
                 title={currentUserId ? (active ? 'Remove reaction' : 'React') : 'Sign in to react'}
-                className={cn(
-                  'flex items-center gap-1 rounded-full border px-3 py-1.5 text-body transition-all',
-                  active
-                    ? 'border-brand/40 bg-brand/10'
-                    : 'border-border bg-background hover:border-brand/30 hover:bg-brand/5',
-                  !currentUserId && 'cursor-default opacity-60',
-                )}
+                className={chipVariants({ selected: active })}
               >
                 <span>{emoji}</span>
                 {count > 0 && (
@@ -560,14 +552,14 @@ function NodInteractions({
         </div>
 
         {hasAttachments && (
-          <button
-            type="button"
+          <Button
+            variant="outline"
+            size="sm"
             onClick={onViewGifts}
-            className="flex shrink-0 items-center gap-1.5 rounded-full border border-border px-3.5 py-1.5 text-body font-medium text-foreground transition-colors hover:border-brand/30 hover:bg-brand/5"
           >
             <Gift className="size-3.5" />
             View gifts
-          </button>
+          </Button>
         )}
       </div>
 

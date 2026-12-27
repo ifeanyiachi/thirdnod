@@ -14,6 +14,9 @@ import { useCoverFont } from '@/components/nods/group-cover'
 import { GiftMark, PinboardPage, StaffPick, Tape } from '@/components/pinboard/board'
 import { backgroundStyle, fontStyle, paperInk, paperStyle, resolvePaper } from '@/components/pinboard/design'
 import { CommentThread, SendANodCard, ReactionsPanel, useInteractions } from '@/components/pinboard/interactions'
+import { Button, buttonVariants } from '@/components/ui/app-button'
+import { chipVariants } from '@/components/ui/chip'
+import { cn } from '@/lib/utils'
 
 export const Route = createFileRoute('/n/$nodId')({
   loader: async ({ params }) => {
@@ -78,7 +81,7 @@ function NoteViewPage() {
         </p>
         <Link
           to="/"
-          className="mt-6 rounded-full bg-foreground px-6 py-2 text-body font-medium text-background hover:opacity-90"
+          className={cn(buttonVariants(), 'mt-6')}
         >
           Go home
         </Link>
@@ -104,7 +107,7 @@ function NoteViewPage() {
         <div className="mx-auto flex max-w-[1160px] flex-col gap-9">
           <Link
             to="/wall"
-            className="self-start rounded-full bg-background px-4 py-2.5 text-body font-semibold text-foreground no-underline"
+            className={cn(buttonVariants({ variant: 'outline', size: 'sm' }), 'self-start no-underline')}
           >
             ← Back to the wall
           </Link>
@@ -188,7 +191,7 @@ function NodConversation({ nod }: { nod: PublicNod }) {
             className="min-w-0 flex-[999_1_560px]"
           />
         ) : (
-          <div className="min-h-[200px] min-w-0 flex-[999_1_560px] rounded-[22px] border border-border bg-white" />
+          <div className="min-h-[200px] min-w-0 flex-[999_1_560px] rounded-3xl border border-border bg-white" />
         )}
 
         <aside className="flex flex-[1_1_300px] flex-col gap-6">
@@ -242,18 +245,16 @@ function ShareActions({ nodId, signedIn }: { nodId: string; signedIn: boolean })
     }
   }
 
-  const pill =
-    'rounded-full border border-paper-edge bg-background px-[18px] py-3 text-body font-semibold text-foreground'
 
   return (
     <div className="flex flex-col gap-3">
       <div className="flex flex-wrap gap-2.5">
-        <button type="button" onClick={copy} className={pill}>
+        <Button variant="outline" onClick={copy}>
           {copied ? 'Link copied' : 'Copy link'}
-        </button>
-        <button type="button" onClick={share} className={pill}>
+        </Button>
+        <Button variant="outline" onClick={share}>
           Share
-        </button>
+        </Button>
         {signedIn && !reported && (
           <button
             type="button"
@@ -272,7 +273,7 @@ function ShareActions({ nodId, signedIn }: { nodId: string; signedIn: boolean })
               key={r.value}
               type="button"
               onClick={() => report(r.value)}
-              className="rounded-full border border-paper-edge bg-white px-3.5 py-2.5 text-body-sm text-foreground"
+              className={chipVariants()}
             >
               {r.label}
             </button>

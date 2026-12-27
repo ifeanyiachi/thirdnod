@@ -22,7 +22,7 @@ import { COUNTRY_OPTIONS } from '@/lib/country'
 import { getCartItemCount } from '@/lib/cart.functions'
 import { AppShell } from '@/components/layout/app-shell'
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs'
-import { Button } from '@/components/ui/button'
+import { Button } from '@/components/ui/app-button'
 import { Spinner } from '@/components/ui/spinner'
 import { Avatar } from '@/components/ui/avatar'
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '@/components/ui/dialog'
@@ -30,9 +30,8 @@ import { cn } from '@/lib/utils'
 import { getProfileUrl } from '@/lib/constants'
 import { PhoneWithCountryCode } from '@/components/ui/phone-input'
 import { Textarea } from '@/components/ui/textarea'
-
-const inputClass =
-  'w-full rounded-lg border border-border bg-transparent px-3 py-2 text-body text-foreground placeholder:text-muted-foreground/50 focus:outline-none focus:ring-1 focus:ring-border'
+import { fieldClass, textareaFieldClass } from '@/components/ui/input'
+import { Switch } from '@/components/ui/switch'
 
 type SettingsTab = 'profile' | 'privacy' | 'notifications' | 'account'
 
@@ -334,7 +333,7 @@ function ProfileTab({ data, initialBankDetails }: { data: SettingsData; initialB
             onChange={(e) => setDisplayName(e.target.value)}
             maxLength={100}
             placeholder="How you want to be known"
-            className={inputClass}
+            className={fieldClass}
           />
         </div>
 
@@ -353,7 +352,7 @@ function ProfileTab({ data, initialBankDetails }: { data: SettingsData; initialB
               maxLength={50}
               placeholder="yourname"
               className={cn(
-                inputClass,
+                fieldClass,
                 usernameStatus === 'taken' && 'border-destructive focus:border-destructive focus:ring-destructive/20',
                 usernameStatus === 'available' && 'border-success focus:border-success focus:ring-success/20',
               )}
@@ -381,6 +380,7 @@ function ProfileTab({ data, initialBankDetails }: { data: SettingsData; initialB
         <div className="space-y-1.5">
           <label htmlFor="bio" className="text-body font-medium text-foreground">Bio</label>
           <Textarea
+          className={textareaFieldClass}
             id="bio"
             value={bio}
             onChange={(e) => setBio(e.target.value)}
@@ -391,7 +391,7 @@ function ProfileTab({ data, initialBankDetails }: { data: SettingsData; initialB
 
         <div className="space-y-1.5">
           <label className="text-body font-medium text-foreground">Email</label>
-          <input type="email" value={data.profile.email} disabled className={cn(inputClass, 'opacity-60')} />
+          <input type="email" value={data.profile.email} disabled className={cn(fieldClass, 'opacity-60')} />
         </div>
 
         {data.profile.countryCode && (
@@ -424,7 +424,6 @@ function ProfileTab({ data, initialBankDetails }: { data: SettingsData; initialB
         variant="brand"
         disabled={!hasChanges || saving || usernameStatus === 'taken'}
         onClick={handleSave}
-        className="gap-2"
       >
         {saving ? (
           <Spinner size="sm" />
@@ -444,16 +443,16 @@ function ProfileTab({ data, initialBankDetails }: { data: SettingsData; initialB
 
         <div className="space-y-1.5">
           <label htmlFor="addr-street" className="text-body font-medium text-foreground">Address</label>
-          <input id="addr-street" type="text" value={street} onChange={(e) => setStreet(e.target.value)} maxLength={500} placeholder="123 Main Street" className={inputClass} />
+          <input id="addr-street" type="text" value={street} onChange={(e) => setStreet(e.target.value)} maxLength={500} placeholder="123 Main Street" className={fieldClass} />
         </div>
         <div className="grid grid-cols-2 gap-3">
           <div className="space-y-1.5">
             <label htmlFor="addr-state" className="text-body font-medium text-foreground">State</label>
-            <input id="addr-state" type="text" value={addrState} onChange={(e) => setAddrState(e.target.value)} maxLength={100} placeholder="Lagos" className={inputClass} />
+            <input id="addr-state" type="text" value={addrState} onChange={(e) => setAddrState(e.target.value)} maxLength={100} placeholder="Lagos" className={fieldClass} />
           </div>
           <div className="space-y-1.5">
             <label htmlFor="addr-country" className="text-body font-medium text-foreground">Country</label>
-            <input id="addr-country" type="text" value={addrCountry} onChange={(e) => setAddrCountry(e.target.value)} maxLength={100} placeholder="Nigeria" className={inputClass} />
+            <input id="addr-country" type="text" value={addrCountry} onChange={(e) => setAddrCountry(e.target.value)} maxLength={100} placeholder="Nigeria" className={fieldClass} />
           </div>
         </div>
 
@@ -462,7 +461,6 @@ function ProfileTab({ data, initialBankDetails }: { data: SettingsData; initialB
           variant="brand"
           disabled={!hasAddressChanges || !street.trim() || !addrState.trim() || !addrCountry.trim() || savingAddress}
           onClick={handleSaveAddress}
-          className="gap-2"
         >
           {savingAddress ? <Spinner size="sm" /> : savedAddress ? <Check className="size-4" /> : null}
           {savedAddress ? 'Saved' : 'Save address'}
@@ -479,15 +477,15 @@ function ProfileTab({ data, initialBankDetails }: { data: SettingsData; initialB
 
         <div className="space-y-1.5">
           <label htmlFor="settings-bank-name" className="text-body font-medium text-foreground">Bank name</label>
-          <input id="settings-bank-name" type="text" value={bankName} onChange={(e) => setBankName(e.target.value)} maxLength={255} placeholder="e.g. GTBank" className={inputClass} />
+          <input id="settings-bank-name" type="text" value={bankName} onChange={(e) => setBankName(e.target.value)} maxLength={255} placeholder="e.g. GTBank" className={fieldClass} />
         </div>
         <div className="space-y-1.5">
           <label htmlFor="settings-acct-number" className="text-body font-medium text-foreground">Account number</label>
-          <input id="settings-acct-number" type="text" inputMode="numeric" value={accountNumber} onChange={(e) => setAccountNumber(e.target.value.replace(/\D/g, ''))} maxLength={20} placeholder="0123456789" className={inputClass} />
+          <input id="settings-acct-number" type="text" inputMode="numeric" value={accountNumber} onChange={(e) => setAccountNumber(e.target.value.replace(/\D/g, ''))} maxLength={20} placeholder="0123456789" className={fieldClass} />
         </div>
         <div className="space-y-1.5">
           <label htmlFor="settings-acct-name" className="text-body font-medium text-foreground">Account name</label>
-          <input id="settings-acct-name" type="text" value={accountName} onChange={(e) => setAccountName(e.target.value)} maxLength={255} placeholder="John Doe" className={inputClass} />
+          <input id="settings-acct-name" type="text" value={accountName} onChange={(e) => setAccountName(e.target.value)} maxLength={255} placeholder="John Doe" className={fieldClass} />
         </div>
 
         {bankError && <p className="text-caption text-destructive">{bankError}</p>}
@@ -495,7 +493,6 @@ function ProfileTab({ data, initialBankDetails }: { data: SettingsData; initialB
           variant="brand"
           disabled={!hasBankChanges || !bankName.trim() || !accountNumber.trim() || !accountName.trim() || savingBank}
           onClick={handleSaveBank}
-          className="gap-2"
         >
           {savingBank ? <Spinner size="sm" /> : savedBank ? <Check className="size-4" /> : null}
           {savedBank ? 'Saved' : 'Save bank details'}
@@ -592,9 +589,9 @@ function PrivacyTab({ data }: { data: SettingsData }) {
                 {toggle.description}
               </p>
             </div>
-            <Toggle
+            <Switch
               checked={isOn}
-              onChange={() => handleToggle(toggle.field, toggle.isBoolean)}
+              onCheckedChange={() => handleToggle(toggle.field, toggle.isBoolean)}
             />
           </div>
         )
@@ -725,15 +722,15 @@ function NotificationsTab({ data }: { data: SettingsData }) {
                 </p>
               </div>
               <div className="flex w-16 justify-center">
-                <Toggle
+                <Switch
                   checked={notif.inAppEnabled ?? true}
-                  onChange={() => handleToggle(notif.eventType, 'inApp')}
+                  onCheckedChange={() => handleToggle(notif.eventType, 'inApp')}
                 />
               </div>
               <div className="flex w-16 justify-center">
-                <Toggle
+                <Switch
                   checked={notif.emailEnabled ?? true}
-                  onChange={() => handleToggle(notif.eventType, 'email')}
+                  onCheckedChange={() => handleToggle(notif.eventType, 'email')}
                 />
               </div>
             </div>
@@ -846,7 +843,7 @@ function AccountTab({ data }: { data: SettingsData }) {
             value={deleteInput}
             onChange={(e) => setDeleteInput(e.target.value)}
             placeholder="Type DELETE"
-            className={cn(inputClass, 'mt-4')}
+            className={cn(fieldClass, 'mt-4')}
             autoFocus
           />
           <DialogFooter>
@@ -884,35 +881,6 @@ function AccountTab({ data }: { data: SettingsData }) {
 }
 
 /* ─── Shared Components ────────────────────────────────────────────────────── */
-
-function Toggle({
-  checked,
-  onChange,
-}: {
-  checked: boolean
-  onChange: () => void
-}) {
-  return (
-    <button
-      type="button"
-      role="switch"
-      aria-checked={checked}
-      onClick={onChange}
-      className={cn(
-        'relative inline-flex h-5 w-9 shrink-0 cursor-pointer items-center rounded-full transition-colors',
-        checked ? 'bg-foreground' : 'bg-muted-foreground/30',
-      )}
-      style={checked ? { backgroundColor: 'var(--brand)' } : undefined}
-    >
-      <span
-        className={cn(
-          'pointer-events-none block h-3.5 w-3.5 rounded-full bg-white shadow-sm transition-transform',
-          checked ? 'translate-x-[18px]' : 'translate-x-[3px]',
-        )}
-      />
-    </button>
-  )
-}
 
 function GoogleIcon() {
   return (

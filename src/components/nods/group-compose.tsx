@@ -15,6 +15,9 @@ import { Spinner } from '@/components/ui/spinner'
 import { Textarea } from '@/components/ui/textarea'
 import { AudioRecorder, AudioUploadingIndicator } from './audio-recorder'
 import { paperInk } from '@/components/pinboard/design'
+import { textareaFieldClass } from '@/components/ui/input'
+import { chipVariants } from '@/components/ui/chip'
+import { Switch } from '@/components/ui/switch'
 import { cardBackgroundStyle, cardPaperStyle } from './card-styles'
 import { OptionGroup } from './composer/theme-picker'
 import { NodCover } from './group-cover'
@@ -346,7 +349,7 @@ export function GroupCompose({
                   setMessage(`${s} `)
                   messageRef.current?.focus()
                 }}
-                className="min-h-11 cursor-pointer rounded-xl bg-gather-surface-2 px-3.5 py-2 text-left text-body-lg font-semibold text-gather-ink"
+                className={chipVariants({ tone: 'gather' })}
               >
                 {s}…
               </button>
@@ -363,13 +366,9 @@ export function GroupCompose({
                 type="button"
                 aria-expanded={open === key}
                 onClick={() => setOpen((o) => (o === key ? null : key))}
-                className={cn(
-                  'inline-flex min-h-11 max-w-full cursor-pointer items-center gap-2 rounded-full border-[1.5px] px-3.5 text-body-lg font-semibold text-gather-ink',
-                  open === key ? 'border-gather-accent' : 'border-gather-seat-dim',
-                  open === key || chipNote[key] ? 'bg-gather-surface-2' : 'bg-card',
-                )}
+                className={cn(chipVariants({ tone: 'gather' }), open === key && 'border-gather-accent')}
               >
-                <Icon aria-hidden="true" className="size-4.5 shrink-0" />
+                <Icon aria-hidden="true" className="size-3.5 shrink-0" />
                 <span className="truncate">{chipNote[key] ? `${label}: ${chipNote[key]}` : label}</span>
               </button>
             ))}
@@ -526,7 +525,7 @@ function ChipInPanel({
 
   const amountButton = (selected: boolean) =>
     cn(
-      'min-h-12 cursor-pointer rounded-xl border-[1.5px] text-body-lg font-semibold',
+      'h-11 cursor-pointer rounded-xl border-[1.5px] text-body font-semibold',
       selected ? 'border-gather-accent bg-gather-accent text-white' : 'border-gather-seat-dim bg-card text-foreground',
     )
 
@@ -626,13 +625,7 @@ function ChipInPanel({
           <span className="block text-body-lg font-semibold">Show my name with my pledge</span>
           <span className="block text-body text-muted-foreground">Off shows it as “Anonymous”. The organizer still sees it was you.</span>
         </span>
-        <input
-          type="checkbox"
-          role="switch"
-          checked={showName}
-          onChange={(e) => onShowName(e.target.checked)}
-          className="size-6 shrink-0 accent-gather-accent"
-        />
+        <Switch checked={showName} onCheckedChange={onShowName} className={cn(showName && 'bg-gather-accent')} />
       </label>
     </div>
   )
@@ -703,7 +696,7 @@ function OwnGiftPanel({
             onChange={(e) => onNote(e.target.value.slice(0, 280))}
             placeholder="e.g. I’m taking her to lunch on Friday"
             rows={3}
-            className="resize-none border-gather-seat-dim bg-gather-card p-3 text-gather-ink"
+            className={cn(textareaFieldClass, 'resize-none')}
           />
           <p className="mt-1 text-right text-caption tabular-nums text-gather-ink-soft">{note.length}/280</p>
         </div>
@@ -854,7 +847,7 @@ function SignedScreen({
               <MessageCircle aria-hidden="true" className="size-5" />
               WhatsApp
             </a>
-            <button type="button" onClick={copy} className={cn(flow.neutral, 'flex-1 whitespace-nowrap px-6')}>
+            <button type="button" onClick={copy} className={cn(flow.neutral, 'flex-1')}>
               {copied ? <Check aria-hidden="true" className="size-5" /> : <Copy aria-hidden="true" className="size-5" />}
               {copied ? 'Copied' : 'Copy link'}
             </button>
@@ -868,7 +861,7 @@ function SignedScreen({
 }
 
 /** Shared by both routes' links under the signed card. */
-export const afterSignLink = 'inline-flex min-h-11 items-center text-body-lg font-semibold text-gather-accent underline-offset-4 hover:underline'
+export const afterSignLink = 'inline-flex min-h-11 items-center text-body font-semibold text-gather-accent underline-offset-4 hover:underline'
 
 /** The header's back link, styled the same on both routes. */
 export function ComposeBackLabel() {

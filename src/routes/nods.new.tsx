@@ -14,7 +14,7 @@ import { useAiAgentVisibility } from '@/lib/hooks/use-ai-agent'
 import { getActiveAssets } from '@/lib/assets.functions'
 import { saveNod, getNod, getPhysicalCopyPrices } from '@/lib/nods.functions'
 import { uploadNodAudio } from '@/lib/upload.functions'
-import { Button } from '@/components/ui/button'
+import { Button } from '@/components/ui/app-button'
 import { GiftStoreModal } from '@/components/shop/gift-store-modal'
 import { GiftSpace } from '@/components/nods/composer/gift-space'
 import { SendRow, type SendRowGift } from '@/components/nods/composer/send-row'
@@ -751,10 +751,10 @@ ${message.trim()}`
         requireAccount('send')
       }}
       disabled={!canSend || saving || publishing}
-      className="h-11 w-full rounded-full text-body font-semibold"
+      className="w-full"
     >
       {publishing ? (
-        <><Spinner size="sm" className="mr-1.5" />Sending...</>
+        <><Spinner size="sm" />Sending...</>
       ) : (
         sendLabel
       )}
@@ -807,7 +807,6 @@ ${message.trim()}`
             <Button
               variant="outline"
               size="sm"
-              className="h-8 gap-1.5 rounded-full px-3.5 text-caption font-medium"
               aria-label="Go back"
             >
               <ArrowLeft className="size-3.5" />
@@ -815,7 +814,7 @@ ${message.trim()}`
             </Button>
           </Link>
 
-          <h1 className="truncate text-body-lg text-foreground md:text-title-lg">
+          <h1 className="truncate text-title-sm text-foreground md:text-title-lg">
             Send a nod
             {recipientName && (
               <span className="hidden text-muted-foreground md:inline"> to {recipientName}</span>
@@ -829,7 +828,7 @@ ${message.trim()}`
               role="status"
               className={cn(
                 'flex items-center gap-1 text-caption',
-                saveStatus === 'error' ? 'text-destructive' : 'text-muted-foreground',
+                saveStatus === 'error' ? 'text-destructive-strong' : 'text-muted-foreground',
               )}
             >
               {(saveStatus === 'saved' || saveStatus === 'device') && <Check className="size-3.5" />}
@@ -841,12 +840,11 @@ ${message.trim()}`
             size="sm"
             onClick={() => requireAccount('draft')}
             disabled={saving || publishing}
-            className="h-8 rounded-full px-3 text-caption font-medium md:h-9 md:px-5 md:text-body"
           >
             {saving ? (
-              <><Spinner size="sm" className="mr-1.5" />Saving...</>
+              <><Spinner size="sm" />Saving...</>
             ) : draftSavedFlash ? (
-              <><Check className="mr-1.5 size-3.5" />Draft saved</>
+              <><Check className="size-3.5" />Draft saved</>
             ) : (
               'Save draft'
             )}
@@ -885,7 +883,6 @@ ${message.trim()}`
             <Button
               variant="brand"
               size="sm"
-              className="h-7 rounded-full px-3 text-caption"
               onClick={() => {
                 restoreGuestDraft(guestOffer)
                 setGuestOffer(null)
@@ -944,21 +941,15 @@ ${message.trim()}`
               <div className="w-full md:hidden">
                 <div className="flex justify-center gap-2">
                   {tools.map(({ value, label, icon: Icon }) => (
-                    <button
+                    <Button variant="outline" size="sm"
                       key={value}
-                      type="button"
                       aria-haspopup="dialog"
                       onClick={() => setOpenTool(value)}
-                      className={cn(
-                        'flex h-10 items-center gap-1.5 rounded-full border px-4 text-body font-medium transition-colors',
-                        value === 'voice' && hasVoice
-                          ? 'border-brand bg-brand/10 text-brand-strong'
-                          : 'border-border bg-white text-foreground',
-                      )}
+                      className={cn(value === 'voice' && hasVoice && 'border-brand bg-brand-soft text-brand-strong')}
                     >
                       <Icon className="size-4" />
                       {label}
-                    </button>
+                    </Button>
                   ))}
                 </div>
               </div>
@@ -1026,7 +1017,7 @@ ${message.trim()}`
             </div>
             <div className="shrink-0 space-y-2 border-t border-border px-5 py-4">
               {readyForDelivery && sendRowBlock && <div className="xl:hidden">{sendRowBlock}</div>}
-              {error && <p role="alert" className="text-caption text-destructive">{error}</p>}
+              {error && <p role="alert" className="text-caption text-destructive-strong">{error}</p>}
               {sendHint && <p className="text-caption text-muted-foreground">{sendHint}</p>}
               {sendButton}
             </div>
@@ -1042,17 +1033,17 @@ ${message.trim()}`
       {/* Mobile Send */}
       {!showCheckout && (
         <div className="shrink-0 space-y-2 border-t border-border bg-background px-4 py-3 md:hidden">
-          {error && <p role="alert" className="text-caption text-destructive">{error}</p>}
+          {error && <p role="alert" className="text-caption text-destructive-strong">{error}</p>}
           {writeHint && <p className="text-center text-caption text-muted-foreground">{writeHint}</p>}
           <Button
             variant="brand"
             onClick={() => setDeliverySheetOpen(true)}
             disabled={!readyForDelivery || saving || publishing}
             aria-haspopup="dialog"
-            className="h-11 w-full rounded-full text-body font-semibold"
+            className="w-full"
           >
             {publishing ? (
-              <><Spinner size="sm" className="mr-1.5" />Sending...</>
+              <><Spinner size="sm" />Sending...</>
             ) : recipientFirstName ? `Send to ${recipientFirstName}` : 'Send'}
           </Button>
         </div>

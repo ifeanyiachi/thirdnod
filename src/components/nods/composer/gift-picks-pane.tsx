@@ -1,4 +1,5 @@
 import { Gift, Package } from 'lucide-react'
+import { Button } from '@/components/ui/app-button'
 import { cn, formatPrice } from '@/lib/utils'
 import { GiftLine } from '@/components/nods/composer/gift-line'
 import type { SendRowGift } from '@/components/nods/composer/send-row'
@@ -87,13 +88,9 @@ export function GiftPicksPane({
                 <GiftLine key={item.id} item={item} onQuantityChange={onQuantityChange} onRemove={onRemoveItem} />
               ))}
             </ul>
-            <button
-              type="button"
-              onClick={onBrowse}
-              className="h-11 rounded-full border border-border bg-white px-5 text-body font-medium text-foreground transition-colors hover:border-brand/40"
-            >
+            <Button variant="outline" onClick={onBrowse}>
               Add another gift
-            </button>
+            </Button>
           </div>
         ) : (
         <div className="flex flex-1 flex-col justify-center-safe gap-6 overflow-y-auto px-7 py-7">
@@ -137,8 +134,9 @@ export function GiftPicksPane({
                       <span className="line-clamp-2 block text-body text-foreground">{gift.name}</span>
                       <span className="mt-0.5 block text-body-sm font-semibold text-foreground">{price}</span>
                     </span>
-                    <button
-                      type="button"
+                    <Button
+                      variant={added ? 'brand' : 'outline'}
+                      size="sm"
                       onClick={() => (added ? onRemove(gift) : gift.needsChoice ? onChoose(gift) : onAdd(gift))}
                       aria-label={
                         added
@@ -147,15 +145,10 @@ export function GiftPicksPane({
                             ? `Choose options for ${gift.name}, ${price}`
                             : `Add ${gift.name}, ${price}`
                       }
-                      className={cn(
-                        'h-11 min-w-[72px] shrink-0 rounded-full px-3.5 text-body-sm font-semibold transition-colors',
-                        added
-                          ? 'bg-brand text-white hover:bg-brand/90'
-                          : 'border border-border bg-white text-foreground hover:border-brand/40',
-                      )}
+                      className="min-w-[72px]"
                     >
                       {added ? 'Added' : gift.needsChoice ? 'Choose' : 'Add'}
-                    </button>
+                    </Button>
                   </li>
                 )
               })}
@@ -163,13 +156,9 @@ export function GiftPicksPane({
           )}
 
           <div className="flex flex-col items-center gap-1.5">
-            <button
-              type="button"
-              onClick={onBrowse}
-              className="h-11 rounded-full border border-border bg-white px-5 text-body font-medium text-foreground transition-colors hover:border-brand/40"
-            >
+            <Button variant="outline" onClick={onBrowse}>
               Browse all gifts
-            </button>
+            </Button>
             <span className="text-caption text-muted-foreground">Or send it without one.</span>
           </div>
         </div>

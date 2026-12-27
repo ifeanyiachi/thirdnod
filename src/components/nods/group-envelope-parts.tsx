@@ -2,6 +2,7 @@ import { Check } from 'lucide-react'
 import type { getPublishedGroupNod } from '@/lib/group-publish.functions'
 import type { NodPaper } from '@/components/pinboard/design'
 import { cn } from '@/lib/utils'
+import { buttonVariants } from '@/components/ui/app-button'
 
 export type EnvelopeData = NonNullable<Awaited<ReturnType<typeof getPublishedGroupNod>>>
 export type EnvelopeCard = EnvelopeData['cards'][number]
@@ -15,12 +16,9 @@ export type EnvelopeNod = EnvelopeCard & {
   open: () => void
 }
 
-export const lightButton =
-  'inline-flex min-h-14 items-center justify-center rounded-full bg-white px-7 text-body-lg font-semibold text-foreground transition-opacity hover:opacity-90'
-export const darkButton =
-  'inline-flex min-h-14 items-center justify-center rounded-full bg-primary px-7 text-body-lg font-semibold text-primary-foreground transition-opacity hover:opacity-90 disabled:opacity-50'
-export const lineButton =
-  'inline-flex min-h-14 items-center justify-center rounded-full border-2 border-current px-6 text-body-lg font-semibold'
+export const lightButton = cn(buttonVariants({ size: 'lg' }), 'bg-white text-foreground hover:bg-white/90')
+export const darkButton = buttonVariants({ size: 'lg' })
+export const lineButton = cn(buttonVariants({ size: 'lg' }), 'border-2 border-current bg-transparent text-current hover:bg-current/10')
 /** One tile per nod in its sender's colour, ticked once read. */
 export function NodTiles({ nods, excerpts = false }: { nods: EnvelopeNod[]; excerpts?: boolean }) {
   return (

@@ -3,10 +3,10 @@ import { cn } from '@/lib/utils'
 import { DIALING_CODES, countryFlag, findDialCodeForValue } from '@/lib/dialing-codes'
 
 const boxClass =
-  'flex h-10 w-full items-center overflow-hidden rounded-lg border border-border bg-white text-body text-foreground focus-within:ring-1 focus-within:ring-brand/40'
+  'flex h-11 w-full items-center overflow-hidden rounded-lg border-[1.5px] border-border bg-card text-body text-foreground pointer-coarse:text-body-lg focus-within:border-brand focus-within:ring-1 focus-within:ring-brand/20'
 const selectClass = 'h-full shrink-0 cursor-pointer bg-transparent pl-3 pr-1 focus:outline-none focus-visible:bg-muted'
 const inputClass =
-  'h-full min-w-0 flex-1 bg-transparent px-3 placeholder:text-muted-foreground/60 focus:outline-none'
+  'h-full min-w-0 flex-1 bg-transparent px-3.5 placeholder:text-muted-foreground focus:outline-none'
 
 export function PhoneWithCountryCode({
   value,

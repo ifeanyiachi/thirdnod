@@ -5,6 +5,8 @@ import { getDesignDefaults } from '@/lib/assets.functions'
 import { GroupEnvelope } from '@/components/nods/group-envelope'
 import { PinboardPage } from '@/components/pinboard/board'
 import { BOARD_STYLE } from '@/components/pinboard/design'
+import { buttonVariants } from '@/components/ui/app-button'
+import { cn } from '@/lib/utils'
 
 export const Route = createFileRoute('/n/group/$groupId')({
   // `for` is the key in the recipient's own link (src/lib/recipient-link.ts).
@@ -51,7 +53,7 @@ function GroupNodPage() {
         <div className="flex min-h-[60vh] flex-col items-center justify-center px-6 text-center">
           <h1 className="text-title-lg">Card not found</h1>
           <p className="mt-2 text-body text-ink-soft">This card may have been deleted, or it hasn't been sent yet.</p>
-          <Link to="/wall" className="mt-6 rounded-full bg-foreground px-6 py-2 text-body font-medium text-white no-underline">
+          <Link to="/wall" className={cn(buttonVariants(), 'mt-6')}>
             Back to the wall
           </Link>
         </div>

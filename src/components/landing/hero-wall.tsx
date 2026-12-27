@@ -215,7 +215,7 @@ function TileCard({ nod }: { nod: HeroNod }) {
     return (
       <Art tone="blush" className={TILE}>
         <ArtLabel>{nod.label}</ArtLabel>
-        <span className="absolute inset-x-2.5 bottom-2.5 line-clamp-3 rounded-[10px] bg-white/90 px-2 py-1.5 text-micro text-foreground sm:text-body-sm">
+        <span className="absolute inset-x-2.5 bottom-2.5 line-clamp-3 rounded-lg bg-white/90 px-2 py-1.5 text-micro text-foreground sm:text-body-sm">
           {nod.message}
         </span>
       </Art>

@@ -9,6 +9,7 @@ import { groupShareMessage, personError, whatsappShareUrl, type Person } from '@
 import { getGroupNod, inviteContributors, sendNudge } from '@/lib/group-nods.functions'
 import { resolveOccasionKey } from '@/lib/occasions'
 import { cn, formatPrice } from '@/lib/utils'
+import { buttonVariants } from '@/components/ui/app-button'
 
 // Everyone on a nod: invite, approve, remind, reorder and remove. The nod's own
 // options are in the settings panel on its dashboard.
@@ -25,10 +26,9 @@ export const Route = createFileRoute('/_protected/groups/$groupId/people')({
 
 type Contributor = Awaited<ReturnType<typeof getGroupNod>>['contributors'][number]
 
-const textButton = 'min-h-11 cursor-pointer px-2.5 text-body-lg font-semibold'
-const smallPrimary =
-  'inline-flex min-h-11 cursor-pointer items-center justify-center rounded-full bg-gather-accent px-4.5 text-body-lg font-semibold text-white disabled:opacity-45'
-const smallOutline = cn(flow.outline, 'min-h-11 px-4.5')
+const textButton = buttonVariants({ variant: 'ghost', size: 'sm' })
+const smallPrimary = cn(buttonVariants({ size: 'sm' }), 'bg-gather-accent text-white hover:bg-gather-accent/90')
+const smallOutline = cn(buttonVariants({ variant: 'outline', size: 'sm' }), 'border-gather-accent text-gather-accent')
 const danger = 'bg-destructive-strong text-white'
 
 function NodPeoplePage() {
@@ -343,12 +343,12 @@ function People({
             href={whatsappShareUrl(shareMessage)}
             target="_blank"
             rel="noopener noreferrer"
-            className={cn(flow.neutral, 'min-h-12 px-6 text-body-lg font-semibold')}
+            className={flow.neutral}
           >
             <MessageCircle aria-hidden="true" className="size-4.5" />
             Share on WhatsApp
           </a>
-          <button type="button" onClick={copy} className={cn(flow.neutral, 'min-h-12 px-6 text-body-lg font-semibold')}>
+          <button type="button" onClick={copy} className={flow.neutral}>
             {copied ? <Check aria-hidden="true" className="size-4.5" /> : <Copy aria-hidden="true" className="size-4.5" />}
             {copied ? 'Copied' : 'Copy link'}
           </button>

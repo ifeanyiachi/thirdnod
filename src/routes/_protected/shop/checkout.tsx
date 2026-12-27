@@ -22,7 +22,8 @@ import {
   createOrder,
 } from '@/lib/order.functions'
 import { AppShell } from '@/components/layout/app-shell'
-import { Button } from '@/components/ui/button'
+import { Button } from '@/components/ui/app-button'
+import { Input, fieldClass } from '@/components/ui/input'
 import { useDeliveryOptions } from '@/lib/hooks/use-delivery-options'
 import { formatBusinessDays, formatPrice } from '@/lib/utils'
 import { getProfileUrl } from '@/lib/constants'
@@ -230,10 +231,7 @@ function CheckoutPage() {
               <ArrowLeft className="size-4" />
             </Link>
             <div>
-              <h1 className="text-title text-foreground">
-                Checkout
-              </h1>
-              <p className="mt-0.5 text-body text-muted-foreground">
+              <p className="text-body text-muted-foreground">
                 Review your order and complete purchase
               </p>
             </div>
@@ -243,7 +241,7 @@ function CheckoutPage() {
             {/* Left column — forms */}
             <div className="space-y-6 lg:col-span-3">
               {/* Shipping address */}
-              <section className="rounded-xl border border-border bg-card p-5">
+              <section className="rounded-2xl border border-border bg-card p-5">
                 <div className="flex items-center gap-2 text-body font-semibold text-foreground">
                   <MapPin className="size-4" />
                   Shipping Address
@@ -251,13 +249,13 @@ function CheckoutPage() {
 
                 <div className="mt-4 space-y-3">
                   <div>
-                    <label className="mb-1 block text-caption font-medium text-muted-foreground">
+                    <label className="mb-1 block text-body font-medium text-foreground">
                       Country
                     </label>
                     <select aria-label="Country"
                       value={shippingAddress.country}
                       onChange={(e) => handleCountryChange(e.target.value)}
-                      className="w-full rounded-lg border border-border bg-background px-3 py-2 text-body text-foreground focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand"
+                      className={fieldClass}
                     >
                       <option value="">Select country</option>
                       {countries.map((c) => (
@@ -266,7 +264,7 @@ function CheckoutPage() {
                     </select>
                   </div>
                   <div>
-                    <label className="mb-1 block text-caption font-medium text-muted-foreground">
+                    <label className="mb-1 block text-body font-medium text-foreground">
                       State / Region
                     </label>
                     {states.length > 0 ? (
@@ -275,7 +273,7 @@ function CheckoutPage() {
                         onChange={(e) =>
                           setShippingAddress((p) => ({ ...p, state: e.target.value, area: '' }))
                         }
-                        className="w-full rounded-lg border border-border bg-background px-3 py-2 text-body text-foreground focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand"
+                        className={fieldClass}
                       >
                         <option value="">Select state</option>
                         {states.map((s) => (
@@ -283,27 +281,27 @@ function CheckoutPage() {
                         ))}
                       </select>
                     ) : (
-                      <input
+                      <Input
+                        size="lg"
                         type="text"
                         value={shippingAddress.state}
                         onChange={(e) =>
                           setShippingAddress((p) => ({ ...p, state: e.target.value, area: '' }))
                         }
                         placeholder="Enter state or region"
-                        className="w-full rounded-lg border border-border bg-background px-3 py-2 text-body text-foreground placeholder:text-muted-foreground/50 focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand"
                       />
                     )}
                   </div>
                   {areas.length > 0 && (
                     <div>
-                      <label htmlFor="shop-area" className="mb-1 block text-caption font-medium text-muted-foreground">
+                      <label htmlFor="shop-area" className="mb-1 block text-body font-medium text-foreground">
                         Area in {shippingAddress.state}
                       </label>
                       <select
                         id="shop-area"
                         value={shippingAddress.area}
                         onChange={(e) => setShippingAddress((p) => ({ ...p, area: e.target.value }))}
-                        className="w-full rounded-lg border border-border bg-background px-3 py-2 text-body text-foreground focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand"
+                        className={fieldClass}
                       >
                         <option value="">Select area</option>
                         {areas.map((a) => <option key={a} value={a}>{a}</option>)}
@@ -311,17 +309,17 @@ function CheckoutPage() {
                     </div>
                   )}
                   <div>
-                    <label className="mb-1 block text-caption font-medium text-muted-foreground">
+                    <label className="mb-1 block text-body font-medium text-foreground">
                       Address
                     </label>
-                    <input
+                    <Input
+                      size="lg"
                       type="text"
                       value={shippingAddress.address}
                       onChange={(e) =>
                         setShippingAddress((p) => ({ ...p, address: e.target.value }))
                       }
                       placeholder="123 Main Street, Apt 4, Lagos 100001"
-                      className="w-full rounded-lg border border-border bg-background px-3 py-2 text-body text-foreground placeholder:text-muted-foreground/50 focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand"
                     />
                   </div>
                 </div>
@@ -382,7 +380,7 @@ function CheckoutPage() {
               </section>
 
               {/* Discount code */}
-              <section className="rounded-xl border border-border bg-card p-5">
+              <section className="rounded-2xl border border-border bg-card p-5">
                 <div className="flex items-center gap-2 text-body font-semibold text-foreground">
                   <Tag className="size-4" />
                   Discount Code
@@ -411,7 +409,8 @@ function CheckoutPage() {
                   </div>
                 ) : (
                   <div className="mt-3 flex gap-2">
-                    <input
+                    <Input
+                      size="lg"
                       type="text"
                       value={discountInput}
                       onChange={(e) => {
@@ -421,17 +420,15 @@ function CheckoutPage() {
                         }
                       }}
                       placeholder="Enter code"
-                      className="flex-1 rounded-lg border border-border bg-background px-3 py-2 text-body uppercase text-foreground placeholder:normal-case placeholder:text-muted-foreground/50 focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand"
+                      className="flex-1 uppercase placeholder:normal-case"
                       onKeyDown={(e) => {
                         if (e.key === 'Enter') handleApplyDiscount()
                       }}
                     />
                     <Button
                       variant="outline"
-                      size="sm"
                       onClick={handleApplyDiscount}
                       disabled={discountLoading || !discountInput.trim()}
-                      className="h-auto px-4"
                     >
                       {discountLoading ? (
                         <Spinner size="sm" />
@@ -442,7 +439,7 @@ function CheckoutPage() {
                   </div>
                 )}
                 {discountResult && !discountResult.valid && (
-                  <p className="mt-2 text-caption text-destructive">
+                  <p className="mt-2 text-caption text-destructive-strong">
                     {discountResult.message}
                   </p>
                 )}
@@ -461,7 +458,7 @@ function CheckoutPage() {
 
             {/* Right column — order summary */}
             <div className="lg:col-span-2">
-              <div className="sticky top-7 rounded-xl border border-border bg-card p-5">
+              <div className="sticky top-7 rounded-2xl border border-border bg-card p-5">
                 <div className="flex items-center gap-2 text-body font-semibold text-foreground">
                   <Package className="size-4" />
                   Order Summary
@@ -528,13 +525,12 @@ function CheckoutPage() {
 
             <div className="flex items-center gap-3">
               {error && (
-                <span className="text-caption text-destructive">{error}</span>
+                <span className="text-caption text-destructive-strong">{error}</span>
               )}
               <Button
                 variant="brand"
                 onClick={handlePlaceOrder}
                 disabled={!canPlaceOrder || placing}
-                className="gap-2"
               >
                 {placing ? (
                   <>

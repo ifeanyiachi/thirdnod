@@ -148,6 +148,51 @@ Rules:
   naturally. Bare `shadow` (54 uses) maps to `shadow-sm`. `shadow-2xl` is dropped.
 - **Spacing:** Tailwind's default 4px scale. Arbitrary spacing (`p-[13px]`) falls under the same ban.
 
+## Components
+
+These apply to every app and public screen. **Workspace is not included yet**: it keeps `ui/button.tsx` as it is.
+
+### Buttons
+
+`Button` / `buttonVariants` from `src/components/ui/app-button.tsx`. Always a pill, always semibold.
+
+| Size | Height | Text | Use |
+|---|---|---|---|
+| default | 44px | 14px | Every main or secondary action (the composer's "Send nod" is the reference) |
+| `sm` | 36px | 14px | Toolbars, dialog footers, rows |
+| `lg` | 52px | 16px | Marketing pages and the opened group card (`/n/group/…`) |
+
+| Variant | Use |
+|---|---|
+| default (black) | Account and navigation: nav call to action, sign in, sign up |
+| `brand` (coral) | The one main action on a screen: send, pay, save, create |
+| `outline` | Everything beside the main action |
+| `ghost` | Quiet text actions next to a real button |
+| `destructive` | Delete and remove |
+
+`className` is for layout (`w-full`, `flex-1`, margins). Never override height, radius, padding or text. Links that look
+like buttons use `buttonVariants()`. Group screens keep their occasion colour (`gather-accent`).
+
+### Chips
+
+`chipVariants({ tone, selected })` from `src/components/ui/chip.tsx`: 28px, 12px medium text, pill. For filters, suggestions and
+single choices, never for actions. Always smaller than a button; on touch screens only the hit area grows. `tone`: `default`,
+`gather` (group cards), `inverse` (on a coloured section).
+
+### Fields, labels, cards, page titles
+
+- **Fields:** `<Input size="lg">`; `fieldClass` on native inputs, selects and `SelectTrigger`; `textareaFieldClass` on text areas (all
+  from `ui/input.tsx`). 44px, `rounded-lg`, 14px text and placeholder. On touch screens the text is 16px, because iPhones zoom
+  in on anything smaller. `className` is for layout and icon padding (`pl-9`).
+- **Labels:** `text-body font-medium text-foreground`, above the field.
+- **Switches:** `Switch` from `ui/switch.tsx`. **Small tags** ("Sent", "Coming soon"): `<Badge variant="count" shape="pill">` plus a colour.
+- **Cards:** `rounded-2xl border border-border bg-card`, no shadow. Shadows are for things that float.
+- **Page titles:** `text-title-lg` in the app, `text-headline` for sign-in and guided steps, display roles on marketing pages.
+  `AppShell` shows `pageTitle` in the top bar from `md` up and above the page on phones; pages don't repeat it.
+
+Applied 2026-12-27 to the app, group cards and public pages. Still hand-made on purpose: icon buttons, list rows, the voice
+recorder (shared with workspace), and landing art.
+
 ## Enforcement
 
 - `pnpm tokens:check`: fails if `tokens.gen.css` is stale (CI).
@@ -155,7 +200,7 @@ Rules:
   rises above the committed baseline (`design-baseline.json`). The baseline only goes down. Banned:
   `text-[…]` sizes, `leading-[…]`, `tracking-[…]`, `[#hex]` colours, `[var(--gather|status-…)]`,
   `font-heading` (after migration), `font-light|extrabold|black`, default size classes
-  (`text-xs|sm|base|lg|xl|2xl…`).
+  (`text-xs|sm|base|lg|xl|2xl…`), and importing the old `ui/button` outside workspace.
 - `cn()` uses `extendTailwindMerge` with the new `text-*` sizes registered, so `cn('text-title', 'text-brand')`
   keeps both classes. **Without this, twMerge silently drops one.**
 - The default Tailwind size scale is switched off (`--text-*: initial` in the generated theme), so `text-sm`

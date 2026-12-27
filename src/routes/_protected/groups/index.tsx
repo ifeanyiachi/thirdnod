@@ -4,13 +4,14 @@ import { Plus, Search } from 'lucide-react'
 import { getMyGroupNods } from '@/lib/group-nods.functions'
 import { getCartItemCount } from '@/lib/cart.functions'
 import { AppShell } from '@/components/layout/app-shell'
-import { buttonVariants } from '@/components/ui/button'
+import { buttonVariants } from '@/components/ui/app-button'
 import { getProfileUrl } from '@/lib/constants'
 import { Badge } from '@/components/ui/badge'
 import { cn } from '@/lib/utils'
 import { getOccasion, resolveOccasionKey } from '@/lib/occasions'
 import { deadlineLabel } from '@/lib/group-checklist'
 import { CoverBackground } from '@/components/nods/group-cover'
+import { fieldClass } from '@/components/ui/input'
 
 export const Route = createFileRoute('/_protected/groups/')({
   loader: async () => {
@@ -55,13 +56,13 @@ function GroupNodsPage() {
         <div className="flex items-center justify-between gap-3">
           <div className="flex items-center gap-3">
             <div className="relative flex flex-1 items-center sm:flex-initial">
-              <Search className="absolute left-3 size-3.5 text-muted-foreground" />
+              <Search className="absolute left-3 size-4 text-muted-foreground" />
               <input
                 type="search"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder="Search group cards"
-                className="h-9 w-full rounded-lg border border-border bg-background pl-8 pr-3 text-body text-foreground placeholder:text-muted-foreground focus:border-ring focus:outline-none focus:ring-1 focus:ring-ring/50 sm:w-56"
+                className={cn(fieldClass, 'pl-9 sm:w-56')}
               />
             </div>
             <Badge variant="count" shape="pill" className="tabular-nums">
@@ -70,7 +71,7 @@ function GroupNodsPage() {
           </div>
           <Link
             to="/groups/new"
-            className={cn(buttonVariants({ variant: 'brand' }), 'h-9 gap-1.5 whitespace-nowrap rounded-full px-5 text-body font-medium')}
+            className={buttonVariants({ variant: 'brand' })}
           >
             <Plus className="size-4" />
             <span className="hidden sm:inline">New group card</span>
@@ -107,7 +108,7 @@ function GroupNodsEmptyState({ hasSearch }: { hasSearch: boolean }) {
       {!hasSearch && (
         <Link
           to="/groups/new"
-          className={cn(buttonVariants({ variant: 'brand' }), 'mt-8 h-11 rounded-full px-8 text-body font-medium')}
+          className={cn(buttonVariants({ variant: 'brand' }), 'mt-8')}
         >
           Create your first group card
         </Link>

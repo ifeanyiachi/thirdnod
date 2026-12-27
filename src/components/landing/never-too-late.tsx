@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Link } from '@tanstack/react-router'
 import { AnimatePresence, motion, useIsPresent, useMotionValue, useTransform } from 'motion/react'
 import { cn } from '@/lib/utils'
+import { Button } from '@/components/ui/app-button'
 
 type LateNod = { to: string; later: string; message: string }
 
@@ -96,13 +97,14 @@ export function NeverTooLate() {
             Some of these waited years to be said. They still landed.
           </p>
           <div className="mt-7 flex flex-wrap items-center gap-6">
-            <button
-              type="button"
+            <Button
+              variant="outline"
+              size="lg"
               onClick={() => next(1)}
-              className="h-12 rounded-full bg-white px-6 text-body-lg font-semibold text-foreground hover:bg-brand-soft focus-visible:outline-3 focus-visible:outline-offset-3 focus-visible:outline-white"
+              className="border-transparent hover:bg-brand-soft"
             >
               Read the next one
-            </button>
+            </Button>
             <Link
               to="/wall"
               className="inline-block rounded-sm text-body-lg font-semibold underline underline-offset-4 focus-visible:outline-3 focus-visible:outline-offset-3 focus-visible:outline-white"

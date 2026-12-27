@@ -1,4 +1,5 @@
 import { Gift, Plus } from 'lucide-react'
+import { Button } from '@/components/ui/app-button'
 import { formatPrice } from '@/lib/utils'
 import { GiftLine } from '@/components/nods/composer/gift-line'
 import type { GiftItem } from '@/lib/gift-cart.types'
@@ -47,14 +48,10 @@ export function GiftSpace({
           <GiftLine key={item.id} item={item} onQuantityChange={onQuantityChange} onRemove={onRemove} />
         ))}
       </ul>
-      <button
-        type="button"
-        onClick={onOpenStore}
-        className="flex h-11 items-center justify-center gap-1.5 rounded-full border border-border bg-white px-5 text-body font-medium text-foreground transition-colors hover:border-brand/40"
-      >
-        <Plus className="size-4 text-brand" />
+      <Button variant="outline" onClick={onOpenStore}>
+        <Plus className="text-brand" />
         Add another gift
-      </button>
+      </Button>
     </div>
   )
 }

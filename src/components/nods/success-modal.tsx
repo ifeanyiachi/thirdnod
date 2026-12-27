@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef, useState } from 'react'
 import { Check, Copy, Gift, Link as LinkIcon, Mail, MessageCircle, Printer, UserCheck } from 'lucide-react'
-import { Button } from '@/components/ui/button'
+import { Button } from '@/components/ui/app-button'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog'
 import { cardBackgroundStyle, cardPaperStyle } from '@/components/nods/card-styles'
 import { paperInk } from '@/components/pinboard/design'
@@ -10,8 +10,6 @@ import { cn, formatPrice } from '@/lib/utils'
 import type { GiftItem } from '@/lib/gift-cart.types'
 import type { NodEmailState } from '@/lib/nod-order-state'
 import { SendingBird } from './illustrations'
-
-const buttonClass = 'h-11 w-full rounded-full text-body font-semibold'
 
 export type NodTheme = {
   background: { colorHex: string | null; fileUrl: string | null } | null
@@ -142,7 +140,7 @@ export function SuccessModal({
           {whatsApp && (
             <Button
               variant="brand"
-              className={buttonClass}
+              className="w-full"
               nativeButton={false}
               render={<a href={whatsApp} target="_blank" rel="noreferrer" />}
             >
@@ -165,16 +163,16 @@ export function SuccessModal({
               )}
             </div>
             {!emailed && !whatsApp && (
-              <Button variant="brand" className={buttonClass} onClick={copyLink}>{copyLabel}</Button>
+              <Button variant="brand" className="w-full" onClick={copyLink}>{copyLabel}</Button>
             )}
           </div>
 
           <div className="flex flex-col gap-2.5">
-            <Button variant={emailed ? 'brand' : 'outline'} className={buttonClass} onClick={onSendAnother}>
+            <Button variant={emailed ? 'brand' : 'outline'} className="w-full" onClick={onSendAnother}>
               Send another nod
             </Button>
             {emailed ? (
-              <Button variant="outline" className={buttonClass} onClick={onGoHome}>Continue to home</Button>
+              <Button variant="outline" className="w-full" onClick={onGoHome}>Continue to home</Button>
             ) : (
               <button type="button" onClick={onGoHome} className="h-11 text-body font-semibold text-ink-soft underline underline-offset-4 hover:text-foreground">
                 Continue to home

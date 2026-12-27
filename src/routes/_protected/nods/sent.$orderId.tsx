@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { createFileRoute, notFound, redirect, useRouter } from '@tanstack/react-router'
-import { Button } from '@/components/ui/button'
+import { Button } from '@/components/ui/app-button'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog'
 import { cardBackgroundStyle, cardPaperStyle } from '@/components/nods/card-styles'
 import { SendingBird } from '@/components/nods/illustrations'
@@ -88,7 +88,7 @@ function NodSentPage() {
               </DialogDescription>
             </div>
             {slow && (
-              <Button variant="outline" className="h-11 w-full rounded-full text-body font-semibold" onClick={goHome}>
+              <Button variant="outline" className="w-full" onClick={goHome}>
                 Continue to home
               </Button>
             )}

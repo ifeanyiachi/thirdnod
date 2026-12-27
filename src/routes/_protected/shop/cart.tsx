@@ -16,7 +16,7 @@ import {
   removeCartItem,
 } from '@/lib/cart.functions'
 import { AppShell } from '@/components/layout/app-shell'
-import { Button } from '@/components/ui/button'
+import { Button } from '@/components/ui/app-button'
 import { EmptyState } from '@/components/workspace/empty-state'
 import { getProfileUrl } from '@/lib/constants'
 import { formatPrice } from '@/lib/utils'
@@ -134,10 +134,7 @@ function CartPage() {
               <ArrowLeft className="size-4" />
             </Link>
             <div>
-              <h1 className="text-title text-foreground md:hidden">
-                Your Cart
-              </h1>
-              <p className="mt-0.5 text-body text-muted-foreground md:hidden">
+              <p className="text-body text-muted-foreground md:hidden">
                 {items.length === 0
                   ? 'Your cart is empty'
                   : `${cartItemCount} item${cartItemCount !== 1 ? 's' : ''} in your cart`}
@@ -153,7 +150,7 @@ function CartPage() {
               description="Browse the shop to find gifts to attach to your nods"
               action={
                 <Link to="/shop">
-                  <Button variant="brand" className="gap-2">
+                  <Button variant="brand">
                     <ShoppingBag className="size-4" />
                     Browse Shop
                   </Button>
@@ -169,7 +166,7 @@ function CartPage() {
                 return (
                   <div
                     key={item.id}
-                    className="flex gap-4 rounded-xl border border-border bg-card p-4 transition-opacity"
+                    className="flex gap-4 rounded-2xl border border-border bg-card p-4 transition-opacity"
                     style={{ opacity: isUpdating ? 0.6 : 1 }}
                   >
                     {/* Product image */}
@@ -264,7 +261,7 @@ function CartPage() {
               })}
 
               {/* Subtotal */}
-              <div className="flex items-center justify-between rounded-xl border border-border bg-card px-4 py-3">
+              <div className="flex items-center justify-between rounded-2xl border border-border bg-card px-4 py-3">
                 <span className="text-body font-medium text-muted-foreground">
                   Subtotal
                 </span>
@@ -297,7 +294,7 @@ function CartPage() {
                 </div>
               </div>
               <Link to="/shop/checkout">
-                <Button variant="brand" className="gap-2">
+                <Button variant="brand">
                   Proceed to Checkout
                   <ArrowRight className="size-4" />
                 </Button>

@@ -1,5 +1,6 @@
 import { Reveal } from './reveal'
 import { TextArt, VideoArt, VoiceArt } from './format-art'
+import { Badge } from '@/components/ui/badge'
 
 const FORMATS: { title: string; body: string; soon?: boolean; art: () => React.ReactNode }[] = [
   {
@@ -44,9 +45,9 @@ export function FormatsSection() {
                   <h3 className="flex flex-wrap items-center gap-2.5 text-title-lg text-foreground">
                     {f.title}
                     {f.soon && (
-                      <span className="rounded-full bg-foreground px-2.5 py-[3px] text-micro font-bold text-white">
+                      <Badge variant="count" shape="pill" className="bg-foreground text-white">
                         Coming soon
-                      </span>
+                      </Badge>
                     )}
                   </h3>
                   <p className="text-body text-ink-soft">{f.body}</p>

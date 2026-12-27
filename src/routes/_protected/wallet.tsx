@@ -8,7 +8,7 @@ import {
 } from '@/lib/store-credit.functions'
 import { getUserGiftLinks } from '@/lib/gift-link.functions'
 import { AppShell } from '@/components/layout/app-shell'
-import { Button } from '@/components/ui/button'
+import { Button } from '@/components/ui/app-button'
 import { Label } from '@/components/ui/label'
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs'
 import { TransactionList } from '@/components/wallet/transaction-list'
@@ -123,7 +123,7 @@ function WalletPage() {
                 </div>
                 <Button
                   variant={depositOpen ? 'outline' : 'brand'}
-                  className="h-11 gap-1.5 rounded-full px-3.5 text-body font-semibold md:hidden"
+                  className="md:hidden"
                   aria-expanded={depositOpen}
                   onClick={() => setDepositOpen((v) => !v)}
                 >

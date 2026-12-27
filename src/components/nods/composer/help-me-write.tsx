@@ -3,6 +3,8 @@ import { ArrowUp, Undo2 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { Spinner } from '@/components/ui/spinner'
 import { enhanceMessage } from '@/lib/ai-agent.functions'
+import { fieldClass } from '@/components/ui/input'
+import { chipVariants } from '@/components/ui/chip'
 
 const TONES = [
   { value: 'warm', label: 'Warm' },
@@ -87,12 +89,7 @@ export function HelpMeWrite({
               type="button"
               disabled={isEmpty || loadingTone !== null}
               onClick={() => rewrite(tone.value)}
-              className={cn(
-                'flex h-9 items-center justify-center gap-1.5 rounded-full border border-border bg-white text-body text-foreground transition-colors',
-                isEmpty || loadingTone !== null
-                  ? 'cursor-not-allowed opacity-50'
-                  : 'hover:border-brand/40 hover:bg-brand/5',
-              )}
+              className={chipVariants()}
             >
               {loadingTone === tone.value && <Spinner size="sm" />}
               {tone.label}
@@ -115,13 +112,13 @@ export function HelpMeWrite({
               onChange={(e) => setQuestion(e.target.value)}
               maxLength={500}
               placeholder="e.g. Make it about their kindness"
-              className="h-10 min-w-0 flex-1 rounded-full border border-border bg-white px-4 text-body text-foreground placeholder:text-muted-foreground/60 focus:outline-none focus:ring-1 focus:ring-brand/40"
+              className={cn(fieldClass, 'flex-1 rounded-full')}
             />
             <button
               type="submit"
               disabled={!question.trim()}
               aria-label="Ask"
-              className="flex size-10 shrink-0 items-center justify-center rounded-full bg-brand text-white transition-opacity disabled:opacity-40"
+              className="flex size-11 shrink-0 items-center justify-center rounded-full bg-brand text-white transition-opacity disabled:opacity-40"
             >
               <ArrowUp className="size-4" />
             </button>

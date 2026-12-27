@@ -14,12 +14,14 @@ import { formatSignBy, isEmail } from '@/lib/group-invite-links'
 import { deleteGroupNod, getGroupCoverOptions, getGroupNod, toggleAutoNudge, updateGroupNod } from '@/lib/group-nods.functions'
 import { resolveOccasionKey } from '@/lib/occasions'
 import { cn, formatPrice } from '@/lib/utils'
+import { buttonVariants } from '@/components/ui/app-button'
+import { Switch } from '@/components/ui/switch'
 
 type SettingsData = Awaited<ReturnType<typeof getGroupNod>> & { coverOptions: Awaited<ReturnType<typeof getGroupCoverOptions>> }
 type Update = Omit<Parameters<typeof updateGroupNod>[0]['data'], 'groupId'>
 type Section = 'date' | 'link' | 'remind' | 'gift' | 'design' | 'send'
 
-const textButton = 'min-h-11 cursor-pointer px-2.5 text-body-lg font-semibold'
+const textButton = buttonVariants({ variant: 'ghost', size: 'sm' })
 
 const localDay = () => {
   const d = new Date()
@@ -197,7 +199,7 @@ function Settings({ data, autosave }: { data: SettingsData; autosave: ReturnType
                   </p>
                 )}
                 {signBy && (
-                  <button type="button" onClick={() => changeSignBy('')} className={cn(textButton, '-ml-2.5 text-gather-accent')}>
+                  <button type="button" onClick={() => changeSignBy('')} className={cn(textButton, '-ml-4 text-gather-accent')}>
                     Remove the deadline
                   </button>
                 )}
@@ -316,7 +318,7 @@ function Settings({ data, autosave }: { data: SettingsData; autosave: ReturnType
         <button
           type="button"
           onClick={() => setDeleting(true)}
-          className={cn(textButton, '-ml-2.5 mt-3 self-start text-destructive-strong')}
+          className={cn(textButton, '-ml-4 mt-3 self-start text-destructive-strong')}
         >
           Delete this nod
         </button>
@@ -396,23 +398,17 @@ function Toggle({
         <p className="text-body-lg font-semibold">{label}</p>
         <p className="text-body text-muted-foreground">{hint}</p>
       </div>
-      <button
-        type="button"
-        role="switch"
-        aria-checked={checked}
+      <Switch
+        checked={checked}
         aria-label={label}
         disabled={busy}
-        onClick={async () => {
+        onCheckedChange={async (next) => {
           setBusy(true)
-          await onChange(!checked)
+          await onChange(next)
           setBusy(false)
         }}
-        className="flex h-11 w-13 shrink-0 cursor-pointer items-center"
-      >
-        <span className={cn('block h-7.5 w-13 rounded-full p-[3px] transition-colors', checked ? 'bg-gather-accent' : 'bg-muted-foreground/70')}>
-          <span className={cn('block size-6 rounded-full bg-white transition-transform', checked && 'translate-x-5.5')} />
-        </span>
-      </button>
+        className={cn(checked && 'bg-gather-accent')}
+      />
     </div>
   )
 }

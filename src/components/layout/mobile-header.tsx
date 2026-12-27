@@ -1,6 +1,7 @@
 import { Link } from '@tanstack/react-router'
 import { Plus } from 'lucide-react'
 import { Avatar } from '@/components/ui/avatar'
+import { Logo } from '@/components/brand/logo'
 
 export function MobileHeader({
   userName,
@@ -15,9 +16,9 @@ export function MobileHeader({
     <header className="fixed top-0 left-0 right-0 z-40 flex h-14 items-center justify-between border-b border-border bg-background px-4 md:hidden">
       <Link
         to="/nods"
-        className="text-title-sm font-bold text-foreground"
+        className="flex h-11 items-center"
       >
-        thirdnod
+        <Logo />
       </Link>
 
       <div className="flex items-center gap-2">

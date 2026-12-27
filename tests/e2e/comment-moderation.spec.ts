@@ -146,7 +146,7 @@ test('the organizer deletes a guest’s comment on a group nod', async ({ page, 
 test('on a workspace nod guests must log in, and the recipient can’t delete others’ comments', async ({ page, baseURL }) => {
   await sql`insert into nod_responses (nod_id, user_id, response_body) values (${workspaceNodId}, ${bystander.id}, 'Colleague comment')`
   await page.goto(`/n/${workspaceNodId}`, { waitUntil: 'domcontentloaded' })
-  await expect(page.getByText('Log in to leave a comment.')).toBeVisible({ timeout: 45_000 })
+  await expect(page.getByText('Sign in to leave a comment.')).toBeVisible({ timeout: 45_000 })
   await expect(page.getByRole('region', { name: 'Reactions' }).locator('button[aria-pressed]').first()).toBeDisabled()
 
   await apiSignIn(page, baseURL!, { email: recipient.email, password })

@@ -6,11 +6,10 @@ import { Spinner } from '@/components/ui/spinner'
 import { cn, formatPrice } from '@/lib/utils'
 import { sendGroupCard } from '@/lib/group-publish.functions'
 import { defaultSendTime, sendProblem, sendTimeLabel, type SendDelivery, type SendWhen } from '@/lib/group-send'
+import { fieldClass } from '@/components/ui/input'
+import { flow } from './group-flow'
 
 type Person = { contributorName: string }
-
-const inputClass =
-  'h-10 w-full rounded-xl border border-gather-seat-dim bg-gather-card px-3 text-body text-gather-ink placeholder:text-gather-ink-soft/60 focus:outline-none focus:ring-2 focus:ring-gather-accent/40'
 
 /** `<input type="datetime-local">` wants local "YYYY-MM-DDTHH:mm". */
 function toLocalInput(d: Date): string {
@@ -174,7 +173,7 @@ export function GroupSendSheet({
                   href={sent.whatsappUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="flex h-11 items-center justify-center gap-2 rounded-full bg-gather-accent text-body font-medium text-white hover:opacity-90"
+                  className={cn(flow.primary, 'w-full')}
                 >
                   <MessageSquare className="size-4" />
                   Open WhatsApp
@@ -189,7 +188,7 @@ export function GroupSendSheet({
               <button
                 type="button"
                 onClick={() => copy(sent.revealUrl)}
-                className="flex h-10 shrink-0 items-center gap-1.5 rounded-full border border-gather-seat-dim px-4 text-body font-medium text-gather-ink"
+                className={flow.neutral}
               >
                 {copied ? <><Check className="size-4" />Copied</> : <><Copy className="size-4" />Copy</>}
               </button>
@@ -234,7 +233,7 @@ export function GroupSendSheet({
                     placeholder="Their email"
                     value={emailValue}
                     onChange={(e) => setEmailValue(e.target.value)}
-                    className={inputClass}
+                    className={fieldClass}
                   />
                 )}
                 {option('whatsapp', <MessageSquare className="size-4" />, 'WhatsApp')}
@@ -245,7 +244,7 @@ export function GroupSendSheet({
                     placeholder="Their WhatsApp number"
                     value={phoneValue}
                     onChange={(e) => setPhoneValue(e.target.value)}
-                    className={inputClass}
+                    className={fieldClass}
                   />
                 )}
                 {option('link', <Link2 className="size-4" />, 'I’ll share the link myself')}
@@ -261,12 +260,7 @@ export function GroupSendSheet({
                       aria-pressed={when === w}
                       disabled={w === 'scheduled' && delivery !== 'email'}
                       onClick={() => setWhen(w)}
-                      className={cn(
-                        'h-10 flex-1 rounded-full border text-body font-medium transition-colors disabled:opacity-40',
-                        when === w
-                          ? 'border-gather-accent bg-gather-accent text-white'
-                          : 'border-gather-seat-dim text-gather-ink',
-                      )}
+                      className={cn(when === w ? flow.primary : flow.neutral, 'min-w-0 flex-1')}
                     >
                       {w === 'now' ? 'Now' : atDate && !Number.isNaN(atDate.getTime()) ? sendTimeLabel(atDate) : 'Later'}
                     </button>
@@ -281,7 +275,7 @@ export function GroupSendSheet({
                     aria-label="Send at"
                     value={at}
                     onChange={(e) => setAt(e.target.value)}
-                    className={cn(inputClass, 'mt-2')}
+                    className={cn(fieldClass, 'mt-2')}
                   />
                 )}
               </fieldset>
@@ -298,7 +292,7 @@ export function GroupSendSheet({
                 type="button"
                 onClick={handleSend}
                 disabled={!!problem || sending || cards === 0}
-                className="flex h-12 w-full items-center justify-center rounded-full bg-gather-accent text-body font-semibold text-white transition-opacity hover:opacity-90 disabled:cursor-default disabled:opacity-50"
+                className={cn(flow.primary, 'w-full')}
               >
                 {sending ? (
                   <Spinner size="sm" />

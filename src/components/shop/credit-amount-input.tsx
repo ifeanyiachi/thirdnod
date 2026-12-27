@@ -1,7 +1,8 @@
 import { useState } from 'react'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { cn, formatPrice } from '@/lib/utils'
+import { formatPrice } from '@/lib/utils'
+import { chipVariants } from '@/components/ui/chip'
 
 const PRESET_AMOUNTS = [1000, 2000, 5000, 10000, 25000, 50000]
 
@@ -53,12 +54,7 @@ export function CreditAmountInput({
             key={amount}
             type="button"
             onClick={() => handlePreset(amount)}
-            className={cn(
-              'rounded-lg border px-3 py-2 text-body transition-colors',
-              !isCustom && value === amount
-                ? 'border-foreground bg-foreground/5 font-medium'
-                : 'border-border hover:border-foreground/30',
-            )}
+            className={chipVariants({ selected: !isCustom && value === amount })}
           >
             {formatPrice(amount.toString(), currencyCode)}
           </button>
@@ -69,12 +65,7 @@ export function CreditAmountInput({
             setIsCustom(true)
             onChange(null)
           }}
-          className={cn(
-            'rounded-lg border px-3 py-2 text-body transition-colors',
-            isCustom
-              ? 'border-foreground bg-foreground/5 font-medium'
-              : 'border-border hover:border-foreground/30',
-          )}
+          className={chipVariants({ selected: isCustom })}
         >
           Custom
         </button>
@@ -83,6 +74,7 @@ export function CreditAmountInput({
       {isCustom && (
         <div className="flex flex-col gap-1.5">
           <Input
+            size="lg"
             type="text"
             inputMode="numeric"
             placeholder="Enter amount"

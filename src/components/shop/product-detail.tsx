@@ -4,7 +4,7 @@ import { getShopProduct } from '@/lib/shop.functions'
 import { ProductImageGallery } from './product-image-gallery'
 import { CreditAmountInput } from './credit-amount-input'
 import { Badge } from '@/components/ui/badge'
-import { Button } from '@/components/ui/button'
+import { Button } from '@/components/ui/app-button'
 import { Label } from '@/components/ui/label'
 import { Skeleton } from '@/components/ui/skeleton'
 import { cn, formatPrice } from '@/lib/utils'
@@ -224,7 +224,6 @@ export function ProductDetail({
 
           <Button
             variant="brand"
-            size="lg"
             disabled={!canAdd || addedFeedback}
             className="mt-2 w-full"
             onClick={() => {

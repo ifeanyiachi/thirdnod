@@ -1,17 +1,14 @@
 import { useEffect, useState } from 'react'
 import { Mail } from 'lucide-react'
 import { authClient } from '@/lib/auth-client'
-import { Button } from '@/components/ui/button'
+import { Button } from '@/components/ui/app-button'
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog'
 import { Separator } from '@/components/ui/separator'
 import { Spinner } from '@/components/ui/spinner'
-
-const inputClass =
-  'w-full rounded-lg border border-border bg-transparent px-3 py-2 text-body text-foreground placeholder:text-muted-foreground/50 focus:outline-none focus:ring-1 focus:ring-border'
+import { fieldClass } from '@/components/ui/input'
+import { cn } from '@/lib/utils'
 
 // Same size as the composer's Send button.
-const buttonClass = 'h-11 w-full rounded-full text-body font-semibold'
-
 const CODE_LENGTH = 6
 const RESEND_AFTER_SECONDS = 30
 
@@ -202,7 +199,7 @@ export function AuthPromptDialog({
               <Button
                 type="button"
                 variant="outline"
-                className={buttonClass}
+                className="w-full"
                 onClick={() => void handleGoogleSignIn()}
                 disabled={loading}
               >
@@ -226,7 +223,7 @@ export function AuthPromptDialog({
                     onChange={(e) => setEmail(e.target.value)}
                     required
                     autoComplete="email"
-                    className={inputClass}
+                    className={fieldClass}
                   />
                 </div>
                 <div className="grid gap-1.5">
@@ -238,11 +235,11 @@ export function AuthPromptDialog({
                     onChange={(e) => setPassword(e.target.value)}
                     required
                     autoComplete="current-password"
-                    className={inputClass}
+                    className={fieldClass}
                   />
                 </div>
-                <Button type="submit" variant="brand" className={buttonClass} disabled={loading}>
-                  {loading && <Spinner size="sm" className="mr-1.5" />}
+                <Button type="submit" variant="brand" className="w-full" disabled={loading}>
+                  {loading && <Spinner size="sm" />}
                   Sign in
                 </Button>
               </form>
@@ -254,7 +251,7 @@ export function AuthPromptDialog({
                 variant="outline"
                 onClick={() => void handleEmailCode()}
                 disabled={loading}
-                className={`${buttonClass} border-brand bg-card text-brand-strong hover:bg-brand/5 hover:text-brand-strong`}
+                className="w-full border-brand text-brand-strong hover:bg-brand/5 hover:text-brand-strong"
               >
                 <Mail />
                 Email me a code
@@ -294,16 +291,16 @@ export function AuthPromptDialog({
                   onChange={(e) => handleCodeChange(e.target.value)}
                   required
                   autoFocus
-                  className={`${inputClass} text-center font-mono text-title-sm font-normal`}
+                  className={cn(fieldClass, 'text-center font-mono text-title-sm font-normal')}
                 />
               </div>
               <Button
                 type="submit"
                 variant="brand"
-                className={buttonClass}
+                className="w-full"
                 disabled={loading || code.length !== CODE_LENGTH}
               >
-                {loading && <Spinner size="sm" className="mr-1.5" />}
+                {loading && <Spinner size="sm" />}
                 Continue
               </Button>
             </form>
@@ -360,11 +357,11 @@ export function AuthPromptDialog({
                   required
                   autoFocus
                   autoComplete="name"
-                  className={inputClass}
+                  className={fieldClass}
                 />
               </div>
-              <Button type="submit" variant="brand" className={buttonClass} disabled={loading || !name.trim()}>
-                {loading && <Spinner size="sm" className="mr-1.5" />}
+              <Button type="submit" variant="brand" className="w-full" disabled={loading || !name.trim()}>
+                {loading && <Spinner size="sm" />}
                 {verb === 'save' ? 'Save my nod' : 'Send my nod'}
               </Button>
             </form>

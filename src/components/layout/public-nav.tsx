@@ -4,6 +4,8 @@ import { Menu, X } from 'lucide-react'
 import { useSession } from '@/lib/auth-client'
 import { cn } from '@/lib/utils'
 import { LogoMark, LogoWordmark } from '@/components/brand/logo'
+import { buttonVariants } from '@/components/ui/app-button'
+import { Badge } from '@/components/ui/badge'
 
 type PublicNavProps = {
   activePage?: 'wall' | 'about' | 'teams' | 'contact'
@@ -23,7 +25,7 @@ function SoonItem({ label, className }: { label: string; className?: string }) {
   return (
     <span aria-disabled="true" className={cn('inline-flex cursor-default items-center gap-2 text-muted-foreground', className)}>
       {label}
-      <span className="rounded-full bg-muted px-2 py-0.5 text-micro font-semibold text-muted-foreground">Coming soon</span>
+      <Badge variant="count" shape="pill">Coming soon</Badge>
     </span>
   )
 }
@@ -93,7 +95,7 @@ export function PublicNav({ activePage, floating }: PublicNavProps) {
             <Link
               to="/nods"
               search={{ filter: undefined }}
-              className="inline-flex items-center rounded-full bg-foreground px-5 py-2.5 text-body font-medium text-background transition-opacity hover:opacity-90"
+              className={buttonVariants()}
             >
               Go to Dashboard
             </Link>
@@ -106,12 +108,12 @@ export function PublicNav({ activePage, floating }: PublicNavProps) {
                   floating && 'rounded-full px-3.5 py-2 font-semibold hover:bg-background',
                 )}
               >
-                Log in
+                Sign in
               </Link>
               <Link
                 to="/nods/new"
                 search={{ draftId: undefined, fromCart: undefined, recipientName: undefined, recipientEmail: undefined }}
-                className="inline-flex items-center rounded-full bg-foreground px-5 py-2.5 text-body font-medium text-background transition-opacity hover:opacity-90"
+                className={buttonVariants()}
               >
                 Send a nod
               </Link>
@@ -167,7 +169,7 @@ export function PublicNav({ activePage, floating }: PublicNavProps) {
                 to="/nods"
                 search={{ filter: undefined }}
                 onClick={() => setMobileOpen(false)}
-                className="inline-flex w-full items-center justify-center rounded-full bg-foreground px-5 py-2.5 text-body font-medium text-background transition-opacity hover:opacity-90"
+                className={cn(buttonVariants(), 'w-full')}
               >
                 Go to Dashboard
               </Link>
@@ -177,16 +179,16 @@ export function PublicNav({ activePage, floating }: PublicNavProps) {
                   to="/nods/new"
                   search={{ draftId: undefined, fromCart: undefined, recipientName: undefined, recipientEmail: undefined }}
                   onClick={() => setMobileOpen(false)}
-                  className="inline-flex w-full items-center justify-center rounded-full bg-foreground px-5 py-2.5 text-body font-medium text-background transition-opacity hover:opacity-90"
+                  className={cn(buttonVariants(), 'w-full')}
                 >
                   Send a nod
                 </Link>
                 <Link
                   to="/login"
                   onClick={() => setMobileOpen(false)}
-                  className="inline-flex w-full items-center justify-center rounded-full border border-border px-5 py-2.5 text-body font-medium text-foreground transition-colors hover:bg-muted"
+                  className={cn(buttonVariants({ variant: 'outline' }), 'w-full')}
                 >
-                  Log in
+                  Sign in
                 </Link>
               </div>
             )}

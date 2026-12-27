@@ -15,7 +15,7 @@ import {
   claimGiftLink,
 } from '@/lib/gift-link.functions'
 import { getSession } from '@/lib/auth.functions'
-import { Button, buttonVariants } from '@/components/ui/button'
+import { Button, buttonVariants } from '@/components/ui/app-button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Spinner } from '@/components/ui/spinner'
@@ -55,7 +55,7 @@ function GiftClaimPage() {
     return (
       <CenteredCard>
         <X className="mx-auto size-10 text-muted-foreground/40" />
-        <h1 className="mt-4 text-title-sm text-foreground">
+        <h1 className="mt-4 text-title-lg text-foreground">
           Gift Not Found
         </h1>
         <p className="mt-2 text-body text-muted-foreground">
@@ -72,7 +72,7 @@ function GiftClaimPage() {
     return (
       <CenteredCard>
         <Check className="mx-auto size-10 text-success-strong" />
-        <h1 className="mt-4 text-title-sm text-foreground">
+        <h1 className="mt-4 text-title-lg text-foreground">
           Already Claimed
         </h1>
         <p className="mt-2 text-body text-muted-foreground">
@@ -89,7 +89,7 @@ function GiftClaimPage() {
     return (
       <CenteredCard>
         <AlertTriangle className="mx-auto size-10 text-warning-strong" />
-        <h1 className="mt-4 text-title-sm text-foreground">
+        <h1 className="mt-4 text-title-lg text-foreground">
           Gift Expired
         </h1>
         <p className="mt-2 text-body text-muted-foreground">
@@ -106,7 +106,7 @@ function GiftClaimPage() {
     return (
       <CenteredCard>
         <X className="mx-auto size-10 text-muted-foreground/40" />
-        <h1 className="mt-4 text-title-sm text-foreground">
+        <h1 className="mt-4 text-title-lg text-foreground">
           Gift Cancelled
         </h1>
         <p className="mt-2 text-body text-muted-foreground">
@@ -125,7 +125,7 @@ function GiftClaimPage() {
         <div className="mx-auto flex size-12 items-center justify-center rounded-full bg-success-soft">
           <Check className="size-6 text-success-strong" />
         </div>
-        <h1 className="mt-4 text-title-sm text-foreground">
+        <h1 className="mt-4 text-title-lg text-foreground">
           Gift Claimed!
         </h1>
         <p className="mt-2 text-body text-muted-foreground">
@@ -208,7 +208,7 @@ function GiftClaimPage() {
             <div className="flex size-14 items-center justify-center rounded-full bg-background shadow-sm">
               <Gift className="size-7 text-brand" />
             </div>
-            <h1 className="text-title text-foreground">
+            <h1 className="text-title-lg text-foreground">
               You&apos;ve received a gift!
             </h1>
             <p className="text-body text-muted-foreground">
@@ -275,7 +275,7 @@ function GiftClaimPage() {
                   <span>This gift is password-protected</span>
                 </div>
                 <div className="flex gap-2">
-                  <Input
+                  <Input size="lg"
                     type="password"
                     placeholder="Enter password"
                     value={password}
@@ -288,7 +288,6 @@ function GiftClaimPage() {
                   <Button
                     onClick={handleVerifyPassword}
                     disabled={!password || verifying}
-                    size="default"
                   >
                     {verifying ? (
                       <Spinner size="sm" />
@@ -334,7 +333,7 @@ function GiftClaimPage() {
                 <Label variant="overline">
                   Shipping address
                 </Label>
-                <Input
+                <Input size="lg"
                   placeholder="Street address"
                   value={shippingAddress.address}
                   onChange={(e) =>
@@ -342,7 +341,7 @@ function GiftClaimPage() {
                   }
                 />
                 <div className="flex gap-2">
-                  <Input
+                  <Input size="lg"
                     placeholder="State/Province"
                     value={shippingAddress.state}
                     onChange={(e) =>
@@ -350,7 +349,7 @@ function GiftClaimPage() {
                     }
                     className="flex-1"
                   />
-                  <Input
+                  <Input size="lg"
                     placeholder="Country"
                     value={shippingAddress.country}
                     onChange={(e) =>
@@ -373,7 +372,6 @@ function GiftClaimPage() {
                 )}
                 <Button
                   variant="brand"
-                  size="lg"
                   className="w-full"
                   disabled={
                     claiming ||

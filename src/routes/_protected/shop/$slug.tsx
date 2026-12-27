@@ -5,7 +5,7 @@ import { getUserCountry } from '@/lib/country.functions'
 import { getCartItemCount, getActiveCart, addToCart, updateCartItemQuantity, removeCartItem } from '@/lib/cart.functions'
 import { ProductDetail } from '@/components/shop/product-detail'
 import { AppShell } from '@/components/layout/app-shell'
-import { Button } from '@/components/ui/button'
+import { Button } from '@/components/ui/app-button'
 import { Spinner } from '@/components/ui/spinner'
 import { getProfileUrl } from '@/lib/constants'
 import { formatPrice } from '@/lib/utils'
@@ -167,20 +167,20 @@ function CartFooter({
         <div className="relative flex items-center gap-2" ref={dropdownRef}>
           <Button
             variant="outline"
-            className="hidden gap-2 rounded-full md:inline-flex"
+            className="hidden md:inline-flex"
             onClick={openCart}
           >
             <ShoppingCart className="size-4" />
             View cart
           </Button>
           <Link to="/shop/cart" className="md:hidden">
-            <Button variant="outline" className="gap-2 rounded-full">
+            <Button variant="outline">
               <ShoppingCart className="size-4" />
               Cart
             </Button>
           </Link>
           <Link to="/nods/new" search={{ draftId: undefined, fromCart: true, recipientName: undefined, recipientEmail: undefined }}>
-            <Button variant="brand" className="gap-2">
+            <Button variant="brand">
               <span className="hidden md:inline">Continue to create nod</span>
               <span className="md:hidden">Create nod</span>
               <ArrowRight className="size-4" />

@@ -62,17 +62,17 @@ export function CardEditor({
           onAddressChange={onAddressChange}
           allowLookup={allowLookup}
           aria-label="Who is this nod for?"
-          className="w-full bg-transparent py-1 pr-6 text-title text-foreground placeholder:font-sans placeholder:text-body-lg placeholder:text-muted-foreground/60 focus:outline-none"
+          className="w-full bg-transparent py-1 pr-6 text-body-lg font-medium text-foreground placeholder:font-normal placeholder:text-muted-foreground focus:outline-none"
         />
       </div>
 
       <div
-        className="rounded-[18px] p-3 shadow-[0_24px_48px_-30px_rgba(80,40,20,0.45)] transition-colors duration-300 md:p-4"
+        className="rounded-2xl p-3 shadow-[0_24px_48px_-30px_rgba(80,40,20,0.45)] transition-colors duration-300 md:p-4"
         style={cardBackgroundStyle(selectedBg)}
       >
         <div
           className={cn(
-            'flex min-h-[300px] flex-col rounded-[10px] p-6 shadow-[0_4px_24px_rgba(0,0,0,0.08),0_1.5px_6px_rgba(0,0,0,0.04)] md:min-h-[380px] md:p-8',
+            'flex min-h-[300px] flex-col rounded-lg p-6 shadow-[0_4px_24px_rgba(0,0,0,0.08),0_1.5px_6px_rgba(0,0,0,0.04)] md:min-h-[380px] md:p-8',
             !selectedSwatch && 'bg-paper',
           )}
           style={cardPaperStyle(selectedSwatch, selectedFont)}

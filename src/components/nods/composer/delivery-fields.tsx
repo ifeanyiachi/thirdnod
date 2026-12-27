@@ -4,9 +4,7 @@ import { cn, formatPrice } from '@/lib/utils'
 import { PHYSICAL_COPY_CURRENCY, PHYSICAL_COPY_LABELS, type PhysicalCopyPrices } from '@/lib/physical-copy'
 import { PhoneWithCountryCode } from '@/components/ui/phone-input'
 import type { RecipientDetails, DeliveryAddress, PhysicalDeliveryType } from '@/lib/recipient.types'
-
-const inputClass =
-  'h-10 w-full rounded-lg border border-border bg-white px-3 text-body text-foreground placeholder:text-muted-foreground/60 focus:outline-none focus:ring-1 focus:ring-brand/40'
+import { fieldClass } from '@/components/ui/input'
 
 const PHYSICAL_TYPES: { value: PhysicalDeliveryType; icon: typeof Printer }[] = [
   { value: 'printed', icon: Printer },
@@ -75,10 +73,10 @@ export function DeliveryFields({
           placeholder="We'll email them the nod"
           aria-invalid={emailInvalid || undefined}
           aria-describedby={emailInvalid ? 'delivery-email-error' : undefined}
-          className={cn(inputClass, 'mt-1.5', emailInvalid && 'border-destructive')}
+          className={cn(fieldClass, 'mt-1.5', emailInvalid && 'border-destructive')}
         />
         {emailInvalid && (
-          <p id="delivery-email-error" className="mt-1 text-caption text-destructive">Check the email address.</p>
+          <p id="delivery-email-error" className="mt-1 text-caption text-destructive-strong">Check the email address.</p>
         )}
       </div>
 
@@ -124,7 +122,7 @@ export function DeliveryFields({
               value={recipient.deliveryAddress.address}
               onChange={(e) => onAddressChange({ address: e.target.value })}
               placeholder="Street address"
-              className={inputClass}
+              className={fieldClass}
             />
             <div className="grid grid-cols-2 gap-2">
               <input
@@ -133,7 +131,7 @@ export function DeliveryFields({
                 value={recipient.deliveryAddress.state}
                 onChange={(e) => onAddressChange({ state: e.target.value })}
                 placeholder="State"
-                className={inputClass}
+                className={fieldClass}
               />
               <input
                 type="text"
@@ -141,7 +139,7 @@ export function DeliveryFields({
                 value={recipient.deliveryAddress.country}
                 onChange={(e) => onAddressChange({ country: e.target.value })}
                 placeholder="Country"
-                className={inputClass}
+                className={fieldClass}
               />
             </div>
           </div>

@@ -13,6 +13,8 @@ import { resolveOccasionKey } from '@/lib/occasions'
 import { GroupCardThumb, PendingTile } from '@/components/nods/group-card-thumb'
 import { GroupCardPreview } from '@/components/nods/group-card-preview'
 import { cn, formatPrice } from '@/lib/utils'
+import { buttonVariants } from '@/components/ui/app-button'
+import { Badge } from '@/components/ui/badge'
 
 export const Route = createFileRoute('/_protected/groups/$groupId/')({
   loader: ({ params }) => getGroupNod({ data: params.groupId }),
@@ -25,10 +27,11 @@ type GroupData = Awaited<ReturnType<typeof getGroupNod>>
 type Contributor = GroupData['contributors'][number]
 type ManualReminder = { id: string; name: string; whatsappUrl: string | null }
 
-const accentButton =
-  'inline-flex items-center justify-center gap-1.5 rounded-full bg-gather-accent font-medium text-white transition-opacity hover:opacity-90 disabled:cursor-default disabled:opacity-50'
-const outlineButton =
-  'inline-flex items-center justify-center gap-1.5 rounded-full border border-gather-seat-dim bg-gather-card font-medium text-gather-ink transition-colors hover:border-gather-accent/40'
+const accentButton = cn(buttonVariants({ size: 'sm' }), 'bg-gather-accent text-white hover:bg-gather-accent/90')
+const outlineButton = cn(
+  buttonVariants({ variant: 'outline', size: 'sm' }),
+  'border-gather-seat-dim bg-gather-card text-gather-ink hover:border-gather-accent/40 hover:bg-gather-card',
+)
 const panel = 'rounded-2xl border border-gather-seat-dim bg-gather-card'
 
 function GroupCardDashboard() {
@@ -109,7 +112,7 @@ function GroupCardDashboard() {
           <Link
             to="/groups"
             aria-label="Back to your group cards"
-            className={cn(outlineButton, 'h-8 shrink-0 bg-transparent px-3.5 text-caption')}
+            className={cn(outlineButton, 'bg-transparent')}
           >
             <ArrowLeft className="size-3.5" />
             <span className="hidden sm:inline">Group cards</span>
@@ -118,9 +121,9 @@ function GroupCardDashboard() {
             {name ? `${name}’s card` : group.title || 'Group card'}
           </h1>
           {sent && (
-            <span className="shrink-0 rounded-full bg-gather-ink/8 px-2.5 py-1 text-micro font-semibold text-gather-ink">
+            <Badge variant="count" shape="pill" className="bg-gather-ink/8 text-gather-ink">
               Sent
-            </span>
+            </Badge>
           )}
         </div>
 
@@ -131,7 +134,7 @@ function GroupCardDashboard() {
                 type="button"
                 onClick={() => setPreviewOpen(true)}
                 aria-label="Preview"
-                className={cn(outlineButton, 'h-9 px-3 text-caption sm:px-4 sm:text-body')}
+                className={outlineButton}
               >
                 <Eye className="size-3.5" />
                 <span className="hidden sm:inline">Preview</span>
@@ -140,14 +143,14 @@ function GroupCardDashboard() {
                 type="button"
                 onClick={() => setSendOpen(true)}
                 disabled={signed.length === 0}
-                className={cn(accentButton, 'hidden h-9 px-4 text-body lg:inline-flex')}
+                className={cn(accentButton, 'hidden lg:inline-flex')}
               >
                 Review &amp; send
               </button>
             </>
           )}
           {isOrganizer && sent && (
-            <Link to="/n/group/$groupId" params={{ groupId: group.id }} search={{ for: recipientKey }} aria-label={`See what ${name ?? 'they'} opened`} className={cn(outlineButton, 'h-9 px-4 text-caption')}>
+            <Link to="/n/group/$groupId" params={{ groupId: group.id }} search={{ for: recipientKey }} aria-label={`See what ${name ?? 'they'} opened`} className={outlineButton}>
               <Eye className="size-3.5" />
               <span className="hidden sm:inline">See what {name ?? 'they'} opened</span>
             </Link>
@@ -156,7 +159,7 @@ function GroupCardDashboard() {
             <button
               type="button"
               onClick={() => setSettingsOpen(true)}
-              className={cn(outlineButton, 'h-9 px-3 text-caption sm:px-4 sm:text-body')}
+              className={outlineButton}
             >
               <SlidersHorizontal aria-hidden="true" className="size-3.5" />
               Settings
@@ -211,7 +214,7 @@ function GroupCardDashboard() {
                 <Link
                   to="/groups/$groupId/people"
                   params={{ groupId: group.id }}
-                  className={cn(outlineButton, 'mt-3 h-8 px-3.5 text-caption')}
+                  className={cn(outlineButton, 'mt-3')}
                 >
                   Manage people
                 </Link>
@@ -405,12 +408,11 @@ function Checklist({
 
   const action = (step: ChecklistStep) => {
     if (!draft) return null
-    const size = step.next ? 'h-8 px-3.5 text-caption' : 'h-7 px-3 text-micro'
     const style = step.next ? accentButton : outlineButton
     switch (step.key) {
       case 'invite':
         return (
-          <Link to="/groups/$groupId/invite" params={{ groupId }} className={cn(style, size)}>
+          <Link to="/groups/$groupId/invite" params={{ groupId }} className={style}>
             {step.done ? 'Invite more' : 'Invite'}
           </Link>
         )
@@ -420,27 +422,27 @@ function Checklist({
             to="/groups/$groupId/contribute"
             params={{ groupId }}
             search={{ rewrite: true }}
-            className={cn(outlineButton, 'h-7 px-3 text-micro')}
+            className={outlineButton}
           >
             Rewrite
           </Link>
         ) : (
-          <Link to="/groups/$groupId/contribute" params={{ groupId }} className={cn(style, size)}>
+          <Link to="/groups/$groupId/contribute" params={{ groupId }} className={style}>
             Sign the card
           </Link>
         )
       case 'send':
         return scheduledAt ? (
           <span className="flex shrink-0 gap-1.5">
-            <button type="button" onClick={onSend} className={cn(outlineButton, 'h-7 px-3 text-micro')}>
+            <button type="button" onClick={onSend} className={outlineButton}>
               Change
             </button>
-            <button type="button" onClick={onCancelSchedule} className={cn(outlineButton, 'h-7 px-3 text-micro')}>
+            <button type="button" onClick={onCancelSchedule} className={outlineButton}>
               Cancel
             </button>
           </span>
         ) : (
-          <button type="button" onClick={onSend} disabled={signedCount === 0} className={cn(style, size)}>
+          <button type="button" onClick={onSend} disabled={signedCount === 0} className={style}>
             Review &amp; send
           </button>
         )
@@ -551,7 +553,7 @@ function RemindPanel({
         type="button"
         onClick={handleRemind}
         disabled={sending || coolingDown}
-        className={cn(outlineButton, 'h-10 w-full text-body')}
+        className={cn(outlineButton, 'w-full')}
       >
         {sending ? <Spinner size="sm" /> : <><Bell className="size-4" />{label}</>}
       </button>

@@ -11,7 +11,8 @@ const inputVariants = cva(
       size: {
         default: "h-9 px-3 py-2 text-body file:h-7 file:text-body",
         sm: "h-8 px-2.5 py-1.5 text-caption file:h-6 file:text-caption",
-        lg: "h-11 px-4 py-2.5 text-body-lg file:h-8 file:text-body-lg",
+        /* The app's field size (DESIGN.md, "Fields"). 16px on touch screens only: iPhones zoom in on smaller text. */
+        lg: "h-11 bg-card px-3.5 py-2.5 text-body font-normal text-foreground pointer-coarse:text-body-lg file:h-8 file:text-body",
       },
     },
     defaultVariants: {
@@ -36,4 +37,8 @@ function Input({
   )
 }
 
-export { Input, inputVariants }
+/** For native inputs and selects, select triggers and search boxes. */
+const fieldClass = inputVariants({ size: "lg" })
+const textareaFieldClass = cn(fieldClass, "h-auto min-h-20")
+
+export { Input, inputVariants, fieldClass, textareaFieldClass }

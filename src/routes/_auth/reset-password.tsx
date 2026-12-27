@@ -6,10 +6,9 @@ import {
   FormError,
   PasswordInput,
   PasswordRules,
-  authButtonClass,
   authLabelClass,
 } from '@/components/auth/auth-form'
-import { Button, buttonVariants } from '@/components/ui/button'
+import { Button, buttonVariants } from '@/components/ui/app-button'
 import { cn } from '@/lib/utils'
 
 export const Route = createFileRoute('/_auth/reset-password')({
@@ -33,7 +32,7 @@ function ResetPasswordPage() {
         title="Invalid link"
         description="This password reset link is invalid or has expired."
       >
-        <Link to="/forgot-password" className={cn(buttonVariants({ variant: 'outline', size: 'lg' }), authButtonClass, 'bg-card')}>
+        <Link to="/forgot-password" className={cn(buttonVariants({ variant: 'outline' }), 'w-full')}>
           Request a new link
         </Link>
       </AuthSplit>
@@ -87,7 +86,7 @@ function ResetPasswordPage() {
           />
           <PasswordRules id="password-rules" password={password} />
         </div>
-        <Button type="submit" size="lg" className={authButtonClass} disabled={loading}>
+        <Button type="submit" className="w-full" disabled={loading}>
           {loading ? 'Resetting…' : 'Reset password'}
         </Button>
       </form>

@@ -6,12 +6,10 @@ import {
   FormError,
   GoogleSignIn,
   PasswordInput,
-  authButtonClass,
-  authInputClass,
   authLabelClass,
   authLinkClass,
 } from '@/components/auth/auth-form'
-import { Button } from '@/components/ui/button'
+import { Button } from '@/components/ui/app-button'
 import { Input } from '@/components/ui/input'
 import { cn } from '@/lib/utils'
 
@@ -89,7 +87,6 @@ function LoginPage() {
             onChange={(e) => setEmail(e.target.value)}
             required
             autoComplete="email"
-            className={authInputClass}
           />
         </div>
         <div className="grid gap-1.5">
@@ -110,7 +107,7 @@ function LoginPage() {
             autoComplete="current-password"
           />
         </div>
-        <Button type="submit" size="lg" className={authButtonClass} disabled={loading}>
+        <Button type="submit" className="w-full" disabled={loading}>
           {loading ? 'Signing in…' : 'Sign in'}
         </Button>
       </form>

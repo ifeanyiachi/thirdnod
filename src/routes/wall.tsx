@@ -11,6 +11,7 @@ import { wallColumns } from '@/lib/wall-columns'
 import { GiftMark } from '@/components/pinboard/board'
 import { backgroundStyle, fontStyle, paperInk, paperStyle, resolvePaper } from '@/components/pinboard/design'
 import { cn } from '@/lib/utils'
+import { Button, buttonVariants } from '@/components/ui/app-button'
 
 type WallSearchParams = {
   search?: string
@@ -135,7 +136,7 @@ function WallPage() {
                 value={searchInput}
                 onChange={(e) => setSearchInput(e.target.value)}
                 placeholder="Search nods"
-                className="min-w-0 flex-1 border-none bg-transparent text-body-lg text-foreground outline-none placeholder:text-muted-foreground"
+                className="min-w-0 flex-1 border-none bg-transparent text-body text-foreground outline-none pointer-coarse:text-body-lg placeholder:text-muted-foreground"
               />
             </form>
           </div>
@@ -263,22 +264,21 @@ function WallBoard({
           </p>
         )}
         {hasMore && (
-          <button
-            type="button"
+          <Button
+            variant="outline"
             onClick={loadMore}
             disabled={loading}
-            className="min-h-11 rounded-full border border-paper-edge bg-white px-5 text-body font-semibold text-foreground transition-colors hover:border-foreground disabled:opacity-50"
           >
             {loading ? 'Loading…' : 'Show more nods'}
-          </button>
+          </Button>
         )}
         {/* On phones the nav's own "Send a nod" is behind the menu. */}
         <Link
           to="/nods/new"
           search={SEND_NOD_SEARCH}
-          className="inline-flex min-h-13 w-full items-center justify-center gap-2 rounded-full bg-brand-strong px-6 text-body-lg font-semibold text-white no-underline md:hidden"
+          className={cn(buttonVariants({ variant: 'brand' }), 'w-full no-underline md:hidden')}
         >
-          <Plus aria-hidden="true" className="size-[18px]" />
+          <Plus aria-hidden="true" />
           Send a nod
         </Link>
       </div>
@@ -462,8 +462,7 @@ function WallEmptyState({ hasSearch }: { hasSearch: boolean }) {
         !hasSearch && (
           <Link
             to="/signup"
-            className="inline-flex rounded-full px-6 py-2.5 text-body font-medium text-white transition-opacity hover:opacity-90"
-            style={{ backgroundColor: 'var(--brand)' }}
+            className={buttonVariants({ variant: 'brand' })}
           >
             Send your first nod
           </Link>

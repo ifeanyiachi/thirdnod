@@ -26,7 +26,7 @@ import { uploadWishlistItemImage } from '@/lib/upload.functions'
 import { getCartItemCount } from '@/lib/cart.functions'
 import { GiftStoreModal } from '@/components/shop/gift-store-modal'
 import { AppShell } from '@/components/layout/app-shell'
-import { Button } from '@/components/ui/button'
+import { Button } from '@/components/ui/app-button'
 import { Spinner } from '@/components/ui/spinner'
 import { EmptyState } from '@/components/workspace/empty-state'
 import {
@@ -40,9 +40,7 @@ import {
 import { cn, formatPrice } from '@/lib/utils'
 import { getProfileUrl } from '@/lib/constants'
 import { Textarea } from '@/components/ui/textarea'
-
-const inputClass =
-  'w-full rounded-lg border border-border bg-transparent px-3 py-2 text-body text-foreground placeholder:text-muted-foreground/50 focus:outline-none focus:ring-1 focus:ring-border'
+import { fieldClass, textareaFieldClass } from '@/components/ui/input'
 
 export const Route = createFileRoute('/_protected/wishlist')({
   loader: async ({ context }) => {
@@ -153,7 +151,7 @@ function CreateWishlistPrompt({ onCreated }: { onCreated: (w: NonNullable<Awaite
           onChange={(e) => setTitle(e.target.value)}
           placeholder="Wishlist title (optional)"
           maxLength={255}
-          className={inputClass}
+          className={fieldClass}
         />
         <Button variant="brand" className="w-full" disabled={creating} onClick={handleCreate}>
           {creating ? <Spinner size="sm" /> : <Plus className="size-4" />}
@@ -641,7 +639,7 @@ function AddCustomItemDialog({
               onChange={(e) => setName(e.target.value)}
               maxLength={255}
               placeholder="e.g. Air Jordan 1 Retro"
-              className={inputClass}
+              className={fieldClass}
             />
           </div>
 
@@ -654,7 +652,7 @@ function AddCustomItemDialog({
               rows={2}
               maxLength={1000}
               placeholder="Size, color, or any notes"
-              className="resize-none"
+              className={cn(textareaFieldClass, 'resize-none')}
             />
           </div>
 
@@ -670,7 +668,7 @@ function AddCustomItemDialog({
                 setPrice(val)
               }}
               placeholder="0.00"
-              className={inputClass}
+              className={fieldClass}
             />
           </div>
 
@@ -787,7 +785,7 @@ function BankDetailsDialog({
               onChange={(e) => setBankName(e.target.value)}
               maxLength={255}
               placeholder="e.g. GTBank"
-              className={inputClass}
+              className={fieldClass}
             />
           </div>
           <div className="space-y-1.5">
@@ -800,7 +798,7 @@ function BankDetailsDialog({
               onChange={(e) => setAccountNumber(e.target.value.replace(/\D/g, ''))}
               maxLength={20}
               placeholder="0123456789"
-              className={inputClass}
+              className={fieldClass}
             />
           </div>
           <div className="space-y-1.5">
@@ -812,7 +810,7 @@ function BankDetailsDialog({
               onChange={(e) => setAccountName(e.target.value)}
               maxLength={255}
               placeholder="John Doe"
-              className={inputClass}
+              className={fieldClass}
             />
           </div>
         </div>
@@ -892,16 +890,16 @@ function ShippingAddressDialog({
         <div className="mt-4 space-y-3">
           <div className="space-y-1.5">
             <label htmlFor="addr-street" className="text-body font-medium text-foreground">Address</label>
-            <input id="addr-street" type="text" value={street} onChange={(e) => setStreet(e.target.value)} maxLength={500} className={inputClass} />
+            <input id="addr-street" type="text" value={street} onChange={(e) => setStreet(e.target.value)} maxLength={500} className={fieldClass} />
           </div>
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-1.5">
               <label htmlFor="addr-state" className="text-body font-medium text-foreground">State</label>
-              <input id="addr-state" type="text" value={state} onChange={(e) => setState(e.target.value)} maxLength={100} className={inputClass} />
+              <input id="addr-state" type="text" value={state} onChange={(e) => setState(e.target.value)} maxLength={100} className={fieldClass} />
             </div>
             <div className="space-y-1.5">
               <label htmlFor="addr-country" className="text-body font-medium text-foreground">Country</label>
-              <input id="addr-country" type="text" value={country} onChange={(e) => setCountry(e.target.value)} maxLength={100} className={inputClass} />
+              <input id="addr-country" type="text" value={country} onChange={(e) => setCountry(e.target.value)} maxLength={100} className={fieldClass} />
             </div>
           </div>
         </div>

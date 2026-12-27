@@ -5,6 +5,7 @@ import { CardAudioPlayer } from '@/components/nods/card-audio-player'
 import { Label } from '@/components/ui/label'
 import { cn } from '@/lib/utils'
 import type { ReactionSummary, NodResponse } from '@/lib/reactions.functions'
+import { buttonVariants } from '@/components/ui/app-button'
 
 export interface GroupCard {
   nodId: string
@@ -179,7 +180,7 @@ export function CardView({
                 onChange={(e) => setReplyText(e.target.value)}
                 placeholder="Write a reply..."
                 maxLength={2000}
-                className="h-8 flex-1 rounded-full border border-foreground/10 bg-white/60 px-3 text-caption text-foreground placeholder:text-foreground/30 focus:outline-none focus:ring-1 focus:ring-brand/20"
+                className="h-9 min-w-0 flex-1 rounded-full border border-foreground/10 bg-white/60 px-3.5 text-body text-foreground pointer-coarse:text-body-lg placeholder:text-foreground/50 focus:outline-none focus:ring-1 focus:ring-brand/20"
               />
               <button
                 type="button"
@@ -194,7 +195,7 @@ export function CardView({
                   setSendingReply(false)
                 }}
                 disabled={!replyText.trim() || sendingReply}
-                className="h-8 rounded-full bg-foreground px-3 text-caption font-medium text-background transition-opacity hover:opacity-90 disabled:opacity-50"
+                className={buttonVariants({ size: 'sm' })}
               >
                 Send
               </button>

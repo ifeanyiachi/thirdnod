@@ -14,7 +14,7 @@ import {
 } from 'lucide-react'
 import { Avatar } from '@/components/ui/avatar'
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs'
-import { Button } from '@/components/ui/button'
+import { Button, buttonVariants } from '@/components/ui/app-button'
 import { EmptyState } from '@/components/workspace/empty-state'
 import { Spinner } from '@/components/ui/spinner'
 import {
@@ -87,7 +87,7 @@ function ProfilePage() {
         </p>
         <Link
           to="/"
-          className="mt-6 rounded-full bg-foreground px-6 py-2 text-body font-medium text-background hover:opacity-90"
+          className={cn(buttonVariants(), 'mt-6')}
         >
           Go home
         </Link>
@@ -249,8 +249,7 @@ function ProfileHeader() {
         </div>
         <Link
           to="/signup"
-          className="rounded-full px-4 py-2 text-body font-medium text-white transition-opacity hover:opacity-90"
-          style={{ backgroundColor: 'var(--brand)' }}
+          className={buttonVariants({ size: 'sm' })}
         >
           Get started
         </Link>
@@ -368,7 +367,7 @@ function CoverHero({ data }: { data: ProfileData }) {
             <button
               type="button"
               onClick={handleShare}
-              className="flex size-9 items-center justify-center rounded-full border border-border text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+              className="flex size-11 items-center justify-center rounded-full border border-border bg-card text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
               title="Share profile"
             >
               {copied ? <Check className="size-4" /> : <Share2 className="size-4" />}
@@ -384,14 +383,12 @@ function CoverHero({ data }: { data: ProfileData }) {
                   recipientEmail: undefined,
                 }}
               >
-                <button
-                  type="button"
-                  className="flex items-center gap-2 rounded-full px-5 py-2.5 text-body font-medium text-white transition-opacity hover:opacity-90"
-                  style={{ backgroundColor: 'var(--brand)' }}
+                <Button
+                  variant="brand"
                 >
                   <Send className="size-4" />
                   Send a nod
-                </button>
+                </Button>
               </Link>
             )}
 
@@ -399,7 +396,7 @@ function CoverHero({ data }: { data: ProfileData }) {
               <Link
                 to="/settings"
                 search={{ tab: 'profile' }}
-                className="rounded-full border border-border px-4 py-2 text-body font-medium text-foreground transition-colors hover:bg-muted"
+                className={buttonVariants({ variant: 'outline' })}
               >
                 Edit profile
               </Link>
@@ -644,17 +641,14 @@ function WishlistCard({
           )}
         </div>
         {!fulfilled && !isOwner && (
-          <button
-            type="button"
+          <Button
+            variant="brand"
+            size="sm"
             onClick={onSelect}
-            className="mt-2 w-full rounded-lg py-2 text-caption font-semibold transition-colors"
-            style={{
-              backgroundColor: 'color-mix(in srgb, var(--brand) 12%, transparent)',
-              color: 'var(--brand)',
-            }}
+            className="mt-2 w-full"
           >
             Fulfill this wish
-          </button>
+          </Button>
         )}
       </div>
     </div>

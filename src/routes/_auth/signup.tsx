@@ -7,12 +7,10 @@ import {
   GoogleSignIn,
   PasswordInput,
   PasswordRules,
-  authButtonClass,
-  authInputClass,
   authLabelClass,
   authLinkClass,
 } from '@/components/auth/auth-form'
-import { Button } from '@/components/ui/button'
+import { Button } from '@/components/ui/app-button'
 import { Input } from '@/components/ui/input'
 import { cn } from '@/lib/utils'
 
@@ -105,7 +103,6 @@ function SignupPage() {
             onChange={(e) => setName(e.target.value)}
             required
             autoComplete="name"
-            className={authInputClass}
           />
         </div>
         <div className="grid gap-1.5">
@@ -119,7 +116,6 @@ function SignupPage() {
             onChange={(e) => setEmail(e.target.value)}
             required
             autoComplete="email"
-            className={authInputClass}
           />
         </div>
         <div className="grid gap-1.5">
@@ -135,7 +131,7 @@ function SignupPage() {
           />
           <PasswordRules id="password-rules" password={password} />
         </div>
-        <Button type="submit" size="lg" className={authButtonClass} disabled={loading}>
+        <Button type="submit" className="w-full" disabled={loading}>
           {loading ? 'Creating account…' : 'Create account'}
         </Button>
       </form>

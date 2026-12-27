@@ -9,10 +9,12 @@ import { Pagination } from './pagination'
 import { ProductDetail } from './product-detail'
 import { CountryPicker } from './country-picker'
 import { Dialog, DialogContent } from '@/components/ui/dialog'
-import { Button } from '@/components/ui/button'
+import { Button } from '@/components/ui/app-button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { cn, formatPrice } from '@/lib/utils'
 import type { GiftItem } from '@/lib/gift-cart.types'
+import { fieldClass } from '@/components/ui/input'
+import { chipVariants } from '@/components/ui/chip'
 
 type ShopProduct = Awaited<ReturnType<typeof getShopProducts>>[number]
 type ShopCategory = Awaited<ReturnType<typeof getShopCategories>>[number]
@@ -273,7 +275,7 @@ export function GiftStoreModal({
           setSearch(e.target.value)
           setPage(1)
         }}
-        className="w-full rounded-lg border border-border bg-transparent py-2 pl-9 pr-3 text-body text-foreground placeholder:text-muted-foreground/50 focus:outline-none focus:ring-1 focus:ring-border"
+        className={cn(fieldClass, 'pl-9')}
       />
     </>
   )
@@ -291,7 +293,7 @@ export function GiftStoreModal({
           {allChips.map((chip) => (
             <span
               key={chip.id ?? '_all'}
-              className="shrink-0 rounded-full border px-4 py-1 text-caption font-medium"
+              className={chipVariants()}
             >
               {chip.name}
             </span>
@@ -307,12 +309,7 @@ export function GiftStoreModal({
             key={chip.id ?? '_all'}
             type="button"
             onClick={() => setActiveCategoryId(chip.id)}
-            className={cn(
-              'shrink-0 rounded-full border px-4 py-1 text-caption font-medium transition-colors',
-              activeCategoryId === chip.id
-                ? 'border-foreground bg-foreground text-background'
-                : 'border-border text-muted-foreground hover:border-foreground/30 hover:text-foreground',
-            )}
+            className={chipVariants({ selected: activeCategoryId === chip.id })}
           >
             {chip.name}
           </button>
@@ -324,12 +321,7 @@ export function GiftStoreModal({
             <button
               type="button"
               onClick={() => setShowMoreDropdown((v) => !v)}
-              className={cn(
-                'flex items-center gap-1 rounded-full border px-4 py-1 text-caption font-medium transition-colors',
-                allChips.slice(visibleChipCount).some((c) => c.id === activeCategoryId)
-                  ? 'border-foreground bg-foreground text-background'
-                  : 'border-border text-muted-foreground hover:border-foreground/30 hover:text-foreground',
-              )}
+              className={chipVariants({ selected: allChips.slice(visibleChipCount).some((c) => c.id === activeCategoryId) })}
             >
               More
               <ChevronDown className="size-3" />
@@ -345,7 +337,7 @@ export function GiftStoreModal({
                       setShowMoreDropdown(false)
                     }}
                     className={cn(
-                      'w-full px-3 py-1.5 text-left text-caption transition-colors',
+                      'flex w-full items-center justify-between px-3 py-1.5 text-left text-caption transition-colors',
                       activeCategoryId === chip.id
                         ? 'bg-muted font-medium text-foreground'
                         : 'text-muted-foreground hover:bg-muted/50 hover:text-foreground',
@@ -390,7 +382,7 @@ export function GiftStoreModal({
                         variant="outline"
                         size="sm"
                         onClick={() => setFull(true)}
-                        className="hidden h-9 gap-1.5 rounded-full px-3.5 text-caption font-medium md:inline-flex"
+                        className="hidden md:inline-flex"
                       >
                         <Maximize2 className="size-3.5" />
                         Open full shop
@@ -418,12 +410,7 @@ export function GiftStoreModal({
                           setActiveCategoryId(chip.id)
                           setPage(1)
                         }}
-                        className={cn(
-                          'h-9 shrink-0 rounded-full border px-4 text-caption font-medium transition-colors',
-                          activeCategoryId === chip.id
-                            ? 'border-foreground bg-foreground text-background'
-                            : 'border-border text-muted-foreground hover:border-foreground/30 hover:text-foreground',
-                        )}
+                        className={chipVariants({ selected: activeCategoryId === chip.id })}
                       >
                         {chip.name}
                       </button>
@@ -450,14 +437,12 @@ export function GiftStoreModal({
                     </span>
                   </div>
                 )}
-                <button
-                  type="button"
+                <Button
+                  variant="brand"
                   onClick={onClose}
-                  className="rounded-full px-8 py-2 text-body font-medium text-white transition-opacity hover:opacity-90"
-                  style={{ backgroundColor: 'var(--brand)' }}
                 >
                   Continue
-                </button>
+                </Button>
                 <button
                   type="button"
                   onClick={onClose}
@@ -599,7 +584,7 @@ export function GiftStoreModal({
                 </span>
               )}
             </p>
-            <Button variant="brand" onClick={onClose} className="h-10 rounded-full px-5">
+            <Button variant="brand" onClick={onClose}>
               Back to the card
             </Button>
           </div>

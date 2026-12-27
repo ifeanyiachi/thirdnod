@@ -14,6 +14,9 @@ import { createGroupNod, getGroupCoverOptions, inviteContributors } from '@/lib/
 import { useEarlyTyping } from '@/lib/hooks/use-early-typing'
 import { getOccasion, OCCASIONS, type OccasionKey } from '@/lib/occasions'
 import { cn } from '@/lib/utils'
+import { textareaFieldClass } from '@/components/ui/input'
+import { chipVariants } from '@/components/ui/chip'
+import { buttonVariants } from '@/components/ui/app-button'
 import type { GroupInvitesState } from './$groupId.invite'
 
 export const Route = createFileRoute('/_protected/groups/new')({
@@ -241,7 +244,7 @@ function CreateGroupNodPage() {
             />
           </label>
           <fieldset>
-            <legend className="pb-2.5 text-body-lg font-semibold">Occasion</legend>
+            <legend className="pb-2 text-body font-medium">Occasion</legend>
             <div className="flex flex-wrap gap-2">
               {OCCASIONS.map((o) => {
                 const on = o.key === occasion
@@ -254,12 +257,9 @@ function CreateGroupNodPage() {
                       setOccasion(o.key)
                       if (!designPicked) rollDefaultDesign(o.key)
                     }}
-                    className={cn(
-                      'inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-full border-[1.5px] bg-card px-4 text-body-lg font-semibold',
-                      on ? 'border-gather-accent text-gather-ink' : 'border-gather-seat-dim text-gather-ink-soft',
-                    )}
+                    className={chipVariants({ tone: 'gather', selected: on })}
                   >
-                    <OccasionIcon occasion={o.key} className="size-4" />
+                    <OccasionIcon occasion={o.key} className="size-3.5" />
                     {occasionLabel(o.label)}
                   </button>
                 )
@@ -293,7 +293,7 @@ function CreateGroupNodPage() {
               onChange={(e) => setLine(e.target.value)}
               placeholder="Something warm"
               maxLength={LINE_MAX}
-              className={cn(flow.input, 'resize-none py-3')}
+              className={cn(textareaFieldClass, 'resize-none')}
             />
           </label>
           <div className="flex flex-col gap-2">
@@ -373,7 +373,7 @@ function CreateGroupNodPage() {
             type="button"
             onClick={() => goToStep((step - 1) as Step)}
             disabled={submitting}
-            className="min-h-13 cursor-pointer px-4 text-title-sm text-foreground disabled:opacity-45"
+            className={buttonVariants({ variant: 'ghost' })}
           >
             Back
           </button>
@@ -392,7 +392,7 @@ function CreateGroupNodPage() {
             <button type="button" onClick={() => setLeaving(false)} className={flow.primary}>
               Stay on this page
             </button>
-            <Link to="/dashboard" className={cn(flow.neutral, 'px-4 text-center')}>
+            <Link to="/dashboard" className={flow.neutral}>
               Cancel and go to dashboard
             </Link>
           </div>

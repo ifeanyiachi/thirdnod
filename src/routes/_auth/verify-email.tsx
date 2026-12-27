@@ -4,12 +4,10 @@ import { sendVerificationEmail, verifyEmail } from '@/lib/auth-client'
 import {
   AuthSplit,
   FormError,
-  authButtonClass,
-  authInputClass,
   authLabelClass,
   authLinkClass,
 } from '@/components/auth/auth-form'
-import { Button, buttonVariants } from '@/components/ui/button'
+import { Button, buttonVariants } from '@/components/ui/app-button'
 import { Input } from '@/components/ui/input'
 import { cn } from '@/lib/utils'
 
@@ -73,7 +71,7 @@ function VerifyEmailPage() {
         title="Email verified!"
         description="Your email has been verified. Redirecting you to your dashboard…"
       >
-        <a href={callbackURL} className={cn(buttonVariants({ variant: 'outline', size: 'lg' }), authButtonClass, 'bg-card')}>
+        <a href={callbackURL} className={cn(buttonVariants({ variant: 'outline' }), 'w-full')}>
           Go to dashboard
         </a>
       </AuthSplit>
@@ -159,10 +157,9 @@ function ResendVerificationForm({ callbackURL }: { callbackURL: string }) {
           onChange={(e) => setEmail(e.target.value)}
           required
           autoComplete="email"
-          className={authInputClass}
         />
       </div>
-      <Button type="submit" size="lg" className={authButtonClass} disabled={loading}>
+      <Button type="submit" className="w-full" disabled={loading}>
         {loading ? 'Sending…' : 'Resend verification email'}
       </Button>
     </form>

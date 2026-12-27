@@ -1,7 +1,7 @@
 import { useId, useState } from 'react'
 import { useNavigate } from '@tanstack/react-router'
 import { Lock } from 'lucide-react'
-import { Button } from '@/components/ui/button'
+import { Button } from '@/components/ui/app-button'
 import { Spinner } from '@/components/ui/spinner'
 import { createSelfDeposit } from '@/lib/store-credit.functions'
 import { cn, formatPrice } from '@/lib/utils'
@@ -123,7 +123,7 @@ export function DepositPanel({
           </label>
           <div
             className={cn(
-              'flex h-12 items-center gap-1.5 rounded-[10px] border bg-card px-3.5 transition-colors focus-within:border-brand',
+              'flex h-12 items-center gap-1.5 rounded-lg border bg-card px-3.5 transition-colors focus-within:border-brand',
               overMax ? 'border-destructive' : 'border-border',
             )}
           >
@@ -171,8 +171,7 @@ export function DepositPanel({
 
       <Button
         variant="brand"
-        size="lg"
-        className="h-12 w-full rounded-xl text-body-lg font-semibold"
+        className="w-full"
         disabled={!canDeposit || loading}
         onClick={handleDeposit}
       >

@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react'
-import { cn } from '@/lib/utils'
 import { Reveal } from './reveal'
 import { SendNodForm } from './send-nod-form'
+import { chipVariants } from '@/components/ui/chip'
 
 export const PROMPTS = [
   'A teacher who believed in you',
@@ -27,7 +27,7 @@ export function ClosingCTA() {
       <Reveal className="mx-auto flex max-w-[1100px] flex-col items-center gap-[22px] text-center">
         <h2 className="max-w-[12em] text-balance text-display">Who came to mind while you read this?</h2>
         <p className="text-title-sm font-normal text-brand-soft">Stuck? Start with one of these.</p>
-        <div className="flex max-w-[760px] flex-wrap justify-center gap-2.5">
+        <div className="flex max-w-[760px] flex-wrap justify-center gap-2">
           {PROMPTS.map((p) => (
             <button
               key={p}
@@ -37,12 +37,7 @@ export function ClosingCTA() {
                 setPicked(p)
                 inputRef.current?.focus()
               }}
-              className={cn(
-                'rounded-full border px-4 py-2.5 text-body-lg font-semibold transition-colors focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-white/60',
-                picked === p
-                  ? 'border-white bg-white text-brand-strong'
-                  : 'border-white/45 bg-white/10 text-white hover:bg-white hover:text-brand-strong',
-              )}
+              className={chipVariants({ tone: 'inverse', selected: picked === p })}
             >
               {p}
             </button>

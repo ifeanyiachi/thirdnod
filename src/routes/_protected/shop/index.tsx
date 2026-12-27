@@ -8,11 +8,13 @@ import { ProductCard } from '@/components/shop/product-card'
 import { FloatingChatButton } from '@/components/ai-chat/floating-chat-button'
 import { AppShell } from '@/components/layout/app-shell'
 import { EmptyState } from '@/components/workspace/empty-state'
-import { Button } from '@/components/ui/button'
+import { Button } from '@/components/ui/app-button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Spinner } from '@/components/ui/spinner'
 import { cn, formatPrice } from '@/lib/utils'
 import { getProfileUrl } from '@/lib/constants'
+import { fieldClass } from '@/components/ui/input'
+import { chipVariants } from '@/components/ui/chip'
 
 type ShopProduct = Awaited<ReturnType<typeof getShopProducts>>[number]
 type ShopCategory = Awaited<ReturnType<typeof getShopCategories>>[number]
@@ -190,7 +192,7 @@ function ShopPage() {
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder="Search gifts..."
-                className="w-full rounded-lg border border-border bg-transparent py-2 pl-9 pr-3 text-body text-foreground placeholder:text-muted-foreground/50 focus:outline-none focus:ring-1 focus:ring-border"
+                className={cn(fieldClass, 'pl-9')}
               />
             </div>
 
@@ -205,7 +207,7 @@ function ShopPage() {
                   {allChips.map((chip) => (
                     <span
                       key={chip.id ?? '_all'}
-                      className="shrink-0 rounded-full border px-4 py-1.5 text-caption font-medium"
+                      className={chipVariants()}
                     >
                       {chip.name}
                       {'productCount' in chip && chip.productCount != null && (
@@ -224,12 +226,7 @@ function ShopPage() {
                     key={chip.id ?? '_all'}
                     type="button"
                     onClick={() => setActiveCategoryId(chip.id)}
-                    className={cn(
-                      'shrink-0 rounded-full px-4 py-1.5 text-caption font-medium transition-colors',
-                      activeCategoryId === chip.id
-                        ? 'border border-brand text-brand-strong'
-                        : 'border border-border text-foreground hover:bg-muted',
-                    )}
+                    className={chipVariants({ selected: activeCategoryId === chip.id })}
                   >
                     {chip.name}
                     {'productCount' in chip && chip.productCount != null && (
@@ -246,12 +243,7 @@ function ShopPage() {
                     <button
                       type="button"
                       onClick={() => setShowMoreDropdown((v) => !v)}
-                      className={cn(
-                        'flex items-center gap-1 rounded-full border px-4 py-1.5 text-caption font-medium transition-colors',
-                        allChips.slice(visibleChipCount).some((c) => c.id === activeCategoryId)
-                          ? 'border-brand text-brand-strong'
-                          : 'border-border text-foreground hover:bg-muted',
-                      )}
+                      className={chipVariants({ selected: allChips.slice(visibleChipCount).some((c) => c.id === activeCategoryId) })}
                     >
                       More
                       <ChevronDown className="size-3" />
@@ -267,11 +259,11 @@ function ShopPage() {
                               setShowMoreDropdown(false)
                             }}
                             className={cn(
-                              'flex w-full items-center justify-between px-3 py-1.5 text-left text-caption transition-colors',
-                              activeCategoryId === chip.id
-                                ? 'bg-muted font-medium text-foreground'
-                                : 'text-muted-foreground hover:bg-muted/50 hover:text-foreground',
-                            )}
+                      'flex w-full items-center justify-between px-3 py-1.5 text-left text-caption transition-colors',
+                      activeCategoryId === chip.id
+                        ? 'bg-muted font-medium text-foreground'
+                        : 'text-muted-foreground hover:bg-muted/50 hover:text-foreground',
+                    )}
                           >
                             {chip.name}
                             {'productCount' in chip && chip.productCount != null && (
@@ -426,20 +418,20 @@ function CartFooter({
         <div className="relative flex items-center gap-2" ref={dropdownRef}>
           <Button
             variant="outline"
-            className="hidden gap-2 rounded-full md:inline-flex"
+            className="hidden md:inline-flex"
             onClick={openCart}
           >
             <ShoppingCart className="size-4" />
             View cart
           </Button>
           <Link to="/shop/cart" className="md:hidden">
-            <Button variant="outline" className="gap-2 rounded-full">
+            <Button variant="outline">
               <ShoppingCart className="size-4" />
               Cart
             </Button>
           </Link>
           <Link to="/nods/new" search={{ draftId: undefined, fromCart: true, recipientName: undefined, recipientEmail: undefined }}>
-            <Button variant="brand" className="gap-2">
+            <Button variant="brand">
               <span className="hidden md:inline">Continue to create nod</span>
               <span className="md:hidden">Create nod</span>
               <ArrowRight className="size-4" />

@@ -14,7 +14,7 @@ import { getActiveAssets } from '@/lib/assets.functions'
 import { getCartItemCount } from '@/lib/cart.functions'
 import { type NoteFilter } from '@/components/dashboard/sidebar'
 import { AppShell } from '@/components/layout/app-shell'
-import { Button } from '@/components/ui/button'
+import { Button } from '@/components/ui/app-button'
 import { cn } from '@/lib/utils'
 
 export const Route = createFileRoute('/_protected/nods/')({
@@ -37,6 +37,8 @@ export const Route = createFileRoute('/_protected/nods/')({
 })
 
 import type { Customization } from '@/lib/schemas'
+import { fieldClass } from '@/components/ui/input'
+import { chipVariants } from '@/components/ui/chip'
 
 type NodRow = {
   id: string
@@ -246,7 +248,6 @@ function NotesPage() {
           <Link to="/nods/new" search={{ draftId: undefined, fromCart: undefined, recipientName: undefined, recipientEmail: undefined }}>
             <Button
               variant="brand"
-              className="h-10 gap-2 text-body-sm font-medium"
             >
               <Plus className="size-4" />
               Create new
@@ -295,7 +296,7 @@ function NotesHeader({
           value={search}
           onChange={(e) => onSearch(e.target.value)}
           placeholder="Search nods..."
-          className="w-full rounded-lg border border-border bg-transparent py-2 pl-9 pr-3 text-body text-foreground placeholder:text-muted-foreground/50 focus:outline-none focus:ring-1 focus:ring-border"
+          className={cn(fieldClass, 'pl-9')}
         />
       </div>
       <div className="flex items-center gap-2 overflow-x-auto">
@@ -304,12 +305,7 @@ function NotesHeader({
             key={tab.value}
             type="button"
             onClick={() => onFilterChange(tab.value)}
-            className={cn(
-              'shrink-0 rounded-full px-4 py-1.5 text-caption font-medium transition-colors',
-              filter === tab.value
-                ? 'border border-brand text-brand-strong'
-                : 'border border-border text-foreground hover:bg-muted',
-            )}
+            className={chipVariants({ selected: filter === tab.value })}
           >
             {tab.label}
           </button>
@@ -359,7 +355,6 @@ function NotesEmptyState({ filter }: { filter: NoteFilter }) {
       <Link to="/nods/new" search={{ draftId: undefined, fromCart: undefined, recipientName: undefined, recipientEmail: undefined }} className="mt-8">
         <Button
           variant="brand"
-          className="h-11 rounded-full px-8 text-body font-medium"
         >
           {filter === 'drafts' ? 'Start a new nod' : 'Send your first nod'}
         </Button>

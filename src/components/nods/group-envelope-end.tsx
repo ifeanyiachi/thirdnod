@@ -13,9 +13,9 @@ import { fontStyle, paperStyle, tiltFor } from '@/components/pinboard/design'
 import { CommentThread, ReactionsPanel, useInteractions } from '@/components/pinboard/interactions'
 import { NodTiles, darkButton, lightButton, lineButton, type EnvelopeData, type EnvelopeNod } from './group-envelope-parts'
 import { cn } from '@/lib/utils'
+import { textareaFieldClass } from '@/components/ui/input'
 
-const fieldClass =
-  'w-full resize-none rounded-xl border border-placeholder bg-white px-4 py-3.5 text-body-lg text-foreground placeholder:text-muted-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-brand/50'
+const noteClass = cn(textareaFieldClass, 'resize-none')
 
 const tooMany = (err: unknown) => err instanceof Error && err.message.startsWith('Too many requests')
 
@@ -164,7 +164,7 @@ function AddressForm({
         value={address}
         onChange={(e) => setAddress(e.target.value)}
         aria-describedby={`${id}-help`}
-        className={fieldClass}
+        className={noteClass}
       />
       <p id={`${id}-help`} className="m-0 text-body-sm text-ink-soft">
         Only {organizer === 'The organizer' ? 'the organizer' : organizer} will see it.
@@ -317,7 +317,7 @@ function ThanksForm({
         value={draft}
         onChange={(e) => setDraft(e.target.value)}
         placeholder={one ? 'I read it twice…' : 'I read every one of these…'}
-        className={fieldClass}
+        className={noteClass}
       />
       {error && (
         <p role="alert" className="m-0 text-body-sm text-destructive-strong">

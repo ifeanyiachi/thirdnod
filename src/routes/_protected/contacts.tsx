@@ -16,14 +16,12 @@ import {
 } from '@/lib/contacts.functions'
 import { getCartItemCount } from '@/lib/cart.functions'
 import { AppShell } from '@/components/layout/app-shell'
-import { Button } from '@/components/ui/button'
+import { Button } from '@/components/ui/app-button'
 import { UserRow } from '@/components/workspace/user-row'
 import { Spinner } from '@/components/ui/spinner'
 import { getProfileUrl } from '@/lib/constants'
 import { cn } from '@/lib/utils'
-
-const inputClass =
-  'w-full rounded-lg border border-border bg-transparent px-3 py-2 text-body text-foreground placeholder:text-muted-foreground/50 focus:outline-none focus:ring-1 focus:ring-border'
+import { fieldClass } from '@/components/ui/input'
 
 type Contact = Awaited<ReturnType<typeof getContacts>>[number]
 
@@ -210,12 +208,11 @@ function ContactsPage() {
               placeholder="Search contacts..."
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              className="w-full rounded-lg border border-border bg-transparent py-2 pl-9 pr-3 text-body text-foreground placeholder:text-muted-foreground/50 focus:outline-none focus:ring-1 focus:ring-border"
+              className={cn(fieldClass, 'pl-9')}
             />
           </div>
           <Button
             variant="brand"
-            className="h-10 gap-2 text-body-sm font-medium"
             onClick={handleNew}
           >
             <Plus className="size-4" />
@@ -301,7 +298,7 @@ function ContactsPage() {
                       value={form.name}
                       onChange={(e) => updateField('name', e.target.value)}
                       placeholder="Full name"
-                      className={cn(inputClass, 'mt-2')}
+                      className={cn(fieldClass, 'mt-2')}
                     />
                   </div>
 
@@ -317,7 +314,7 @@ function ContactsPage() {
                           value={form.email}
                           onChange={(e) => updateField('email', e.target.value)}
                           placeholder="email@example.com"
-                          className={cn(inputClass, 'mt-2')}
+                          className={cn(fieldClass, 'mt-2')}
                         />
                       </div>
                       <div>
@@ -329,7 +326,7 @@ function ContactsPage() {
                           value={form.phoneNumber}
                           onChange={(e) => updateField('phoneNumber', e.target.value)}
                           placeholder="+234..."
-                          className={cn(inputClass, 'mt-2')}
+                          className={cn(fieldClass, 'mt-2')}
                         />
                       </div>
                     </div>
@@ -344,7 +341,7 @@ function ContactsPage() {
                         value={form.streetAddress}
                         onChange={(e) => updateField('streetAddress', e.target.value)}
                         placeholder="Street address"
-                        className={inputClass}
+                        className={fieldClass}
                       />
                       <div className="grid grid-cols-2 gap-3">
                         <input
@@ -352,14 +349,14 @@ function ContactsPage() {
                           value={form.city}
                           onChange={(e) => updateField('city', e.target.value)}
                           placeholder="City"
-                          className={inputClass}
+                          className={fieldClass}
                         />
                         <input
                           type="text"
                           value={form.state}
                           onChange={(e) => updateField('state', e.target.value)}
                           placeholder="State"
-                          className={inputClass}
+                          className={fieldClass}
                         />
                       </div>
                       <div className="grid grid-cols-2 gap-3">
@@ -368,14 +365,14 @@ function ContactsPage() {
                           value={form.country}
                           onChange={(e) => updateField('country', e.target.value)}
                           placeholder="Country"
-                          className={inputClass}
+                          className={fieldClass}
                         />
                         <input
                           type="text"
                           value={form.postalCode}
                           onChange={(e) => updateField('postalCode', e.target.value)}
                           placeholder="Postal code"
-                          className={inputClass}
+                          className={fieldClass}
                         />
                       </div>
                     </div>
@@ -386,11 +383,11 @@ function ContactsPage() {
                     <p className="text-body font-medium text-foreground">Social media</p>
                     <div className="mt-3 space-y-3">
                       <div>
-                        <label className="text-caption font-medium text-muted-foreground">
+                        <label className="text-body font-medium text-foreground">
                           Instagram
                         </label>
                         <div className="mt-1.5 flex">
-                          <span className="flex items-center rounded-l-lg border border-r-0 border-border bg-muted/50 px-2.5 text-body text-muted-foreground">
+                          <span className="flex items-center rounded-l-lg border-[1.5px] border-r-0 border-border bg-muted/50 px-2.5 text-body text-muted-foreground">
                             @
                           </span>
                           <input
@@ -398,16 +395,16 @@ function ContactsPage() {
                             value={form.instagramHandle}
                             onChange={(e) => updateField('instagramHandle', e.target.value)}
                             placeholder="username"
-                            className="w-full rounded-r-lg border border-border bg-transparent px-3 py-2 text-body text-foreground placeholder:text-muted-foreground/50 focus:outline-none focus:ring-1 focus:ring-border"
+                            className={cn(fieldClass, 'rounded-l-none')}
                           />
                         </div>
                       </div>
                       <div>
-                        <label className="text-caption font-medium text-muted-foreground">
+                        <label className="text-body font-medium text-foreground">
                           Twitter / X
                         </label>
                         <div className="mt-1.5 flex">
-                          <span className="flex items-center rounded-l-lg border border-r-0 border-border bg-muted/50 px-2.5 text-body text-muted-foreground">
+                          <span className="flex items-center rounded-l-lg border-[1.5px] border-r-0 border-border bg-muted/50 px-2.5 text-body text-muted-foreground">
                             @
                           </span>
                           <input
@@ -415,16 +412,16 @@ function ContactsPage() {
                             value={form.twitterHandle}
                             onChange={(e) => updateField('twitterHandle', e.target.value)}
                             placeholder="username"
-                            className="w-full rounded-r-lg border border-border bg-transparent px-3 py-2 text-body text-foreground placeholder:text-muted-foreground/50 focus:outline-none focus:ring-1 focus:ring-border"
+                            className={cn(fieldClass, 'rounded-l-none')}
                           />
                         </div>
                       </div>
                       <div>
-                        <label className="text-caption font-medium text-muted-foreground">
+                        <label className="text-body font-medium text-foreground">
                           TikTok
                         </label>
                         <div className="mt-1.5 flex">
-                          <span className="flex items-center rounded-l-lg border border-r-0 border-border bg-muted/50 px-2.5 text-body text-muted-foreground">
+                          <span className="flex items-center rounded-l-lg border-[1.5px] border-r-0 border-border bg-muted/50 px-2.5 text-body text-muted-foreground">
                             @
                           </span>
                           <input
@@ -432,7 +429,7 @@ function ContactsPage() {
                             value={form.tiktokHandle}
                             onChange={(e) => updateField('tiktokHandle', e.target.value)}
                             placeholder="username"
-                            className="w-full rounded-r-lg border border-border bg-transparent px-3 py-2 text-body text-foreground placeholder:text-muted-foreground/50 focus:outline-none focus:ring-1 focus:ring-border"
+                            className={cn(fieldClass, 'rounded-l-none')}
                           />
                         </div>
                       </div>
@@ -446,18 +443,17 @@ function ContactsPage() {
                     variant="brand"
                     onClick={handleSave}
                     disabled={saving || !form.name.trim()}
-                    className="h-10 gap-2 rounded-full px-5 text-body font-medium"
                   >
                     {saving && <Spinner size="sm" />}
                     {editingId ? 'Save changes' : 'Add contact'}
                   </Button>
-                  <Button variant="outline" onClick={handleCancel} className="h-10 rounded-full px-5 text-body font-medium">
+                  <Button variant="outline" onClick={handleCancel}>
                     Cancel
                   </Button>
                   {editingId && (
                     <Button
-                      variant="outline"
-                      className="ml-auto h-10 rounded-full px-4 text-destructive hover:bg-destructive/10 hover:text-destructive"
+                      variant="destructive"
+                      className="ml-auto"
                       onClick={() => handleDelete(editingId)}
                       disabled={deletingId === editingId}
                     >

@@ -2,7 +2,7 @@ import { Link } from '@tanstack/react-router'
 import { useEffect, useState } from 'react'
 import { Bell, Check, Copy, Globe, Heart, LogOut, Settings, User } from 'lucide-react'
 import { Sheet, SheetContent, SheetHeader } from '@/components/ui/sheet'
-import { Button } from '@/components/ui/button'
+import { Button } from '@/components/ui/app-button'
 import { WorkspaceSwitcher } from '@/components/workspace/workspace-switcher'
 import { signOut } from '@/lib/auth-client'
 
@@ -73,7 +73,8 @@ export function MobileDrawer({
             </div>
             <Button
               variant="brand"
-              className="h-8 w-full gap-1.5 text-caption font-medium"
+              size="sm"
+              className="w-full"
               onClick={handleCopy}
             >
               {copied ? <Check className="size-3" /> : <Copy className="size-3" />}
@@ -140,7 +141,7 @@ export function MobileDrawer({
               className="flex w-full items-center gap-3 rounded-md px-2 py-2.5 text-body text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
             >
               <LogOut className="size-4" />
-              Log out
+              Sign out
             </button>
           </div>
         </div>

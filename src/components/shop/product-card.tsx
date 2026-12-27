@@ -2,6 +2,7 @@ import { useState, memo } from 'react'
 import { Check, Package, CreditCard } from 'lucide-react'
 import { formatPrice } from '@/lib/utils'
 import { cn } from '@/lib/utils'
+import { Button } from '@/components/ui/app-button'
 
 export type ProductCardItem = {
   id: string
@@ -116,16 +117,12 @@ export const ProductCard = memo(function ProductCard({
         </p>
       )}
 
-      <button
-        type="button"
+      <Button
+        variant="outline"
+        size="sm"
         onClick={handleAddToCart}
         disabled={added}
-        className={cn(
-          'mt-3 flex items-center gap-1.5 self-start rounded-md px-4 py-1.5 text-caption font-medium transition-colors',
-          added
-            ? 'bg-success-soft text-success-strong'
-            : 'bg-foreground/10 text-foreground hover:bg-foreground/20',
-        )}
+        className={cn('mt-3 self-start', added && 'bg-success-soft text-success-strong disabled:opacity-100')}
       >
         {added ? (
           <>
@@ -137,7 +134,7 @@ export const ProductCard = memo(function ProductCard({
         ) : (
           addLabel ?? 'Add to cart'
         )}
-      </button>
+      </Button>
     </div>
   )
 })

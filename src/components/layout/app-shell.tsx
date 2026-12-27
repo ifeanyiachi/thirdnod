@@ -66,6 +66,8 @@ export function AppShell({
         />
 
         <main className="flex flex-1 flex-col overflow-y-auto pt-14 pb-16 md:pt-0 md:pb-0">
+          {/* The top bar shows the title from md up. */}
+          {pageTitle && <h1 className="shrink-0 px-4 pt-5 text-title-lg text-foreground md:hidden">{pageTitle}</h1>}
           {children}
         </main>
       </div>

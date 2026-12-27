@@ -3,6 +3,8 @@ import { motion } from 'motion/react'
 import { Play } from 'lucide-react'
 import { useSession } from '@/lib/auth-client'
 import { cn } from '@/lib/utils'
+import { buttonVariants } from '@/components/ui/app-button'
+import { Badge } from '@/components/ui/badge'
 import { GiftArt } from './gift-art'
 import { WishItem, type WishItemArt } from './wishlist-art'
 import { Reveal } from './reveal'
@@ -85,7 +87,7 @@ function GiftVisual() {
     <div aria-hidden="true" className="mx-auto w-full max-w-[520px]">
       <div className="relative aspect-[5/4] overflow-hidden rounded-[28px]">
         <GiftArt />
-        <div className="absolute bottom-5 right-5 flex w-[190px] rotate-[4deg] flex-col gap-3 rounded-[22px] bg-[linear-gradient(135deg,#c2553a,#8f3420)] p-[18px] text-white shadow-[0_30px_60px_-30px_rgba(143,52,32,0.7)] sm:w-[220px]">
+        <div className="absolute bottom-5 right-5 flex w-[190px] rotate-[4deg] flex-col gap-3 rounded-3xl bg-[linear-gradient(135deg,#c2553a,#8f3420)] p-[18px] text-white shadow-[0_30px_60px_-30px_rgba(143,52,32,0.7)] sm:w-[220px]">
           <span className="text-eyebrow uppercase opacity-85">Gift card</span>
           <span className="text-headline leading-none sm:text-display">₦10,000</span>
           <span className="text-body-sm opacity-90">Inside your nod for Kunle</span>
@@ -105,9 +107,9 @@ const PILE: PileCard[] = [
     className: 'flex flex-col gap-3 px-[22px] py-5',
     children: (
       <>
-        <span className="self-start rounded-full bg-contributor-soft px-3 py-1 text-caption font-bold text-contributor-strong">
+        <Badge variant="count" shape="pill" className="bg-contributor-soft text-contributor-strong self-start">
           Group nod
-        </span>
+        </Badge>
         <p className="text-title-lg text-foreground">Happy retirement, Mrs. Okafor. 31 years of us.</p>
         <div className="flex items-center">
           {AVATARS.map(([c, initials]) => (
@@ -188,7 +190,7 @@ function GroupVisual() {
             },
           }}
           className={cn(
-            'relative rounded-[18px] bg-white px-[18px] py-4 text-body-lg text-foreground shadow-[0_18px_40px_-26px_rgba(75,63,153,0.6)]',
+            'relative rounded-2xl bg-white px-[18px] py-4 text-body-lg text-foreground shadow-[0_18px_40px_-26px_rgba(75,63,153,0.6)]',
             i > 0 && '-mt-2.5',
             card.className,
           )}
@@ -217,7 +219,7 @@ function WishlistActions() {
       <Link
         to="/nods/new"
         search={{ draftId: undefined, fromCart: undefined, recipientName: undefined, recipientEmail: undefined }}
-        className="inline-flex h-12 items-center rounded-full bg-brand px-6 text-body-lg font-semibold text-white transition-colors hover:bg-brand-strong focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-brand/45 focus-visible:ring-offset-2"
+        className={buttonVariants({ variant: 'brand', size: 'lg' })}
       >
         Send a nod
       </Link>
@@ -234,8 +236,7 @@ function WishlistActions() {
   )
 }
 
-const SECONDARY_BUTTON =
-  'inline-flex h-12 items-center rounded-full border border-foreground bg-white px-6 text-body-lg font-semibold text-foreground transition-colors hover:bg-foreground hover:text-white focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-brand/45 focus-visible:ring-offset-2'
+const SECONDARY_BUTTON = cn(buttonVariants({ variant: 'outline', size: 'lg' }), 'border-foreground hover:bg-foreground hover:text-white')
 
 /* ─── Exported composition ──────────────────────────────────────────────── */
 

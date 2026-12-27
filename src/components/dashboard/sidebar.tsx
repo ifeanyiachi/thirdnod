@@ -10,7 +10,7 @@ import {
   Users,
   Globe,
 } from 'lucide-react'
-import { Button } from '@/components/ui/button'
+import { Button } from '@/components/ui/app-button'
 import { cn } from '@/lib/utils'
 import { WorkspaceSwitcher } from '@/components/workspace/workspace-switcher'
 
@@ -145,7 +145,8 @@ export function DashboardSidebar({
           </div>
           <Button
             variant="brand"
-            className="h-8 w-full gap-1.5 text-caption font-medium"
+            size="sm"
+            className="w-full"
             onClick={handleCopy}
           >
             {copied ? <Check className="size-3" /> : <Copy className="size-3" />}

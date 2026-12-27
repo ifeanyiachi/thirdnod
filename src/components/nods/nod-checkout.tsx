@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { AlertCircle, ArrowLeft, Mail, ShoppingBag, Truck } from 'lucide-react'
-import { Button } from '@/components/ui/button'
+import { Button } from '@/components/ui/app-button'
+import { fieldClass } from '@/components/ui/input'
 import { Spinner } from '@/components/ui/spinner'
 import { cn, formatBusinessDays, formatPrice } from '@/lib/utils'
 import { useDeliveryOptions } from '@/lib/hooks/use-delivery-options'
@@ -12,9 +13,7 @@ import type { DeliveryAddress, RecipientDetails } from '@/lib/recipient.types'
 /** The printed or handwritten copy being paid for, at its price before delivery. */
 export type CheckoutCopy = { label: string; price: number }
 
-const controlClass =
-  'h-11 w-full rounded-lg border border-border bg-card px-3 text-body text-foreground placeholder:text-muted-foreground/60 focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand'
-const labelClass = 'mb-1.5 block text-body-sm font-medium text-ink-soft'
+const labelClass = 'mb-1.5 block text-body font-medium text-foreground'
 
 /** One page: where it goes, what it costs, and Pay. Delivery has no price until a state is chosen. */
 export function NodCheckout({
@@ -178,7 +177,7 @@ export function NodCheckout({
                       setCountry(e.target.value)
                       setRegion('')
                     }}
-                    className={controlClass}
+                    className={fieldClass}
                   >
                     {!country && <option value="">Select country</option>}
                     {countries.map((c) => <option key={c.isoCode} value={c.isoCode}>{c.name}</option>)}
@@ -187,7 +186,7 @@ export function NodCheckout({
                 <div className="min-w-0">
                   <label htmlFor="checkout-state" className={labelClass}>State</label>
                   {states?.length !== 0 ? (
-                    <select id="checkout-state" disabled={!states} value={states ? region : ''} onChange={(e) => { setRegion(e.target.value); setArea('') }} className={controlClass}>
+                    <select id="checkout-state" disabled={!states} value={states ? region : ''} onChange={(e) => { setRegion(e.target.value); setArea('') }} className={fieldClass}>
                       <option value="">Select state</option>
                       {states?.map((s) => <option key={s.isoCode} value={s.name}>{s.name}</option>)}
                     </select>
@@ -198,7 +197,7 @@ export function NodCheckout({
                       value={region}
                       onChange={(e) => setRegion(e.target.value)}
                       placeholder="State or region"
-                      className={controlClass}
+                      className={fieldClass}
                     />
                   )}
                 </div>
@@ -209,7 +208,7 @@ export function NodCheckout({
                       id="checkout-area"
                       value={areaMissing ? '' : area}
                       onChange={(e) => setArea(e.target.value)}
-                      className={controlClass}
+                      className={fieldClass}
                     >
                       <option value="">Select area</option>
                       {areas.map((a) => <option key={a} value={a}>{a}</option>)}
@@ -225,7 +224,7 @@ export function NodCheckout({
                     onChange={(e) => setAddress(e.target.value)}
                     placeholder="House number, street, area"
                     autoComplete="off"
-                    className={controlClass}
+                    className={fieldClass}
                   />
                 </div>
               </div>
@@ -339,7 +338,7 @@ export function NodCheckout({
                 variant="brand"
                 onClick={() => void handlePay()}
                 disabled={!canPay || placing}
-                className="h-11 w-full rounded-full text-body font-semibold"
+                className="w-full"
               >
                 {placing
                   ? <><Spinner size="sm" />Starting payment…</>

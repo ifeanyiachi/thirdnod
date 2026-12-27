@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useRouter, type ErrorComponentProps } from '@tanstack/react-router'
 import { RotateCcw, ArrowLeft, Home, LogIn, ChevronDown } from 'lucide-react'
-import { Button } from '@/components/ui/button'
+import { Button } from '@/components/ui/app-button'
 import { cn } from '@/lib/utils'
 import {
   NotFoundIllustration,

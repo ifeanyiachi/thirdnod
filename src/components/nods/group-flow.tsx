@@ -8,20 +8,19 @@ import type { Person } from '@/lib/group-invite-links'
 import type { OccasionKey } from '@/lib/occasions'
 import { uploadGroupCoverPhoto } from '@/lib/upload.functions'
 import { cn } from '@/lib/utils'
+import { fieldClass } from '@/components/ui/input'
+import { buttonVariants } from '@/components/ui/app-button'
 import { DesignSwatch, type CoverChoice, type CoverOptions } from './group-cover-picker'
 
 /** Pieces shared by the Group Nod create steps and the invite page they end on. */
 
-const pill = 'inline-flex cursor-pointer items-center justify-center gap-2 rounded-full disabled:cursor-default disabled:opacity-45'
-
 export const flow = {
-  input:
-    'min-h-12 w-full min-w-0 rounded-xl border border-muted-foreground/70 bg-card px-4 text-body-lg font-medium text-foreground placeholder:text-muted-foreground',
-  label: 'flex flex-col gap-2 text-body-lg font-semibold text-foreground',
-  optional: 'font-medium text-muted-foreground',
-  primary: cn(pill, 'min-h-13 bg-gather-accent px-8 text-title-sm text-white'),
-  outline: cn(pill, 'min-h-12 border-[1.5px] border-gather-accent bg-card px-6 text-body-lg font-semibold text-gather-accent'),
-  neutral: cn(pill, 'min-h-13 border-[1.5px] border-muted-foreground/70 bg-card px-8 text-title-sm text-foreground'),
+  input: fieldClass,
+  label: 'flex flex-col gap-1.5 text-body font-medium text-foreground',
+  optional: 'font-normal text-muted-foreground',
+  primary: cn(buttonVariants(), 'bg-gather-accent text-white hover:bg-gather-accent/90'),
+  outline: cn(buttonVariants({ variant: 'outline' }), 'border-gather-accent text-gather-accent'),
+  neutral: buttonVariants({ variant: 'outline' }),
   error: 'text-body font-medium text-destructive-strong',
 }
 
@@ -62,7 +61,7 @@ export function FlowPage({
   )
 }
 
-export const flowBackClass = 'inline-flex min-h-11 cursor-pointer items-center gap-2 text-body-lg font-semibold text-foreground'
+export const flowBackClass = 'inline-flex min-h-11 cursor-pointer items-center gap-2 text-body font-semibold text-foreground'
 
 const FACES = 8
 
@@ -210,7 +209,7 @@ export function NodDesigner({
               onClick={() => onChange({ designId: d.id, photoUrl: null })}
               className={cn('size-11 cursor-pointer rounded-xl p-0.5', on ? 'ring-3 ring-gather-ink' : 'ring-1 ring-gather-seat-dim')}
             >
-              <DesignSwatch design={d} accent={choice.accent} className="size-10 rounded-[10px]" />
+              <DesignSwatch design={d} accent={choice.accent} className="size-10 rounded-lg" />
             </button>
           )
         })}
@@ -244,7 +243,7 @@ export function NodDesigner({
                 <button
                   type="button"
                   aria-label={`Font: ${font?.familyName ?? 'Default'}`}
-                  className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-xl border-[1.5px] border-muted-foreground/70 bg-card px-3 text-body-lg"
+                  className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-lg border-[1.5px] border-border bg-card px-3 text-body"
                 >
                   <span className="max-w-24 truncate" style={font ? { fontFamily: fontStack(font) } : undefined}>
                     {font?.familyName ?? 'Default'}
@@ -264,7 +263,7 @@ export function NodDesigner({
               />
             </PopoverContent>
           </Popover>
-          <label className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-xl border-[1.5px] border-dashed border-muted-foreground/70 px-3.5 text-body-lg font-semibold has-focus-visible:ring-2 has-focus-visible:ring-ring">
+          <label className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-lg border-[1.5px] border-dashed border-muted-foreground/70 px-3.5 text-body font-semibold has-focus-visible:ring-2 has-focus-visible:ring-ring">
             {uploading ? <Spinner size="sm" /> : <ImagePlus aria-hidden="true" className="size-4.5" />}
             Photo
             <input

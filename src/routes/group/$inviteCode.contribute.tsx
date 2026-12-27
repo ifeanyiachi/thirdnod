@@ -7,6 +7,8 @@ import { getActiveAssets } from '@/lib/assets.functions'
 import { afterSignLink, ComposeBackLabel, GroupCompose } from '@/components/nods/group-compose'
 import type { Background, Swatch } from '@/components/nods/nod-editor.types'
 import { Skeleton } from '@/components/ui/skeleton'
+import { buttonVariants } from '@/components/ui/app-button'
+import { cn } from '@/lib/utils'
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
@@ -59,7 +61,7 @@ function GuestComposePage() {
         <Link
           to="/group/$inviteCode"
           params={{ inviteCode }}
-          className="mt-6 rounded-full bg-foreground px-6 py-2 text-body font-medium text-background hover:opacity-90"
+          className={cn(buttonVariants(), 'mt-6')}
         >
           Go back
         </Link>

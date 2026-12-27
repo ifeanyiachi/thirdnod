@@ -5,6 +5,7 @@ import { cn } from '@/lib/utils'
 import { formatDuration } from '@/lib/group-checklist'
 import { revealReactionLabel } from '@/lib/group-reveal'
 import type { CardStyle } from '@/lib/services/group-card-style'
+import { buttonVariants } from '@/components/ui/app-button'
 import { useCoverFont } from './group-cover'
 
 /** The card's own backdrop, in the same order the reveal applies it. */
@@ -97,7 +98,7 @@ export function GroupCardThumb({
             type="button"
             onClick={onApprove}
             disabled={approving}
-            className="mt-2 flex h-7 w-full items-center justify-center gap-1 rounded-full bg-gather-accent text-micro font-medium text-white disabled:opacity-60"
+            className={cn(buttonVariants({ size: 'sm' }), 'mt-2 w-full bg-gather-accent text-white hover:bg-gather-accent/90')}
           >
             {approving ? <Spinner size="sm" /> : <><Check className="size-3" />Approve</>}
           </button>

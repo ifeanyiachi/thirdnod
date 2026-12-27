@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Link } from '@tanstack/react-router'
 import { Check, Circle } from 'lucide-react'
 import { Logo } from '@/components/brand/logo'
-import { Button } from '@/components/ui/button'
+import { Button } from '@/components/ui/app-button'
 import { Input } from '@/components/ui/input'
 import { cn } from '@/lib/utils'
 import { BouquetArt, BudArt, WiltedArt } from './flower-art'
@@ -63,21 +63,19 @@ export function FormError({ children }: { children: React.ReactNode }) {
 
 export const authLinkClass =
   'font-semibold text-brand-strong underline underline-offset-4 hover:text-brand-deep'
-export const authLabelClass = 'text-body font-semibold text-ink-soft'
-export const authInputClass = 'h-12 border-placeholder px-3.5'
-export const authButtonClass = 'h-12 w-full rounded-lg text-body-lg font-semibold'
+export const authLabelClass = 'text-body font-medium text-foreground'
 
 /** Password input with a Show/Hide button. */
 export function PasswordInput({ className, ...props }: Omit<React.ComponentProps<typeof Input>, 'type' | 'size'>) {
   const [visible, setVisible] = useState(false)
   return (
     <div className="relative">
-      <Input {...props} size="lg" type={visible ? 'text' : 'password'} className={cn(authInputClass, 'pr-18', className)} />
+      <Input {...props} size="lg" type={visible ? 'text' : 'password'} className={cn('pr-18', className)} />
       <button
         type="button"
         onClick={() => setVisible((v) => !v)}
         aria-label={visible ? 'Hide password' : 'Show password'}
-        className="absolute right-0.5 top-0.5 h-11 rounded-md px-3.5 text-body font-semibold text-ink-soft hover:text-foreground focus-visible:outline-2 focus-visible:outline-brand"
+        className="absolute right-0.5 top-0.5 h-10 rounded-md px-3.5 text-body font-semibold text-ink-soft hover:text-foreground focus-visible:outline-2 focus-visible:outline-brand"
       >
         {visible ? 'Hide' : 'Show'}
       </button>
@@ -120,7 +118,7 @@ export function GoogleSignIn({ onClick }: { onClick: () => void }) {
       <div className="flex items-center gap-3.5 text-body text-muted-foreground before:h-px before:flex-1 before:bg-border after:h-px after:flex-1 after:bg-border">
         or
       </div>
-      <Button variant="outline" size="lg" className={cn(authButtonClass, 'gap-2.5 bg-card')} onClick={onClick}>
+      <Button variant="outline" className="w-full" onClick={onClick}>
         <svg aria-hidden="true" className="size-4.5" viewBox="0 0 24 24">
           <path
             d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92a5.06 5.06 0 0 1-2.2 3.32v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.1z"

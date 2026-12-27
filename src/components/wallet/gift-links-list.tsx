@@ -7,6 +7,7 @@ import {
 import { Spinner } from '@/components/ui/spinner'
 import { EmptyState } from '@/components/workspace/empty-state'
 import { cn, formatPrice, formatRelativeDate } from '@/lib/utils'
+import { Button } from '@/components/ui/app-button'
 
 type GiftLink = {
   id: string
@@ -88,22 +89,22 @@ export function GiftLinksList({
             Page {page} of {totalPages}
           </p>
           <div className="flex gap-1">
-            <button
-              type="button"
+            <Button
+              variant="outline"
+              size="sm"
               onClick={() => onPageChange(page - 1)}
               disabled={page <= 1}
-              className="rounded px-2.5 py-1 text-caption font-medium text-muted-foreground transition-colors hover:bg-muted disabled:opacity-40"
             >
               Previous
-            </button>
-            <button
-              type="button"
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
               onClick={() => onPageChange(page + 1)}
               disabled={page >= totalPages}
-              className="rounded px-2.5 py-1 text-caption font-medium text-muted-foreground transition-colors hover:bg-muted disabled:opacity-40"
             >
               Next
-            </button>
+            </Button>
           </div>
         </div>
       )}

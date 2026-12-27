@@ -1,6 +1,7 @@
 import { memo } from 'react'
 import { Check, ChevronRight, CreditCard, Package } from 'lucide-react'
 import { cn, formatPrice } from '@/lib/utils'
+import { Badge } from '@/components/ui/badge'
 
 type ProductRowProps = {
   slug: string
@@ -65,10 +66,10 @@ export const ProductRow = memo(function ProductRow({
             <s className="text-caption font-normal text-muted-foreground">{formatPrice(basePrice, currencyCode)}</s>
           )}
           {inCart && (
-            <span className="flex items-center gap-1 rounded-full bg-brand/10 px-2 py-0.5 text-micro font-semibold text-brand-strong">
+            <Badge variant="count" shape="pill" className="bg-brand-soft text-brand-strong">
               <Check className="size-3" />
               Added
-            </span>
+            </Badge>
           )}
         </span>
       </span>

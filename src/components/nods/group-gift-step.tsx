@@ -6,6 +6,7 @@ import { GIFT_BOX_MAX, giftBoxTotal, type GiftBox, type GiftBoxItem, type GiftMo
 import { getShopProducts } from '@/lib/shop.functions'
 import { uploadCustomGiftImage } from '@/lib/upload.functions'
 import { cn, formatPrice } from '@/lib/utils'
+import { textareaFieldClass } from '@/components/ui/input'
 import { flow } from './group-flow'
 
 export const GIFT_MODE_LABELS: Record<GiftMode, string> = {
@@ -41,7 +42,7 @@ export function GiftStep({
 
   const addButtons = (
     <div className="flex flex-wrap gap-2.5">
-      <button type="button" onClick={() => setAdding('shop')} className={cn(flow.outline, 'bg-gather-accent text-white')}>
+      <button type="button" onClick={() => setAdding('shop')} className={flow.primary}>
         Add from shop
       </button>
       <button type="button" disabled={full} onClick={() => setAdding('custom')} className={flow.outline}>
@@ -275,7 +276,7 @@ function CustomGiftForm({ onAdd, onClose }: { onAdd: (item: GiftBoxItem) => void
             onChange={(e) => setNote(e.target.value)}
             placeholder="Why this, or where it’s from"
             maxLength={1000}
-            className={cn(flow.input, 'resize-none py-3')}
+            className={cn(textareaFieldClass, 'resize-none')}
           />
         </label>
         <label className="flex min-h-15 cursor-pointer items-center gap-3 rounded-xl border-[1.5px] border-dashed border-muted-foreground/70 p-2 pr-4 text-body-lg font-semibold has-focus-visible:ring-2 has-focus-visible:ring-ring">

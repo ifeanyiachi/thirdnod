@@ -8,6 +8,7 @@ import { formatSignBy } from '@/lib/group-invite-links'
 import { signedLine } from '@/lib/group-invite-public'
 import { Skeleton } from '@/components/ui/skeleton'
 import { cn } from '@/lib/utils'
+import { buttonVariants } from '@/components/ui/app-button'
 
 export const Route = createFileRoute('/group/$inviteCode/')({
   loader: ({ params }) => getGroupNodByInvite({ data: params.inviteCode }),
@@ -65,7 +66,7 @@ function InvitePage() {
         </p>
         <Link
           to="/"
-          className="mt-6 rounded-full bg-foreground px-6 py-2 text-body font-medium text-background hover:opacity-90"
+          className={cn(buttonVariants(), 'mt-6')}
         >
           Go home
         </Link>

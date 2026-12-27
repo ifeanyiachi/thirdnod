@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { getDesignDefaults, type ResolvedDefaults } from '@/lib/assets.functions'
 import { getGroupNodPreview } from '@/lib/group-publish.functions'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog'
+import { Button } from '@/components/ui/app-button'
 import { GroupEnvelope } from './group-envelope'
 import type { EnvelopeData } from './group-envelope-parts'
 
@@ -48,13 +49,12 @@ export function GroupCardPreview({
             <DialogTitle className="truncate">{name ? `What ${name} will open` : 'Preview'}</DialogTitle>
             <DialogDescription className="truncate text-body-sm">Approved cards only. Nothing is saved.</DialogDescription>
           </div>
-          <button
-            type="button"
+          <Button
+            variant="outline"
             onClick={() => onOpenChange(false)}
-            className="inline-flex min-h-11 shrink-0 items-center rounded-full border border-border bg-white px-5 text-body font-semibold text-foreground"
           >
             Close<span className="max-sm:sr-only"> preview</span>
-          </button>
+          </Button>
         </div>
         <div className="min-h-0 flex-1 overflow-y-auto">
           {loaded && !empty ? (

@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useNavigate } from '@tanstack/react-router'
 import { cn } from '@/lib/utils'
+import { buttonVariants } from '@/components/ui/app-button'
 
 /**
  * "Who do you want to thank?" name input. Opens the composer with the name
@@ -57,7 +58,7 @@ export function SendNodForm({
       />
       <button
         type="submit"
-        className="inline-flex h-[52px] flex-[1_1_auto] items-center justify-center whitespace-nowrap rounded-full bg-brand px-[26px] text-body-lg font-semibold text-white transition-colors hover:bg-brand-strong focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-brand/45 focus-visible:ring-offset-2 sm:flex-none"
+        className={cn(buttonVariants({ variant: 'brand', size: 'lg' }), 'flex-[1_1_auto]')}
       >
         Send a nod
       </button>

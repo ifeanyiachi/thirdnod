@@ -6,10 +6,9 @@ import {
   claimAccount,
 } from '@/lib/workspace-provision.functions'
 import { signIn } from '@/lib/auth-client'
-import { Button } from '@/components/ui/button'
-
-const inputClass =
-  'w-full rounded-lg border border-border bg-transparent px-3 py-2 text-body text-foreground placeholder:text-muted-foreground/50 focus:outline-none focus:ring-1 focus:ring-border'
+import { Button, buttonVariants } from '@/components/ui/app-button'
+import { fieldClass } from '@/components/ui/input'
+import { cn } from '@/lib/utils'
 
 export const Route = createFileRoute('/claim-account')({
   validateSearch: (search: Record<string, unknown>) => ({
@@ -36,7 +35,7 @@ function ClaimAccountPage() {
     return (
       <CenteredCard>
         <Lock className="mx-auto size-10 text-muted-foreground/40" />
-        <h1 className="mt-4 text-title-sm text-foreground">
+        <h1 className="mt-4 text-title-lg text-foreground">
           Invalid Link
         </h1>
         <p className="mt-2 text-body text-muted-foreground">
@@ -44,9 +43,9 @@ function ClaimAccountPage() {
         </p>
         <Link
           to="/login"
-          className="mt-6 inline-block rounded-full bg-brand px-5 py-2 text-body font-medium text-white transition-colors hover:bg-brand/90"
+          className={cn(buttonVariants(), 'mt-6')}
         >
-          Go to Sign In
+          Go to sign in
         </Link>
       </CenteredCard>
     )
@@ -117,7 +116,7 @@ function ClaimAccountPage() {
           <Building2 className="size-7 text-brand" />
         </span>
       )}
-      <h1 className="mt-4 text-title-sm text-foreground">
+      <h1 className="mt-4 text-title-lg text-foreground">
         Set up your account
       </h1>
       {claim.workspaceName && (
@@ -149,7 +148,7 @@ function ClaimAccountPage() {
               required
               minLength={8}
               autoComplete="new-password"
-              className={inputClass}
+              className={fieldClass}
             />
           </div>
           <div className="grid gap-1.5">
@@ -167,7 +166,7 @@ function ClaimAccountPage() {
               required
               minLength={8}
               autoComplete="new-password"
-              className={inputClass}
+              className={fieldClass}
             />
           </div>
           <Button type="submit" disabled={submitting} className="w-full">

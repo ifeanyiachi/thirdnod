@@ -4,12 +4,10 @@ import { authClient } from '@/lib/auth-client'
 import {
   AuthSplit,
   FormError,
-  authButtonClass,
-  authInputClass,
   authLabelClass,
   authLinkClass,
 } from '@/components/auth/auth-form'
-import { Button, buttonVariants } from '@/components/ui/button'
+import { Button, buttonVariants } from '@/components/ui/app-button'
 import { Input } from '@/components/ui/input'
 import { cn } from '@/lib/utils'
 
@@ -50,7 +48,7 @@ function ForgotPasswordPage() {
         title="Check your email"
         description={`If an account exists for ${email}, we sent a password reset link.`}
       >
-        <Link to="/login" className={cn(buttonVariants({ variant: 'outline', size: 'lg' }), authButtonClass, 'bg-card')}>
+        <Link to="/login" className={cn(buttonVariants({ variant: 'outline' }), 'w-full')}>
           Back to sign in
         </Link>
       </AuthSplit>
@@ -76,10 +74,9 @@ function ForgotPasswordPage() {
             onChange={(e) => setEmail(e.target.value)}
             required
             autoComplete="email"
-            className={authInputClass}
           />
         </div>
-        <Button type="submit" size="lg" className={authButtonClass} disabled={loading}>
+        <Button type="submit" className="w-full" disabled={loading}>
           {loading ? 'Sending…' : 'Send reset link'}
         </Button>
       </form>

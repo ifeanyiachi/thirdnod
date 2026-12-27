@@ -10,7 +10,7 @@ import {
 import { getOrder } from '@/lib/order.functions'
 import { AppShell } from '@/components/layout/app-shell'
 import { getCartItemCount } from '@/lib/cart.functions'
-import { Button } from '@/components/ui/button'
+import { Button } from '@/components/ui/app-button'
 import { getProfileUrl } from '@/lib/constants'
 import { formatPrice } from '@/lib/utils'
 
@@ -192,13 +192,13 @@ function OrderConfirmationPage() {
             {/* Actions */}
             <div className="mt-6 flex flex-col items-center gap-3 sm:flex-row sm:justify-center">
               <Link to="/nods/new" search={{ fromCart: undefined, draftId: undefined, recipientName: undefined, recipientEmail: undefined }}>
-                <Button variant="brand" className="gap-2">
+                <Button variant="brand">
                   Create a Nod
                   <ArrowRight className="size-4" />
                 </Button>
               </Link>
               <Link to="/shop">
-                <Button variant="outline" className="gap-2">
+                <Button variant="outline">
                   <ShoppingBag className="size-4" />
                   Continue Shopping
                 </Button>

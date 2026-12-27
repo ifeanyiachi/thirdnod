@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { RotateCcw } from 'lucide-react'
-import { Button } from '@/components/ui/button'
+import { Button } from '@/components/ui/app-button'
 import { AudioRecorder } from '@/components/nods/audio-recorder'
 
 /**
@@ -52,21 +52,21 @@ export function VoiceNotePanel({
         {(pending || showingSaved) && (
           <Button
             variant="outline"
-            className="h-10 flex-1 rounded-full"
+            className="flex-1"
             onClick={() => {
               setPending(null)
               setRerecording(true)
               setTake((t) => t + 1)
             }}
           >
-            <RotateCcw className="mr-1.5 size-3.5" />
+            <RotateCcw className="size-3.5" />
             Re-record
           </Button>
         )}
         {pending ? (
           <Button
             variant="brand"
-            className="h-10 flex-1 rounded-full"
+            className="flex-1"
             onClick={() => {
               onUse(pending.blob, pending.duration)
               setPending(null)
@@ -78,7 +78,7 @@ export function VoiceNotePanel({
           </Button>
         ) : (
           showingSaved && (
-            <Button variant="brand" className="h-10 flex-1 rounded-full" onClick={onClose}>
+            <Button variant="brand" className="flex-1" onClick={onClose}>
               Done
             </Button>
           )

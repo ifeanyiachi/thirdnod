@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Send } from 'lucide-react'
-import { Input } from '@/components/ui/input'
+import { Input, fieldClass, textareaFieldClass } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Textarea } from '@/components/ui/textarea'
@@ -13,11 +13,10 @@ import {
 } from '@/lib/contact-message'
 import { sendContactMessage } from '@/lib/contact-message.functions'
 import { cn } from '@/lib/utils'
+import { Button } from '@/components/ui/app-button'
 
 type Status = 'idle' | 'sending' | 'sent' | 'rate-limited' | 'send-failed'
 type Errors = Partial<Record<'name' | 'email' | 'message', string>>
-
-const FIELD = 'rounded-xl border bg-white px-3.5 text-body-lg'
 
 export function ContactForm({ className }: { className?: string }) {
   const [topic, setTopic] = useState<ContactTopic>(CONTACT_TOPIC_NAMES[0])
@@ -85,7 +84,6 @@ export function ContactForm({ className }: { className?: string }) {
               onChange={(e) => setName(e.target.value)}
               aria-invalid={!!errors.name}
               aria-describedby={errors.name ? 'contact-name-error' : undefined}
-              className={FIELD}
             />
           </Field>
 
@@ -102,13 +100,12 @@ export function ContactForm({ className }: { className?: string }) {
               onChange={(e) => setEmail(e.target.value)}
               aria-invalid={!!errors.email}
               aria-describedby={errors.email ? 'contact-email-error' : undefined}
-              className={FIELD}
             />
           </Field>
 
           <Field id="contact-topic" label="Topic">
             <Select value={topic} onValueChange={(v) => v && setTopic(v)}>
-              <SelectTrigger id="contact-topic" className={cn(FIELD, 'h-11')}>
+              <SelectTrigger id="contact-topic" className={fieldClass}>
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -132,7 +129,7 @@ export function ContactForm({ className }: { className?: string }) {
               onChange={(e) => setMessage(e.target.value)}
               aria-invalid={!!errors.message}
               aria-describedby={errors.message ? 'contact-message-error' : undefined}
-              className={cn(FIELD, 'py-2.5')}
+              className={textareaFieldClass}
             />
           </Field>
 
@@ -148,14 +145,14 @@ export function ContactForm({ className }: { className?: string }) {
             </p>
           )}
 
-          <button
+          <Button
+            variant="brand"
             type="submit"
             disabled={status === 'sending'}
-            className="inline-flex h-12 items-center justify-center gap-2 rounded-full bg-brand px-7 text-body-lg font-semibold text-white transition-colors hover:bg-brand-strong focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-brand/45 focus-visible:ring-offset-2 disabled:opacity-60"
           >
             <Send aria-hidden="true" className="size-4" />
             {status === 'sending' ? 'Sending…' : 'Send message'}
-          </button>
+          </Button>
         </form>
       )}
     </div>
@@ -175,7 +172,7 @@ function Field({
 }) {
   return (
     <div className="flex flex-col gap-2">
-      <Label htmlFor={id} className="text-body-sm font-semibold">
+      <Label htmlFor={id} className="text-body font-medium">
         {label}
       </Label>
       {children}
