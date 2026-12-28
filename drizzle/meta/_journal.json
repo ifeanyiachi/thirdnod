@@ -407,6 +407,13 @@
       "when": 1790179200000,
       "tag": "0057_admin_audit_tables",
       "breakpoints": true
+    },
+    {
+      "idx": 58,
+      "version": "7",
+      "when": 1790265600000,
+      "tag": "0058_admin_two_factor",
+      "breakpoints": true
     }
   ]
 }
