@@ -520,6 +520,94 @@ test.describe('refunds', () => {
   })
 })
 
+test.describe('an admin cancelling an order', () => {
+  let admin: Person
+  test.beforeAll(async () => {
+    admin = await createPerson('canceller')
+    await db.update(users).set({ adminRole: 'admin' }).where(eq(users.id, admin.id))
+  })
+
+  const cancel = async (orderId: string, refund?: 'full' | 'none', headers: Record<string, string> = {}) => {
+    const res = await api.post('/api/admin/orders/cancel', {
+      headers: { 'x-thirdnod-admin-secret': process.env.ADMIN_PAYMENT_API_SECRET!, 'x-thirdnod-admin-user-id': admin.id, ...headers },
+      data: { orderId, refund, reason: 'Asked for it' },
+    })
+    return { status: res.status(), body: (await res.json()) as { error?: string; status?: string; refund?: string } }
+  }
+  const payFor = async (order: Awaited<ReturnType<typeof insertOrder>>) => {
+    expect(await webhook('collection.succeeded', order.data)).toBe(200)
+    expect((await readOrder(order.orderId)).paymentStatus).toBe('completed')
+  }
+
+  test('that is unpaid gives back the stock and wallet credit', async () => {
+    const order = await insertOrder({ type: 'physical', credit: 900 })
+    expect(await cancel(order.orderId)).toMatchObject({ status: 200, body: { status: 'cancelled', refund: 'none' } })
+    expect(await readOrder(order.orderId)).toMatchObject({ status: 'cancelled', paymentStatus: 'failed' })
+    expect(await readStock(order.productId)).toBe(5)
+    expect(await readBalance(buyer)).toBe(900)
+    expect((await cancel(order.orderId)).status).toBe(400)
+    expect(await readStock(order.productId)).toBe(5)
+
+    // The customer was still on the payment page.
+    await webhook('collection.succeeded', order.data)
+    await eventually(async () => (await readPayment(order.paymentId)).status).toBe('refunded')
+  })
+
+  test('that is paid needs a choice about the refund', async () => {
+    const order = await insertOrder({ type: 'physical', credit: 900 })
+    await payFor(order)
+    const refused = await cancel(order.orderId)
+    expect(refused.status).toBe(400)
+    expect(refused.body.error).toContain('Choose whether to refund')
+    expect((await readOrder(order.orderId)).status).toBe('confirmed')
+
+    expect(await cancel(order.orderId, 'full')).toMatchObject({ status: 200, body: { refund: 'done' } })
+    expect(await readOrder(order.orderId)).toMatchObject({ status: 'refunded', paymentStatus: 'refunded' })
+    expect(refundsSent()).toHaveLength(1)
+    expect(await readStock(order.productId)).toBe(5)
+    expect(await readBalance(buyer)).toBe(900)
+  })
+
+  test('without a refund keeps the money, and still gives back the stock', async () => {
+    const order = await insertOrder({ type: 'physical', credit: 900 })
+    await payFor(order)
+    expect((await cancel(order.orderId, 'none')).status).toBe(200)
+    expect(await readOrder(order.orderId)).toMatchObject({ status: 'cancelled', paymentStatus: 'completed' })
+    expect(refundsSent()).toHaveLength(0)
+    expect(await readStock(order.productId)).toBe(5)
+    expect(await readBalance(buyer)).toBe(0)
+  })
+
+  test('changes nothing when the refund is refused', async () => {
+    const order = await insertOrder({ type: 'physical' })
+    await payFor(order)
+    bachs.refundStatus = 'error'
+    expect((await cancel(order.orderId, 'full')).body.error).toContain('Not cancelled')
+    expect((await readOrder(order.orderId)).status).toBe('confirmed')
+    expect(await readStock(order.productId)).toBe(4)
+  })
+
+  test('twice at once gives everything back once', async () => {
+    const order = await insertOrder({ type: 'physical', credit: 900 })
+    await payFor(order)
+    const results = await Promise.all(Array.from({ length: 4 }, () => cancel(order.orderId, 'full')))
+    expect(results.filter((r) => r.status === 200)).toHaveLength(1)
+    expect(refundsSent()).toHaveLength(1)
+    expect(await readStock(order.productId)).toBe(5)
+    expect(await readBalance(buyer)).toBe(900)
+  })
+
+  test('is refused once something has shipped, and for anyone but an admin', async () => {
+    const order = await insertOrder({ type: 'physical' })
+    await payFor(order)
+    expect((await cancel(order.orderId, 'full', { 'x-thirdnod-admin-secret': 'wrong' })).status).toBe(401)
+    expect((await cancel(order.orderId, 'full', { 'x-thirdnod-admin-user-id': buyer.id })).status).toBe(403)
+    await db.update(orderItems).set({ fulfillmentStatus: 'shipped' }).where(eq(orderItems.orderId, order.orderId))
+    expect((await cancel(order.orderId, 'full')).body.error).toContain('shipped')
+    expect(refundsSent()).toHaveLength(0)
+  })
+})
+
 test('the wallet always matches its history', async () => {
   const order = await insertOrder({ credit: 900, createdAt: LONG_AGO() })
   await cron('stale-orders')
