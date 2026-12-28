@@ -15,7 +15,7 @@ import { products } from '../../../src/lib/db/schema/shop'
 import { storeCreditTransactions, storeCreditWallets } from '../../../src/lib/db/schema/store-credits'
 import { users } from '../../../src/lib/db/schema/users'
 import { wishlistItems, wishlists } from '../../../src/lib/db/schema/wishlist'
-import { callServerFn, canRun, createPerson, db, uuid, type Person } from './call'
+import { callServerFn, canRun, createPerson, db, randomIp, uuid, type Person } from './call'
 import { startServer, waitUntilUp } from './server'
 
 test.skip(!canRun, 'needs the local CI database (db.localtest.me)')
@@ -277,6 +277,114 @@ test.describe('store credit', () => {
     expect(guesses[0]!.result).toEqual({ valid: false })
     expect(guesses.at(-1)!.error).toContain('Too many')
     expect(guesses.at(-2)!.error).toContain('Too many')
+  })
+
+  async function insertGift(values: Partial<typeof giftLinks.$inferInsert> = {}) {
+    const [gift] = await db
+      .insert(giftLinks)
+      .values({ token: uuid(), orderId: (await insertOrder()).orderId, createdByUserId: buyer.id, expiresAt: new Date(Date.now() + 600_000), ...values })
+      .returning({ id: giftLinks.id, token: giftLinks.token })
+    return gift!
+  }
+
+  test("gift links can't be found by trying them", async () => {
+    const gift = await insertGift()
+    const guesser = await createPerson('guesser')
+    const from = (ip: string, name: string, data: unknown, method: 'GET' | 'POST' = 'POST') =>
+      callServerFn(api, guesser, 'gift-link.functions.ts', name, { data, method, ip, origin })
+
+    // Opening a real gift never counts, however often.
+    const shared = randomIp()
+    const opened = await Promise.all(Array.from({ length: 35 }, () => from(shared, 'getGiftLink', { token: gift.token }, 'GET')))
+    expect(opened.map((r) => r.error)).toEqual(opened.map(() => null))
+
+    const ip = randomIp()
+    const wrong = await Promise.all(Array.from({ length: 30 }, () => from(ip, 'getGiftLink', { token: uuid() }, 'GET')))
+    expect(wrong.every((r) => r.error === 'Gift link not found')).toBe(true)
+    // Past the limit a right guess is refused as well, on every way in.
+    expect((await from(ip, 'getGiftLink', { token: gift.token }, 'GET')).error).toContain('Too many tries')
+    expect((await from(ip, 'validateClaimPassword', { token: gift.token, password: '' })).error).toContain('Too many tries')
+    expect((await from(ip, 'claimGiftLink', { token: gift.token })).error).toContain('Too many tries')
+    expect((await from(randomIp(), 'claimGiftLink', { token: gift.token })).error).toBeNull()
+  })
+
+  test('one account can only try to claim so often', async () => {
+    const guesser = await createPerson('guesser')
+    const attempt = () => call(guesser, 'gift-link.functions.ts', 'claimGiftLink', { token: uuid() })
+    for (let i = 0; i < 20; i++) expect((await attempt()).error).toBe('Gift link not found')
+    expect((await attempt()).error).toContain('Too many tries')
+  })
+
+  test('the sender can put a password on a gift, and nothing in it shows without it', async () => {
+    const gift = await insertGift()
+    const friend = await createPerson('friend')
+    const open = () => call(friend, 'gift-link.functions.ts', 'getGiftLink', { token: gift.token }, 'GET')
+    const claim = (password?: string) => call(friend, 'gift-link.functions.ts', 'claimGiftLink', { token: gift.token, password })
+    const setPassword = (who: Person, password: string | null) => call(who, 'gift-link.functions.ts', 'setGiftPassword', { giftLinkId: gift.id, password })
+
+    expect((await open()).result.contents.items).toHaveLength(1)
+    expect((await setPassword(friend, 'mine now')).error).not.toBeNull()
+    expect((await setPassword(buyer, 'abc')).error).not.toBeNull()
+    expect((await setPassword(buyer, 'first one')).result).toEqual({ hasPassword: true })
+    expect((await setPassword(buyer, 'open sesame')).result).toEqual({ hasPassword: true })
+
+    const locked = await open()
+    expect(locked.result).toMatchObject({ hasPassword: true, contents: null, senderName: buyer.name })
+    expect(locked.raw).not.toContain('1000')
+    expect(locked.raw).not.toContain('scrypt')
+    const mine = await call(buyer, 'gift-link.functions.ts', 'getUserGiftLinks', {}, 'GET')
+    expect(mine.result.links[0].hasPassword).toBe(true)
+    expect(mine.raw).not.toContain('scrypt')
+
+    expect((await claim()).error).toBe('Password required')
+    expect((await claim('first one')).error).toBe('Invalid password')
+    const unlocked = await call(friend, 'gift-link.functions.ts', 'validateClaimPassword', { token: gift.token, password: 'open sesame' })
+    expect(unlocked.result.contents.items).toHaveLength(1)
+    expect((await claim('open sesame')).error).toBeNull()
+    expect(await readBalance(friend)).toBe(1000)
+    // Claimed: there is nothing left to protect.
+    expect((await setPassword(buyer, null)).error).not.toBeNull()
+  })
+
+  test('a password can be taken off again', async () => {
+    const gift = await insertGift()
+    await call(buyer, 'gift-link.functions.ts', 'setGiftPassword', { giftLinkId: gift.id, password: 'open sesame' })
+    expect((await call(buyer, 'gift-link.functions.ts', 'setGiftPassword', { giftLinkId: gift.id, password: null })).result).toEqual({ hasPassword: false })
+    expect((await call(await createPerson('friend'), 'gift-link.functions.ts', 'claimGiftLink', { token: gift.token })).error).toBeNull()
+  })
+
+  test('the password works on the pages: set in the wallet, asked for on the gift', async ({ browser }) => {
+    const gift = await insertGift()
+    const friend = await createPerson('friend')
+    const pageAs = async (who: Person) => {
+      const context = await browser.newContext({ baseURL: origin })
+      const [name, value] = who.cookie.split('=') as [string, string]
+      await context.addCookies([{ name, value, url: origin }])
+      return context.newPage()
+    }
+
+    const wallet = await pageAs(buyer)
+    await wallet.goto('/wallet')
+    await wallet.waitForLoadState('networkidle')
+    await wallet.getByRole('tab', { name: /Sent Gifts/ }).click()
+    await wallet.getByRole('button', { name: 'Add password' }).click()
+    await wallet.getByLabel('Password', { exact: true }).fill('open sesame')
+    await wallet.getByRole('button', { name: 'Save password' }).click()
+    await expect(wallet.getByRole('button', { name: 'Change password' })).toBeVisible()
+
+    const claim = await pageAs(friend)
+    await claim.goto(`/gift/claim/${gift.token}`)
+    await claim.waitForLoadState('networkidle')
+    await expect(claim.getByText('Gift contents')).toHaveCount(0)
+    await claim.getByLabel('Gift password').fill('wrong one')
+    await claim.getByRole('button', { name: 'Verify' }).click()
+    await expect(claim.getByText('Incorrect password')).toBeVisible()
+    await claim.getByLabel('Gift password').fill('open sesame')
+    await claim.getByRole('button', { name: 'Verify' }).click()
+    await expect(claim.getByText('Gift contents')).toBeVisible()
+    await claim.getByRole('button', { name: 'Claim gift' }).click()
+    await expect(claim.getByRole('heading', { name: 'Gift Claimed!' })).toBeVisible()
+    expect(await readBalance(friend)).toBe(1000)
   })
 })
 

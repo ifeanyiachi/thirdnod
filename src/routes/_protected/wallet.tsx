@@ -81,6 +81,12 @@ function WalletPage() {
     }
   }, [])
 
+  const handlePasswordChange = (id: string, hasPassword: boolean) =>
+    setLinksData((prev) => ({
+      ...prev,
+      links: prev.links.map((link) => (link.id === id ? { ...link, hasPassword } : link)),
+    }))
+
   const balance = wallet ? Number(wallet.balance) : 0
 
   return (
@@ -171,6 +177,7 @@ function WalletPage() {
                   pageSize={linksData.pageSize}
                   loading={linksLoading}
                   onPageChange={handleLinksPageChange}
+                  onPasswordChange={handlePasswordChange}
                 />
               </TabsContent>
             </Tabs>

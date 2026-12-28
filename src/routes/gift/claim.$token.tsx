@@ -23,21 +23,27 @@ import { cn, formatPrice } from '@/lib/utils'
 
 export const Route = createFileRoute('/gift/claim/$token')({
   loader: async ({ params }) => {
+    let tooManyTries = false
     const [link, session] = await Promise.all([
-      getGiftLink({ data: { token: params.token } }).catch(() => null),
+      getGiftLink({ data: { token: params.token } }).catch((error: unknown) => {
+        tooManyTries = error instanceof Error && error.message.startsWith('Too many tries')
+        return null
+      }),
       getSession(),
     ])
-    return { link, session }
+    return { link, session, tooManyTries }
   },
   component: GiftClaimPage,
 })
 
+type GiftContents = NonNullable<Awaited<ReturnType<typeof getGiftLink>>['contents']>
+
 function GiftClaimPage() {
-  const { link, session } = Route.useLoaderData()
+  const { link, session, tooManyTries } = Route.useLoaderData()
   const { token } = Route.useParams()
 
   const [password, setPassword] = useState('')
-  const [passwordVerified, setPasswordVerified] = useState(false)
+  const [unlocked, setUnlocked] = useState<GiftContents | null>(null)
   const [passwordError, setPasswordError] = useState<string | null>(null)
   const [verifying, setVerifying] = useState(false)
 
@@ -50,6 +56,20 @@ function GiftClaimPage() {
   const [claiming, setClaiming] = useState(false)
   const [claimed, setClaimed] = useState(false)
   const [claimError, setClaimError] = useState<string | null>(null)
+
+  if (tooManyTries) {
+    return (
+      <CenteredCard>
+        <AlertTriangle className="mx-auto size-10 text-warning-strong" />
+        <h1 className="mt-4 text-title-lg text-foreground">
+          Too Many Tries
+        </h1>
+        <p className="mt-2 text-body text-muted-foreground">
+          Please wait an hour, then open your gift link again.
+        </p>
+      </CenteredCard>
+    )
+  }
 
   if (!link) {
     return (
@@ -141,12 +161,14 @@ function GiftClaimPage() {
     )
   }
 
-  const needsPassword = link.hasPassword && !passwordVerified
+  const contents = link.contents ?? unlocked
+  const needsPassword = !contents
   const needsAuth = !session
-  const storeCreditItems = link.items.filter(
+  const items = contents?.items ?? []
+  const storeCreditItems = items.filter(
     (i) => i.itemType === 'store_credit',
   )
-  const physicalItems = link.items.filter(
+  const physicalItems = items.filter(
     (i) => i.itemType !== 'store_credit',
   )
   const needsShipping = physicalItems.length > 0
@@ -156,15 +178,15 @@ function GiftClaimPage() {
     setPasswordError(null)
     try {
       const result = await validateClaimPassword({
-        data: { token, password },
+        data: { token, password: password.trim() },
       })
       if (result.valid) {
-        setPasswordVerified(true)
+        setUnlocked(result.contents)
       } else {
         setPasswordError('Incorrect password')
       }
-    } catch {
-      setPasswordError('Failed to verify password')
+    } catch (e) {
+      setPasswordError(e instanceof Error ? e.message : 'Failed to verify password')
     } finally {
       setVerifying(false)
     }
@@ -177,7 +199,7 @@ function GiftClaimPage() {
       await claimGiftLink({
         data: {
           token,
-          password: passwordVerified ? password : undefined,
+          password: link.hasPassword ? password.trim() : undefined,
           shippingAddress: needsShipping
             ? shippingAddress
             : undefined,
@@ -212,13 +234,13 @@ function GiftClaimPage() {
               You&apos;ve received a gift!
             </h1>
             <p className="text-body text-muted-foreground">
-              From {link.sender.name}
+              From {link.senderName}
             </p>
           </div>
 
           <div className="flex flex-col gap-6 px-6 py-6">
             {/* Gift contents */}
-            <div className="flex flex-col gap-3">
+            {contents && <div className="flex flex-col gap-3">
               <Label variant="overline">
                 Gift contents
               </Label>
@@ -232,7 +254,7 @@ function GiftClaimPage() {
                     </p>
                   </div>
                   <span className="text-body font-bold text-brand-strong">
-                    {formatPrice(totalCredit.toString(), link.currencyCode)}
+                    {formatPrice(totalCredit.toString(), contents.currencyCode)}
                   </span>
                 </div>
               )}
@@ -261,14 +283,14 @@ function GiftClaimPage() {
                     )}
                   </div>
                   <span className="text-body font-medium">
-                    {formatPrice(item.totalPrice, link.currencyCode)}
+                    {formatPrice(item.totalPrice, contents.currencyCode)}
                   </span>
                 </div>
               ))}
-            </div>
+            </div>}
 
-            {/* Password gate */}
-            {needsPassword && (
+            {/* Password gate. Signing in first: it reloads the page, and the password would be asked for twice. */}
+            {needsPassword && !needsAuth && (
               <div className="flex flex-col gap-3">
                 <div className="flex items-center gap-2 text-body text-muted-foreground">
                   <Lock className="size-4" />
@@ -277,6 +299,7 @@ function GiftClaimPage() {
                 <div className="flex gap-2">
                   <Input size="lg"
                     type="password"
+                    aria-label="Gift password"
                     placeholder="Enter password"
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
@@ -297,16 +320,18 @@ function GiftClaimPage() {
                   </Button>
                 </div>
                 {passwordError && (
-                  <p className="text-caption text-destructive-strong">{passwordError}</p>
+                  <p role="alert" className="text-caption text-destructive-strong">{passwordError}</p>
                 )}
               </div>
             )}
 
             {/* Auth gate */}
-            {!needsPassword && needsAuth && (
+            {needsAuth && (
               <div className="flex flex-col items-center gap-3 rounded-lg border border-border bg-muted/30 p-4">
                 <p className="text-body text-muted-foreground">
-                  Sign in or create an account to claim this gift
+                  {needsPassword
+                    ? 'This gift is password-protected. Sign in or create an account first, then enter the password.'
+                    : 'Sign in or create an account to claim this gift'}
                 </p>
                 <div className="flex gap-3">
                   <Link
