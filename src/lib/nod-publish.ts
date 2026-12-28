@@ -2,7 +2,7 @@ import { and, eq, isNull } from 'drizzle-orm'
 import { db } from './db'
 import { contacts, nodRecipients, nods, orderItems, orders, users } from './db/schema'
 import { copyTypeFromNote } from './physical-copy'
-import { generateSlug } from './slug'
+import { generateCode } from './slug'
 import { contactFillUpdate, findMatchingContact, newContactValues, type RecipientForContact } from './contact-match'
 import { deliverNodEmail } from './services/email-dispatch'
 
@@ -74,7 +74,7 @@ export async function publishNodForPaidOrder(orderId: string): Promise<boolean> 
   if (!nod) return false
 
   const now = new Date()
-  const slug = generateSlug(nod.summary || nod.messageBody.replace(/<[^>]*>/g, '').trim())
+  const slug = generateCode()
   const [published] = await db
     .update(nods)
     .set({ status: 'published', slug, publishedAt: now, updatedAt: now })

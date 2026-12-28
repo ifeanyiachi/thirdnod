@@ -270,3 +270,32 @@ test.describe('sign-in codes', () => {
     expect(statuses.at(-1)).toBe(429)
   })
 })
+
+test("a new nod's link is short and says nothing of the message, and older links still open", async ({ request, page, context }) => {
+  const message = 'Congratulations on beating your illness'
+  const sent = await callServerFn(request, owner, 'nods.functions.ts', 'saveNod', {
+    data: { messageBody: message, summary: '', customization: {}, publish: true, recipient: recipient() },
+  })
+  expect(sent.error).toBeNull()
+  const { nodId, slug } = sent.result
+  expect(slug).toMatch(/^[0-9a-z]{10}$/)
+
+  const oldSlug = `congratulations-on-beating-${uuid().slice(0, 8)}`
+  const [old] = await db
+    .insert(nods)
+    .values({ senderId: owner.id, messageBody: message, status: 'published', publishedAt: new Date(), slug: oldSlug })
+    .returning({ id: nods.id })
+  await db.insert(nodRecipients).values({ nodId: old!.id, recipientName: 'Ada' })
+
+  for (const link of [slug, nodId, oldSlug, old!.id]) {
+    expect(await (await request.get(`/n/${link}`)).text(), link).toContain(message)
+    expect((await request.get(`/api/og/${link}`)).headers()['content-type'], link).toContain('image/')
+  }
+
+  // Opened by its long address, it is still shared by its short one.
+  await context.grantPermissions(['clipboard-read', 'clipboard-write'])
+  await page.goto(`/n/${nodId}`)
+  await page.waitForLoadState('networkidle')
+  await page.getByRole('button', { name: /copy/i }).click()
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toMatch(new RegExp(`/n/${slug}$`))
+})

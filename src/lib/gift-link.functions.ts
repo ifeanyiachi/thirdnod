@@ -14,13 +14,9 @@ import {
 } from './db/schema'
 import { ensureSession } from './auth.functions'
 import { getClientIp, isRateLimited, rateLimit } from './rate-limit'
+import { generateCode } from './slug'
 import { creditWalletInTransaction } from './store-credit.functions'
 import { isStoreCreditLine, storeCreditValue } from './store-credit-value'
-
-function generateToken(): string {
-  const bytes = crypto.getRandomValues(new Uint8Array(32))
-  return Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('')
-}
 
 async function getNodeCrypto() {
   return import('node:crypto')
@@ -114,7 +110,7 @@ export async function createGiftLink(params: {
     .limit(1)
   if (existing) return existing
 
-  const token = generateToken()
+  const token = generateCode()
   const expiryDays = await getExpiryDays()
   const expiresAt = new Date()
   expiresAt.setDate(expiresAt.getDate() + expiryDays)
