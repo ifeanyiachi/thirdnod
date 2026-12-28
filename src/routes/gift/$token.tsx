@@ -16,10 +16,12 @@ import {
 } from '@/lib/gift-link.functions'
 import { getSession } from '@/lib/auth.functions'
 import { orTooManyTries } from '@/lib/link-tries'
+import { readPhone } from '@/lib/phone'
 import { UNKNOWN_ADDRESS_COUNTRY } from '@/lib/unknown-address'
 import { Button, buttonVariants } from '@/components/ui/app-button'
 import { fieldClass, Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { PhoneWithCountryCode } from '@/components/ui/phone-input'
 import { Spinner } from '@/components/ui/spinner'
 import { cn, formatPrice } from '@/lib/utils'
 
@@ -48,6 +50,7 @@ function GiftClaimPage() {
   const [shippingAddress, setShippingAddress] = useState({
     address: '',
     state: '',
+    phone: '',
   })
   const [states, setStates] = useState<string[]>([])
   useEffect(() => {
@@ -195,6 +198,10 @@ function GiftClaimPage() {
   }
 
   const handleClaim = async () => {
+    if (needsAddress && !readPhone(shippingAddress.phone)) {
+      setClaimError('Enter a valid phone number, for example 0803 123 4567.')
+      return
+    }
     setClaiming(true)
     setClaimError(null)
     try {
@@ -202,7 +209,7 @@ function GiftClaimPage() {
         data: {
           token,
           password: link.hasPassword ? password.trim() : undefined,
-          shippingAddress: needsAddress ? { address: shippingAddress.address.trim(), state: shippingAddress.state } : undefined,
+          shippingAddress: needsAddress ? { address: shippingAddress.address.trim(), state: shippingAddress.state, phone: shippingAddress.phone } : undefined,
         },
       })
       setClaimed(true)
@@ -363,7 +370,7 @@ function GiftClaimPage() {
               <div className="flex flex-col gap-3">
                 <div>
                   <p className="text-body font-semibold text-foreground">Where should we deliver it?</p>
-                  <p className="text-caption text-muted-foreground">Delivery is already paid for. {link.senderName} won’t see your address.</p>
+                  <p className="text-caption text-muted-foreground">Delivery is already paid for. {link.senderName} won’t see your address or phone number.</p>
                 </div>
                 <div>
                   <Label htmlFor="gift-address">Address</Label>
@@ -390,6 +397,16 @@ function GiftClaimPage() {
                     {states.map((name) => <option key={name} value={name}>{name}</option>)}
                   </select>
                 </div>
+                <div>
+                  <Label htmlFor="gift-phone">Phone number</Label>
+                  <PhoneWithCountryCode
+                    id="gift-phone"
+                    className="mt-1.5"
+                    value={shippingAddress.phone}
+                    onChange={(phone) => setShippingAddress((s) => ({ ...s, phone }))}
+                  />
+                  <p className="mt-1.5 text-caption text-muted-foreground">So the courier can reach you.</p>
+                </div>
               </div>
             )}
 
@@ -397,14 +414,14 @@ function GiftClaimPage() {
             {!needsPassword && !needsAuth && (
               <>
                 {claimError && (
-                  <p className="text-body text-destructive-strong">{claimError}</p>
+                  <p role="alert" className="text-body text-destructive-strong">{claimError}</p>
                 )}
                 <Button
                   variant="brand"
                   className="w-full"
                   disabled={
                     claiming ||
-                    (needsAddress && (shippingAddress.address.trim().length < 5 || !shippingAddress.state))
+                    (needsAddress && (shippingAddress.address.trim().length < 5 || !shippingAddress.state || !shippingAddress.phone))
                   }
                   onClick={handleClaim}
                 >

@@ -458,6 +458,7 @@ test.describe('a gift to an address the sender does not know', () => {
     await webhook('collection.succeeded', { charge_id: charge, amount: '3500.00', currency: 'NGN', status: 'SUCCEEDED', metadata: { paymentId, orderId } })
     await eventually(async () => (await readLinks(orderId)).length).toBe(1)
     const [link] = await readLinks(orderId)
+    expect(Math.round((link!.expiresAt.getTime() - Date.now()) / 86_400_000)).toBe(30)
     return { nodId, productId, orderId, paymentId, link: link! }
   }
   const claim = (who: Person, link: typeof giftLinks.$inferSelect, shippingAddress?: object) =>
@@ -482,13 +483,18 @@ test.describe('a gift to an address the sender does not know', () => {
     expect((await claim(friend, link)).error).toBe('Add the address to deliver it to')
     expect((await readLinks(orderId))[0]!.status).toBe('pending')
     const street = `${uuid()} Allen Avenue`
-    expect((await claim(friend, link, { address: street, state: 'Lagos' })).error).toBeNull()
-    expect(await readOrder(orderId)).toMatchObject({ awaitingAddress: false, shippingAddress: { address: street, state: 'Lagos', country: 'NG' } })
+    for (const phone of [undefined, '+234 0803 123']) {
+      expect((await claim(friend, link, { address: street, state: 'Lagos', phone })).error).toBe('Enter a valid phone number for the courier to call')
+    }
+    expect((await readLinks(orderId))[0]!.status).toBe('pending')
+    expect((await claim(friend, link, { address: street, state: 'Lagos', phone: '+234 0803 123 4567' })).error).toBeNull()
+    expect(await readOrder(orderId)).toMatchObject({ awaitingAddress: false, shippingAddress: { address: street, state: 'Lagos', phone: '+2348031234567', country: 'NG' } })
     for (const [file, name] of [['order.functions.ts', 'getOrder'], ['nod-order.functions.ts', 'getNodOrder']] as const) {
       const seen = await call(buyer, file, name, orderId, 'GET')
       expect(seen.error).toBeNull()
       expect(seen.raw).not.toContain(street)
       expect(seen.raw).not.toContain('Lagos')
+      expect(seen.raw).not.toContain('8031234567')
     }
   })
 

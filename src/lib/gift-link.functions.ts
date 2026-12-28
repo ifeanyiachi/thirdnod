@@ -16,6 +16,7 @@ import { ensureSession } from './auth.functions'
 import { formatGiftPassword, GIFT_PASSWORD_LENGTH, readGiftPassword } from './gift-password'
 import { findByLink } from './link-guesses'
 import { TOO_MANY_TRIES } from './link-tries'
+import { readPhone } from './phone'
 import { rateLimit } from './rate-limit'
 import { generateCode } from './slug'
 import { creditWalletInTransaction } from './store-credit.functions'
@@ -94,7 +95,7 @@ async function getExpiryDays(): Promise<number> {
     .where(eq(platformSettings.key, 'gift_link_expiry_days'))
     .limit(1)
   const val = row?.value as { days?: number } | undefined
-  return val?.days ?? 90
+  return val?.days ?? 30
 }
 
 async function makeClaimPassword() {
@@ -278,7 +279,11 @@ export const claimGiftLink = createServerFn({ method: 'POST' })
           token: tokenSchema,
           password: z.string().max(200).optional(),
           shippingAddress: z
-            .object({ address: z.string().trim().min(5).max(500), state: z.string().trim().min(1).max(120) })
+            .object({
+              address: z.string().trim().min(5).max(500),
+              state: z.string().trim().min(1).max(120),
+              phone: z.string().max(40).optional(),
+            })
             .optional(),
         })
         .parse(input),
@@ -317,6 +322,8 @@ export const claimGiftLink = createServerFn({ method: 'POST' })
         }
       }
       if (order?.awaitingAddress && !data.shippingAddress) throw new Error('Add the address to deliver it to')
+      const phone = readPhone(data.shippingAddress?.phone ?? '')
+      if (order?.awaitingAddress && !phone) throw new Error('Enter a valid phone number for the courier to call')
 
       const [claimed] = await tx
         .update(giftLinks)
@@ -372,7 +379,7 @@ export const claimGiftLink = createServerFn({ method: 'POST' })
         await tx
           .update(orders)
           .set({
-            shippingAddress: { ...data.shippingAddress, country: UNKNOWN_ADDRESS_COUNTRY },
+            shippingAddress: { ...data.shippingAddress, phone, country: UNKNOWN_ADDRESS_COUNTRY },
             awaitingAddress: false,
             updatedAt: new Date(),
           })
