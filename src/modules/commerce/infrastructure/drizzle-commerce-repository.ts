@@ -14,6 +14,7 @@ import {
   wishlistItems,
 } from '@/lib/db/schema'
 import { createGiftLink, claimGiftLinkInternal } from '@/lib/gift-link.functions'
+import { emailGiftLink } from '@/lib/services/gift-link-email'
 import { publishNodForPaidOrder } from '@/lib/nod-publish'
 import {
   assertPaymentAmount,
@@ -485,6 +486,7 @@ export function createDrizzleCommerceRepository(database: CommerceDatabase): Com
           status: payments.status,
           providerResponse: payments.providerResponse,
           orderStatus: orders.status,
+          awaitingAddress: orders.awaitingAddress,
         })
         .from(payments)
         .innerJoin(orders, eq(orders.id, payments.orderId))
@@ -511,7 +513,7 @@ export function createDrizzleCommerceRepository(database: CommerceDatabase): Com
       const hasStoreCredit = items.some(
         (item) => item.itemType === 'store_credit' || item.productType === 'store_credit',
       )
-      if (hasStoreCredit) {
+      if (hasStoreCredit || payment.awaitingAddress) {
         const selfDeposit = getBooleanMetadata(metadata, 'isSelfDeposit')
         const giftLink = await createGiftLink({
           orderId: payment.orderId,
@@ -525,6 +527,7 @@ export function createDrizzleCommerceRepository(database: CommerceDatabase): Com
             claimedByUserId: payment.userId,
           })
         }
+        if (!selfDeposit) await emailGiftLink(giftLink.id)
       }
 
       const wishlistItemId = getStringMetadata(metadata, 'wishlistItemId')

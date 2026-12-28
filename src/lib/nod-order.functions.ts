@@ -17,6 +17,8 @@ import { emailedTo, type DeliveryAddress } from './recipient.types'
 import { nodEmailState, nodOrderState } from './nod-order-state'
 import { readNodCustomization } from './nod.types'
 import { elsewhereLabel } from './shipping-zones'
+import { getPlatformSettingValue } from './services/platform-settings'
+import { parseUnknownAddressPrice, UNKNOWN_ADDRESS_PRICE_KEY } from './unknown-address'
 import { getOrderGifts } from './services/order-gifts'
 import { loadSenderGift } from './services/sender-gift'
 
@@ -26,6 +28,11 @@ function placeName(address: DeliveryAddress | null) {
   if (!address.area || address.area === elsewhereLabel(address.state)) return address.state
   return `${address.area}, ${address.state}`
 }
+
+/** Delivery when the sender doesn't know the address, or null while the admin hasn't priced it. */
+export const getUnknownAddressPrice = createServerFn({ method: 'GET' }).handler(async () =>
+  parseUnknownAddressPrice(await getPlatformSettingValue(UNKNOWN_ADDRESS_PRICE_KEY)),
+)
 
 /** What the sender comes back to after paying: whether their nod is out, and what it was. */
 export const getNodOrder = createServerFn({ method: 'GET' })
@@ -108,7 +115,8 @@ export const getNodOrder = createServerFn({ method: 'GET' })
       phoneNumber: row.phoneNumber ?? '',
       total: row.total,
       currencyCode: row.currencyCode,
-      deliveryPlace: placeName(row.shippingAddress as DeliveryAddress | null),
+      // Once it's claimed, the address can be the recipient's own, which isn't the sender's to see.
+      deliveryPlace: gift && gift !== 'preparing' && gift.status === 'claimed' ? null : placeName(row.shippingAddress as DeliveryAddress | null),
       gifts,
       /** Its link and password, when there is something to claim. */
       gift,
@@ -126,7 +134,7 @@ export const getUnpaidNodOrder = createServerFn({ method: 'GET' })
   .handler(async ({ data: nodId }) => {
     const session = await ensureSession()
     const [order] = await db
-      .select({ id: orders.id, currencyCode: orders.currencyCode, shippingAddress: orders.shippingAddress })
+      .select({ id: orders.id, currencyCode: orders.currencyCode, shippingAddress: orders.shippingAddress, awaitingAddress: orders.awaitingAddress })
       .from(orders)
       .innerJoin(nods, eq(nods.id, orders.nodId))
       .where(
@@ -144,5 +152,6 @@ export const getUnpaidNodOrder = createServerFn({ method: 'GET' })
     return {
       gifts: await getOrderGifts(order.id, order.currencyCode),
       address: order.shippingAddress as DeliveryAddress | null,
+      addressUnknown: order.awaitingAddress,
     }
   })

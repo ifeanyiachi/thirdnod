@@ -28,6 +28,7 @@ export const giftLinks = pgTable(
       .references(() => users.id),
     claimedByUserId: uuid('claimed_by_user_id').references(() => users.id),
     claimedAt: timestamp('claimed_at'),
+    linkEmailedAt: timestamp('link_emailed_at'),
     expiresAt: timestamp('expires_at').notNull(),
     createdAt: timestamp('created_at').defaultNow(),
   },

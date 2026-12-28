@@ -1,11 +1,13 @@
 import { useEffect, useState } from 'react'
-import { AlertCircle, ArrowLeft, Mail, ShoppingBag, Truck } from 'lucide-react'
+import { AlertCircle, ArrowLeft, Gift, Mail, ShoppingBag, Truck } from 'lucide-react'
 import { Button } from '@/components/ui/app-button'
 import { fieldClass } from '@/components/ui/input'
 import { Spinner } from '@/components/ui/spinner'
 import { cn, formatBusinessDays, formatPrice } from '@/lib/utils'
 import { useDeliveryOptions } from '@/lib/hooks/use-delivery-options'
+import { getUnknownAddressPrice } from '@/lib/nod-order.functions'
 import { createOrder } from '@/lib/order.functions'
+import { UNKNOWN_ADDRESS_CURRENCY } from '@/lib/unknown-address'
 import type { ICountry, IState } from 'country-state-city'
 import type { GiftItem } from '@/lib/gift-cart.types'
 import type { DeliveryAddress, RecipientDetails } from '@/lib/recipient.types'
@@ -23,6 +25,7 @@ export function NodCheckout({
   needsDelivery,
   recipient,
   initialAddress,
+  initialAddressUnknown = false,
   paymentFailed = false,
   onBack,
   onBeforeOrder,
@@ -36,6 +39,8 @@ export function NodCheckout({
   recipient: RecipientDetails
   /** The address from an earlier, unpaid try. */
   initialAddress?: DeliveryAddress | null
+  /** That try was for a gift whose address the sender didn't know. */
+  initialAddressUnknown?: boolean
   /** Back from a payment that didn't go through. */
   paymentFailed?: boolean
   onBack: () => void
@@ -55,7 +60,17 @@ export function NodCheckout({
   // Null while the list loads. Some countries have none, so their state is typed.
   const [states, setStates] = useState<IState[] | null>(null)
   const [placing, setPlacing] = useState(false)
+  // Null until loaded, or when the admin hasn't set a price for it.
+  const [unknownPrice, setUnknownPrice] = useState<number | null>(null)
+  const [wantsUnknown, setWantsUnknown] = useState(initialAddressUnknown)
   const [error, setError] = useState<string | null>(null)
+
+  // A copy of the nod is posted with the gifts, so that order always has an address.
+  const canBeUnknown = needsDelivery && !physicalCopy && giftItems.every((item) => item.currencyCode === UNKNOWN_ADDRESS_CURRENCY)
+  useEffect(() => {
+    if (canBeUnknown) getUnknownAddressPrice().then(setUnknownPrice).catch(() => {})
+  }, [canBeUnknown])
+  const addressUnknown = canBeUnknown && unknownPrice !== null && wantsUnknown
 
   useEffect(() => {
     void import('country-state-city').then(({ Country }) => {
@@ -85,21 +100,25 @@ export function NodCheckout({
 
   const regionReady = country !== '' && region.trim() !== ''
 
-  const { areas, rates, rate, setRateId, loading, message, retry } = useDeliveryOptions({
+  const { areas, rates, rate: chosenRate, setRateId, loading, message, retry } = useDeliveryOptions({
     country,
     state: region,
     area,
     typedState: states?.length === 0,
-    enabled: needsDelivery,
+    enabled: needsDelivery && !addressUnknown,
   })
+  const rate = addressUnknown ? null : chosenRate
+  const deliveryPrice = addressUnknown ? unknownPrice : rate ? Number(rate.price) : null
   const areaMissing = areas.length > 0 && !areas.includes(area)
   const subtotal = giftItems.reduce((sum, item) => sum + Number(item.unitPrice) * item.quantity, physicalCopy?.price ?? 0)
-  const total = subtotal + Number(rate?.price ?? 0)
+  const total = subtotal + (deliveryPrice ?? 0)
   const currencyCode = giftItems[0]?.currencyCode ?? 'NGN'
-  const canPay = !needsDelivery || (!!rate && address.trim() !== '')
+  const canPay = !needsDelivery || addressUnknown || (!!rate && address.trim() !== '')
   const what = giftItems.length === 0 ? 'copy' : giftItems.length > 1 ? 'gifts' : 'gift'
   const subtotalLabel = giftItems.length > 0 && physicalCopy ? 'Gifts and copy' : what[0]!.toUpperCase() + what.slice(1)
-  const hint = !regionReady
+  const hint = addressUnknown
+    ? null
+    : !regionReady
     ? 'Choose a state and add the address to continue'
     : areaMissing
       ? 'Choose an area and add the address to continue'
@@ -116,8 +135,9 @@ export function NodCheckout({
       const order = await createOrder({
         data: {
           nodId,
+          addressUnknown,
           shippingRateId: rate?.id ?? null,
-          shippingAddress: needsDelivery ? { address: address.trim(), state: region.trim(), country, ...(areas.length > 0 ? { area } : {}) } : null,
+          shippingAddress: needsDelivery && !addressUnknown ? { address: address.trim(), state: region.trim(), country, ...(areas.length > 0 ? { area } : {}) } : null,
         },
       })
       await onOrderPlaced(order)
@@ -167,6 +187,36 @@ export function NodCheckout({
                 </p>
               </div>
 
+              {canBeUnknown && unknownPrice !== null && (
+                <label
+                  className={cn(
+                    'flex cursor-pointer items-start gap-3 rounded-lg border px-3.5 py-3 transition-colors',
+                    addressUnknown ? 'border-brand bg-brand/5' : 'border-border bg-card hover:border-brand/40',
+                  )}
+                >
+                  <input
+                    type="checkbox"
+                    checked={wantsUnknown}
+                    onChange={(e) => setWantsUnknown(e.target.checked)}
+                    aria-describedby="address-unknown-help"
+                    className="mt-0.5 size-4 shrink-0 accent-brand"
+                  />
+                  <span className="min-w-0">
+                    <span className="block text-body font-semibold text-foreground">I don’t know their address</span>
+                    <span id="address-unknown-help" className="block text-caption text-muted-foreground">
+                      They’ll add it when they claim the {what}. Delivery is {formatPrice(unknownPrice, UNKNOWN_ADDRESS_CURRENCY)}, anywhere in Nigeria.
+                    </span>
+                  </span>
+                </label>
+              )}
+
+              {addressUnknown ? (
+                <p className="flex items-start gap-2.5 rounded-lg bg-muted px-3.5 py-3 text-body text-ink-soft">
+                  <Gift className="mt-0.5 size-4 shrink-0" />
+                  After you pay, you’ll get a link and a password to send them.
+                </p>
+              ) : (
+              <>
               <div className="grid grid-cols-2 gap-3">
                 <div className="min-w-0">
                   <label htmlFor="checkout-country" className={labelClass}>Country</label>
@@ -279,6 +329,8 @@ export function NodCheckout({
                   ))}
                 </fieldset>
               )}
+              </>
+              )}
             </section>
           )}
 
@@ -315,18 +367,18 @@ export function NodCheckout({
                 )}
               </ul>
               <div className="space-y-2 border-t border-border pt-4 text-body">
-                {rate && (
+                {deliveryPrice !== null && (
                   <>
                     <p className="flex justify-between text-muted-foreground">
                       <span>{subtotalLabel}</span><span>{formatPrice(subtotal, currencyCode)}</span>
                     </p>
                     <p className="flex justify-between text-muted-foreground">
-                      <span>Delivery</span><span>{formatPrice(rate.price, rate.currencyCode)}</span>
+                      <span>Delivery</span><span>{formatPrice(deliveryPrice, currencyCode)}</span>
                     </p>
                   </>
                 )}
                 <p className="flex justify-between text-title-sm text-foreground">
-                  <span>{rate || !needsDelivery ? 'Total' : subtotalLabel}</span>
+                  <span>{deliveryPrice !== null || !needsDelivery ? 'Total' : subtotalLabel}</span>
                   <span>{formatPrice(total, currencyCode)}</span>
                 </p>
               </div>

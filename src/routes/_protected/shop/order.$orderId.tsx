@@ -150,6 +150,16 @@ function OrderConfirmationPage() {
                 </div>
               )}
 
+              {order.awaitingAddress && gift && (gift === 'preparing' || gift.status === 'pending') && (
+                <div className="rounded-xl border border-border bg-card p-5">
+                  <div className="flex items-center gap-2 text-body font-semibold text-foreground">
+                    <MapPin className="size-4" />
+                    Shipping Address
+                  </div>
+                  <p className="mt-2 text-body text-muted-foreground">Waiting for the recipient to add it when they claim the gift.</p>
+                </div>
+              )}
+
               {order.shipsToSomeoneElse && (
                 <div className="rounded-xl border border-border bg-card p-5">
                   <div className="flex items-center gap-2 text-body font-semibold text-foreground">

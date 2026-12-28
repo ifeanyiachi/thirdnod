@@ -3,6 +3,7 @@ import { createServerFn } from '@tanstack/react-start'
 import { eq, and, gt, inArray, ne, sql, isNull } from 'drizzle-orm'
 import { ensureSession } from './auth.functions'
 import { createGiftLink } from './gift-link.functions'
+import { parseUnknownAddressPrice, UNKNOWN_ADDRESS_CURRENCY, UNKNOWN_ADDRESS_PRICE_KEY } from './unknown-address'
 import { loadSenderGift } from './services/sender-gift'
 import { ORDER_HOLD_MS, ORDER_REUSE_MS } from './order-hold'
 import { isStoreCreditLine } from './store-credit-value'
@@ -254,6 +255,8 @@ const createOrderSchema = z.object({
     .optional(),
   discountCode: z.string().nullable().optional(),
   useStoreCredit: z.boolean().optional(),
+  /** Nod gifts only: the recipient adds the address when they claim it. */
+  addressUnknown: z.boolean().optional(),
 })
 
 /** The printed or handwritten copy asked for on a draft nod, at today's price. */
@@ -289,6 +292,12 @@ async function findDeliveryRate(
     .where(and(eq(shippingRates.id, rateId), eq(shippingRates.zoneId, zone.id), eq(shippingRates.isActive, true)))
     .limit(1)
   return rate ?? null
+}
+
+/** One price wherever it goes, set in the admin panel. Null while there is none. */
+async function getUnknownAddressRate() {
+  const price = parseUnknownAddressPrice(await getPlatformSettingValue(UNKNOWN_ADDRESS_PRICE_KEY))
+  return price === null ? null : { price: price.toFixed(2) }
 }
 
 /** Whether a cart holds anything to post. Store credit is delivered online. */
@@ -372,6 +381,7 @@ async function processOrder(
     shippingAddress?: OrderAddress | null
     discountCode?: string | null
     useStoreCredit?: boolean
+    addressUnknown?: boolean
   },
 ) {
   if (data.nodId) await assertOwnDraftNod(userId, data.nodId)
@@ -380,7 +390,15 @@ async function processOrder(
   // A copy can be ordered on its own; its nod then has no gift cart.
   if (!cart && !physicalCopy) throw new Error('No active cart found')
   const needsDelivery = !!physicalCopy || (!!cart && (await cartNeedsDelivery(cart.id)))
-  const deliveryRate = needsDelivery ? await findDeliveryRate(data.shippingRateId, data.shippingAddress) : null
+  const awaitingAddress = needsDelivery && !!data.addressUnknown
+  if (awaitingAddress && (!data.nodId || physicalCopy)) throw new Error('This order needs a delivery address')
+  const shippingAddress = awaitingAddress ? null : (data.shippingAddress ?? null)
+  const deliveryRate = awaitingAddress
+    ? await getUnknownAddressRate()
+    : needsDelivery
+      ? await findDeliveryRate(data.shippingRateId, shippingAddress)
+      : null
+  if (awaitingAddress && !deliveryRate) throw new Error('Add the delivery address to send this gift')
   if (needsDelivery && !deliveryRate) throw new Error('Choose a delivery option for this address')
 
   const orderNumber = generateOrderNumber()
@@ -417,6 +435,9 @@ async function processOrder(
     const currencyCode = rows[0]?.currencyCode ?? PHYSICAL_COPY_CURRENCY
     if (physicalCopy && currencyCode !== PHYSICAL_COPY_CURRENCY) {
       throw new Error(`A physical copy can't be ordered with gifts priced in ${currencyCode}`)
+    }
+    if (awaitingAddress && currencyCode !== UNKNOWN_ADDRESS_CURRENCY) {
+      throw new Error('Add the delivery address to send this gift')
     }
     const rowsWithPrice = rows.map((r) => {
       if (r.itemType === 'store_credit' || r.productType === 'store_credit') {
@@ -463,7 +484,7 @@ async function processOrder(
       const unpaid = await findSameUnpaidOrder(tx, userId, data.nodId, {
         total: total.toFixed(2),
         shippingCost: shippingCost.toFixed(2),
-        address: data.shippingAddress ?? null,
+        address: shippingAddress,
         note: physicalCopy ? copyNote(physicalCopy.type) : null,
         lines: rowsWithPrice,
       })
@@ -571,7 +592,8 @@ async function processOrder(
         storeCreditApplied: storeCreditApplied.toFixed(2),
         currencyCode,
         discountCodeId,
-        shippingAddress: data.shippingAddress ?? null,
+        shippingAddress,
+        awaitingAddress,
         notesInternal: physicalCopy ? copyNote(physicalCopy.type) : null,
         status: fullyCoveredByCredit ? 'confirmed' : 'pending',
         paymentStatus: fullyCoveredByCredit ? 'completed' : 'pending',
@@ -686,7 +708,7 @@ async function processOrder(
     }, 3, result.orderId)
   }
 
-  if (result.fullyCoveredByCredit && result.hasStoreCreditItems) {
+  if (result.fullyCoveredByCredit && (result.hasStoreCreditItems || awaitingAddress)) {
     await createGiftLink({ orderId: result.orderId, createdByUserId: userId })
   }
 
@@ -743,6 +765,7 @@ export const getOrder = createServerFn({ method: 'GET' })
         paymentStatus: orders.paymentStatus,
         storeCreditApplied: orders.storeCreditApplied,
         shippingAddress: orders.shippingAddress,
+        awaitingAddress: orders.awaitingAddress,
         notesInternal: orders.notesInternal,
         createdAt: orders.createdAt,
       })

@@ -1,4 +1,5 @@
 import {
+  boolean,
   pgTable,
   uuid,
   varchar,
@@ -49,6 +50,8 @@ export const orders = pgTable(
     currencyCode: varchar('currency_code', { length: 3 }).notNull(),
     discountCodeId: uuid('discount_code_id').references(() => discountCodes.id),
     shippingAddress: jsonb('shipping_address'),
+    // The sender didn't know it: the recipient adds it with their claim. Nothing ships while this is true.
+    awaitingAddress: boolean('awaiting_address').default(false).notNull(),
     status: orderStatusEnum().default('pending'),
     paymentStatus: paymentStatusEnum('payment_status').default('pending'),
     storeCreditApplied: decimal('store_credit_applied', {

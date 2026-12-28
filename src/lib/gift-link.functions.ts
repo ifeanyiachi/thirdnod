@@ -9,6 +9,7 @@ import {
   products,
   productImages,
   users,
+  payments,
   platformSettings,
 } from './db/schema'
 import { ensureSession } from './auth.functions'
@@ -19,6 +20,10 @@ import { rateLimit } from './rate-limit'
 import { generateCode } from './slug'
 import { creditWalletInTransaction } from './store-credit.functions'
 import { isStoreCreditLine, storeCreditValue } from './store-credit-value'
+import { isRefundUnderway } from './payment-refund'
+import { giftStatus } from './gift-status'
+import { returnUnclaimedOrder } from './services/unclaimed-order'
+import { UNKNOWN_ADDRESS_COUNTRY } from './unknown-address'
 
 async function getNodeCrypto() {
   return import('node:crypto')
@@ -190,9 +195,9 @@ async function loadGiftContents(orderId: string) {
         ),
       )
       .where(and(eq(orderItems.orderId, orderId), ne(orderItems.itemType, 'physical_nod'))),
-    db.select({ currencyCode: orders.currencyCode }).from(orders).where(eq(orders.id, orderId)).limit(1),
+    db.select({ currencyCode: orders.currencyCode, awaitingAddress: orders.awaitingAddress }).from(orders).where(eq(orders.id, orderId)).limit(1),
   ])
-  return { items, currencyCode: order?.currencyCode ?? 'NGN' }
+  return { items, currencyCode: order?.currencyCode ?? 'NGN', needsAddress: !!order?.awaitingAddress }
 }
 
 export const getGiftLink = createServerFn({ method: 'GET' })
@@ -200,15 +205,20 @@ export const getGiftLink = createServerFn({ method: 'GET' })
   .handler(async ({ data }) => {
     const link = await findGiftLink(data.token)
     const hasPassword = !!link.claimPasswordHash
+    const [order] = await db
+      .select({ status: orders.status, awaitingAddress: orders.awaitingAddress })
+      .from(orders)
+      .where(eq(orders.id, link.orderId))
+    const status = giftStatus(link.status, order)
 
     const [[sender], contents] = await Promise.all([
       db.select({ name: users.name }).from(users).where(eq(users.id, link.createdByUserId)).limit(1),
       // What's inside a protected gift comes with the right password (validateClaimPassword).
-      link.status === 'pending' && !hasPassword ? loadGiftContents(link.orderId) : null,
+      status === 'pending' && !hasPassword ? loadGiftContents(link.orderId) : null,
     ])
 
     return {
-      status: link.status,
+      status,
       expiresAt: link.expiresAt,
       hasPassword,
       senderName: sender?.name ?? 'Someone',
@@ -268,7 +278,7 @@ export const claimGiftLink = createServerFn({ method: 'POST' })
           token: tokenSchema,
           password: z.string().max(200).optional(),
           shippingAddress: z
-            .object({ address: z.string().max(500), state: z.string().max(120), country: z.string().max(120) })
+            .object({ address: z.string().trim().min(5).max(500), state: z.string().trim().min(1).max(120) })
             .optional(),
         })
         .parse(input),
@@ -293,12 +303,20 @@ export const claimGiftLink = createServerFn({ method: 'POST' })
       if (link.status !== 'pending') throw new Error('Gift link already claimed or expired')
       if (link.expiresAt < new Date()) throw new Error('Gift link has expired')
 
+      const [order] = await tx
+        .select({ status: orders.status, awaitingAddress: orders.awaitingAddress })
+        .from(orders)
+        .where(eq(orders.id, link.orderId))
+        .for('update')
+      if (giftStatus(link.status, order) === 'cancelled') throw new Error('This gift was cancelled')
+
       if (link.claimPasswordHash) {
         if (!data.password) throw new Error('Password required')
         if (!(await passwordMatches(data.password, link.claimPasswordHash))) {
           throw new Error('Invalid password')
         }
       }
+      if (order?.awaitingAddress && !data.shippingAddress) throw new Error('Add the address to deliver it to')
 
       const [claimed] = await tx
         .update(giftLinks)
@@ -335,11 +353,6 @@ export const claimGiftLink = createServerFn({ method: 'POST' })
       const storeCreditItems = items.filter(
         (i) => i.itemType === 'store_credit' || i.productType === 'store_credit',
       )
-      const physicalItems = items.filter(
-        // The copy of the nod goes to its own address; it isn't part of the gift.
-        (i) => i.itemType !== 'store_credit' && i.itemType !== 'physical_nod' && i.productType !== 'store_credit',
-      )
-
       for (const item of storeCreditItems) {
         const amount = storeCreditValue(item)
         if (amount > 0) {
@@ -354,10 +367,15 @@ export const claimGiftLink = createServerFn({ method: 'POST' })
         }
       }
 
-      if (physicalItems.length > 0 && data.shippingAddress) {
+      // Only when the sender didn't know it: an address they gave isn't the claimer's to change.
+      if (order?.awaitingAddress && data.shippingAddress) {
         await tx
           .update(orders)
-          .set({ shippingAddress: data.shippingAddress, updatedAt: new Date() })
+          .set({
+            shippingAddress: { ...data.shippingAddress, country: UNKNOWN_ADDRESS_COUNTRY },
+            awaitingAddress: false,
+            updatedAt: new Date(),
+          })
           .where(eq(orders.id, claimed.orderId))
       }
     })
@@ -478,6 +496,9 @@ export const getUserGiftLinks = createServerFn({ method: 'GET' })
         currencyCode: orders.currencyCode,
         claimedByName: users.name,
         claimPassword: giftLinks.claimPassword,
+        linkEmailedAt: giftLinks.linkEmailedAt,
+        orderStatus: orders.status,
+        awaitingAddress: orders.awaitingAddress,
       })
       .from(giftLinks)
       .innerJoin(orders, eq(giftLinks.orderId, orders.id))
@@ -488,26 +509,43 @@ export const getUserGiftLinks = createServerFn({ method: 'GET' })
       .offset(offset)
 
     return {
-      links: links.map(({ claimPassword, ...link }) => ({
-        ...link,
-        password: link.status === 'pending' && claimPassword ? formatGiftPassword(claimPassword) : null,
-      })),
+      links: links.map(({ claimPassword, linkEmailedAt, orderStatus, awaitingAddress, ...link }) => {
+        const status = giftStatus(link.status, { status: orderStatus, awaitingAddress })
+        return {
+          ...link,
+          status,
+          password: status === 'pending' && claimPassword ? formatGiftPassword(claimPassword) : null,
+          emailed: !!linkEmailedAt,
+          needsAddress: awaitingAddress,
+        }
+      }),
       total: countResult?.count ?? 0,
       page,
       pageSize,
     }
   })
 
-/** Returns the credit of gifts nobody claimed in time. Each link is settled once, however often this runs. */
+/**
+ * Returns the value of gifts nobody claimed in time: the store credit, or for goods still waiting for
+ * an address, everything that was paid. Each link is settled once, however often this runs.
+ */
 export async function expireGiftLinks() {
   const due = await db
-    .select({ id: giftLinks.id })
+    .select({ id: giftLinks.id, orderId: giftLinks.orderId, awaitingAddress: orders.awaitingAddress })
     .from(giftLinks)
+    .innerJoin(orders, eq(orders.id, giftLinks.orderId))
     .where(and(eq(giftLinks.status, 'pending'), lt(giftLinks.expiresAt, new Date())))
 
   let expiredCount = 0
-  for (const { id } of due) {
+  for (const { id, orderId, awaitingAddress } of due) {
     await db.transaction(async (tx) => {
+      // Refunds take these locks in the same order: payments, link, order.
+      const paid = awaitingAddress
+        ? await tx.select().from(payments).where(eq(payments.orderId, orderId)).orderBy(payments.id).for('update')
+        : []
+      // Its money is already moving. The next run settles whatever is left.
+      if (paid.some((p) => p.status !== 'refunded' && isRefundUnderway(p))) return
+
       // Someone may be claiming it right now: whoever changes the status first settles it.
       const [link] = await tx
         .update(giftLinks)
@@ -516,6 +554,11 @@ export async function expireGiftLinks() {
         .returning({ orderId: giftLinks.orderId, createdByUserId: giftLinks.createdByUserId })
       if (!link) return
       expiredCount++
+
+      if (awaitingAddress) {
+        await returnUnclaimedOrder(tx, link.orderId, paid)
+        return
+      }
 
       const items = await tx
         .select({
