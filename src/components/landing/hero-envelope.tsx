@@ -2,13 +2,15 @@ import { useState } from 'react'
 import { motion } from 'motion/react'
 import { Gift, Play } from 'lucide-react'
 import { LogoMark } from '@/components/brand/logo'
-import { SendNodForm } from '../send-nod-form'
+import { SendNodForm } from './send-nod-form'
+import { useWeekday } from './use-weekday'
 
 const WAVE = [8, 16, 22, 12, 18, 7, 14, 20, 10, 16, 22, 9, 15, 19, 8, 13]
 const EASE = [0.3, 0.9, 0.3, 1] as const
 
-/** Variation C: what lands at the other end. The envelope opens on load and takes the name you type. */
-export function HeroEnvelope() {
+/** What lands at the other end. The envelope opens on load and takes the name you type. */
+export function HeroEnvelope({ serverDay }: { serverDay: string }) {
+  const day = useWeekday(serverDay)
   const [name, setName] = useState('')
   const [open, setOpen] = useState(true)
 
@@ -17,7 +19,7 @@ export function HeroEnvelope() {
       <div className="mx-auto grid max-w-6xl gap-10 lg:min-h-[720px] lg:grid-cols-[minmax(0,1fr)_540px] lg:gap-12">
         <div className="flex flex-col justify-center gap-6 lg:pb-16">
           <h1 className="max-w-[10em] text-balance text-display-hero text-foreground">
-            Make somebody’s ordinary Tuesday.
+            Make someone’s {day} happy.
           </h1>
           <p className="max-w-[44ch] text-pretty text-title-sm font-normal text-ink-soft">
             When someone crosses your mind, send them a nod: a few words, a voice note, maybe a gift. They open it
