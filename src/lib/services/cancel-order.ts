@@ -50,67 +50,87 @@ export async function cancelUnpaidOrder(orderId: string): Promise<boolean> {
       .set({ status: 'failed', updatedAt: new Date() })
       .where(and(eq(payments.orderId, orderId), eq(payments.status, 'pending')))
 
-    const items = await tx
-      .select({
-        productId: orderItems.productId,
-        variantId: orderItems.variantId,
-        quantity: orderItems.quantity,
-        itemType: orderItems.itemType,
-        productType: products.productType,
-      })
-      .from(orderItems)
-      .leftJoin(products, eq(products.id, orderItems.productId))
-      .where(eq(orderItems.orderId, orderId))
-      .orderBy(orderItems.productId)
-
-    for (const item of items) {
-      // Store credit has no stock to give back.
-      if (!item.productId || isStoreCreditLine(item)) continue
-
-      const [updated] = await tx
-        .update(products)
-        .set({ stockQuantity: sql`${products.stockQuantity} + ${item.quantity}`, updatedAt: new Date() })
-        .where(eq(products.id, item.productId))
-        .returning({ stockQuantity: products.stockQuantity })
-
-      await tx.insert(inventoryStockHistory).values({
-        productId: item.productId,
-        variantId: item.variantId,
-        quantityChange: item.quantity,
-        quantityAfter: updated?.stockQuantity ?? 0,
-        reason: 'return',
-        referenceId: order.orderNumber,
-      })
-
-      if (item.variantId) {
-        await tx
-          .update(productVariants)
-          .set({ stockQuantity: sql`${productVariants.stockQuantity} + ${item.quantity}`, updatedAt: new Date() })
-          .where(eq(productVariants.id, item.variantId))
-      }
-    }
-
-    if (order.discountCodeId) {
-      await tx
-        .delete(discountUsage)
-        .where(and(eq(discountUsage.discountCodeId, order.discountCodeId), eq(discountUsage.orderId, orderId)))
-      await tx
-        .update(discountCodes)
-        .set({ usageCount: sql`greatest(${discountCodes.usageCount} - 1, 0)` })
-        .where(eq(discountCodes.id, order.discountCodeId))
-    }
-
-    const credit = Number(order.storeCreditApplied ?? 0)
-    if (credit > 0) {
-      await creditWalletInTransaction(tx, {
-        userId: order.userId,
-        amount: credit,
-        txType: 'refund',
-        referenceType: 'order',
-        referenceId: orderId,
-        description: `Refund from expired order #${order.orderNumber}`,
-      })
-    }
+    await releaseOrderHolds(tx, { ...order, id: orderId }, {
+      returnCredit: true,
+      creditDescription: `Refund from expired order #${order.orderNumber}`,
+    })
     return true
   })
+}
+
+type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0]
+
+/** Gives back what an order held: stock, the discount and, unless told not to, wallet credit. Call it once. */
+export async function releaseOrderHolds(
+  tx: Tx,
+  order: {
+    id: string
+    userId: string
+    orderNumber: string
+    discountCodeId: string | null
+    storeCreditApplied: string | null
+  },
+  options: { returnCredit: boolean; creditDescription: string },
+) {
+  const items = await tx
+    .select({
+      productId: orderItems.productId,
+      variantId: orderItems.variantId,
+      quantity: orderItems.quantity,
+      itemType: orderItems.itemType,
+      productType: products.productType,
+    })
+    .from(orderItems)
+    .leftJoin(products, eq(products.id, orderItems.productId))
+    .where(eq(orderItems.orderId, order.id))
+    .orderBy(orderItems.productId)
+
+  for (const item of items) {
+    // Store credit has no stock to give back.
+    if (!item.productId || isStoreCreditLine(item)) continue
+
+    const [updated] = await tx
+      .update(products)
+      .set({ stockQuantity: sql`${products.stockQuantity} + ${item.quantity}`, updatedAt: new Date() })
+      .where(eq(products.id, item.productId))
+      .returning({ stockQuantity: products.stockQuantity })
+
+    await tx.insert(inventoryStockHistory).values({
+      productId: item.productId,
+      variantId: item.variantId,
+      quantityChange: item.quantity,
+      quantityAfter: updated?.stockQuantity ?? 0,
+      reason: 'return',
+      referenceId: order.orderNumber,
+    })
+
+    if (item.variantId) {
+      await tx
+        .update(productVariants)
+        .set({ stockQuantity: sql`${productVariants.stockQuantity} + ${item.quantity}`, updatedAt: new Date() })
+        .where(eq(productVariants.id, item.variantId))
+    }
+  }
+
+  if (order.discountCodeId) {
+    await tx
+      .delete(discountUsage)
+      .where(and(eq(discountUsage.discountCodeId, order.discountCodeId), eq(discountUsage.orderId, order.id)))
+    await tx
+      .update(discountCodes)
+      .set({ usageCount: sql`greatest(${discountCodes.usageCount} - 1, 0)` })
+      .where(eq(discountCodes.id, order.discountCodeId))
+  }
+
+  const credit = Number(order.storeCreditApplied ?? 0)
+  if (credit > 0 && options.returnCredit) {
+    await creditWalletInTransaction(tx, {
+      userId: order.userId,
+      amount: credit,
+      txType: 'refund',
+      referenceType: 'order',
+      referenceId: order.id,
+      description: options.creditDescription,
+    })
+  }
 }
