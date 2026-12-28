@@ -212,6 +212,7 @@ test.describe('paying', () => {
     const { paymentId, orderId } = made.result
     await webhook('collection.succeeded', { charge_id: `ch_${uuid()}`, amount: '1000.00', currency: 'NGN', metadata: { paymentId, orderId } })
     await eventually(async () => (await readLinks(orderId))[0]?.claimPasswordHash ?? '').toContain('scrypt')
+    expect((await readLinks(orderId))[0]!.token).toMatch(/^[0-9a-z]{10}$/)
   })
 })
 
@@ -373,7 +374,9 @@ test.describe('store credit', () => {
     await expect(wallet.getByRole('button', { name: 'Change password' })).toBeVisible()
 
     const claim = await pageAs(friend)
+    // Links sent before they were shortened still open.
     await claim.goto(`/gift/claim/${gift.token}`)
+    await expect(claim).toHaveURL(`${origin}/gift/${gift.token}`)
     await claim.waitForLoadState('networkidle')
     await expect(claim.getByText('Gift contents')).toHaveCount(0)
     await claim.getByLabel('Gift password').fill('wrong one')

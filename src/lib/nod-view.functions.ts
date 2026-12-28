@@ -40,6 +40,7 @@ export const getPublicNod = createServerFn({ method: 'GET' })
     const [nod] = await db
       .select({
         id: nods.id,
+        slug: nods.slug,
         messageBody: nods.messageBody,
         summary: nods.summary,
         audioUrl: nods.audioUrl,
@@ -121,6 +122,7 @@ export const getPublicNod = createServerFn({ method: 'GET' })
 
     return {
       id: nod.id,
+      slug: nod.slug,
       messageBody: nod.messageBody,
       summary: nod.summary,
       audioUrl: nod.audioUrl,

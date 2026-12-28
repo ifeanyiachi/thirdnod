@@ -9,7 +9,7 @@ import { nods, nodRecipients, orderItems, orders } from './db/schema'
 import { PHYSICAL_COPY_PRICES_KEY, copyTypeFromNote, parseCopyPrices } from './physical-copy'
 import { getPlatformSettingValue } from './services/platform-settings'
 import type { PhysicalDeliveryType } from './schemas/enums'
-import { generateSlug } from './slug'
+import { generateCode } from './slug'
 import { findNodEmailAddress, saveRecipientAsContact } from './nod-publish'
 import { deliverNodEmail } from './services/email-dispatch'
 import { claimEmail } from './services/email-limits'
@@ -134,9 +134,7 @@ export const saveNod = createServerFn({ method: 'POST' })
     const status = data.publish ? ('published' as const) : ('draft' as const)
     const now = new Date()
 
-    const slug = data.publish
-      ? generateSlug(data.summary || data.messageBody.replace(/<[^>]*>/g, '').trim())
-      : undefined
+    const slug = data.publish ? generateCode() : undefined
 
     const nodData = {
       senderId: userId,

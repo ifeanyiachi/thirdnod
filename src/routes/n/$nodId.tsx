@@ -39,7 +39,7 @@ export const Route = createFileRoute('/n/$nodId')({
       : 'A heartfelt nod shared via Thirdnod'
     const appUrl = n?.appUrl || ''
     const ogImageUrl = appUrl ? `${appUrl}/api/og/${params.nodId}` : ''
-    const pageUrl = appUrl ? `${appUrl}/n/${params.nodId}` : ''
+    const pageUrl = appUrl ? `${appUrl}/n/${n?.slug ?? params.nodId}` : ''
 
     return {
       meta: [
@@ -196,7 +196,7 @@ function NodConversation({ nod }: { nod: PublicNod }) {
 
         <aside className="flex flex-[1_1_300px] flex-col gap-6">
           {loaded && <ReactionsPanel reactions={reactions} canInteract={canInteract} onToggle={toggle} />}
-          <ShareActions nodId={nod.id} signedIn={!!currentUserId} />
+          <ShareActions nodId={nod.id} slug={nod.slug} signedIn={!!currentUserId} />
           <SendANodCard fromNodId={nod.id} />
         </aside>
       </div>
@@ -211,12 +211,12 @@ const REPORT_REASONS = [
   { value: 'other', label: 'Something else' },
 ] as const
 
-function ShareActions({ nodId, signedIn }: { nodId: string; signedIn: boolean }) {
+function ShareActions({ nodId, slug, signedIn }: { nodId: string; slug: string | null; signedIn: boolean }) {
   const [copied, setCopied] = useState(false)
   const [reporting, setReporting] = useState(false)
   const [reported, setReported] = useState(false)
 
-  const url = () => `${window.location.origin}/n/${nodId}`
+  const url = () => `${window.location.origin}/n/${slug ?? nodId}`
 
   const copy = async () => {
     await navigator.clipboard.writeText(url())

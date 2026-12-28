@@ -31,6 +31,7 @@ import { Route as ProtectedWalletRouteImport } from './routes/_protected/wallet'
 import { Route as ProtectedWishlistRouteImport } from './routes/_protected/wishlist'
 import { Route as AdminSplatRouteImport } from './routes/admin/$'
 import { Route as CardTokenRouteImport } from './routes/card.$token'
+import { Route as GiftTokenRouteImport } from './routes/gift/$token'
 import { Route as GroupInviteCodeRouteImport } from './routes/group/$inviteCode'
 import { Route as MilestoneCardTokenRouteImport } from './routes/milestone-card.$token'
 import { Route as NNodIdRouteImport } from './routes/n/$nodId'
@@ -240,6 +241,11 @@ const AdminSplatRoute = AdminSplatRouteImport.update({
 const CardTokenRoute = CardTokenRouteImport.update({
   id: '/card/$token',
   path: '/card/$token',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const GiftTokenRoute = GiftTokenRouteImport.update({
+  id: '/gift/$token',
+  path: '/gift/$token',
   getParentRoute: () => rootRouteImport,
 } as any)
 const GroupInviteCodeRoute = GroupInviteCodeRouteImport.update({
@@ -834,6 +840,7 @@ export interface FileRoutesByFullPath {
   '/wishlist': typeof ProtectedWishlistRoute
   '/admin/$': typeof AdminSplatRoute
   '/card/$token': typeof CardTokenRoute
+  '/gift/$token': typeof GiftTokenRoute
   '/group/$inviteCode': typeof GroupInviteCodeRouteWithChildren
   '/milestone-card/$token': typeof MilestoneCardTokenRoute
   '/n/$nodId': typeof NNodIdRoute
@@ -958,6 +965,7 @@ export interface FileRoutesByTo {
   '/wishlist': typeof ProtectedWishlistRoute
   '/admin/$': typeof AdminSplatRoute
   '/card/$token': typeof CardTokenRoute
+  '/gift/$token': typeof GiftTokenRoute
   '/milestone-card/$token': typeof MilestoneCardTokenRoute
   '/n/$nodId': typeof NNodIdRoute
   '/nods/new': typeof NodsNewRoute
@@ -1079,6 +1087,7 @@ export interface FileRoutesById {
   '/_protected/wishlist': typeof ProtectedWishlistRoute
   '/admin/$': typeof AdminSplatRoute
   '/card/$token': typeof CardTokenRoute
+  '/gift/$token': typeof GiftTokenRoute
   '/group/$inviteCode': typeof GroupInviteCodeRouteWithChildren
   '/milestone-card/$token': typeof MilestoneCardTokenRoute
   '/n/$nodId': typeof NNodIdRoute
@@ -1205,6 +1214,7 @@ export interface FileRouteTypes {
     | '/wishlist'
     | '/admin/$'
     | '/card/$token'
+    | '/gift/$token'
     | '/group/$inviteCode'
     | '/milestone-card/$token'
     | '/n/$nodId'
@@ -1329,6 +1339,7 @@ export interface FileRouteTypes {
     | '/wishlist'
     | '/admin/$'
     | '/card/$token'
+    | '/gift/$token'
     | '/milestone-card/$token'
     | '/n/$nodId'
     | '/nods/new'
@@ -1449,6 +1460,7 @@ export interface FileRouteTypes {
     | '/_protected/wishlist'
     | '/admin/$'
     | '/card/$token'
+    | '/gift/$token'
     | '/group/$inviteCode'
     | '/milestone-card/$token'
     | '/n/$nodId'
@@ -1565,6 +1577,7 @@ export interface RootRouteChildren {
   PrivacyRoute: typeof PrivacyRoute
   WallRoute: typeof WallRoute
   CardTokenRoute: typeof CardTokenRoute
+  GiftTokenRoute: typeof GiftTokenRoute
   GroupInviteCodeRoute: typeof GroupInviteCodeRouteWithChildren
   MilestoneCardTokenRoute: typeof MilestoneCardTokenRoute
   NNodIdRoute: typeof NNodIdRoute
@@ -1762,6 +1775,13 @@ declare module '@tanstack/react-router' {
       path: '/card/$token'
       fullPath: '/card/$token'
       preLoaderRoute: typeof CardTokenRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/gift/$token': {
+      id: '/gift/$token'
+      path: '/gift/$token'
+      fullPath: '/gift/$token'
+      preLoaderRoute: typeof GiftTokenRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/group/$inviteCode': {
@@ -2801,6 +2821,7 @@ const rootRouteChildren: RootRouteChildren = {
   PrivacyRoute: PrivacyRoute,
   WallRoute: WallRoute,
   CardTokenRoute: CardTokenRoute,
+  GiftTokenRoute: GiftTokenRoute,
   GroupInviteCodeRoute: GroupInviteCodeRouteWithChildren,
   MilestoneCardTokenRoute: MilestoneCardTokenRoute,
   NNodIdRoute: NNodIdRoute,

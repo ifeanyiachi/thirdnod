@@ -124,7 +124,7 @@ function GiftLinkRow({ link, onPasswordChange }: { link: GiftLink; onPasswordCha
   const status = STATUS_CONFIG[link.status] ?? STATUS_CONFIG.pending!
 
   const handleCopy = () => {
-    const url = `${window.location.origin}/gift/claim/${link.token}`
+    const url = `${window.location.origin}/gift/${link.token}`
     navigator.clipboard.writeText(url)
     setCopied(true)
     setTimeout(() => setCopied(false), 2000)

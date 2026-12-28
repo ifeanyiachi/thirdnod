@@ -1,5 +1,14 @@
 import { describe, expect, it } from 'vitest'
-import { generateSlug } from './slug'
+import { generateCode, generateSlug } from './slug'
+
+describe('generateCode', () => {
+  it('is ten characters that are hard to misread', () => {
+    const codes = Array.from({ length: 200 }, () => generateCode())
+    for (const code of codes) expect(code).toMatch(/^[0-9a-hjkmnp-tv-z]{10}$/)
+    expect(new Set(codes).size).toBe(200)
+    expect(generateCode(8)).toHaveLength(8)
+  })
+})
 
 describe('generateSlug', () => {
   it('ends in ten random characters', () => {
