@@ -104,6 +104,7 @@ import { Route as ProtectedWorkspaceSlugOrgRouteImport } from './routes/_protect
 import { Route as ProtectedWorkspaceSlugStoreRouteImport } from './routes/_protected/workspace.$slug/store'
 import { Route as ProtectedWorkspaceSlugTeamRouteImport } from './routes/_protected/workspace.$slug/team'
 import { Route as ProtectedWorkspaceSlugWallRouteImport } from './routes/_protected/workspace.$slug/wall'
+import { Route as ApiAdminOrdersCancelRouteImport } from './routes/api/admin/orders/cancel'
 import { Route as ApiAdminPaymentsRefundRouteImport } from './routes/api/admin/payments/refund'
 import { Route as ProtectedWorkspaceSlugAdminIndexRouteImport } from './routes/_protected/workspace.$slug/admin.index'
 import { Route as ProtectedWorkspaceSlugAdminAccessRouteImport } from './routes/_protected/workspace.$slug/admin.access'
@@ -639,6 +640,11 @@ const ProtectedWorkspaceSlugWallRoute =
     path: '/wall',
     getParentRoute: () => ProtectedWorkspaceSlugRoute,
   } as any)
+const ApiAdminOrdersCancelRoute = ApiAdminOrdersCancelRouteImport.update({
+  id: '/api/admin/orders/cancel',
+  path: '/api/admin/orders/cancel',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiAdminPaymentsRefundRoute = ApiAdminPaymentsRefundRouteImport.update({
   id: '/api/admin/payments/refund',
   path: '/api/admin/payments/refund',
@@ -936,6 +942,7 @@ export interface FileRoutesByFullPath {
   '/workspace/$slug/store': typeof ProtectedWorkspaceSlugStoreRoute
   '/workspace/$slug/team': typeof ProtectedWorkspaceSlugTeamRoute
   '/workspace/$slug/wall': typeof ProtectedWorkspaceSlugWallRoute
+  '/api/admin/orders/cancel': typeof ApiAdminOrdersCancelRoute
   '/api/admin/payments/refund': typeof ApiAdminPaymentsRefundRoute
   '/groups/$groupId/': typeof ProtectedGroupsGroupIdIndexRoute
   '/workspace/$slug/admin/access': typeof ProtectedWorkspaceSlugAdminAccessRoute
@@ -1061,6 +1068,7 @@ export interface FileRoutesByTo {
   '/workspace/$slug/store': typeof ProtectedWorkspaceSlugStoreRoute
   '/workspace/$slug/team': typeof ProtectedWorkspaceSlugTeamRoute
   '/workspace/$slug/wall': typeof ProtectedWorkspaceSlugWallRoute
+  '/api/admin/orders/cancel': typeof ApiAdminOrdersCancelRoute
   '/api/admin/payments/refund': typeof ApiAdminPaymentsRefundRoute
   '/groups/$groupId': typeof ProtectedGroupsGroupIdIndexRoute
   '/workspace/$slug/admin/access': typeof ProtectedWorkspaceSlugAdminAccessRoute
@@ -1191,6 +1199,7 @@ export interface FileRoutesById {
   '/_protected/workspace/$slug/store': typeof ProtectedWorkspaceSlugStoreRoute
   '/_protected/workspace/$slug/team': typeof ProtectedWorkspaceSlugTeamRoute
   '/_protected/workspace/$slug/wall': typeof ProtectedWorkspaceSlugWallRoute
+  '/api/admin/orders/cancel': typeof ApiAdminOrdersCancelRoute
   '/api/admin/payments/refund': typeof ApiAdminPaymentsRefundRoute
   '/_protected/groups/$groupId/': typeof ProtectedGroupsGroupIdIndexRoute
   '/_protected/workspace/$slug/admin/access': typeof ProtectedWorkspaceSlugAdminAccessRoute
@@ -1322,6 +1331,7 @@ export interface FileRouteTypes {
     | '/workspace/$slug/store'
     | '/workspace/$slug/team'
     | '/workspace/$slug/wall'
+    | '/api/admin/orders/cancel'
     | '/api/admin/payments/refund'
     | '/groups/$groupId/'
     | '/workspace/$slug/admin/access'
@@ -1447,6 +1457,7 @@ export interface FileRouteTypes {
     | '/workspace/$slug/store'
     | '/workspace/$slug/team'
     | '/workspace/$slug/wall'
+    | '/api/admin/orders/cancel'
     | '/api/admin/payments/refund'
     | '/groups/$groupId'
     | '/workspace/$slug/admin/access'
@@ -1576,6 +1587,7 @@ export interface FileRouteTypes {
     | '/_protected/workspace/$slug/store'
     | '/_protected/workspace/$slug/team'
     | '/_protected/workspace/$slug/wall'
+    | '/api/admin/orders/cancel'
     | '/api/admin/payments/refund'
     | '/_protected/groups/$groupId/'
     | '/_protected/workspace/$slug/admin/access'
@@ -1665,6 +1677,7 @@ export interface RootRouteChildren {
   GroupInviteCodeContributeRoute: typeof GroupInviteCodeContributeRoute
   NGroupGroupIdRoute: typeof NGroupGroupIdRoute
   GroupInviteCodeIndexRoute: typeof GroupInviteCodeIndexRoute
+  ApiAdminOrdersCancelRoute: typeof ApiAdminOrdersCancelRoute
   ApiAdminPaymentsRefundRoute: typeof ApiAdminPaymentsRefundRoute
   ApiV1WorkspacesWorkspaceIdAnalyticsRoute: typeof ApiV1WorkspacesWorkspaceIdAnalyticsRoute
   ApiV1WorkspacesWorkspaceIdAuditLogsRoute: typeof ApiV1WorkspacesWorkspaceIdAuditLogsRoute
@@ -2340,6 +2353,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ProtectedWorkspaceSlugWallRouteImport
       parentRoute: typeof ProtectedWorkspaceSlugRoute
     }
+    '/api/admin/orders/cancel': {
+      id: '/api/admin/orders/cancel'
+      path: '/api/admin/orders/cancel'
+      fullPath: '/api/admin/orders/cancel'
+      preLoaderRoute: typeof ApiAdminOrdersCancelRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/admin/payments/refund': {
       id: '/api/admin/payments/refund'
       path: '/api/admin/payments/refund'
@@ -2939,6 +2959,7 @@ const rootRouteChildren: RootRouteChildren = {
   GroupInviteCodeContributeRoute: GroupInviteCodeContributeRoute,
   NGroupGroupIdRoute: NGroupGroupIdRoute,
   GroupInviteCodeIndexRoute: GroupInviteCodeIndexRoute,
+  ApiAdminOrdersCancelRoute: ApiAdminOrdersCancelRoute,
   ApiAdminPaymentsRefundRoute: ApiAdminPaymentsRefundRoute,
   ApiV1WorkspacesWorkspaceIdAnalyticsRoute:
     ApiV1WorkspacesWorkspaceIdAnalyticsRoute,

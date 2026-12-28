@@ -1,37 +1,13 @@
-import { timingSafeEqual } from 'node:crypto'
 import { createFileRoute } from '@tanstack/react-router'
-import { eq } from 'drizzle-orm'
-import { env } from '@/lib/env'
-import { db } from '@/lib/db'
-import { users } from '@/lib/db/schema'
+import { refuseAdminCall } from '@/lib/admin-api-auth'
 import { requestPaymentRefund } from '@/lib/payment-refund'
-
-function secretsMatch(expected: string, received: string | null) {
-  if (!received) return false
-  const expectedBuffer = Buffer.from(expected)
-  const receivedBuffer = Buffer.from(received)
-  return expectedBuffer.length === receivedBuffer.length
-    && timingSafeEqual(expectedBuffer, receivedBuffer)
-}
 
 export const Route = createFileRoute('/api/admin/payments/refund')({
   server: {
     handlers: {
       POST: async ({ request }: { request: Request }) => {
-        const configuredSecret = env.ADMIN_PAYMENT_API_SECRET
-        const adminUserId = request.headers.get('x-thirdnod-admin-user-id')
-        if (!configuredSecret || !secretsMatch(configuredSecret, request.headers.get('x-thirdnod-admin-secret')) || !adminUserId) {
-          return Response.json({ error: 'Unauthorized' }, { status: 401 })
-        }
-
-        const [admin] = await db
-          .select({ adminRole: users.adminRole, status: users.status })
-          .from(users)
-          .where(eq(users.id, adminUserId))
-          .limit(1)
-        if (admin?.status !== 'active' || (admin.adminRole !== 'admin' && admin.adminRole !== 'super_admin')) {
-          return Response.json({ error: 'Insufficient permissions' }, { status: 403 })
-        }
+        const refusal = await refuseAdminCall(request)
+        if (refusal) return refusal
 
         let input: {
           orderId?: unknown
