@@ -127,7 +127,7 @@ test('create: chip in on your own idea, then the invite step', async ({ page, ba
   groupId = page.url().match(/groups\/([0-9a-f-]{36})\/invite/)![1]!
   const [g] = await sql`select invite_code from group_nods where id = ${groupId}`
   inviteCode = g!.invite_code
-  await expect(page.getByTestId('invite-link')).toContainText(`/group/${inviteCode}`)
+  await expect(page.getByTestId('invite-link')).toContainText(`/s/${inviteCode}`)
   await axeBoth(page)
 })
 
@@ -216,7 +216,7 @@ test('the organizer: dashboard, list, sheets trap focus and close on Escape, the
   await clickUntil(send, dialog)
   await dialog.getByLabel('I’ll share the link myself').check()
   await dialog.getByRole('button', { name: `Send to ${NAME} now` }).click()
-  await expect(dialog.getByTestId('reveal-link')).toContainText(`/n/group/${groupId}`, { timeout: 30_000 })
+  await expect(dialog.getByTestId('reveal-link')).toHaveText(/\/g\/[0-9a-z]{10}$/, { timeout: 30_000 })
   expect(await axe(page, '[role="dialog"]')).toEqual([])
   expect((await sql`select status from group_nods where id = ${groupId}`)[0]!.status).toBe('published')
 })

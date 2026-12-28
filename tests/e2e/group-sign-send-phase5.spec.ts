@@ -153,7 +153,7 @@ test('a guest chips in on an "own idea" gift and sees the account details (B4), 
 
   // F8: share the link; a shared-link guest with no email gets no edit offer.
   const wa = decodeURIComponent((await page.getByRole('link', { name: 'WhatsApp' }).getAttribute('href'))!)
-  expect(wa).toContain(`/group/${codes.pool}`)
+  expect(wa).toContain(`/s/${codes.pool}`)
   await expect(page.getByText(/4 others signed|and \d+ others? signed/)).toBeVisible()
   await expect(page.getByRole('link', { name: 'Edit my card' })).toHaveCount(0)
 })
@@ -173,7 +173,7 @@ test('a personal-link guest promises "something else", then edits the card throu
   expect(first!.own_gift_note).toBe('Lunch on me this Friday')
 
   const edit = page.getByRole('link', { name: 'Edit my card' })
-  await expect(edit).toHaveAttribute('href', `/group/${codes.own}/contribute?c=${kemiId}`)
+  await expect(edit).toHaveAttribute('href', `/s/${codes.own}/contribute?c=${kemiId}`)
   await page.goto((await edit.getAttribute('href'))!, { waitUntil: 'domcontentloaded' })
   await expect(page.getByRole('heading', { name: 'Edit your card' })).toBeVisible({ timeout: 15_000 })
   await typeMessage(page, 'Second version from Kemi')

@@ -9,6 +9,9 @@ export const REVEAL_REACTIONS = [
   { emoji: '😢', label: 'Made me cry' },
 ] as const
 
+/** What the server says when a saved delivery address can't be changed without the organizer. */
+export const ADDRESS_LOCKED = 'Ask the organizer to let you change the address'
+
 export type RevealEmoji = (typeof REVEAL_REACTIONS)[number]['emoji']
 
 export function isRevealEmoji(emoji: string): emoji is RevealEmoji {

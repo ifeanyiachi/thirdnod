@@ -1,14 +1,16 @@
 import { z } from 'zod/v4'
 import { createServerFn } from '@tanstack/react-start'
 import { getRequestHeaders } from '@tanstack/react-start/server'
-import { and, count, eq, inArray, isNotNull } from 'drizzle-orm'
+import { and, count, eq, inArray, isNotNull, isNull, or } from 'drizzle-orm'
 import { db } from './db'
-import { rateLimitByHeaders } from './rate-limit'
+import { rateLimit, rateLimitByHeaders } from './rate-limit'
 import { groupNods, groupNodContributors, nodReactions, nodRecipients } from './db/schema'
 import { isRevealEmoji } from './group-reveal'
 import { currentVisitor, guestKeySchema, type Visitor } from './visitor'
-import { isRecipientKey } from './recipient-link'
-import { notifyContributorsOfThanks, notifyOrganizerOfGiftAddress } from './services/email-dispatch'
+import { ADDRESS_LOCKED } from './group-reveal'
+import { ensureSession } from './auth.functions'
+import { isRecipientOf } from './services/group-links'
+import { notifyContributorsOfThanks, notifyOrganizerOfAddressRequest, notifyOrganizerOfGiftAddress } from './services/email-dispatch'
 
 /**
  * The recipient's side of a sent group card (Phase 6, B7). Anyone who can open
@@ -125,7 +127,7 @@ export const thankEveryone = createServerFn({ method: 'POST' })
     z.object({ groupId: z.uuid(), recipientKey: z.string().max(64), note: z.string().trim().min(1).max(1000) }).parse(data),
   )
   .handler(async ({ data }) => {
-    if (!isRecipientKey(data.groupId, data.recipientKey)) throw new Error('Card not found')
+    if (!(await isRecipientOf(data.groupId, data.recipientKey))) throw new Error('Card not found')
     await limit('group-reveal-thanks', 5, 10 * 60_000)
     const updated = await db
       .update(groupNods)
@@ -142,13 +144,17 @@ export const thankEveryone = createServerFn({ method: 'POST' })
     return { thankYouNote: data.note }
   })
 
-/** Where the recipient wants their gifts sent. Only the organizer sees it, on their dashboard; an email tells them it's there. */
+/**
+ * Where the recipient wants their gifts sent. Only the organizer sees it, on their dashboard; an email
+ * tells them it's there. Saved once: anyone holding the link could otherwise send the gifts elsewhere,
+ * so a change needs the organizer (`allowAddressChange`).
+ */
 export const saveGiftAddress = createServerFn({ method: 'POST' })
   .inputValidator((data: unknown) =>
     z.object({ groupId: z.uuid(), recipientKey: z.string().max(64), address: z.string().trim().min(5).max(500) }).parse(data),
   )
   .handler(async ({ data }) => {
-    if (!isRecipientKey(data.groupId, data.recipientKey)) throw new Error('Card not found')
+    if (!(await isRecipientOf(data.groupId, data.recipientKey))) throw new Error('Card not found')
     await limit('group-reveal-address', 10, 10 * 60_000)
     if ((await publishedNodIds(data.groupId)).length === 0) throw new Error('Card not found')
     const [before] = await db
@@ -158,10 +164,17 @@ export const saveGiftAddress = createServerFn({ method: 'POST' })
     const previous = (before?.deliveryAddress as { address?: string } | null | undefined)?.address
     if (previous === data.address) return { saved: true }
 
-    await db
+    const saved = await db
       .update(nodRecipients)
-      .set({ deliveryAddress: { address: data.address, state: '', country: '' }, updatedAt: new Date() })
-      .where(eq(nodRecipients.groupNodId, data.groupId))
+      .set({ deliveryAddress: { address: data.address, state: '', country: '' }, addressChangeAllowed: false, updatedAt: new Date() })
+      .where(
+        and(
+          eq(nodRecipients.groupNodId, data.groupId),
+          or(isNull(nodRecipients.deliveryAddress), eq(nodRecipients.addressChangeAllowed, true)),
+        ),
+      )
+      .returning({ id: nodRecipients.id })
+    if (saved.length === 0) throw new Error(ADDRESS_LOCKED)
     try {
       await notifyOrganizerOfGiftAddress(data.groupId, !!previous)
     } catch (error) {
@@ -169,4 +182,42 @@ export const saveGiftAddress = createServerFn({ method: 'POST' })
       console.error('Failed to email the organizer about a gift address', error)
     }
     return { saved: true }
+  })
+
+/** The recipient asks the organizer to let them change a saved address. */
+export const requestAddressChange = createServerFn({ method: 'POST' })
+  .inputValidator((data: unknown) => z.object({ groupId: z.uuid(), recipientKey: z.string().max(64) }).parse(data))
+  .handler(async ({ data }) => {
+    if (!(await isRecipientOf(data.groupId, data.recipientKey))) throw new Error('Card not found')
+    if ((await publishedNodIds(data.groupId)).length === 0) throw new Error('Card not found')
+    const [recipient] = await db
+      .select({ deliveryAddress: nodRecipients.deliveryAddress, addressChangeAllowed: nodRecipients.addressChangeAllowed })
+      .from(nodRecipients)
+      .where(eq(nodRecipients.groupNodId, data.groupId))
+    // Nothing to ask for: they can save one already.
+    if (!recipient?.deliveryAddress || recipient.addressChangeAllowed) return { allowed: true }
+
+    const { ok } = await rateLimit({ name: 'group-address-request', key: data.groupId, limit: 3, windowMs: 24 * 60 * 60_000 })
+    if (!ok) throw new Error('Too many requests, try again tomorrow')
+    await notifyOrganizerOfAddressRequest(data.groupId)
+    return { allowed: false }
+  })
+
+/** The organizer lets the recipient change their address once. */
+export const allowAddressChange = createServerFn({ method: 'POST' })
+  .inputValidator((data: unknown) => z.uuid().parse(data))
+  .handler(async ({ data: groupId }) => {
+    const session = await ensureSession()
+    const [group] = await db
+      .select({ id: groupNods.id })
+      .from(groupNods)
+      .where(and(eq(groupNods.id, groupId), eq(groupNods.organizerId, session.user.id), eq(groupNods.status, 'published')))
+    if (!group) throw new Error('Not authorized')
+    const allowed = await db
+      .update(nodRecipients)
+      .set({ addressChangeAllowed: true, updatedAt: new Date() })
+      .where(and(eq(nodRecipients.groupNodId, groupId), isNotNull(nodRecipients.deliveryAddress)))
+      .returning({ id: nodRecipients.id })
+    if (allowed.length === 0) throw new Error('There is no address to change')
+    return { success: true }
   })

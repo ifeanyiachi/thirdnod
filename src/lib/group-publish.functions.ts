@@ -23,7 +23,8 @@ import { resolveGroupCover } from './services/group-cover'
 import { giftLabel } from './group-gift-payload'
 import { resolveCardStyles } from './services/group-card-style'
 import { resolveRecipientGifts, type RecipientGift } from './services/group-gifts'
-import { isRecipientKey, recipientKey, recipientLink } from './recipient-link'
+import { isRecipientKey } from './recipient-link'
+import { findGroupByCode } from './services/group-links'
 
 const sendSchema = z.object({
   groupId: z.uuid(),
@@ -85,7 +86,7 @@ export const sendGroupCard = createServerFn({ method: 'POST' })
         .update(groupNods)
         .set({ scheduledPublishAt: scheduledAt, updatedAt: new Date() })
         .where(and(eq(groupNods.id, data.groupId), eq(groupNods.status, 'draft')))
-      return { status: 'scheduled' as const, scheduledAt: scheduledAt.toISOString(), revealUrl: null, recipientKey: null, whatsappUrl: null, emailed: false, emailLimited: false }
+      return { status: 'scheduled' as const, scheduledAt: scheduledAt.toISOString(), revealUrl: null, whatsappUrl: null, emailed: false, emailLimited: false }
     }
 
     const emailLimited = data.delivery === 'email' && !(await claimEmail(session.user.id, 'nod', email!))
@@ -95,13 +96,13 @@ export const sendGroupCard = createServerFn({ method: 'POST' })
     })
     if (!sent) throw new Error('This card has already been sent')
 
-    const revealUrl = recipientLink(data.groupId)
+    const revealUrl = sent.recipientUrl
     const name = recipient?.recipientName ?? 'you'
     const whatsappUrl =
       data.delivery === 'whatsapp'
         ? whatsappReminderUrl(phone, `${name}, a few of us made you something. Open it here: ${revealUrl}`)
         : null
-    return { status: 'sent' as const, scheduledAt: null, revealUrl, recipientKey: recipientKey(data.groupId), whatsappUrl, emailed: sent.emailed, emailLimited }
+    return { status: 'sent' as const, scheduledAt: null, revealUrl, whatsappUrl, emailed: sent.emailed, emailLimited }
   })
 
 /** Stop a scheduled send; the card stays open for signing. */
@@ -138,6 +139,7 @@ async function loadGroupCardView(groupId: string, status: 'draft' | 'published')
         coverFontId: groupNods.coverFontId,
         coverPhotoUrl: groupNods.coverPhotoUrl,
         status: groupNods.status,
+        recipientCode: groupNods.recipientCode,
       })
       .from(groupNods)
       .where(
@@ -305,7 +307,7 @@ async function loadGroupCardView(groupId: string, status: 'draft' | 'published')
 /** What the envelope draws. Gifts are filled in only for the recipient's side of it. */
 function toEnvelope(
   view: NonNullable<Awaited<ReturnType<typeof loadGroupCardView>>>,
-  side: { isRecipient: boolean; gifts: RecipientGift[]; addressSaved: boolean },
+  side: { isRecipient: boolean; gifts: RecipientGift[]; addressSaved: boolean; addressChangeAllowed: boolean },
 ) {
   return {
     id: view.group.id,
@@ -323,27 +325,51 @@ function toEnvelope(
 
 /**
  * A sent card's public page. Anyone can open it, so it only says that a gift exists; what the
- * gifts are goes to the recipient alone (their link carries `recipientKey`).
+ * gifts are goes to the recipient alone. Opened by its public code (/c/), by the recipient's own
+ * (/g/), or by id on links from before there were codes, where `recipientKey` marks the recipient.
  */
 export const getPublishedGroupNod = createServerFn({ method: 'GET' })
-  .inputValidator((data: unknown) => z.object({ groupId: z.uuid(), recipientKey: z.string().max(64).optional() }).parse(data))
+  .inputValidator((data: unknown) =>
+    z
+      .union([
+        z.object({ recipientCode: z.string().min(1).max(64) }),
+        z.object({ publicCode: z.string().min(1).max(64) }),
+        z.object({ groupId: z.uuid(), recipientKey: z.string().max(64).optional() }),
+      ])
+      .parse(data),
+  )
   .handler(async ({ data }) => {
-    const view = await loadGroupCardView(data.groupId, 'published')
+    const groupId =
+      'recipientCode' in data
+        ? await findGroupByCode('recipient', data.recipientCode)
+        : 'publicCode' in data
+          ? await findGroupByCode('public', data.publicCode)
+          : data.groupId
+    if (!groupId) return null
+    const view = await loadGroupCardView(groupId, 'published')
     if (!view) return null
 
-    const isRecipient = isRecipientKey(data.groupId, data.recipientKey)
+    const isRecipient =
+      'recipientCode' in data ||
+      // A card with a code is only opened by it, so a leaked link can be replaced.
+      ('groupId' in data && view.group.recipientCode === null && isRecipientKey(groupId, data.recipientKey))
     const [gifts, [recipient]] = isRecipient
       ? await Promise.all([
-          resolveRecipientGifts(data.groupId),
+          resolveRecipientGifts(groupId),
           db
-            .select({ deliveryAddress: nodRecipients.deliveryAddress })
+            .select({ deliveryAddress: nodRecipients.deliveryAddress, addressChangeAllowed: nodRecipients.addressChangeAllowed })
             .from(nodRecipients)
-            .where(eq(nodRecipients.groupNodId, data.groupId)),
+            .where(eq(nodRecipients.groupNodId, groupId)),
         ])
       : [[], []]
 
     // Only that there is an address: a forwarded link shouldn't give away where they live.
-    return toEnvelope(view, { isRecipient, gifts, addressSaved: !!recipient?.deliveryAddress })
+    return toEnvelope(view, {
+      isRecipient,
+      gifts,
+      addressSaved: !!recipient?.deliveryAddress,
+      addressChangeAllowed: !!recipient?.addressChangeAllowed,
+    })
   })
 
 /**
@@ -362,5 +388,5 @@ export const getGroupNodPreview = createServerFn({ method: 'GET' })
 
     if (!group || group.organizerId !== session.user.id) return null
     const [view, gifts] = await Promise.all([loadGroupCardView(groupId, 'draft'), resolveRecipientGifts(groupId)])
-    return view && toEnvelope(view, { isRecipient: true, gifts, addressSaved: false })
+    return view && toEnvelope(view, { isRecipient: true, gifts, addressSaved: false, addressChangeAllowed: false })
   })

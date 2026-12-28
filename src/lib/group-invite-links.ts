@@ -1,11 +1,31 @@
-/**
- * Links that bring an invited person back to their own seat. Every link carries
- * their row id (`?c=`) so opening it marks them "opened" and their card fills
- * that row instead of adding a second one.
- */
+/** The link to a card for everyone who isn't its recipient. */
+export function publicCardPath(group: { id: string; publicCode: string | null }): string {
+  return group.publicCode ? `/c/${group.publicCode}` : `/n/group/${group.id}`
+}
 
-export function contributorInviteUrl(appUrl: string, inviteCode: string, contributorId: string): string {
-  return `${appUrl}/group/${inviteCode}?c=${contributorId}`
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+
+/** Signing links from before people had their own code carry their row id in `?c=`. */
+export function inviteSearch(search: Record<string, unknown>): { c?: string } {
+  return typeof search.c === 'string' && UUID_RE.test(search.c) ? { c: search.c } : {}
+}
+
+/** The signing link everyone shares. */
+export function groupInviteUrl(appUrl: string, inviteCode: string): string {
+  return `${appUrl}/s/${inviteCode}`
+}
+
+/**
+ * The link that brings an invited person back to their own seat: opening it marks them "opened", and
+ * their card fills that row instead of adding a second one. People invited before they had their own
+ * code are told apart by their row id (`?c=`).
+ */
+export function contributorInviteUrl(
+  appUrl: string,
+  groupInviteCode: string,
+  person: { id: string; inviteCode: string | null },
+): string {
+  return person.inviteCode ? `${appUrl}/s/${person.inviteCode}` : `${appUrl}/s/${groupInviteCode}?c=${person.id}`
 }
 
 /** A wa.me link with the message prefilled, or null when the number has no digits. */

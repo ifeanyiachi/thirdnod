@@ -9,7 +9,7 @@ import { giftLabel } from '@/lib/group-gift-payload'
 import type { OccasionKey } from '@/lib/occasions'
 import { formatDuration } from '@/lib/group-checklist'
 import { signedLine } from '@/lib/group-invite-public'
-import { groupShareMessage, whatsappShareUrl } from '@/lib/group-invite-links'
+import { groupInviteUrl, groupShareMessage, whatsappShareUrl } from '@/lib/group-invite-links'
 import { cn, formatPrice } from '@/lib/utils'
 import { Spinner } from '@/components/ui/spinner'
 import { Textarea } from '@/components/ui/textarea'
@@ -84,7 +84,7 @@ const STARTERS = ['I’ll never forget when', 'Thank you for', 'What I’ll alwa
 
 /**
  * The one compose form for signing a group card (F5), used by the guest route
- * (`/group/$inviteCode/contribute`) and the signed-in route
+ * (`/s/$code/contribute`) and the signed-in route
  * (`/groups/$groupId/contribute`). Routes pass their loader data, how to
  * submit, and the links for after signing; everything else lives here.
  */
@@ -788,7 +788,7 @@ function SignedScreen({
 }) {
   const [copied, setCopied] = useState(false)
   const name = group.recipientName
-  const inviteUrl = typeof window === 'undefined' ? '' : `${window.location.origin}/group/${group.inviteCode}`
+  const inviteUrl = typeof window === 'undefined' ? '' : groupInviteUrl(window.location.origin, group.inviteCode)
   const shareMessage = groupShareMessage({ recipientName: name, inviteUrl })
   const line = signedLine(room.signerNames, room.signedCount)
   const account = group.fundingAccountDetails?.trim() || null

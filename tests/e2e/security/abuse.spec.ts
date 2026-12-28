@@ -101,6 +101,138 @@ async function createGroup(organizer: Person, recipientName = 'Ngozi') {
 
 const people = (count: number) => Array.from({ length: count }, (_, i) => ({ name: `Guest ${i}`, contact: address() }))
 
+test.describe('group links', () => {
+  const SHORT = /^[0-9a-z]{10}$/
+  const codeOf = (url: string) => url.split('/').at(-1)!
+  const as = (who: Person | null, file: string, name: string, data: unknown, method: 'GET' | 'POST' = 'POST', ip?: string) =>
+    call(who, file, name, { data, method, ...(ip ? { ip } : {}) })
+  const openCard = (data: unknown, ip?: string) => as(null, 'group-publish.functions.ts', 'getPublishedGroupNod', data, 'GET', ip)
+
+  /** A sent card with a gift, and its two short codes. */
+  async function sentCard(organizer: Person, signer: Person) {
+    const group = await createGroup(organizer)
+    await db.update(groupNods).set({ giftMode: 'individual' }).where(eq(groupNods.id, group.id))
+    for (const who of [organizer, signer]) {
+      const [nod] = await db.insert(nods).values({ senderId: who.id, groupNodId: group.id, messageBody: 'Bye', status: 'published' }).returning({ id: nods.id })
+      await db.insert(groupNodContributors).values({ groupNodId: group.id, userId: who.id, contributorName: who.name, nodId: nod!.id, isApproved: true, ownGiftNote: 'A wool scarf' })
+    }
+    const sent = await as(organizer, 'group-publish.functions.ts', 'sendGroupCard', { groupId: group.id, when: 'now', delivery: 'link' })
+    expect(sent.error).toBeNull()
+    const [row] = await db.select().from(groupNods).where(eq(groupNods.id, group.id))
+    expect(sent.result.revealUrl).toMatch(new RegExp(`/g/${row!.recipientCode}$`))
+    expect(row!.publicCode).toMatch(SHORT)
+    expect(row!.recipientCode).toMatch(SHORT)
+    return { id: group.id, publicCode: row!.publicCode!, recipientCode: row!.recipientCode! }
+  }
+
+  test('each code opens only its own side of its own card', async () => {
+    const [organizer, signer] = await Promise.all([createRegular('organizer'), createPerson('signer')])
+    const card = await sentCard(organizer, signer)
+
+    const recipient = await openCard({ recipientCode: card.recipientCode })
+    expect(recipient.result).toMatchObject({ id: card.id, isRecipient: true })
+    expect(recipient.raw).toContain('A wool scarf')
+    for (const link of [{ publicCode: card.publicCode }, { groupId: card.id }, { groupId: card.id, recipientKey: card.recipientCode }, { groupId: card.id, recipientKey: card.publicCode }]) {
+      const seen = await openCard(link)
+      expect(seen.result).toMatchObject({ id: card.id, isRecipient: false, gifts: [] })
+      expect(seen.raw).not.toContain('A wool scarf')
+      if (!('recipientKey' in link)) expect(seen.raw).not.toContain(card.recipientCode)
+    }
+    expect((await openCard({ recipientCode: card.publicCode })).result ?? null).toBeNull()
+    expect((await openCard({ publicCode: card.recipientCode })).result ?? null).toBeNull()
+
+    // A signer sees the card's page too, but never the recipient's code.
+    const signerView = await as(signer, 'group-nods.functions.ts', 'getGroupNod', card.id, 'GET')
+    expect(signerView.error).toBeNull()
+    expect(signerView.raw).not.toContain(card.recipientCode)
+    expect((await as(organizer, 'group-nods.functions.ts', 'getGroupNod', card.id, 'GET')).raw).toContain(card.recipientCode)
+
+    const other = await sentCard(organizer, signer)
+    for (const key of [other.recipientCode, card.publicCode]) {
+      const thanks = await as(null, 'group-reveal.functions.ts', 'thankEveryone', { groupId: card.id, recipientKey: key, note: 'Not me' })
+      expect(thanks.error).toBe('Card not found')
+    }
+    expect((await as(null, 'group-reveal.functions.ts', 'thankEveryone', { groupId: card.id, recipientKey: card.recipientCode, note: 'Thank you' })).error).toBeNull()
+  })
+
+  test('an invited person’s code opens their seat, and nobody else’s', async () => {
+    const organizer = await createRegular('organizer')
+    const group = await createGroup(organizer)
+    const { result } = await as(organizer, 'group-nods.functions.ts', 'inviteContributors', {
+      groupId: group.id,
+      people: [{ name: 'Bola', contact: '+2348000000001' }, { name: 'Kemi', contact: '+2348000000002' }],
+    })
+    const [bola, kemi] = result.invited.map((p: { inviteUrl: string }) => codeOf(p.inviteUrl))
+    expect(bola).toMatch(SHORT)
+    const open = (inviteCode: string) => as(null, 'group-contributions.functions.ts', 'getGroupNodByInviteForContribute', { inviteCode }, 'GET')
+    const sign = (inviteCode: string, messageBody: string, replaceExisting?: boolean) =>
+      as(null, 'group-contributions.functions.ts', 'contributeToGroupNodViaInvite', { inviteCode, contributorName: 'Bola', messageBody, customization: {}, replaceExisting })
+
+    expect((await sign(bola, 'From Bola')).error).toBeNull()
+    expect((await open(bola)).result).toMatchObject({ group: { inviteCode: group.inviteCode }, existingCard: { messageBody: 'From Bola' } })
+    expect((await sign(bola, 'Edited', true)).error).toBeNull()
+    for (const code of [kemi, group.inviteCode]) {
+      const seen = await open(code)
+      expect(seen.result.existingCard).toBeNull()
+      expect(seen.raw).not.toContain(bola)
+      expect((await sign(code, 'Mine now', true)).ok).toBe(false)
+    }
+    expect((await db.select().from(groupNodContributors).where(eq(groupNodContributors.groupNodId, group.id))).filter((c) => c.nodId)).toHaveLength(1)
+  })
+
+  test("codes can't be found by trying them, on any way in", async () => {
+    const [organizer, signer] = await Promise.all([createRegular('organizer'), createPerson('signer')])
+    const card = await sentCard(organizer, signer)
+    const ip = randomIp()
+    const guess = () => uuid().replaceAll('-', '').slice(0, 10)
+    const tries = []
+    for (let i = 0; i < 10; i++) {
+      tries.push(await openCard({ recipientCode: guess() }, ip))
+      tries.push(await as(null, 'group-nods.functions.ts', 'getGroupNodByInvite', guess(), 'GET', ip))
+      tries.push(await as(null, 'group-reveal.functions.ts', 'requestAddressChange', { groupId: card.id, recipientKey: guess() }, 'POST', ip))
+    }
+    expect(tries.filter((r) => r.error?.includes('Too many tries'))).toHaveLength(0)
+    for (const res of [
+      await openCard({ recipientCode: card.recipientCode }, ip),
+      await openCard({ publicCode: card.publicCode }, ip),
+      await as(null, 'group-reveal.functions.ts', 'saveGiftAddress', { groupId: card.id, recipientKey: card.recipientCode, address: '1 Thief Road' }, 'POST', ip),
+    ]) expect(res.error).toContain('Too many tries')
+    expect((await openCard({ recipientCode: card.recipientCode })).error).toBeNull()
+  })
+
+  test('a saved delivery address only changes when the organizer allows it, once', async () => {
+    const [organizer, signer] = await Promise.all([createRegular('organizer'), createPerson('signer')])
+    const card = await sentCard(organizer, signer)
+    const save = (address: string) => as(null, 'group-reveal.functions.ts', 'saveGiftAddress', { groupId: card.id, recipientKey: card.recipientCode, address })
+    const ask = () => as(null, 'group-reveal.functions.ts', 'requestAddressChange', { groupId: card.id, recipientKey: card.recipientCode })
+    const allow = (who: Person | null) => as(who, 'group-reveal.functions.ts', 'allowAddressChange', card.id)
+    const saved = async () => (await db.select().from(nodRecipients).where(eq(nodRecipients.groupNodId, card.id)))[0]!.deliveryAddress as { address: string } | null
+
+    expect((await allow(organizer)).error).toBe('There is no address to change')
+    // Two people with the link at the same moment: one wins.
+    const first = await Promise.all([save('1 First Street'), save('2 Second Street')])
+    expect(first.filter((r) => r.ok)).toHaveLength(1)
+    const original = (await saved())!.address
+    expect((await save('9 Thief Road')).error).toContain('Ask the organizer')
+    expect((await save(original)).error).toBeNull()
+
+    const asked = () => mailTo([organizer.email]).filter((m) => m.subject.includes('asked to change'))
+    expect((await ask()).result).toEqual({ allowed: false })
+    expect(asked()).toHaveLength(1)
+    for (let i = 0; i < 2; i++) await ask()
+    expect((await ask()).error).toContain('Too many requests')
+    expect(asked()).toHaveLength(3)
+    expect((await saved())!.address).toBe(original)
+
+    for (const who of [null, signer]) expect((await allow(who)).ok).toBe(false)
+    expect((await save('9 Thief Road')).ok).toBe(false)
+    expect((await allow(organizer)).error).toBeNull()
+    expect((await save('3 New Street')).error).toBeNull()
+    expect((await save('9 Thief Road')).ok).toBe(false)
+    expect((await saved())!.address).toBe('3 New Street')
+  })
+})
+
 test.describe('email', () => {
   test('a new account can email 10 nods a day; the rest are saved and the sender is told', async () => {
     const sender = await createPerson('newcomer')

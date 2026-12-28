@@ -217,6 +217,9 @@ test('the recipient reacts to a nod, sees the gifts, gives an address and thanks
   await expect(page.getByText('Address saved. It’s going to 12 Test Close, Yaba, Lagos')).toBeVisible()
   const [row] = await sql`select delivery_address from nod_recipients where group_nod_id = ${groupId}`
   expect(row!.delivery_address.address).toBe('12 Test Close, Yaba, Lagos')
+  // Locked from here: changing it takes the organizer.
+  await expect(button(page, 'Ask to change the address')).toBeVisible()
+  await expect(button(page, 'Change the address')).toHaveCount(0)
 
   await button(page, 'Say something back').click()
   await page.getByLabel('Your note to everyone').fill('You lot made my whole year. Thank you!')
@@ -299,7 +302,11 @@ test('the organizer sees the thank-you, the address and card reactions on the da
   await expect(page.getByTestId('thank-you-note')).toContainText('You lot made my whole year. Thank you!')
   await expect(page.getByTestId('thank-you-note')).toContainText(`${RECIPIENT} says thank you`)
   await expect(page.getByTestId('gift-address')).toContainText('12 Test Close, Yaba, Lagos')
-  await expect(page.getByRole('link', { name: /See what/ })).toHaveAttribute('href', recipientUrl(groupId))
+  await expect(page.getByRole('link', { name: /See what/ })).toHaveAttribute('href', new RegExp(`${recipientUrl(groupId).replace('?', '\\?')}$`))
+  await expect(async () => {
+    await button(page, 'Let them change it').click({ timeout: 1_000 })
+    await expect(page.getByText('can change it once from their card')).toBeVisible({ timeout: 2_000 })
+  }).toPass({ timeout: 45_000 })
   const reactions = page.getByTestId('card-thumb').filter({ hasText: 'From Tunde Bakare' }).getByTestId('card-reactions')
   await expect(reactions.getByLabel('Love it: 1')).toBeVisible()
   await expect(reactions.getByLabel('Made me cry: 1')).toBeVisible()

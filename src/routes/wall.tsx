@@ -368,7 +368,12 @@ function GroupNote({ group }: { group: WallGroup }) {
   const accent = cover?.accent ?? null
 
   return (
-    <Link to="/n/group/$groupId" params={{ groupId: group.id }} className={NOTE_LINK}>
+    <Link
+      {...(group.publicCode
+        ? { to: '/c/$code', params: { code: group.publicCode } }
+        : { to: '/n/group/$groupId', params: { groupId: group.id } })}
+      className={NOTE_LINK}
+    >
       <div
         className="gathering-surface relative isolate overflow-hidden p-2.5 lg:p-[18px]"
         data-occasion={group.occasion ?? undefined}

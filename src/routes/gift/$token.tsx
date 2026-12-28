@@ -15,6 +15,7 @@ import {
   claimGiftLink,
 } from '@/lib/gift-link.functions'
 import { getSession } from '@/lib/auth.functions'
+import { orTooManyTries } from '@/lib/link-tries'
 import { Button, buttonVariants } from '@/components/ui/app-button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -23,12 +24,8 @@ import { cn, formatPrice } from '@/lib/utils'
 
 export const Route = createFileRoute('/gift/$token')({
   loader: async ({ params }) => {
-    let tooManyTries = false
-    const [link, session] = await Promise.all([
-      getGiftLink({ data: { token: params.token } }).catch((error: unknown) => {
-        tooManyTries = error instanceof Error && error.message.startsWith('Too many tries')
-        return null
-      }),
+    const [{ data: link, tooManyTries }, session] = await Promise.all([
+      orTooManyTries(getGiftLink({ data: { token: params.token } })).catch(() => ({ data: null, tooManyTries: false })),
       getSession(),
     ])
     return { link, session, tooManyTries }

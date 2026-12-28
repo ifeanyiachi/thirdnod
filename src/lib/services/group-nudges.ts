@@ -155,7 +155,7 @@ async function nudgeGroupContributors(group: NudgeGroup, nudgeType: NudgeType, n
         to: contributor.contributorEmail,
         contributorName: nameForEmail(contributor.contributorName),
         groupTitle: nameForEmail(group.title ?? 'Group card'),
-        inviteUrl: contributorInviteUrl(env.APP_URL, group.inviteCode, contributor.id),
+        inviteUrl: contributorInviteUrl(env.APP_URL, group.inviteCode, contributor),
         nudgeType,
         deadline: group.submissionDeadline,
       })

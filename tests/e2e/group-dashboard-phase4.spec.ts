@@ -327,6 +327,6 @@ test('Review & send names who has not signed, needs a contact or the link, then 
   await expect(send).toBeDisabled()
   await dialog.getByLabel('I’ll share the link myself').check()
   await send.click()
-  await expect(dialog.getByTestId('reveal-link')).toHaveText(new RegExp(`/n/group/${id}\\?for=[\\w-]{24}$`), { timeout: 30_000 })
+  await expect(dialog.getByTestId('reveal-link')).toHaveText(/\/g\/[0-9a-z]{10}$/, { timeout: 30_000 })
   expect((await sql`select status from group_nods where id = ${id}`)[0]!.status).toBe('published')
 })

@@ -12,7 +12,7 @@ import { buildEmailHtml, buildNotificationEmailHtml, escapeHtml, nameForEmail } 
 import { env } from '../env'
 import { BRAND_COLOR } from '../constants'
 import { buildGroupThanksEmail } from '../group-thanks-email'
-import { recipientLink } from '../recipient-link'
+import { publicCardPath } from '../group-invite-links'
 
 /**
  * Emails the recipient and records the outcome. Resolves to whether the mail server took it.
@@ -69,13 +69,14 @@ export async function deliverNodEmail(
 
 export async function deliverGroupNodEmail(
   groupId: string,
+  /** Their own link (recipientLink). */
+  nodUrl: string,
   recipientEmail: string,
   typedName: string,
   organizer: string,
 ): Promise<boolean> {
   const recipientName = nameForEmail(typedName)
   const organizerName = nameForEmail(organizer)
-  const nodUrl = recipientLink(groupId)
 
   const html = buildEmailHtml({
     headerTitle: `Organized by ${organizerName}`,
@@ -108,7 +109,7 @@ export async function deliverGroupNodEmail(
 }
 
 export async function notifyContributorsOfPublish(
-  groupId: string,
+  group: { id: string; publicCode: string | null },
   typedName: string,
   organizer: string,
 ) {
@@ -122,13 +123,12 @@ export async function notifyContributorsOfPublish(
     .from(groupNodContributors)
     .where(
       and(
-        eq(groupNodContributors.groupNodId, groupId),
+        eq(groupNodContributors.groupNodId, group.id),
         eq(groupNodContributors.isApproved, true),
       ),
     )
 
-  const appUrl = env.APP_URL
-  const viewUrl = `${appUrl}/n/group/${groupId}`
+  const viewUrl = `${env.APP_URL}${publicCardPath(group)}`
 
   const sends: Promise<unknown>[] = []
   for (const c of contributors) {
@@ -157,7 +157,7 @@ export async function notifyContributorsOfPublish(
 /** Tell signed contributors when the recipient leaves a thank-you note. */
 export async function notifyContributorsOfThanks(groupId: string, note: string) {
   const [group] = await db
-    .select({ recipientName: nodRecipients.recipientName })
+    .select({ id: groupNods.id, publicCode: groupNods.publicCode, recipientName: nodRecipients.recipientName })
     .from(groupNods)
     .innerJoin(nodRecipients, eq(nodRecipients.groupNodId, groupNods.id))
     .where(eq(groupNods.id, groupId))
@@ -179,7 +179,7 @@ export async function notifyContributorsOfThanks(groupId: string, note: string) 
       ),
     )
 
-  const viewUrl = `${env.APP_URL}/n/group/${groupId}`
+  const viewUrl = `${env.APP_URL}${publicCardPath(group)}`
   await Promise.all(
     contributors
       .filter((contributor) => !!contributor.contributorEmail)
@@ -224,6 +224,37 @@ export async function notifyOrganizerOfGiftAddress(groupId: string, changed: boo
       ctaLabel: 'See the address',
     }),
     text: `Hi ${group.organizerName},\n\n${group.recipientName} opened the group card and ${what}. See it here: ${dashboardUrl}\n\nSent with love via Thirdnod`,
+  })
+  if (!result.ok) throw new Error(result.error)
+}
+
+/** The recipient wants to change a saved address. It stays locked until the organizer allows it. */
+export async function notifyOrganizerOfAddressRequest(groupId: string) {
+  const [group] = await db
+    .select({ email: users.email, organizerName: users.name, recipientName: nodRecipients.recipientName })
+    .from(groupNods)
+    .innerJoin(users, eq(users.id, groupNods.organizerId))
+    .innerJoin(nodRecipients, eq(nodRecipients.groupNodId, groupNods.id))
+    .where(eq(groupNods.id, groupId))
+    .limit(1)
+  if (!group) return
+
+  const dashboardUrl = `${env.APP_URL}/groups/${groupId}`
+  const recipientName = nameForEmail(group.recipientName)
+  const organizerName = nameForEmail(group.organizerName)
+  const result = await sendEmail({
+    to: group.email,
+    subject: `${recipientName} asked to change their delivery address`,
+    html: buildNotificationEmailHtml({
+      headerTitle: 'Can they change the address?',
+      bodyHtml: `<p style="margin:0;font-size:15px;line-height:1.6;color:#44403c;">
+            Hi ${escapeHtml(organizerName)},<br><br>
+            Someone using <strong>${escapeHtml(recipientName)}</strong>’s card link asked to change the delivery address for their gift. Check with ${escapeHtml(recipientName)} first, then allow it on the card’s page. Until then the address stays as it is.
+          </p>`,
+      ctaUrl: dashboardUrl,
+      ctaLabel: 'Go to the card',
+    }),
+    text: `Hi ${organizerName},\n\nSomeone using ${recipientName}'s card link asked to change the delivery address for their gift. Check with ${recipientName} first, then allow it here: ${dashboardUrl}\n\nUntil then the address stays as it is.\n\nSent with love via Thirdnod`,
   })
   if (!result.ok) throw new Error(result.error)
 }

@@ -69,7 +69,7 @@ test('the invite step shares the recipient, the card line and the link', async (
   await page.goto(`/groups/${groupId}/invite`, { waitUntil: 'domcontentloaded' })
   await expect(page.getByRole('heading', { name: 'Send this to everyone who should sign' })).toBeVisible({ timeout: 30_000 })
 
-  const inviteUrl = `${new URL(baseURL!).origin}/group/${inviteCode}`
+  const inviteUrl = `${new URL(baseURL!).origin}/s/${inviteCode}`
   await expect(page.getByTestId('invite-link')).toHaveText(inviteUrl.replace(/^https?:\/\//, ''))
 
   const href = (await page.getByRole('link', { name: 'Share on WhatsApp' }).getAttribute('href'))!

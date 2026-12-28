@@ -38,7 +38,12 @@ export const groupNods = pgTable(
     occasion: varchar({ length: 32 }),
     status: nodStatusEnum().default('draft'),
     isOpen: boolean('is_open').default(true),
+    // The signing link everyone shares (/s/).
     inviteCode: varchar('invite_code', { length: 20 }).unique().notNull(),
+    // Made when the card is sent; null on cards sent before 0059, which keep their long links.
+    publicCode: varchar('public_code', { length: 16 }),
+    // Opens the card as its recipient: gifts, address and thank-you. Only the organizer may see it.
+    recipientCode: varchar('recipient_code', { length: 16 }),
     submissionDeadline: timestamp('submission_deadline'),
     themeLocked: boolean('theme_locked').default(false),
     lockedBackgroundId: uuid('locked_background_id').references(
@@ -75,6 +80,8 @@ export const groupNods = pgTable(
     index('idx_group_nods_workspace_id').on(t.workspaceId),
     index('idx_group_nods_invite_code').on(t.inviteCode),
     index('idx_group_nods_status').on(t.status),
+    uniqueIndex('uq_group_nods_public_code').on(t.publicCode),
+    uniqueIndex('uq_group_nods_recipient_code').on(t.recipientCode),
   ],
 )
 
@@ -105,6 +112,9 @@ export const groupNodContributors = pgTable(
     // How this person was invited — drives the roster + reminders.
     // One of: 'email' | 'whatsapp' | 'link'.
     inviteChannel: varchar('invite_channel', { length: 16 }),
+    // This person's own signing link (/s/). It opens their card for editing, so only they and the
+    // organizer may see it. Null for anyone who wasn't invited by name.
+    inviteCode: varchar('invite_code', { length: 16 }),
     // Set the first time an invited person opens the invite/contribute page
     // (drives the "opened vs written" roster split).
     openedAt: timestamp('opened_at'),
@@ -120,6 +130,7 @@ export const groupNodContributors = pgTable(
     index('idx_group_contributors_user_id').on(t.userId),
     index('idx_group_contributors_nod_id').on(t.nodId),
     index('idx_group_contributors_email_hash').on(t.groupNodId, t.contributorEmailHash),
+    uniqueIndex('uq_group_contributors_invite_code').on(t.inviteCode),
   ],
 )
 
