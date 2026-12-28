@@ -5,6 +5,7 @@ import {
   timestamp,
   index,
 } from 'drizzle-orm/pg-core'
+import { encryptedSecret } from './custom-types'
 import { giftLinkStatusEnum } from './enums'
 import { users } from './users'
 import { orders } from './orders'
@@ -18,7 +19,10 @@ export const giftLinks = pgTable(
       .notNull()
       .references(() => orders.id),
     status: giftLinkStatusEnum().notNull().default('pending'),
+    // What a claim is checked against.
     claimPasswordHash: varchar('claim_password_hash', { length: 255 }),
+    // The same password, for its sender to look up. Null on gifts from before 0060.
+    claimPassword: encryptedSecret('gift.claim-password')('claim_password'),
     createdByUserId: uuid('created_by_user_id')
       .notNull()
       .references(() => users.id),

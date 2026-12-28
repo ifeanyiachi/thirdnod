@@ -8,6 +8,7 @@ import {
   ShoppingBag,
 } from 'lucide-react'
 import { getOrder } from '@/lib/order.functions'
+import { SenderGiftPanel } from '@/components/gifts/gift-share'
 import { AppShell } from '@/components/layout/app-shell'
 import { getCartItemCount } from '@/lib/cart.functions'
 import { Button } from '@/components/ui/app-button'
@@ -27,6 +28,7 @@ export const Route = createFileRoute('/_protected/shop/order/$orderId')({
       order: orderData.order,
       items: orderData.items,
       payment: orderData.payment,
+      gift: orderData.gift,
       cartCount,
     }
   },
@@ -34,7 +36,7 @@ export const Route = createFileRoute('/_protected/shop/order/$orderId')({
 })
 
 function OrderConfirmationPage() {
-  const { order, items, payment, cartCount } = Route.useLoaderData()
+  const { order, items, payment, gift, cartCount } = Route.useLoaderData()
   const { user, workspaces, walletBalance, wishlistEnabled } = Route.useRouteContext()
 
   const profileUrl = getProfileUrl(user)
@@ -83,6 +85,8 @@ function OrderConfirmationPage() {
 
             {/* Order details */}
             <div className="mt-8 space-y-4">
+              {gift && <SenderGiftPanel gift={gift} />}
+
               {/* Items */}
               <div className="rounded-xl border border-border bg-card p-5">
                 <div className="flex items-center gap-2 text-body font-semibold text-foreground">

@@ -1,7 +1,7 @@
 import { z } from 'zod/v4'
 import { createServerFn } from '@tanstack/react-start'
 import { getRequestHeaders } from '@tanstack/react-start/server'
-import { eq, and, or, isNull, sql, inArray } from 'drizzle-orm'
+import { eq, and, or, desc, isNull, sql, inArray, notInArray } from 'drizzle-orm'
 import { ensureSession, getSession } from './auth.functions'
 import { db } from './db'
 import { env } from './env'
@@ -23,6 +23,8 @@ import {
 } from './db/schema'
 
 import { readNodCustomization } from './nod.types'
+import { getOrderGifts } from './services/order-gifts'
+import { loadSenderGift } from './services/sender-gift'
 import { copyTypeFromNote } from './physical-copy'
 import type { PhysicalDeliveryType } from './schemas/enums'
 
@@ -168,6 +170,26 @@ export const reportPublicNod = createServerFn({ method: 'POST' })
     return { reported: true }
   })
 
+/** What was bought with a nod, for its sender: the gifts, and the link and password of any store credit. */
+async function loadNodGift(nodId: string, userId: string) {
+  const [order] = await db
+    .select({ id: orders.id, currencyCode: orders.currencyCode })
+    .from(orders)
+    .where(
+      and(
+        eq(orders.nodId, nodId),
+        eq(orders.userId, userId),
+        eq(orders.paymentStatus, 'completed'),
+        notInArray(orders.status, ['cancelled', 'refunded']),
+      ),
+    )
+    .orderBy(desc(orders.createdAt))
+    .limit(1)
+  if (!order) return null
+  const [items, link] = await Promise.all([getOrderGifts(order.id, order.currencyCode), loadSenderGift(order.id, userId)])
+  return items.length > 0 ? { orderId: order.id, items, link } : null
+}
+
 export const getSenderNod = createServerFn({ method: 'GET' })
   .inputValidator((data: unknown) => z.string().min(1).parse(data))
   .handler(async ({ data: param }) => {
@@ -210,7 +232,8 @@ export const getSenderNod = createServerFn({ method: 'GET' })
 
     const cust = readNodCustomization(nod.customization)
 
-    const [bg, swatch, font, hasAttachments] = await Promise.all([
+    const [gift, bg, swatch, font, hasAttachments] = await Promise.all([
+      loadNodGift(nod.id, userId),
       cust.backgroundId
         ? db.select({ colorHex: designAssets.colorHex, fileUrl: designAssets.fileUrl })
             .from(designAssets).where(eq(designAssets.id, cust.backgroundId)).then((r) => r[0] ?? null)
@@ -254,6 +277,7 @@ export const getSenderNod = createServerFn({ method: 'GET' })
       background: bg,
       swatch: swatch,
       font: font,
+      gift,
       hasAttachments,
     }
   })

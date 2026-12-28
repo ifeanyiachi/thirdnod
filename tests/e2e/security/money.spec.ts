@@ -6,9 +6,10 @@ import type { ChildProcess } from 'node:child_process'
 import { createHmac } from 'node:crypto'
 import { createServer, type Server } from 'node:http'
 import { expect, test, type APIRequestContext } from '@playwright/test'
-import { and, desc, eq } from 'drizzle-orm'
+import { and, desc, eq, sql } from 'drizzle-orm'
 import { discountCodes } from '../../../src/lib/db/schema/discounts'
 import { giftLinks } from '../../../src/lib/db/schema/gift-links'
+import { nodRecipients, nods } from '../../../src/lib/db/schema/nods'
 import { cartItems, carts, orderItems, orders, payments } from '../../../src/lib/db/schema/orders'
 import { userProfileSettings } from '../../../src/lib/db/schema/profiles'
 import { products } from '../../../src/lib/db/schema/shop'
@@ -199,20 +200,37 @@ test.describe('paying', () => {
     }
   })
 
-  test('the checkout closes before the order does, and gets no password hash', async () => {
+  test('the checkout closes before the order does, and the paid gift gets a password only its buyer sees', async () => {
     const productId = await insertProduct('store_credit')
     const [cart] = await db.insert(carts).values({ userId: buyer.id }).returning({ id: carts.id })
     await db.insert(cartItems).values({ cartId: cart!.id, itemType: 'store_credit', productId, quantity: 1, unitPrice: '1000.00', storeCreditAmount: '1000.00' })
-    const made = await call(buyer, 'order.functions.ts', 'createOrder', { claimPassword: 'open sesame' })
+    const made = await call(buyer, 'order.functions.ts', 'createOrder', {})
     expect(made.error).toBeNull()
     const checkout = bachs.sent.find((s) => s.path === '/v1/checkout-sessions')!
     expect(checkout.body.expires_in_minutes).toBe(30)
-    expect(JSON.stringify(checkout.body)).not.toContain('scrypt')
 
     const { paymentId, orderId } = made.result
     await webhook('collection.succeeded', { charge_id: `ch_${uuid()}`, amount: '1000.00', currency: 'NGN', metadata: { paymentId, orderId } })
+    expect((await call(buyer, 'order.functions.ts', 'getOrder', orderId, 'GET')).result.gift).not.toBeNull()
     await eventually(async () => (await readLinks(orderId))[0]?.claimPasswordHash ?? '').toContain('scrypt')
-    expect((await readLinks(orderId))[0]!.token).toMatch(/^[0-9a-z]{10}$/)
+    const [link] = await readLinks(orderId)
+    expect(link!.token).toMatch(/^[0-9a-z]{10}$/)
+    expect(link!.claimPassword).toMatch(/^[0-9a-z]{6}$/)
+    const raw = await db.execute(sql`select claim_password from gift_links where id = ${link!.id}`)
+    expect(raw.rows[0]!.claim_password).toMatch(/^v2:/)
+
+    const seen = await call(buyer, 'order.functions.ts', 'getOrder', orderId, 'GET')
+    const { password } = seen.result.gift
+    expect(password).toMatch(/^[0-9A-Z]{3}-[0-9A-Z]{3}$/)
+    const friend = await createPerson('friend')
+    const opened = await call(friend, 'gift-link.functions.ts', 'getGiftLink', { token: link!.token }, 'GET')
+    expect(opened.result).toMatchObject({ hasPassword: true, contents: null })
+    for (const text of [password, link!.claimPassword!]) expect(opened.raw).not.toContain(text)
+    expect((await call(friend, 'order.functions.ts', 'getOrder', orderId, 'GET')).ok).toBe(false)
+    expect((await call(friend, 'gift-link.functions.ts', 'claimGiftLink', { token: link!.token })).error).toBe('Password required')
+    // However it is typed.
+    expect((await call(friend, 'gift-link.functions.ts', 'claimGiftLink', { token: link!.token, password: password.toLowerCase().replace('-', ' ') })).error).toBeNull()
+    expect((await call(buyer, 'order.functions.ts', 'getOrder', orderId, 'GET')).result.gift).toMatchObject({ status: 'claimed', password: null, claimedByName: friend.name })
   })
 })
 
@@ -316,78 +334,97 @@ test.describe('store credit', () => {
     expect((await attempt()).error).toContain('Too many tries')
   })
 
-  test('the sender can put a password on a gift, and nothing in it shows without it', async () => {
+  test('a new password replaces the old one, and only the sender can get it', async () => {
     const gift = await insertGift()
     const friend = await createPerson('friend')
-    const open = () => call(friend, 'gift-link.functions.ts', 'getGiftLink', { token: gift.token }, 'GET')
     const claim = (password?: string) => call(friend, 'gift-link.functions.ts', 'claimGiftLink', { token: gift.token, password })
-    const setPassword = (who: Person, password: string | null) => call(who, 'gift-link.functions.ts', 'setGiftPassword', { giftLinkId: gift.id, password })
+    const reset = (who: Person) => call(who, 'gift-link.functions.ts', 'resetGiftPassword', { giftLinkId: gift.id })
 
-    expect((await open()).result.contents.items).toHaveLength(1)
-    expect((await setPassword(friend, 'mine now')).error).not.toBeNull()
-    expect((await setPassword(buyer, 'abc')).error).not.toBeNull()
-    expect((await setPassword(buyer, 'first one')).result).toEqual({ hasPassword: true })
-    expect((await setPassword(buyer, 'open sesame')).result).toEqual({ hasPassword: true })
+    // From before gifts were given passwords.
+    expect((await call(friend, 'gift-link.functions.ts', 'getGiftLink', { token: gift.token }, 'GET')).result.contents.items).toHaveLength(1)
+    expect((await reset(friend)).error).not.toBeNull()
+    const first = (await reset(buyer)).result.password as string
+    const second = (await reset(buyer)).result.password as string
+    expect(second).not.toBe(first)
 
-    const locked = await open()
+    const locked = await call(friend, 'gift-link.functions.ts', 'getGiftLink', { token: gift.token }, 'GET')
     expect(locked.result).toMatchObject({ hasPassword: true, contents: null, senderName: buyer.name })
     expect(locked.raw).not.toContain('1000')
-    expect(locked.raw).not.toContain('scrypt')
     const mine = await call(buyer, 'gift-link.functions.ts', 'getUserGiftLinks', {}, 'GET')
-    expect(mine.result.links[0].hasPassword).toBe(true)
+    expect(mine.result.links[0].password).toBe(second)
     expect(mine.raw).not.toContain('scrypt')
 
     expect((await claim()).error).toBe('Password required')
-    expect((await claim('first one')).error).toBe('Invalid password')
-    const unlocked = await call(friend, 'gift-link.functions.ts', 'validateClaimPassword', { token: gift.token, password: 'open sesame' })
+    expect((await claim(first)).error).toBe('Invalid password')
+    const unlocked = await call(friend, 'gift-link.functions.ts', 'validateClaimPassword', { token: gift.token, password: second })
     expect(unlocked.result.contents.items).toHaveLength(1)
-    expect((await claim('open sesame')).error).toBeNull()
+    expect((await claim(second)).error).toBeNull()
     expect(await readBalance(friend)).toBe(1000)
     // Claimed: there is nothing left to protect.
-    expect((await setPassword(buyer, null)).error).not.toBeNull()
+    expect((await reset(buyer)).error).not.toBeNull()
   })
 
-  test('a password can be taken off again', async () => {
-    const gift = await insertGift()
-    await call(buyer, 'gift-link.functions.ts', 'setGiftPassword', { giftLinkId: gift.id, password: 'open sesame' })
-    expect((await call(buyer, 'gift-link.functions.ts', 'setGiftPassword', { giftLinkId: gift.id, password: null })).result).toEqual({ hasPassword: false })
-    expect((await call(await createPerson('friend'), 'gift-link.functions.ts', 'claimGiftLink', { token: gift.token })).error).toBeNull()
+  test('a wallet deposit has nothing to pass on', async () => {
+    const order = await insertOrder({ metadata: { isSelfDeposit: 'true' } })
+    await webhook('collection.succeeded', order.data)
+    await eventually(async () => (await readLinks(order.orderId))[0]?.status).toBe('claimed')
+    expect((await readLinks(order.orderId))[0]!.claimPassword).toBeNull()
+    expect((await call(buyer, 'order.functions.ts', 'getOrder', order.orderId, 'GET')).result.gift).toBeNull()
+    expect(await readBalance(buyer)).toBe(1000)
   })
 
-  test('the password works on the pages: set in the wallet, asked for on the gift', async ({ browser }) => {
-    const gift = await insertGift()
+  test('the sender finds the link and password on the nod, and the friend claims with them', async ({ browser }) => {
+    const order = await insertOrder()
+    const [nod] = await db.insert(nods).values({ senderId: buyer.id, messageBody: 'For you', status: 'published', publishedAt: new Date(), slug: `gift-${uuid()}` }).returning({ id: nods.id })
+    await db.insert(nodRecipients).values({ nodId: nod!.id, recipientName: 'Ada' })
+    await db.update(orders).set({ nodId: nod!.id }).where(eq(orders.id, order.orderId))
+    await webhook('collection.succeeded', order.data)
+    await eventually(async () => (await readLinks(order.orderId)).length).toBe(1)
     const friend = await createPerson('friend')
     const pageAs = async (who: Person) => {
-      const context = await browser.newContext({ baseURL: origin })
-      const [name, value] = who.cookie.split('=') as [string, string]
-      await context.addCookies([{ name, value, url: origin }])
+      const context = await browser.newContext({ baseURL: origin, permissions: ['clipboard-read', 'clipboard-write'] })
+      const at = who.cookie.indexOf('=')
+      await context.addCookies([{ name: who.cookie.slice(0, at), value: who.cookie.slice(at + 1), url: origin }])
       return context.newPage()
     }
 
-    const wallet = await pageAs(buyer)
-    await wallet.goto('/wallet')
-    await wallet.waitForLoadState('networkidle')
-    await wallet.getByRole('tab', { name: /Sent Gifts/ }).click()
-    await wallet.getByRole('button', { name: 'Add password' }).click()
-    await wallet.getByLabel('Password', { exact: true }).fill('open sesame')
-    await wallet.getByRole('button', { name: 'Save password' }).click()
-    await expect(wallet.getByRole('button', { name: 'Change password' })).toBeVisible()
+    const sender = await pageAs(buyer)
+    await sender.goto(`/nods/${nod!.id}`)
+    await sender.waitForLoadState('networkidle')
+    await expect(sender.getByRole('heading', { name: 'Your gift to Ada' })).toBeVisible()
+    const clipboard = () => sender.evaluate(() => navigator.clipboard.readText())
+    await sender.getByRole('button', { name: 'Copy gift link' }).click()
+    const link = await clipboard()
+    expect(link).toMatch(/\/gift\/[0-9a-z]{10}$/)
+    await sender.getByRole('button', { name: /Get a new password/ }).click()
+    await sender.getByRole('button', { name: 'Get a new one' }).click()
+    await expect(sender.getByRole('button', { name: /Get a new password/ })).toBeVisible()
+    await sender.getByRole('button', { name: 'Copy password' }).click()
+    const password = await clipboard()
+    expect(password).toMatch(/^[0-9A-Z]{3}-[0-9A-Z]{3}$/)
+    // Nobody else's page of the nod says anything about them.
+    const publicPage = await (await api.get(`/n/${nod!.id}`)).text()
+    expect(publicPage).not.toContain(password)
+    expect(publicPage).not.toContain(link.split('/').at(-1)!)
 
     const claim = await pageAs(friend)
     // Links sent before they were shortened still open.
-    await claim.goto(`/gift/claim/${gift.token}`)
-    await expect(claim).toHaveURL(`${origin}/gift/${gift.token}`)
+    await claim.goto(link.replace('/gift/', '/gift/claim/'))
+    await expect(claim).toHaveURL(link)
     await claim.waitForLoadState('networkidle')
+    await expect(claim.getByText(`This gift is from ${buyer.name}. Enter the password to claim it.`)).toBeVisible()
     await expect(claim.getByText('Gift contents')).toHaveCount(0)
-    await claim.getByLabel('Gift password').fill('wrong one')
+    await claim.getByLabel('Gift password').fill('WRONG1')
     await claim.getByRole('button', { name: 'Verify' }).click()
     await expect(claim.getByText('Incorrect password')).toBeVisible()
-    await claim.getByLabel('Gift password').fill('open sesame')
+    await claim.getByLabel('Gift password').fill(password)
     await claim.getByRole('button', { name: 'Verify' }).click()
     await expect(claim.getByText('Gift contents')).toBeVisible()
     await claim.getByRole('button', { name: 'Claim gift' }).click()
     await expect(claim.getByRole('heading', { name: 'Gift Claimed!' })).toBeVisible()
     expect(await readBalance(friend)).toBe(1000)
+    await sender.reload()
+    await expect(sender.getByText(`Claimed by ${friend.name}`)).toBeVisible()
   })
 })
 
@@ -462,7 +499,7 @@ test.describe('refunds', () => {
     const order = await paidOrder()
     const friend = await createPerson('friend')
     const [link] = await readLinks(order.orderId)
-    expect((await call(friend, 'gift-link.functions.ts', 'claimGiftLink', { token: link!.token })).error).toBeNull()
+    expect((await call(friend, 'gift-link.functions.ts', 'claimGiftLink', { token: link!.token, password: link!.claimPassword })).error).toBeNull()
     expect((await refund(order)).status).toBe(400)
     expect(refundsSent()).toHaveLength(0)
     expect(await readBalance(friend)).toBe(1000)
