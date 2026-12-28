@@ -225,7 +225,7 @@ async function seed() {
       },
       {
         key: 'gift_link_expiry_days',
-        value: { days: 90 },
+        value: { days: 30 },
         description: 'Default claim deadline for gift links',
       },
     ])
