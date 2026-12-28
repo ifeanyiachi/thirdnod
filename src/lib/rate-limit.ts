@@ -64,6 +64,16 @@ export async function rateLimit(opts: RateLimitOptions): Promise<RateLimitResult
   }
 }
 
+/** Whether the limit is already used up, without counting this as a use. */
+export async function isRateLimited(opts: RateLimitOptions): Promise<boolean> {
+  const result = await db.execute(sql`
+    SELECT 1 FROM rate_limit_buckets
+    WHERE "name" = ${opts.name} AND "key" = ${opts.key} AND "count" >= ${opts.limit}
+      AND "window_started_at" + (${opts.windowMs} * interval '1 millisecond') > now()
+  `)
+  return result.rows.length > 0
+}
+
 /**
  * Headers to read the client IP from, most trusted first. Only headers the
  * host overwrites are safe: on Vercel that is x-vercel-forwarded-for. On a VPS
