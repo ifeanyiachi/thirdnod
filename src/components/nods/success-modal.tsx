@@ -9,6 +9,8 @@ import { useLoadFont } from '@/lib/hooks/use-load-fonts'
 import { cn, formatPrice } from '@/lib/utils'
 import type { GiftItem } from '@/lib/gift-cart.types'
 import type { NodEmailState } from '@/lib/nod-order-state'
+import { SenderGiftPanel } from '@/components/gifts/gift-share'
+import type { SenderGift } from '@/lib/services/sender-gift'
 import { SendingBird } from './illustrations'
 
 export type NodTheme = {
@@ -21,6 +23,8 @@ export type NodTheme = {
 export type PaidOrder = {
   orderId: string
   gifts: GiftItem[]
+  /** Its link and password, when there is something to claim. */
+  gift: SenderGift | 'preparing' | null
   total: string
   currencyCode: string
   /** Where the gift is going; null when nothing is posted. */
@@ -73,7 +77,7 @@ export function SuccessModal({
     setCopied(true)
     setTimeout(() => setCopied(false), 2000)
   }
-  const copyLabel = copied ? <><Check className="size-3.5" />Copied!</> : <><Copy className="size-3.5" />Copy link</>
+  const copyLabel = copied ? <><Check className="size-3.5" />Copied!</> : <><Copy className="size-3.5" />{order?.gift ? 'Copy nod link' : 'Copy link'}</>
 
   return (
     <Dialog open={true} onOpenChange={() => {}}>
@@ -142,6 +146,8 @@ export function SuccessModal({
               </div>
             </div>
           )}
+
+          {order?.gift && <SenderGiftPanel gift={order.gift} className="p-3.5" />}
 
           {whatsApp && (
             <Button

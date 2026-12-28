@@ -21,8 +21,6 @@ export type InitializePaymentCheckoutInput = {
   returnUrl: string
   cancelUrl: string
   metadata: PaymentCheckoutMetadata
-  /** Kept with the payment here and never sent to the provider. */
-  privateMetadata?: PaymentCheckoutMetadata
 }
 
 export type InitializedPaymentCheckout = {
@@ -130,7 +128,6 @@ export async function initializePaymentCheckout(
     providerReference: checkout.providerReference,
     metadata: {
       ...input.metadata,
-      ...input.privateMetadata,
       orderId: input.orderId,
       paymentId: input.paymentId,
     },

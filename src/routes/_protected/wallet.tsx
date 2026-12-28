@@ -81,10 +81,10 @@ function WalletPage() {
     }
   }, [])
 
-  const handlePasswordChange = (id: string, hasPassword: boolean) =>
+  const handlePasswordChange = (id: string, password: string) =>
     setLinksData((prev) => ({
       ...prev,
-      links: prev.links.map((link) => (link.id === id ? { ...link, hasPassword } : link)),
+      links: prev.links.map((link) => (link.id === id ? { ...link, password } : link)),
     }))
 
   const balance = wallet ? Number(wallet.balance) : 0

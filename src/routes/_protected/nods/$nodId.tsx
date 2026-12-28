@@ -1,5 +1,5 @@
 import { color } from '@/lib/design/tokens'
-import { createFileRoute, useNavigate } from '@tanstack/react-router'
+import { createFileRoute, Link, useNavigate } from '@tanstack/react-router'
 import { fontStack, useLoadFont } from '@/lib/hooks/use-load-fonts'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import {
@@ -26,6 +26,7 @@ import {
   type ReactionSummary,
   type NodResponse,
 } from '@/lib/reactions.functions'
+import { SenderGiftPanel } from '@/components/gifts/gift-share'
 import { ResponseForm } from '@/components/nods/response-form'
 import { DeleteCommentButton } from '@/components/pinboard/interactions'
 import { Button } from '@/components/ui/app-button'
@@ -394,6 +395,8 @@ function SenderNodDetailPage() {
           )}
         </div>
 
+        {nod.gift && <NodGift gift={nod.gift} recipientName={nod.recipientName} />}
+
         {/* Reactions + View gifts */}
         <NodInteractions
           nodId={nod.id}
@@ -409,6 +412,35 @@ function SenderNodDetailPage() {
         onClose={() => setAttachmentsOpen(false)}
       />
     </div>
+  )
+}
+
+type NodGiftData = NonNullable<NonNullable<Awaited<ReturnType<typeof getSenderNod>>>['gift']>
+
+/** What the sender bought with this nod, and what they need to pass on for it to be claimed. */
+function NodGift({ gift, recipientName }: { gift: NodGiftData; recipientName: string | null }) {
+  return (
+    <section aria-labelledby="nod-gift" className="mx-auto mt-6 w-full max-w-lg rounded-2xl bg-card p-5 shadow-sm">
+      <h2 id="nod-gift" className="text-title-sm text-foreground">
+        Your gift{recipientName ? ` to ${recipientName}` : ''}
+      </h2>
+      <ul className="mt-3 flex flex-col gap-3">
+        {gift.items.map((item) => (
+          <li key={item.id} className="flex items-center gap-3">
+            <span className="flex size-12 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-muted">
+              {item.imageUrl ? <img src={item.imageUrl} alt="" className="size-full object-cover" /> : <Gift className="size-4 text-muted-foreground" />}
+            </span>
+            <span className="min-w-0 flex-1 truncate text-body font-semibold text-foreground">
+              {item.productName}{item.quantity > 1 ? ` × ${item.quantity}` : ''}
+            </span>
+          </li>
+        ))}
+      </ul>
+      {gift.link && <SenderGiftPanel gift={gift.link} className="mt-4 p-3.5" />}
+      <Link to="/shop/order/$orderId" params={{ orderId: gift.orderId }} className="mt-2 inline-flex min-h-11 items-center text-body font-semibold text-brand-strong hover:underline">
+        View order
+      </Link>
+    </section>
   )
 }
 

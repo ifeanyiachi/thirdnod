@@ -12,36 +12,13 @@ import {
   nodSwatches,
   orderItems,
   orders,
-  productImages,
-  products,
-  productVariants,
 } from './db/schema'
-import type { GiftItem } from './gift-cart.types'
 import { emailedTo, type DeliveryAddress } from './recipient.types'
 import { nodEmailState, nodOrderState } from './nod-order-state'
 import { readNodCustomization } from './nod.types'
 import { elsewhereLabel } from './shipping-zones'
-
-async function getOrderGifts(orderId: string, currencyCode: string): Promise<GiftItem[]> {
-  const rows = await db
-    .select({
-      id: orderItems.id,
-      productId: products.id,
-      productName: products.name,
-      productSlug: products.slug,
-      imageUrl: productImages.imageUrl,
-      variantId: orderItems.variantId,
-      variantName: productVariants.name,
-      unitPrice: orderItems.unitPrice,
-      quantity: orderItems.quantity,
-    })
-    .from(orderItems)
-    .innerJoin(products, eq(orderItems.productId, products.id))
-    .leftJoin(productVariants, eq(orderItems.variantId, productVariants.id))
-    .leftJoin(productImages, and(eq(productImages.productId, products.id), eq(productImages.isPrimary, true)))
-    .where(eq(orderItems.orderId, orderId))
-  return rows.map((row) => ({ ...row, currencyCode, originalPrice: null }))
-}
+import { getOrderGifts } from './services/order-gifts'
+import { loadSenderGift } from './services/sender-gift'
 
 /** "Island, Lagos", or just "Lagos". */
 function placeName(address: DeliveryAddress | null) {
@@ -82,7 +59,8 @@ export const getNodOrder = createServerFn({ method: 'GET' })
     if (!row) return null
 
     const { backgroundId, swatchId, fontId } = readNodCustomization(row.customization)
-    const [gifts, copies, delivery, background, swatch, font] = await Promise.all([
+    const [gift, gifts, copies, delivery, background, swatch, font] = await Promise.all([
+      loadSenderGift(orderId, session.user.id),
       getOrderGifts(orderId, row.currencyCode),
       db
         .select({ id: orderItems.id })
@@ -132,6 +110,8 @@ export const getNodOrder = createServerFn({ method: 'GET' })
       currencyCode: row.currencyCode,
       deliveryPlace: placeName(row.shippingAddress as DeliveryAddress | null),
       gifts,
+      /** Its link and password, when there is something to claim. */
+      gift,
       hasCopy: copies.length > 0,
       theme: { background, swatch, font },
     }

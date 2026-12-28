@@ -230,9 +230,11 @@ function GiftClaimPage() {
             <h1 className="text-title-lg text-foreground">
               You&apos;ve received a gift!
             </h1>
-            <p className="text-body text-muted-foreground">
-              From {link.senderName}
-            </p>
+            {!needsPassword && (
+              <p className="text-body text-muted-foreground">
+                From {link.senderName}
+              </p>
+            )}
           </div>
 
           <div className="flex flex-col gap-6 px-6 py-6">
@@ -289,15 +291,18 @@ function GiftClaimPage() {
             {/* Password gate. Signing in first: it reloads the page, and the password would be asked for twice. */}
             {needsPassword && !needsAuth && (
               <div className="flex flex-col gap-3">
-                <div className="flex items-center gap-2 text-body text-muted-foreground">
-                  <Lock className="size-4" />
-                  <span>This gift is password-protected</span>
-                </div>
+                <p className="flex items-start gap-2 text-body text-foreground">
+                  <Lock className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
+                  <span>This gift is from {link.senderName}. Enter the password to claim it.</span>
+                </p>
                 <div className="flex gap-2">
                   <Input size="lg"
-                    type="password"
+                    type="text"
+                    autoComplete="off"
+                    autoCapitalize="characters"
+                    spellCheck={false}
                     aria-label="Gift password"
-                    placeholder="Enter password"
+                    placeholder="e.g. K7M-4XQ"
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
                     onKeyDown={(e) => {
@@ -319,6 +324,7 @@ function GiftClaimPage() {
                 {passwordError && (
                   <p role="alert" className="text-caption text-destructive-strong">{passwordError}</p>
                 )}
+                <p className="text-caption text-muted-foreground">Don’t have it? Ask {link.senderName}.</p>
               </div>
             )}
 
@@ -327,7 +333,7 @@ function GiftClaimPage() {
               <div className="flex flex-col items-center gap-3 rounded-lg border border-border bg-muted/30 p-4">
                 <p className="text-body text-muted-foreground">
                   {needsPassword
-                    ? 'This gift is password-protected. Sign in or create an account first, then enter the password.'
+                    ? `This gift is from ${link.senderName}. Sign in or create an account, then enter the password to claim it.`
                     : 'Sign in or create an account to claim this gift'}
                 </p>
                 <div className="flex gap-3">

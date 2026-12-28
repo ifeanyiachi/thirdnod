@@ -12,6 +12,7 @@ import {
   platformSettings,
 } from './db/schema'
 import { ensureSession } from './auth.functions'
+import { formatGiftPassword, GIFT_PASSWORD_LENGTH, readGiftPassword } from './gift-password'
 import { findByLink } from './link-guesses'
 import { TOO_MANY_TRIES } from './link-tries'
 import { rateLimit } from './rate-limit'
@@ -91,10 +92,21 @@ async function getExpiryDays(): Promise<number> {
   return val?.days ?? 90
 }
 
+async function makeClaimPassword() {
+  const claimPassword = generateCode(GIFT_PASSWORD_LENGTH)
+  return { claimPassword, claimPasswordHash: await hashClaimPassword(claimPassword) }
+}
+
+/** As typed for passwords people chose themselves, else read as one we made. */
+async function passwordMatches(typed: string, hash: string): Promise<boolean> {
+  return (await verifyClaimPassword(typed, hash)) || (await verifyClaimPassword(readGiftPassword(typed), hash))
+}
+
 export async function createGiftLink(params: {
   orderId: string
   createdByUserId: string
-  claimPasswordHash?: string
+  /** The buyer's own wallet: claimed for them straight away, so nobody needs a password. */
+  selfDeposit?: boolean
 }) {
   // Fulfillment is an outbox consumer and may be replayed after a crash. A
   // single order must therefore resolve to the same gift link on every run.
@@ -122,7 +134,7 @@ export async function createGiftLink(params: {
       token,
       orderId: params.orderId,
       createdByUserId: params.createdByUserId,
-      claimPasswordHash: params.claimPasswordHash ?? null,
+      ...(params.selfDeposit ? {} : await makeClaimPassword()),
       expiresAt,
     })
     .returning({
@@ -221,22 +233,20 @@ export const validateClaimPassword = createServerFn({ method: 'POST' })
 
     if (link.claimPasswordHash) {
       await limitPasswordGuesses(data.token)
-      if (!(await verifyClaimPassword(data.password, link.claimPasswordHash))) return { valid: false as const }
+      if (!(await passwordMatches(data.password, link.claimPasswordHash))) return { valid: false as const }
     }
     return { valid: true as const, contents: await loadGiftContents(link.orderId) }
   })
 
-/** The sender adds, changes or (with null) removes the password on a gift nobody has claimed yet. */
-export const setGiftPassword = createServerFn({ method: 'POST' })
-  .inputValidator((input: unknown) =>
-    z.object({ giftLinkId: z.uuid(), password: z.string().trim().min(4).max(100).nullable() }).parse(input),
-  )
+/** A new password for a gift nobody has claimed yet. The old one stops working. */
+export const resetGiftPassword = createServerFn({ method: 'POST' })
+  .inputValidator((input: unknown) => z.object({ giftLinkId: z.uuid() }).parse(input))
   .handler(async ({ data }) => {
     const session = await ensureSession()
-    const claimPasswordHash = data.password === null ? null : await hashClaimPassword(data.password)
+    const password = await makeClaimPassword()
     const [updated] = await db
       .update(giftLinks)
-      .set({ claimPasswordHash })
+      .set(password)
       .where(
         and(
           eq(giftLinks.id, data.giftLinkId),
@@ -247,7 +257,7 @@ export const setGiftPassword = createServerFn({ method: 'POST' })
       )
       .returning({ id: giftLinks.id })
     if (!updated) throw new Error('This gift has already been claimed or has expired')
-    return { hasPassword: claimPasswordHash !== null }
+    return { password: formatGiftPassword(password.claimPassword) }
   })
 
 export const claimGiftLink = createServerFn({ method: 'POST' })
@@ -285,7 +295,7 @@ export const claimGiftLink = createServerFn({ method: 'POST' })
 
       if (link.claimPasswordHash) {
         if (!data.password) throw new Error('Password required')
-        if (!(await verifyClaimPassword(data.password, link.claimPasswordHash))) {
+        if (!(await passwordMatches(data.password, link.claimPasswordHash))) {
           throw new Error('Invalid password')
         }
       }
@@ -467,7 +477,7 @@ export const getUserGiftLinks = createServerFn({ method: 'GET' })
         orderTotal: orders.total,
         currencyCode: orders.currencyCode,
         claimedByName: users.name,
-        hasPassword: sql<boolean>`${giftLinks.claimPasswordHash} is not null`,
+        claimPassword: giftLinks.claimPassword,
       })
       .from(giftLinks)
       .innerJoin(orders, eq(giftLinks.orderId, orders.id))
@@ -478,7 +488,10 @@ export const getUserGiftLinks = createServerFn({ method: 'GET' })
       .offset(offset)
 
     return {
-      links,
+      links: links.map(({ claimPassword, ...link }) => ({
+        ...link,
+        password: link.status === 'pending' && claimPassword ? formatGiftPassword(claimPassword) : null,
+      })),
       total: countResult?.count ?? 0,
       page,
       pageSize,

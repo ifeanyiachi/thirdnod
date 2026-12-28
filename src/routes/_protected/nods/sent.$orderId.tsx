@@ -107,6 +107,7 @@ function NodSentPage() {
           order={{
             orderId,
             gifts: order.gifts,
+            gift: order.gift,
             total: order.total,
             currencyCode: order.currencyCode,
             deliveryPlace: order.gifts.length > 0 ? order.deliveryPlace : null,

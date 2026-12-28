@@ -512,13 +512,14 @@ export function createDrizzleCommerceRepository(database: CommerceDatabase): Com
         (item) => item.itemType === 'store_credit' || item.productType === 'store_credit',
       )
       if (hasStoreCredit) {
+        const selfDeposit = getBooleanMetadata(metadata, 'isSelfDeposit')
         const giftLink = await createGiftLink({
           orderId: payment.orderId,
           createdByUserId: payment.userId,
-          claimPasswordHash: getStringMetadata(metadata, 'claimPasswordHash'),
+          selfDeposit,
         })
 
-        if (getBooleanMetadata(metadata, 'isSelfDeposit') && giftLink.status === 'pending') {
+        if (selfDeposit && giftLink.status === 'pending') {
           await claimGiftLinkInternal({
             token: giftLink.token,
             claimedByUserId: payment.userId,

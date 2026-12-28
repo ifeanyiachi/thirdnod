@@ -2,7 +2,8 @@ import { z } from 'zod/v4'
 import { createServerFn } from '@tanstack/react-start'
 import { eq, and, gt, inArray, ne, sql, isNull } from 'drizzle-orm'
 import { ensureSession } from './auth.functions'
-import { createGiftLink, hashClaimPassword } from './gift-link.functions'
+import { createGiftLink } from './gift-link.functions'
+import { loadSenderGift } from './services/sender-gift'
 import { ORDER_HOLD_MS, ORDER_REUSE_MS } from './order-hold'
 import { isStoreCreditLine } from './store-credit-value'
 import { rateLimit } from './rate-limit'
@@ -252,7 +253,6 @@ const createOrderSchema = z.object({
     .nullable()
     .optional(),
   discountCode: z.string().nullable().optional(),
-  claimPassword: z.string().nullable().optional(),
   useStoreCredit: z.boolean().optional(),
 })
 
@@ -371,7 +371,6 @@ async function processOrder(
     shippingRateId?: string | null
     shippingAddress?: OrderAddress | null
     discountCode?: string | null
-    claimPassword?: string | null
     useStoreCredit?: boolean
   },
 ) {
@@ -688,14 +687,7 @@ async function processOrder(
   }
 
   if (result.fullyCoveredByCredit && result.hasStoreCreditItems) {
-    const claimPasswordHash = data.claimPassword && data.claimPassword.length > 0
-      ? await hashClaimPassword(data.claimPassword)
-      : undefined
-    await createGiftLink({
-      orderId: result.orderId,
-      createdByUserId: userId,
-      claimPasswordHash,
-    })
+    await createGiftLink({ orderId: result.orderId, createdByUserId: userId })
   }
 
   let checkoutUrl: string | null = null
@@ -703,9 +695,6 @@ async function processOrder(
   if (!result.fullyCoveredByCredit) {
     if (!result.paymentId) throw new Error('Payment record was not created')
     const { env } = await import('./env')
-    const claimPasswordHash = data.claimPassword && data.claimPassword.length > 0
-      ? await hashClaimPassword(data.claimPassword)
-      : undefined
     const checkout = await initializePaymentCheckout({
       paymentId: result.paymentId,
       orderId: result.orderId,
@@ -722,7 +711,6 @@ async function processOrder(
         purpose: data.nodId ? 'nod_order' : 'shop_order',
         orderNumber: result.orderNumber,
       },
-      privateMetadata: claimPasswordHash ? { claimPasswordHash } : undefined,
     })
     checkoutUrl = checkout.checkoutUrl
   }
@@ -832,5 +820,5 @@ export const getOrder = createServerFn({ method: 'GET' })
         ? { ...item, productName: `${copyType ? PHYSICAL_COPY_LABELS[copyType] : 'Physical'} copy of your nod` }
         : item,
     )
-    return { order, items: namedItems, payment: paymentRows[0] ?? null }
+    return { order, items: namedItems, payment: paymentRows[0] ?? null, gift: await loadSenderGift(orderId, session.user.id) }
   })
