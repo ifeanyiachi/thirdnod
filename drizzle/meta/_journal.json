@@ -400,6 +400,13 @@
       "when": 1790092800000,
       "tag": "0056_nod_sender_name",
       "breakpoints": true
+    },
+    {
+      "idx": 57,
+      "version": "7",
+      "when": 1790179200000,
+      "tag": "0057_admin_audit_tables",
+      "breakpoints": true
     }
   ]
 }
