@@ -7,10 +7,12 @@ import { createHmac } from 'node:crypto'
 import { createServer, type Server } from 'node:http'
 import { expect, test, type APIRequestContext } from '@playwright/test'
 import { and, desc, eq, sql } from 'drizzle-orm'
+import { encrypt } from '../../../src/lib/crypto'
 import { discountCodes } from '../../../src/lib/db/schema/discounts'
 import { giftLinks } from '../../../src/lib/db/schema/gift-links'
 import { nodRecipients, nods } from '../../../src/lib/db/schema/nods'
 import { cartItems, carts, orderItems, orders, payments } from '../../../src/lib/db/schema/orders'
+import { platformSettings } from '../../../src/lib/db/schema/platform'
 import { userProfileSettings } from '../../../src/lib/db/schema/profiles'
 import { products } from '../../../src/lib/db/schema/shop'
 import { storeCreditTransactions, storeCreditWallets } from '../../../src/lib/db/schema/store-credits'
@@ -18,6 +20,7 @@ import { users } from '../../../src/lib/db/schema/users'
 import { wishlistItems, wishlists } from '../../../src/lib/db/schema/wishlist'
 import { callServerFn, canRun, createPerson, db, randomIp, uuid, type Person } from './call'
 import { startServer, waitUntilUp } from './server'
+import { startMailServer } from './stand-ins'
 
 test.skip(!canRun, 'needs the local CI database (db.localtest.me)')
 // The order crons work on every order at once, so these take turns.
@@ -425,6 +428,145 @@ test.describe('store credit', () => {
     expect(await readBalance(friend)).toBe(1000)
     await sender.reload()
     await expect(sender.getByText(`Claimed by ${friend.name}`)).toBeVisible()
+  })
+})
+
+test.describe('a gift to an address the sender does not know', () => {
+  const PRICE_KEY = 'unknown_address_delivery_price'
+  const setPrice = (price: string | null) =>
+    db.insert(platformSettings).values({ key: PRICE_KEY, value: { price } }).onConflictDoUpdate({ target: platformSettings.key, set: { value: { price } } })
+  test.beforeEach(() => setPrice('2500'))
+  test.afterAll(async () => void (await db.delete(platformSettings).where(eq(platformSettings.key, PRICE_KEY))))
+
+  async function draftWithGift(email: string | null = null) {
+    const productId = await insertProduct('physical')
+    const [nod] = await db.insert(nods).values({ senderId: buyer.id, messageBody: 'For you', status: 'draft' }).returning({ id: nods.id })
+    await db.insert(nodRecipients).values({ nodId: nod!.id, recipientName: 'Ada', email })
+    const [cart] = await db.insert(carts).values({ userId: buyer.id, nodId: nod!.id }).returning({ id: carts.id })
+    await db.insert(cartItems).values({ cartId: cart!.id, itemType: 'shop_product', productId, quantity: 1, unitPrice: '1000.00' })
+    return { nodId: nod!.id, productId }
+  }
+  const place = (nodId: string, over: object = {}) => call(buyer, 'order.functions.ts', 'createOrder', { nodId, addressUnknown: true, ...over })
+
+  /** Paid for, with its link and password. */
+  async function paidGift(email: string | null = null) {
+    const { nodId, productId } = await draftWithGift(email)
+    const made = await place(nodId)
+    expect(made.error).toBeNull()
+    const { orderId, paymentId } = made.result
+    const charge = `ch_${uuid()}`
+    await webhook('collection.succeeded', { charge_id: charge, amount: '3500.00', currency: 'NGN', status: 'SUCCEEDED', metadata: { paymentId, orderId } })
+    await eventually(async () => (await readLinks(orderId)).length).toBe(1)
+    const [link] = await readLinks(orderId)
+    return { nodId, productId, orderId, paymentId, link: link! }
+  }
+  const claim = (who: Person, link: typeof giftLinks.$inferSelect, shippingAddress?: object) =>
+    call(who, 'gift-link.functions.ts', 'claimGiftLink', { token: link.token, password: link.claimPassword, shippingAddress })
+
+  test('is only offered at the price the admin set', async () => {
+    const { nodId } = await draftWithGift()
+    await setPrice(null)
+    expect((await call(buyer, 'nod-order.functions.ts', 'getUnknownAddressPrice', undefined, 'GET')).result ?? null).toBeNull()
+    expect((await place(nodId)).error).toContain('Add the delivery address')
+    await setPrice('2500')
+    expect((await call(buyer, 'nod-order.functions.ts', 'getUnknownAddressPrice', undefined, 'GET')).result).toBe(2500)
+    const made = await place(nodId)
+    expect(await readOrder(made.result.orderId)).toMatchObject({ shippingCost: '2500.00', total: '3500.00', awaitingAddress: true, shippingAddress: null })
+    // Only for a nod's gifts: anyone else has to say where it goes.
+    expect((await call(buyer, 'order.functions.ts', 'createOrder', { addressUnknown: true })).ok).toBe(false)
+  })
+
+  test('is delivered where the recipient says, and the sender never sees where', async () => {
+    const { orderId, link } = await paidGift()
+    const friend = await createPerson('friend')
+    expect((await claim(friend, link)).error).toBe('Add the address to deliver it to')
+    expect((await readLinks(orderId))[0]!.status).toBe('pending')
+    const street = `${uuid()} Allen Avenue`
+    expect((await claim(friend, link, { address: street, state: 'Lagos' })).error).toBeNull()
+    expect(await readOrder(orderId)).toMatchObject({ awaitingAddress: false, shippingAddress: { address: street, state: 'Lagos', country: 'NG' } })
+    for (const [file, name] of [['order.functions.ts', 'getOrder'], ['nod-order.functions.ts', 'getNodOrder']] as const) {
+      const seen = await call(buyer, file, name, orderId, 'GET')
+      expect(seen.error).toBeNull()
+      expect(seen.raw).not.toContain(street)
+      expect(seen.raw).not.toContain('Lagos')
+    }
+  })
+
+  test('goes back to the wallet with its delivery when nobody claims it, once', async () => {
+    const { orderId, paymentId, productId, link } = await paidGift()
+    expect(await readStock(productId)).toBe(4)
+    await db.update(giftLinks).set({ expiresAt: LONG_AGO() }).where(eq(giftLinks.id, link.id))
+    await Promise.all([cron('gift-link-expiry'), cron('gift-link-expiry')])
+    expect(await readBalance(buyer)).toBe(3500)
+    expect(await readStock(productId)).toBe(5)
+    expect(await readOrder(orderId)).toMatchObject({ status: 'refunded', paymentStatus: 'refunded' })
+    // The same money can't also go back to the card.
+    const admin = await createPerson('admin')
+    await db.update(users).set({ adminRole: 'admin' }).where(eq(users.id, admin.id))
+    const again = await api.post('/api/admin/payments/refund', {
+      headers: { 'x-thirdnod-admin-secret': process.env.ADMIN_PAYMENT_API_SECRET!, 'x-thirdnod-admin-user-id': admin.id },
+      data: { orderId, paymentId, reason: 'Asked for it' },
+    })
+    expect(again.status()).toBe(400)
+    expect((await again.json()).error).toContain('Only completed payments')
+    expect((await readPayment(paymentId)).status).toBe('refunded')
+    expect(refundsSent()).toHaveLength(0)
+    expect((await claim(await createPerson('late'), link, { address: '1 Late Street', state: 'Lagos' })).ok).toBe(false)
+  })
+
+  test('returns only what was not refunded already, and waits for a refund in progress', async () => {
+    const { orderId, paymentId, link } = await paidGift()
+    const payment = await readPayment(paymentId)
+    await db.update(payments).set({ status: 'partially_refunded', refundAmount: '1000.00', providerResponse: { ...(payment.providerResponse as object), refund: { status: 'pending', requestedAmount: '500.00' } } }).where(eq(payments.id, paymentId))
+    await db.update(giftLinks).set({ expiresAt: LONG_AGO() }).where(eq(giftLinks.id, link.id))
+    await cron('gift-link-expiry')
+    expect(await readBalance(buyer)).toBe(0)
+    expect((await readLinks(orderId))[0]!.status).toBe('pending')
+    await db.update(payments).set({ refundAmount: '1500.00', providerResponse: { refund: { status: 'succeeded', requestedAmount: '500.00' } } }).where(eq(payments.id, paymentId))
+    await cron('gift-link-expiry')
+    expect(await readBalance(buyer)).toBe(2000)
+  })
+
+  test("can't be claimed once its order is cancelled or refunded", async () => {
+    for (const status of ['cancelled', 'refunded'] as const) {
+      const { orderId, link } = await paidGift()
+      await db.update(orders).set({ status }).where(eq(orders.id, orderId))
+      const friend = await createPerson('friend')
+      expect((await claim(friend, link, { address: '1 Quick Street', state: 'Lagos' })).error).toBe('This gift was cancelled')
+      expect((await call(friend, 'gift-link.functions.ts', 'getGiftLink', { token: link.token }, 'GET')).result.status).toBe('cancelled')
+    }
+  })
+
+  test("a claim can't change an address the sender gave", async () => {
+    const order = await insertOrder()
+    const given = { address: '5 Known Road', state: 'Oyo', country: 'NG' }
+    await db.update(orders).set({ shippingAddress: given }).where(eq(orders.id, order.orderId))
+    await webhook('collection.succeeded', order.data)
+    await eventually(async () => (await readLinks(order.orderId)).length).toBe(1)
+    const [link] = await readLinks(order.orderId)
+    expect((await claim(await createPerson('friend'), link!, { address: '9 Other Road', state: 'Lagos' })).error).toBeNull()
+    expect((await readOrder(order.orderId)).shippingAddress).toEqual(given)
+  })
+
+  test('the recipient is emailed the link once, without the password', async () => {
+    const mail = await startMailServer()
+    const smtp = { host: '127.0.0.1', port: mail.port, username: 'u', passwordEncrypted: encrypt('p'), fromEmail: 'hello@thirdnod.example', fromName: 'Thirdnod', encryption: 'none' }
+    await db.insert(platformSettings).values({ key: 'smtp_config', value: smtp }).onConflictDoUpdate({ target: platformSettings.key, set: { value: smtp } })
+    try {
+      const to = `ada.${uuid().slice(0, 8)}@inbox.example`
+      const { orderId, link } = await paidGift(to)
+      const gifts = () => mail.inbox.filter((m) => m.to.toLowerCase() === to && m.subject.includes('sent you a gift'))
+      await eventually(async () => gifts().length).toBe(1)
+      await cron('process-queue')
+      expect(gifts()).toHaveLength(1)
+      expect(gifts()[0]!.body).toContain(link.token)
+      const password = link.claimPassword!
+      for (const text of [password, `${password.slice(0, 3)}-${password.slice(3)}`]) expect(gifts()[0]!.body.toLowerCase()).not.toContain(text)
+      expect((await call(buyer, 'order.functions.ts', 'getOrder', orderId, 'GET')).result.gift).toMatchObject({ emailed: true, needsAddress: true })
+    } finally {
+      await db.delete(platformSettings).where(eq(platformSettings.key, 'smtp_config'))
+      mail.close()
+    }
   })
 })
 

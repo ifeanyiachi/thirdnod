@@ -904,6 +904,7 @@ ${message.trim()}`
           needsDelivery={needsDelivery}
           recipient={recipient}
           initialAddress={unpaidOrder?.address}
+          initialAddressUnknown={unpaidOrder?.addressUnknown}
           paymentFailed={payment === 'cancelled'}
           onBack={() => setShowCheckout(false)}
           onBeforeOrder={() => syncGifts(savedNodId!)}

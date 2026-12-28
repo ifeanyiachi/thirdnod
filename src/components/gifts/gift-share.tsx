@@ -89,9 +89,12 @@ export function GiftShare({ gift, onNewPassword }: { gift: SenderGift; onNewPass
       <div>
         <p className="text-body font-semibold text-foreground">Send them their gift</p>
         <p className="mt-0.5 text-caption text-muted-foreground">
-          {password
+          {password && gift.emailed
+            ? 'We emailed them the link. Send them the password yourself: it isn’t in the email.'
+            : password
             ? 'They need both to claim it. Send the password separately from the link.'
             : 'Anyone with this link can claim the gift. Add a password to protect it.'}
+          {gift.needsAddress && ' They’ll add their delivery address when they claim it.'}
         </p>
       </div>
       <CopyRow label="Gift link" value={link} shown={link.replace(/^https?:\/\//, '')} />

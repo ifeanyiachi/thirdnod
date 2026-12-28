@@ -428,6 +428,13 @@
       "when": 1790438400000,
       "tag": "0060_gift_claim_password",
       "breakpoints": true
+    },
+    {
+      "idx": 61,
+      "version": "7",
+      "when": 1790524800000,
+      "tag": "0061_gift_unknown_address",
+      "breakpoints": true
     }
   ]
 }

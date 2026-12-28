@@ -1,5 +1,5 @@
 import { createFileRoute, Link } from '@tanstack/react-router'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import {
   Gift,
   CreditCard,
@@ -16,8 +16,9 @@ import {
 } from '@/lib/gift-link.functions'
 import { getSession } from '@/lib/auth.functions'
 import { orTooManyTries } from '@/lib/link-tries'
+import { UNKNOWN_ADDRESS_COUNTRY } from '@/lib/unknown-address'
 import { Button, buttonVariants } from '@/components/ui/app-button'
-import { Input } from '@/components/ui/input'
+import { fieldClass, Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Spinner } from '@/components/ui/spinner'
 import { cn, formatPrice } from '@/lib/utils'
@@ -47,8 +48,11 @@ function GiftClaimPage() {
   const [shippingAddress, setShippingAddress] = useState({
     address: '',
     state: '',
-    country: '',
   })
+  const [states, setStates] = useState<string[]>([])
+  useEffect(() => {
+    void import('country-state-city').then(({ State }) => setStates(State.getStatesOfCountry(UNKNOWN_ADDRESS_COUNTRY).map((s) => s.name)))
+  }, [])
 
   const [claiming, setClaiming] = useState(false)
   const [claimed, setClaimed] = useState(false)
@@ -136,6 +140,9 @@ function GiftClaimPage() {
     )
   }
 
+  const contents = link.contents ?? unlocked
+  const needsAddress = contents?.needsAddress ?? false
+
   if (claimed) {
     return (
       <CenteredCard>
@@ -146,7 +153,7 @@ function GiftClaimPage() {
           Gift Claimed!
         </h1>
         <p className="mt-2 text-body text-muted-foreground">
-          The gift has been added to your account.
+          {needsAddress ? 'We have your address and will deliver it to you.' : 'The gift has been added to your account.'}
         </p>
         <Link
           to="/"
@@ -158,7 +165,6 @@ function GiftClaimPage() {
     )
   }
 
-  const contents = link.contents ?? unlocked
   const needsPassword = !contents
   const needsAuth = !session
   const items = contents?.items ?? []
@@ -168,7 +174,6 @@ function GiftClaimPage() {
   const physicalItems = items.filter(
     (i) => i.itemType !== 'store_credit',
   )
-  const needsShipping = physicalItems.length > 0
 
   const handleVerifyPassword = async () => {
     setVerifying(true)
@@ -197,9 +202,7 @@ function GiftClaimPage() {
         data: {
           token,
           password: link.hasPassword ? password.trim() : undefined,
-          shippingAddress: needsShipping
-            ? shippingAddress
-            : undefined,
+          shippingAddress: needsAddress ? { address: shippingAddress.address.trim(), state: shippingAddress.state } : undefined,
         },
       })
       setClaimed(true)
@@ -355,39 +358,37 @@ function GiftClaimPage() {
               </div>
             )}
 
-            {/* Shipping address for physical items */}
-            {!needsPassword && !needsAuth && needsShipping && (
+            {/* Only when the sender didn't know it */}
+            {!needsPassword && !needsAuth && needsAddress && (
               <div className="flex flex-col gap-3">
-                <Label variant="overline">
-                  Shipping address
-                </Label>
-                <Input size="lg"
-                  placeholder="Street address"
-                  value={shippingAddress.address}
-                  onChange={(e) =>
-                    setShippingAddress((s) => ({ ...s, address: e.target.value }))
-                  }
-                />
-                <div className="flex gap-2">
-                  <Input size="lg"
-                    placeholder="State/Province"
+                <div>
+                  <p className="text-body font-semibold text-foreground">Where should we deliver it?</p>
+                  <p className="text-caption text-muted-foreground">Delivery is already paid for. {link.senderName} won’t see your address.</p>
+                </div>
+                <div>
+                  <Label htmlFor="gift-address">Address</Label>
+                  <Input
+                    id="gift-address"
+                    size="lg"
+                    className="mt-1.5"
+                    placeholder="House number, street, area"
+                    autoComplete="street-address"
+                    maxLength={500}
+                    value={shippingAddress.address}
+                    onChange={(e) => setShippingAddress((s) => ({ ...s, address: e.target.value }))}
+                  />
+                </div>
+                <div>
+                  <Label htmlFor="gift-state">State</Label>
+                  <select
+                    id="gift-state"
+                    className={cn(fieldClass, 'mt-1.5')}
                     value={shippingAddress.state}
-                    onChange={(e) =>
-                      setShippingAddress((s) => ({ ...s, state: e.target.value }))
-                    }
-                    className="flex-1"
-                  />
-                  <Input size="lg"
-                    placeholder="Country"
-                    value={shippingAddress.country}
-                    onChange={(e) =>
-                      setShippingAddress((s) => ({
-                        ...s,
-                        country: e.target.value,
-                      }))
-                    }
-                    className="flex-1"
-                  />
+                    onChange={(e) => setShippingAddress((s) => ({ ...s, state: e.target.value }))}
+                  >
+                    <option value="">Select state</option>
+                    {states.map((name) => <option key={name} value={name}>{name}</option>)}
+                  </select>
                 </div>
               </div>
             )}
@@ -403,10 +404,7 @@ function GiftClaimPage() {
                   className="w-full"
                   disabled={
                     claiming ||
-                    (needsShipping &&
-                      (!shippingAddress.address ||
-                        !shippingAddress.state ||
-                        !shippingAddress.country))
+                    (needsAddress && (shippingAddress.address.trim().length < 5 || !shippingAddress.state))
                   }
                   onClick={handleClaim}
                 >
