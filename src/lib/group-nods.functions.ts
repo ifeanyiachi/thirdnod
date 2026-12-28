@@ -1,4 +1,3 @@
-import { randomBytes } from 'node:crypto'
 import { z } from 'zod/v4'
 import { createServerFn } from '@tanstack/react-start'
 import { eq, and, ne, desc, count, asc, inArray, isNull, max, or } from 'drizzle-orm'
@@ -15,14 +14,16 @@ import {
   productImages,
 } from './db/schema'
 import { env } from './env'
-import { recipientKey } from './recipient-link'
+import { recipientLink } from './recipient-link'
+import { generateCode } from './slug'
+import { resolveInvite } from './services/group-links'
 import { sendEmail, escapeHtml } from './email'
 import { nameForEmail } from './email-templates'
 import { claimEmail } from './services/email-limits'
 import { resolveOccasionKey } from './occasions'
 import { hashContributorEmail } from './contributor-email-hash'
 import { ANONYMOUS_SIGNER, publicSignerNames, toPublicSeats } from './group-invite-public'
-import { contributorInviteUrl, whatsappReminderUrl } from './group-invite-links'
+import { contributorInviteUrl, groupInviteUrl, publicCardPath, whatsappReminderUrl } from './group-invite-links'
 import { HEX_COLOR_RE } from './group-cover'
 import { isCoverDesign, loadCoverOptions, resolveGroupCover, resolveGroupCovers } from './services/group-cover'
 import { resolveCardStyles } from './services/group-card-style'
@@ -30,10 +31,6 @@ import { getR2PublicUrl } from './r2'
 import { isOwnMediaUrl } from './media-url'
 import { validateThemeSelection } from './theme-validation'
 import { scheduleGroupNudges } from './services/group-nudges'
-
-function generateInviteCode(): string {
-  return randomBytes(10).toString('base64url').slice(0, 12).toLowerCase()
-}
 
 const giftModeValues = ['none', 'individual', 'collective'] as const
 
@@ -111,7 +108,7 @@ export const createGroupNod = createServerFn({ method: 'POST' })
       swatchId: data.lockedSwatchId,
     })
 
-    const inviteCode = generateInviteCode()
+    const inviteCode = generateCode()
     const now = new Date()
 
     const [group] = await db
@@ -350,14 +347,16 @@ export const getGroupNod = createServerFn({ method: 'GET' })
     const session = await ensureSession()
     const userId = session.user.id
 
-    const [group] = await db
+    const [row] = await db
       .select()
       .from(groupNods)
       .where(
         and(eq(groupNods.id, groupId), ne(groupNods.status, 'deleted')),
       )
 
-    if (!group) throw new Error('Group card not found')
+    if (!row) throw new Error('Group card not found')
+    // Signers load this too, and the recipient's code opens the card as them.
+    const { recipientCode, ...group } = row
 
     const isOrganizer = group.organizerId === userId
 
@@ -446,6 +445,7 @@ export const getGroupNod = createServerFn({ method: 'GET' })
         email: nodRecipients.email,
         phoneNumber: nodRecipients.phoneNumber,
         deliveryAddress: nodRecipients.deliveryAddress,
+        addressChangeAllowed: nodRecipients.addressChangeAllowed,
       })
       .from(nodRecipients)
       .where(eq(nodRecipients.groupNodId, groupId))
@@ -494,12 +494,13 @@ export const getGroupNod = createServerFn({ method: 'GET' })
             email: isOrganizer ? recipient.email : null,
             phoneNumber: isOrganizer ? recipient.phoneNumber : null,
             giftAddress: isOrganizer ? giftAddress : null,
+            addressChangeAllowed: isOrganizer && recipient.addressChangeAllowed,
           }
         : null,
       // Opens the card as the recipient sees it.
-      recipientKey: isOrganizer ? recipientKey(groupId) : undefined,
+      recipientUrl: isOrganizer && group.status === 'published' ? recipientLink({ id: groupId, recipientCode }) : null,
       isOrganizer,
-      inviteUrl: isOrganizer ? `${appUrl}/group/${group.inviteCode}` : null,
+      inviteUrl: isOrganizer ? groupInviteUrl(appUrl, group.inviteCode) : null,
       collectiveGift,
       totalPledged,
       cover,
@@ -507,8 +508,10 @@ export const getGroupNod = createServerFn({ method: 'GET' })
   })
 
 export const getGroupNodByInvite = createServerFn({ method: 'GET' })
-  .inputValidator((data: unknown) => z.string().min(1).parse(data))
-  .handler(async ({ data: inviteCode }) => {
+  .inputValidator((data: unknown) => z.string().min(1).max(64).parse(data))
+  .handler(async ({ data: code }) => {
+    const invite = await resolveInvite(code)
+    if (!invite) return null
     const session = await getSession()
     const userId = session?.user.id ?? null
 
@@ -519,7 +522,7 @@ export const getGroupNodByInvite = createServerFn({ method: 'GET' })
         occasion: groupNods.occasion,
         status: groupNods.status,
         isOpen: groupNods.isOpen,
-        inviteCode: groupNods.inviteCode,
+        publicCode: groupNods.publicCode,
         description: groupNods.description,
         submissionDeadline: groupNods.submissionDeadline,
         scheduledPublishAt: groupNods.scheduledPublishAt,
@@ -532,7 +535,7 @@ export const getGroupNodByInvite = createServerFn({ method: 'GET' })
       .from(groupNods)
       .where(
         and(
-          eq(groupNods.inviteCode, inviteCode),
+          eq(groupNods.id, invite.groupId),
           ne(groupNods.status, 'deleted'),
         ),
       )
@@ -579,7 +582,10 @@ export const getGroupNodByInvite = createServerFn({ method: 'GET' })
       : false
 
     return {
-      groupId: group.id,
+      /** Where the sent card opens for anyone. */
+      cardPath: publicCardPath(group),
+      /** Opened with one person's own link. */
+      personal: invite.contributorId !== null,
       title: group.title,
       occasion: resolveOccasionKey(group.occasion),
       status: group.status,
@@ -631,8 +637,8 @@ const inviteContributorsSchema = z.object({
  * Bulk-invite people to a gathering. Each person becomes an invited
  * `group_nod_contributors` row (no nodId yet). Email invites are sent via SES;
  * WhatsApp invites can't be sent server-side, so we return a wa.me deep-link
- * the organizer opens to forward the message. Every invite link carries the
- * contributor row id (`?c=`) so opening it can flip the row to "opened".
+ * the organizer opens to forward the message. Everyone gets their own link, so
+ * opening it can flip their row to "opened".
  */
 export const inviteContributors = createServerFn({ method: 'POST' })
   .inputValidator((data: unknown) => inviteContributorsSchema.parse(data))
@@ -680,12 +686,16 @@ export const inviteContributors = createServerFn({ method: 'POST' })
     const existingByHash = new Map(
       (
         await db
-          .select({ id: groupNodContributors.id, hash: groupNodContributors.contributorEmailHash })
+          .select({
+            id: groupNodContributors.id,
+            inviteCode: groupNodContributors.inviteCode,
+            hash: groupNodContributors.contributorEmailHash,
+          })
           .from(groupNodContributors)
           .where(eq(groupNodContributors.groupNodId, data.groupId))
       )
         .filter((r) => r.hash)
-        .map((r) => [r.hash!, r.id]),
+        .map((r) => [r.hash!, { id: r.id, inviteCode: r.inviteCode }]),
     )
 
     const now = new Date()
@@ -707,14 +717,14 @@ export const inviteContributors = createServerFn({ method: 'POST' })
       const channel = detectChannel(contact)
       const emailHash = channel === 'email' ? hashContributorEmail(contact) : null
 
-      const existingId = emailHash ? existingByHash.get(emailHash) : undefined
-      if (existingId) {
+      const existing = emailHash ? existingByHash.get(emailHash) : undefined
+      if (existing) {
         results.push({
-          id: existingId,
+          id: existing.id,
           name: person.name.trim(),
           channel,
           contact,
-          inviteUrl: contributorInviteUrl(env.APP_URL, group.inviteCode, existingId),
+          inviteUrl: contributorInviteUrl(env.APP_URL, group.inviteCode, existing),
           whatsappUrl: null,
           emailSent: false,
           emailLimited: false,
@@ -732,15 +742,16 @@ export const inviteContributors = createServerFn({ method: 'POST' })
           contributorEmailHash: emailHash,
           contributorPhone: channel === 'whatsapp' ? contact : null,
           inviteChannel: channel,
+          inviteCode: generateCode(),
           displayOrder: order++,
           createdAt: now,
           updatedAt: now,
         })
-        .returning({ id: groupNodContributors.id })
+        .returning({ id: groupNodContributors.id, inviteCode: groupNodContributors.inviteCode })
 
       const rowId = row!.id
-      if (emailHash) existingByHash.set(emailHash, rowId)
-      const inviteUrl = contributorInviteUrl(env.APP_URL, group.inviteCode, rowId)
+      if (emailHash) existingByHash.set(emailHash, row!)
+      const inviteUrl = contributorInviteUrl(env.APP_URL, group.inviteCode, row!)
 
       let emailSent = false
       let emailLimited = false
@@ -788,8 +799,9 @@ export const inviteContributors = createServerFn({ method: 'POST' })
   })
 
 const markInviteOpenedSchema = z.object({
-  inviteCode: z.string().min(1),
-  contributorId: z.uuid(),
+  inviteCode: z.string().min(1).max(64),
+  /** On links from before people had their own code. */
+  contributorId: z.uuid().optional(),
 })
 
 /**
@@ -800,21 +812,16 @@ const markInviteOpenedSchema = z.object({
 export const markInviteOpened = createServerFn({ method: 'POST' })
   .inputValidator((data: unknown) => markInviteOpenedSchema.parse(data))
   .handler(async ({ data }) => {
-    const [group] = await db
-      .select({ id: groupNods.id })
-      .from(groupNods)
-      .where(
-        and(eq(groupNods.inviteCode, data.inviteCode), ne(groupNods.status, 'deleted')),
-      )
-    if (!group) return { ok: false }
+    const invite = await resolveInvite(data.inviteCode, data.contributorId)
+    if (!invite?.contributorId) return { ok: false }
 
     await db
       .update(groupNodContributors)
       .set({ openedAt: new Date() })
       .where(
         and(
-          eq(groupNodContributors.id, data.contributorId),
-          eq(groupNodContributors.groupNodId, group.id),
+          eq(groupNodContributors.id, invite.contributorId),
+          eq(groupNodContributors.groupNodId, invite.groupId),
           isNull(groupNodContributors.openedAt),
         ),
       )
@@ -888,6 +895,7 @@ export const sendNudge = createServerFn({ method: 'POST' })
         contributorEmail: groupNodContributors.contributorEmail,
         contributorPhone: groupNodContributors.contributorPhone,
         contributorName: groupNodContributors.contributorName,
+        inviteCode: groupNodContributors.inviteCode,
         nudgeSentAt: groupNodContributors.nudgeSentAt,
       })
       .from(groupNodContributors)
@@ -930,7 +938,7 @@ export const sendNudge = createServerFn({ method: 'POST' })
     const needsManual: { id: string; name: string; whatsappUrl: string | null }[] = []
 
     for (const contributor of pendingContributors) {
-      const link = contributorInviteUrl(env.APP_URL, group.inviteCode, contributor.id)
+      const link = contributorInviteUrl(env.APP_URL, group.inviteCode, contributor)
       const manual = () =>
         needsManual.push({
           id: contributor.id,

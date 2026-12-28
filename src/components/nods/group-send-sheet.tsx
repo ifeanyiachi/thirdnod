@@ -1,4 +1,3 @@
-import { Link } from '@tanstack/react-router'
 import { useState } from 'react'
 import { Check, Copy, Link2, Mail, MessageSquare } from 'lucide-react'
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet'
@@ -66,7 +65,7 @@ export function GroupSendSheet({
   const [at, setAt] = useState(() => toLocalInput(scheduledAt ? new Date(scheduledAt) : defaultSendTime(deadline)))
   const [sending, setSending] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const [sent, setSent] = useState<{ revealUrl: string; recipientKey: string; whatsappUrl: string | null; emailed: boolean; emailLimited: boolean } | null>(null)
+  const [sent, setSent] = useState<{ revealUrl: string; whatsappUrl: string | null; emailed: boolean; emailLimited: boolean } | null>(null)
   const [copied, setCopied] = useState(false)
 
   const atDate = at ? new Date(at) : null
@@ -105,7 +104,7 @@ export function GroupSendSheet({
         onScheduled(result.scheduledAt!, { email: emailValue.trim() })
         onOpenChange(false)
       } else {
-        setSent({ revealUrl: result.revealUrl!, recipientKey: result.recipientKey!, whatsappUrl: result.whatsappUrl, emailed: result.emailed, emailLimited: result.emailLimited })
+        setSent({ revealUrl: result.revealUrl!, whatsappUrl: result.whatsappUrl, emailed: result.emailed, emailLimited: result.emailLimited })
         onSent()
       }
     } catch (err) {
@@ -199,14 +198,12 @@ export function GroupSendSheet({
                 {copied ? <><Check className="size-4" />Copied</> : <><Copy className="size-4" />Copy</>}
               </button>
             </div>
-            <Link
-              to="/n/group/$groupId"
-              params={{ groupId }}
-              search={{ for: sent.recipientKey }}
+            <a
+              href={sent.revealUrl}
               className="block text-center text-body font-medium text-gather-ink-soft underline-offset-4 hover:text-gather-ink hover:underline"
             >
               See what {who} opens
-            </Link>
+            </a>
           </div>
         ) : (
           <>

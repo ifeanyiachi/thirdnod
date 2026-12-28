@@ -118,6 +118,8 @@ export const nodRecipients = pgTable(
     twitterHandle: encryptedText('twitter_handle'),
     facebookProfile: encryptedText('facebook_profile'),
     deliveryAddress: jsonb('delivery_address'),
+    // Group cards: the address locks once saved; the organizer sets this to allow one change.
+    addressChangeAllowed: boolean('address_change_allowed').default(false).notNull(),
     sendPhysicalCopy: boolean('send_physical_copy').default(false),
     physicalType: physicalDeliveryTypeEnum('physical_type'),
     recipientUserId: uuid('recipient_user_id').references(() => users.id, {

@@ -5,6 +5,7 @@ import { ensureSession, getSession } from './auth.functions'
 import { ALLOWED_CONTRIBUTION_IMAGE_TYPES, ALLOWED_AUDIO_TYPES, MAX_IMAGE_SIZE_MB, MAX_AUDIO_SIZE_MB } from './constants'
 import { db } from './db'
 import { groupNods } from './db/schema'
+import { resolveInvite } from './services/group-links'
 import { storeInR2, resizeSquare, optimizeImage, sanitizeFilename, replaceExtension, audioExtension, validateFile } from './services/storage'
 import { getClientIp, rateLimit } from './rate-limit'
 import { requireWorkspaceMember } from './workspace-auth'
@@ -40,16 +41,14 @@ async function ensureContributionAccess(formData: FormData) {
   const inviteCode = formData.get('inviteCode')
   if (typeof inviteCode !== 'string' || !inviteCode) throw new Error('Unauthorized')
 
-  const [group] = await db
-    .select({ id: groupNods.id })
-    .from(groupNods)
-    .where(
-      and(
-        eq(groupNods.inviteCode, inviteCode),
-        eq(groupNods.isOpen, true),
-      ),
-    )
-    .limit(1)
+  const invite = await resolveInvite(inviteCode)
+  const [group] = invite
+    ? await db
+        .select({ id: groupNods.id })
+        .from(groupNods)
+        .where(and(eq(groupNods.id, invite.groupId), eq(groupNods.isOpen, true)))
+        .limit(1)
+    : []
 
   if (!group) throw new Error('Unauthorized')
 

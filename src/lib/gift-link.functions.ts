@@ -1,6 +1,5 @@
 import { z } from 'zod/v4'
 import { createServerFn } from '@tanstack/react-start'
-import { getRequestHeaders } from '@tanstack/react-start/server'
 import { eq, and, desc, lt, gt, ne, sql } from 'drizzle-orm'
 import { db } from './db'
 import {
@@ -13,7 +12,9 @@ import {
   platformSettings,
 } from './db/schema'
 import { ensureSession } from './auth.functions'
-import { getClientIp, isRateLimited, rateLimit } from './rate-limit'
+import { findByLink } from './link-guesses'
+import { TOO_MANY_TRIES } from './link-tries'
+import { rateLimit } from './rate-limit'
 import { generateCode } from './slug'
 import { creditWalletInTransaction } from './store-credit.functions'
 import { isStoreCreditLine, storeCreditValue } from './store-credit-value'
@@ -141,33 +142,14 @@ export async function createGiftLink(params: {
   return link!
 }
 
-const TOO_MANY_TRIES = 'Too many tries. Please try again later.'
 const HOUR_MS = 60 * 60_000
 
 const tokenSchema = z.string().min(1).max(64)
 
-/**
- * The gift a link opens. Wrong links are counted per visitor, and past the limit even a right one is
- * refused, so links can't be found by trying them. Opening a real gift never counts: many people
- * can share one address.
- */
 async function findGiftLink(token: string) {
-  const wrongLinks = { name: 'gift-link-wrong', key: getClientIp(getRequestHeaders()), limit: 30, windowMs: HOUR_MS }
-  if (await isRateLimited(wrongLinks)) throw new Error(TOO_MANY_TRIES)
-
-  const [link] = await db.select().from(giftLinks).where(eq(giftLinks.token, token)).limit(1)
-  if (link) return link
-
-  // Someone guessing from many addresses only shows in the total. It is reported, not blocked:
-  // blocking would let them stop everyone from claiming.
-  const [, everyone] = await Promise.all([
-    rateLimit(wrongLinks),
-    rateLimit({ name: 'gift-link-wrong-total', key: 'all', limit: 500, windowMs: HOUR_MS }),
-  ])
-  if (everyone.ok && everyone.remaining === 0) {
-    console.error('[gift-links] 500 wrong gift links in an hour: someone may be guessing them')
-  }
-  throw new Error('Gift link not found')
+  const link = await findByLink('gift', async () => (await db.select().from(giftLinks).where(eq(giftLinks.token, token)).limit(1))[0])
+  if (!link) throw new Error('Gift link not found')
+  return link
 }
 
 async function loadGiftContents(orderId: string) {

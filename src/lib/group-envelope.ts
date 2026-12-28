@@ -1,6 +1,6 @@
 import { backdropTone, composite, contrastRatio, parseHex } from './group-reveal'
 
-/** Pure rules for the envelope a group nod's recipient opens (`/n/group/{groupId}`). */
+/** Pure rules for the envelope a group nod's recipient opens (`/g/{code}`). */
 
 /** Above this many nods, a single bar replaces the marks and the name list shows a window. */
 export const BIG_GROUP = 10

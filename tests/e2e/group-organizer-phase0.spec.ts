@@ -133,7 +133,7 @@ test('reminding lists people who cannot be emailed, with seat links (B5)', async
   await expect(whatsapp).toHaveCount(1)
   const href = (await whatsapp.getAttribute('href'))!
   expect(href).toMatch(/^https:\/\/wa\.me\/2348035550199\?text=/)
-  expect(decodeURIComponent(href)).toContain(`/group/${inviteCode}?c=${seunId}`)
+  expect(decodeURIComponent(href)).toContain(`/s/${inviteCode}?c=${seunId}`)
   // Tobi also sits at the table, so match the reminder row (name + status) itself.
   await expect(page.locator('div').filter({ hasText: /^Tobi NocontactNo contact saved$/ })).toBeVisible()
 

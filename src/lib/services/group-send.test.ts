@@ -25,6 +25,7 @@ vi.mock('./email-dispatch', () => ({
   notifyContributorsOfPublish: vi.fn(() => Promise.resolve()),
 }))
 
+vi.mock('../recipient-link', () => ({ recipientLink: () => 'https://x.co/g/code' }))
 vi.mock('./email-limits', () => ({ claimEmail: vi.fn(() => Promise.resolve(true)) }))
 
 import { sendScheduledGroup } from './group-send'
@@ -46,7 +47,7 @@ describe('sendScheduledGroup', () => {
       [{ recipientName: 'Sam', email: 'sam@example.com' }], // recipient
     )
     await expect(sendScheduledGroup('g1')).resolves.toBe('sent')
-    expect(deliverGroupNodEmail).toHaveBeenCalledWith('g1', 'sam@example.com', 'Sam', 'Ada')
+    expect(deliverGroupNodEmail).toHaveBeenCalledWith('g1', 'https://x.co/g/code', 'sam@example.com', 'Sam', 'Ada')
   })
 
   it('waits for the emails before finishing', async () => {

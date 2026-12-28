@@ -3,6 +3,8 @@ import { db } from '../db'
 import { groupNodContributors, groupNods, nodRecipients, users } from '../db/schema'
 import { deliverGroupNodEmail, notifyContributorsOfPublish } from './email-dispatch'
 import { claimEmail } from './email-limits'
+import { recipientLink } from '../recipient-link'
+import { generateCode } from '../slug'
 
 /** Approved cards with a message: the ones the recipient will see. */
 export async function countSendableCards(groupId: string): Promise<number> {
@@ -24,7 +26,7 @@ export async function countSendableCards(groupId: string): Promise<number> {
  * to, and tells contributors. The status change is a single conditional update,
  * so a card is published at most once even if "send now" and the scheduled-send
  * cron race. Returns false when someone else already sent (or it's no longer due),
- * else whether the recipient was emailed. Callers check the organizer's email
+ * else whether the recipient was emailed, and their link. Callers check the organizer's email
  * allowance first (see claimEmail).
  */
 export async function publishGroup(
@@ -40,11 +42,18 @@ export async function publishGroup(
     /** Scheduled sends only: publish just when its scheduled time is at or before this. */
     dueBy?: Date
   },
-): Promise<false | { emailed: boolean }> {
+): Promise<false | { emailed: boolean; recipientUrl: string }> {
   const now = new Date()
   const claimed = await db
     .update(groupNods)
-    .set({ status: 'published', publishedAt: now, scheduledPublishAt: null, updatedAt: now })
+    .set({
+      status: 'published',
+      publishedAt: now,
+      scheduledPublishAt: null,
+      publicCode: generateCode(),
+      recipientCode: generateCode(),
+      updatedAt: now,
+    })
     .where(
       and(
         eq(groupNods.id, groupId),
@@ -52,8 +61,10 @@ export async function publishGroup(
         ...(dueBy ? [lte(groupNods.scheduledPublishAt, dueBy)] : []),
       ),
     )
-    .returning({ id: groupNods.id })
-  if (claimed.length === 0) return false
+    .returning({ id: groupNods.id, publicCode: groupNods.publicCode, recipientCode: groupNods.recipientCode })
+  const [group] = claimed
+  if (!group) return false
+  const recipientUrl = recipientLink(group)
 
   const [recipient] = await db
     .select({ recipientName: nodRecipients.recipientName, email: nodRecipients.email })
@@ -63,14 +74,14 @@ export async function publishGroup(
   // Awaited: Vercel can freeze the function once it responds, losing unsent email.
   const [emailed] = await Promise.all([
     emailRecipient && recipient?.email
-      ? deliverGroupNodEmail(groupId, recipient.email, recipient.recipientName, organizerName).catch((err) => {
+      ? deliverGroupNodEmail(groupId, recipientUrl, recipient.email, recipient.recipientName, organizerName).catch((err) => {
           console.error('[publishGroup] Emailing the card failed:', err)
           return false
         })
       : false,
-    notifyContributorsOfPublish(groupId, recipient?.recipientName ?? 'someone special', organizerName).catch(console.error),
+    notifyContributorsOfPublish(group, recipient?.recipientName ?? 'someone special', organizerName).catch(console.error),
   ])
-  return { emailed }
+  return { emailed, recipientUrl }
 }
 
 /**

@@ -441,6 +441,7 @@ export const getWallNods = createServerFn({ method: 'GET' })
     type GroupItem = {
       kind: 'group'
       id: string
+      publicCode: string | null
       title: string | null
       recipientName: string | null
       contributorCount: number
@@ -460,6 +461,7 @@ export const getWallNods = createServerFn({ method: 'GET' })
         db
           .select({
             id: groupNods.id,
+            publicCode: groupNods.publicCode,
             title: groupNods.title,
             publishedAt: groupNods.publishedAt,
             giftMode: groupNods.giftMode,
@@ -544,6 +546,7 @@ export const getWallNods = createServerFn({ method: 'GET' })
         groupMap.set(g.id, {
           kind: 'group',
           id: g.id,
+          publicCode: g.publicCode,
           title: g.title ?? null,
           recipientName: recipientByGroup.get(g.id) ?? null,
           contributorCount: entry.count,

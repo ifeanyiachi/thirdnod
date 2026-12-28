@@ -141,7 +141,7 @@ export function GroupEnvelope({
 }) {
   const [chosen, setChosen] = useState<Screen | null>(null)
   const [showAll, setShowAll] = useState(false)
-  const [addressSaved, setAddressSaved] = useState(data.addressSaved)
+  const [address, setAddress] = useState({ saved: data.addressSaved, changeAllowed: data.addressChangeAllowed })
   const { read, returning, markRead } = useReadNods(data.id, data.cards.map((c) => c.nodId), preview)
   const reveal = useReveal(data.id, preview)
   const rootRef = useRef<HTMLDivElement>(null)
@@ -246,8 +246,8 @@ export function GroupEnvelope({
         <GiftScreen
           data={data}
           recipientKey={recipientKey}
-          addressSaved={addressSaved}
-          onAddressSaved={() => setAddressSaved(true)}
+          address={address}
+          onAddressChange={setAddress}
           onNext={() => show('end')}
           onBack={() => show(total - 1)}
         />

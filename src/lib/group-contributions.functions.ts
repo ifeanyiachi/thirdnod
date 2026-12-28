@@ -8,6 +8,7 @@ import { hashContributorEmail } from './contributor-email-hash'
 import { resolveContributionTarget, type CandidateRow } from './group-contribution-target'
 import { publicSignerNames } from './group-invite-public'
 import { getSession, ensureSession } from './auth.functions'
+import { resolveInvite } from './services/group-links'
 import { db } from './db'
 import { ownMediaUrl } from './media-url'
 import {
@@ -425,7 +426,7 @@ export const contributeToGroupNod = createServerFn({ method: 'POST' })
   })
 
 const guestContributeSchema = z.object({
-  inviteCode: z.string().min(1),
+  inviteCode: z.string().min(1).max(64),
   contributorName: z.string().min(1).max(255),
   contributorEmail: z.string().max(255).optional(),
   messageBody: z.string().min(1).max(3000),
@@ -438,8 +439,8 @@ const guestContributeSchema = z.object({
   chipInAmount: z.number().int().min(1).optional(),
   isAnonymous: z.boolean().optional(),
   ownGiftNote: z.string().max(280).optional(),
-  // The invited row id from a personal invite link (`?c=`), so the card fills
-  // that row instead of adding a second one.
+  // The invited row id on personal links from before people had their own code
+  // (`?c=`), so the card fills that row instead of adding a second one.
   contributorId: z.uuid().optional(),
   // Edit the card already on that personal link's row (decision 7): the old
   // card is replaced only once the new one saves.
@@ -449,12 +450,13 @@ const guestContributeSchema = z.object({
 export const getGroupNodByInviteForContribute = createServerFn({ method: 'GET' })
   .inputValidator((data: unknown) =>
     z
-      .union([z.string().min(1), z.object({ inviteCode: z.string().min(1), contributorId: z.uuid().optional() })])
+      .union([z.string().min(1).max(64), z.object({ inviteCode: z.string().min(1).max(64), contributorId: z.uuid().optional() })])
       .parse(data),
   )
   .handler(async ({ data }) => {
-    const inviteCode = typeof data === 'string' ? data : data.inviteCode
-    const contributorId = typeof data === 'string' ? undefined : data.contributorId
+    const invite = typeof data === 'string' ? await resolveInvite(data) : await resolveInvite(data.inviteCode, data.contributorId)
+    if (!invite) return null
+    const { contributorId } = invite
     const session = await getSession()
     const userId = session?.user.id ?? null
 
@@ -462,6 +464,8 @@ export const getGroupNodByInviteForContribute = createServerFn({ method: 'GET' }
       .select({
         id: groupNods.id,
         title: groupNods.title,
+        // To pass the card on after signing. A personal code would hand over their own card.
+        inviteCode: groupNods.inviteCode,
         occasion: groupNods.occasion,
         status: groupNods.status,
         isOpen: groupNods.isOpen,
@@ -482,7 +486,7 @@ export const getGroupNodByInviteForContribute = createServerFn({ method: 'GET' }
       .from(groupNods)
       .where(
         and(
-          eq(groupNods.inviteCode, inviteCode),
+          eq(groupNods.id, invite.groupId),
           ne(groupNods.status, 'deleted'),
         ),
       )
@@ -593,22 +597,20 @@ export const contributeToGroupNodViaInvite = createServerFn({ method: 'POST' })
     const userId = session?.user.id ?? null
     await validateThemeSelection(data.customization)
 
-    const [group] = await db
-      .select({
-        id: groupNods.id,
-        organizerId: groupNods.organizerId,
-        title: groupNods.title,
-        status: groupNods.status,
-        isOpen: groupNods.isOpen,
-        submissionDeadline: groupNods.submissionDeadline,
-      })
-      .from(groupNods)
-      .where(
-        and(
-          eq(groupNods.inviteCode, data.inviteCode),
-          ne(groupNods.status, 'deleted'),
-        ),
-      )
+    const invite = await resolveInvite(data.inviteCode, data.contributorId)
+    const [group] = invite
+      ? await db
+          .select({
+            id: groupNods.id,
+            organizerId: groupNods.organizerId,
+            title: groupNods.title,
+            status: groupNods.status,
+            isOpen: groupNods.isOpen,
+            submissionDeadline: groupNods.submissionDeadline,
+          })
+          .from(groupNods)
+          .where(and(eq(groupNods.id, invite.groupId), ne(groupNods.status, 'deleted')))
+      : []
 
     assertAcceptingContributions(group)
 
@@ -621,13 +623,13 @@ export const contributeToGroupNodViaInvite = createServerFn({ method: 'POST' })
 
     const email = data.contributorEmail?.trim() || session?.user.email || null
     const [[invitedRow], userRows, emailRows] = await Promise.all([
-      data.contributorId
+      invite?.contributorId
         ? db
             .select({ id: groupNodContributors.id, nodId: groupNodContributors.nodId })
             .from(groupNodContributors)
             .where(
               and(
-                eq(groupNodContributors.id, data.contributorId),
+                eq(groupNodContributors.id, invite.contributorId),
                 eq(groupNodContributors.groupNodId, group.id),
               ),
             )

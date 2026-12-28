@@ -44,7 +44,7 @@ describe('nod emails', () => {
 
   it('escapes names in the HTML, header included', async () => {
     await deliverNodEmail('n1', 'slug', 'jane@example.com', '<img src=x>', 'u1')
-    await deliverGroupNodEmail('g1', 'jane@example.com', '<img src=x>', '<b>Bo</b>')
+    await deliverGroupNodEmail('g1', 'https://x.co/g/code', 'jane@example.com', '<img src=x>', '<b>Bo</b>')
     for (const [{ html }] of sendEmail.mock.calls) {
       expect(html).not.toMatch(/<img|<b>|evil\.test">/)
       expect(html).toContain('&lt;img src=x&gt;')

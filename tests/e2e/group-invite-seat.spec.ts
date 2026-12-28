@@ -57,8 +57,8 @@ async function roster() {
   return sql`select id, contributor_name, nod_id from group_nod_contributors where group_nod_id = ${groupId} order by display_order`
 }
 
-async function signFromContributePage(page: import('@playwright/test').Page, opts: { name?: string; email?: string; message: string }) {
-  const submit = page.getByRole('button', { name: 'Sign the nod' })
+async function signFromContributePage(page: import('@playwright/test').Page, opts: { name?: string; email?: string; message: string }, submitLabel = 'Sign the nod') {
+  const submit = page.getByRole('button', { name: submitLabel })
   const messageBox = page.getByLabel('Your message')
   // Hydration gate: the dev client can hydrate late or not at all when a
   // dynamic import fails, and input typed before then never reaches React
@@ -132,6 +132,26 @@ test('a used personal link reopens that card for editing, never a second card (d
   await expect(page.getByLabel('Your message')).toHaveValue('Congratulations Ada! — from the e2e test')
   await expect(page.getByRole('button', { name: 'Sign the nod' })).toHaveCount(0)
   expect(await roster()).toHaveLength(3)
+})
+
+test('a personal short link opens that seat, and the card passed on is everyone’s link', async ({ page }) => {
+  const code = randomBytes(5).toString('hex')
+  await sql`update group_nod_contributors set invite_code = ${code} where id = ${bayoId}`
+  await page.goto(`/s/${code}`, { waitUntil: 'domcontentloaded' })
+  await expect(page.getByRole('link', { name: /^Write/ })).toHaveAttribute('href', `/s/${code}/contribute`)
+  await expect.poll(async () => (await sql`select opened_at from group_nod_contributors where id = ${bayoId}`)[0]!.opened_at, { timeout: 20_000 }).not.toBeNull()
+
+  await page.goto(`/s/${code}/contribute`, { waitUntil: 'domcontentloaded' })
+  await expect(page.getByRole('heading', { name: 'Edit your card' })).toBeVisible({ timeout: 15_000 })
+  await signFromContributePage(page, { message: 'Congratulations Ada! Edited from my short link' }, 'Save my card')
+  await expect(page.getByRole('link', { name: 'Edit my card' })).toHaveAttribute('href', `/s/${code}/contribute`, { timeout: 20_000 })
+  expect(await roster()).toHaveLength(3)
+  // Their own code would let whoever they share it with edit their card.
+  const shared = await page.locator('a[href^="https://wa.me"]').evaluateAll((links) => links.map((a) => decodeURIComponent((a as HTMLAnchorElement).href)))
+  for (const href of shared) {
+    expect(href).toContain(`/s/${inviteCode}`)
+    expect(href).not.toContain(code)
+  }
 })
 
 test('signing with an invited email (any casing) claims that seat (B6)', async ({ page }) => {

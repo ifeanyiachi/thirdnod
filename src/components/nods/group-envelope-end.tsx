@@ -6,7 +6,8 @@ import {
   getGroupNodInteractions,
   toggleGroupNodReaction,
 } from '@/lib/group-interactions.functions'
-import { saveGiftAddress, thankEveryone } from '@/lib/group-reveal.functions'
+import { requestAddressChange, saveGiftAddress, thankEveryone } from '@/lib/group-reveal.functions'
+import { ADDRESS_LOCKED } from '@/lib/group-reveal'
 import { BIG_GROUP } from '@/lib/group-envelope'
 import { getGuestKey } from '@/lib/guest-key'
 import { fontStyle, paperStyle, tiltFor } from '@/components/pinboard/design'
@@ -19,20 +20,23 @@ const noteClass = cn(textareaFieldClass, 'resize-none')
 
 const tooMany = (err: unknown) => err instanceof Error && err.message.startsWith('Too many requests')
 
+/** A saved address is locked: changing it needs the organizer, who allows one change at a time. */
+type AddressState = { saved: boolean; changeAllowed: boolean }
+
 /** What the gifts are, and where to send the ones that travel. The recipient only. */
 export function GiftScreen({
   data,
   recipientKey,
-  addressSaved,
-  onAddressSaved,
+  address,
+  onAddressChange,
   onNext,
   onBack,
 }: {
   data: EnvelopeData
   /** Missing in the organizer's preview, where nothing can be saved. */
   recipientKey: string | undefined
-  addressSaved: boolean
-  onAddressSaved: () => void
+  address: AddressState
+  onAddressChange: (next: AddressState) => void
   onNext: () => void
   onBack: () => void
 }) {
@@ -76,7 +80,7 @@ export function GiftScreen({
         </ul>
         {gifts.some((g) => g.delivered) &&
           (recipientKey ? (
-            <AddressForm groupId={data.id} recipientKey={recipientKey} organizer={organizer} saved={addressSaved} onSaved={onAddressSaved} />
+            <AddressForm groupId={data.id} recipientKey={recipientKey} organizer={organizer} state={address} onChange={onAddressChange} />
           ) : (
             <div className="flex flex-col gap-2.5">
               <button type="button" disabled className={darkButton}>
@@ -102,18 +106,20 @@ export function GiftScreen({
 function AddressForm({
   groupId,
   recipientKey,
-  organizer,
-  saved,
-  onSaved,
+  organizer: organizerName,
+  state: { saved, changeAllowed },
+  onChange,
 }: {
   groupId: string
   recipientKey: string
   organizer: string
-  saved: boolean
-  onSaved: () => void
+  state: AddressState
+  onChange: (next: AddressState) => void
 }) {
+  const organizer = organizerName === 'The organizer' ? 'the organizer' : organizerName
   const id = useId()
   const [editing, setEditing] = useState(false)
+  const [asked, setAsked] = useState(false)
   const [address, setAddress] = useState('')
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -127,9 +133,36 @@ function AddressForm({
     try {
       await saveGiftAddress({ data: { groupId, recipientKey, address: address.trim() } })
       setEditing(false)
-      onSaved()
+      onChange({ saved: true, changeAllowed: false })
     } catch (err) {
-      setError(tooMany(err) ? 'That’s a lot of changes. Try again in a few minutes.' : 'Your address wasn’t saved. Try again.')
+      if (err instanceof Error && err.message === ADDRESS_LOCKED) {
+        // Saved from another tab or device since this page loaded.
+        setEditing(false)
+        setAddress('')
+        onChange({ saved: true, changeAllowed: false })
+        setError(`An address is already saved. Ask ${organizer} if you need to change it.`)
+      } else {
+        setError(tooMany(err) ? 'That’s a lot of changes. Try again in a few minutes.' : 'Your address wasn’t saved. Try again.')
+      }
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  const ask = async () => {
+    if (saving) return
+    setSaving(true)
+    setError(null)
+    try {
+      const { allowed } = await requestAddressChange({ data: { groupId, recipientKey } })
+      if (allowed) {
+        onChange({ saved, changeAllowed: true })
+        setEditing(true)
+      } else {
+        setAsked(true)
+      }
+    } catch (err) {
+      setError(tooMany(err) ? `You’ve asked a few times today. Try again tomorrow, or message ${organizer}.` : `We couldn’t reach ${organizer}. Try again.`)
     } finally {
       setSaving(false)
     }
@@ -140,12 +173,27 @@ function AddressForm({
       <div className="flex flex-col gap-3">
         {saved && (
           <p role="status" className="m-0 whitespace-pre-wrap break-words rounded-xl bg-success-soft px-4 py-3.5 text-body font-medium text-success-strong">
-            {address ? `Address saved. It’s going to ${address.trim()}` : `Address saved. ${organizer} has it.`}
+            {address ? `Address saved. It’s going to ${address.trim()}` : `Address saved. ${organizerName} has it.`}
           </p>
         )}
-        <button type="button" onClick={() => setEditing(true)} className={saved ? lineButton : darkButton}>
-          {saved ? 'Change the address' : 'Add a delivery address'}
-        </button>
+        {asked ? (
+          <p role="status" className="m-0 text-body">
+            We’ve asked {organizer}. Once they allow it, open this card again to change the address.
+          </p>
+        ) : saved && !changeAllowed ? (
+          <button type="button" onClick={ask} disabled={saving} className={lineButton}>
+            {saving ? 'Asking…' : 'Ask to change the address'}
+          </button>
+        ) : (
+          <button type="button" onClick={() => setEditing(true)} className={saved ? lineButton : darkButton}>
+            {saved ? 'Change the address' : 'Add a delivery address'}
+          </button>
+        )}
+        {error && (
+          <p role="alert" className="m-0 text-body-sm text-destructive-strong">
+            {error}
+          </p>
+        )}
       </div>
     )
   }
@@ -167,7 +215,7 @@ function AddressForm({
         className={noteClass}
       />
       <p id={`${id}-help`} className="m-0 text-body-sm text-ink-soft">
-        Only {organizer === 'The organizer' ? 'the organizer' : organizer} will see it.
+        Only {organizer} will see it. Check it carefully: you’ll need to ask {organizer} to change it later.
       </p>
       {error && (
         <p role="alert" className="m-0 text-body-sm text-destructive-strong">

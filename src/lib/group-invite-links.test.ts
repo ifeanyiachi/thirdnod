@@ -1,11 +1,27 @@
 import { describe, expect, it } from 'vitest'
-import { contributorInviteUrl, groupShareMessage, personError, whatsappReminderUrl, whatsappShareUrl } from './group-invite-links'
+import { contributorInviteUrl, groupShareMessage, inviteSearch, personError, publicCardPath, whatsappReminderUrl, whatsappShareUrl } from './group-invite-links'
 
 describe('contributorInviteUrl', () => {
-  it('points at the group invite page and carries the row id (B5)', () => {
-    expect(contributorInviteUrl('https://thirdnod.com', 'ada-k7', 'row-1')).toBe(
-      'https://thirdnod.com/group/ada-k7?c=row-1',
-    )
+  it('is the person’s own code', () => {
+    expect(contributorInviteUrl('https://thirdnod.com', 'ada-k7', { id: 'row-1', inviteCode: 'h6t2pz9k4d' })).toBe('https://thirdnod.com/s/h6t2pz9k4d')
+  })
+  it('carries the row id for people invited before they had one (B5)', () => {
+    expect(contributorInviteUrl('https://thirdnod.com', 'ada-k7', { id: 'row-1', inviteCode: null })).toBe('https://thirdnod.com/s/ada-k7?c=row-1')
+  })
+})
+
+describe('publicCardPath', () => {
+  it('is the public code, or the id on cards sent before there were codes', () => {
+    expect(publicCardPath({ id: 'g1', publicCode: 'b3n8wr5c0j' })).toBe('/c/b3n8wr5c0j')
+    expect(publicCardPath({ id: 'g1', publicCode: null })).toBe('/n/group/g1')
+  })
+})
+
+describe('inviteSearch', () => {
+  it('keeps a row id and nothing else', () => {
+    const c = '91d4e6b0-2c5f-4a83-b7e9-08f3ad6c1e52'
+    expect(inviteSearch({ c, x: 1 })).toEqual({ c })
+    expect(inviteSearch({ c: 'nope' })).toEqual({})
   })
 })
 

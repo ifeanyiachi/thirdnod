@@ -414,6 +414,13 @@
       "when": 1790265600000,
       "tag": "0058_admin_two_factor",
       "breakpoints": true
+    },
+    {
+      "idx": 59,
+      "version": "7",
+      "when": 1790352000000,
+      "tag": "0059_short_group_links",
+      "breakpoints": true
     }
   ]
 }

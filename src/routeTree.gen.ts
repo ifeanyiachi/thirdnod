@@ -30,12 +30,14 @@ import { Route as ProtectedSettingsRouteImport } from './routes/_protected/setti
 import { Route as ProtectedWalletRouteImport } from './routes/_protected/wallet'
 import { Route as ProtectedWishlistRouteImport } from './routes/_protected/wishlist'
 import { Route as AdminSplatRouteImport } from './routes/admin/$'
+import { Route as CCodeRouteImport } from './routes/c/$code'
 import { Route as CardTokenRouteImport } from './routes/card.$token'
+import { Route as GCodeRouteImport } from './routes/g/$code'
 import { Route as GiftTokenRouteImport } from './routes/gift/$token'
-import { Route as GroupInviteCodeRouteImport } from './routes/group/$inviteCode'
 import { Route as MilestoneCardTokenRouteImport } from './routes/milestone-card.$token'
 import { Route as NNodIdRouteImport } from './routes/n/$nodId'
 import { Route as NodsNewRouteImport } from './routes/nods.new'
+import { Route as SCodeRouteImport } from './routes/s/$code'
 import { Route as UUsernameRouteImport } from './routes/u/$username'
 import { Route as WorkspaceInviteTokenRouteImport } from './routes/workspace-invite.$token'
 import { Route as WorkspaceJoinTokenRouteImport } from './routes/workspace-join.$token'
@@ -79,6 +81,8 @@ import { Route as GiftClaimTokenRouteImport } from './routes/gift/claim.$token'
 import { Route as GroupInviteCodeIndexRouteImport } from './routes/group/$inviteCode.index'
 import { Route as GroupInviteCodeContributeRouteImport } from './routes/group/$inviteCode.contribute'
 import { Route as NGroupGroupIdRouteImport } from './routes/n/group/$groupId'
+import { Route as SCodeIndexRouteImport } from './routes/s/$code.index'
+import { Route as SCodeContributeRouteImport } from './routes/s/$code.contribute'
 import { Route as ProtectedGroupsGroupIdIndexRouteImport } from './routes/_protected/groups/$groupId.index'
 import { Route as ProtectedGroupsGroupIdContributeRouteImport } from './routes/_protected/groups/$groupId.contribute'
 import { Route as ProtectedGroupsGroupIdInviteRouteImport } from './routes/_protected/groups/$groupId.invite'
@@ -238,19 +242,24 @@ const AdminSplatRoute = AdminSplatRouteImport.update({
   path: '/$',
   getParentRoute: () => AdminRoute,
 } as any)
+const CCodeRoute = CCodeRouteImport.update({
+  id: '/c/$code',
+  path: '/c/$code',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const CardTokenRoute = CardTokenRouteImport.update({
   id: '/card/$token',
   path: '/card/$token',
   getParentRoute: () => rootRouteImport,
 } as any)
+const GCodeRoute = GCodeRouteImport.update({
+  id: '/g/$code',
+  path: '/g/$code',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const GiftTokenRoute = GiftTokenRouteImport.update({
   id: '/gift/$token',
   path: '/gift/$token',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const GroupInviteCodeRoute = GroupInviteCodeRouteImport.update({
-  id: '/group/$inviteCode',
-  path: '/group/$inviteCode',
   getParentRoute: () => rootRouteImport,
 } as any)
 const MilestoneCardTokenRoute = MilestoneCardTokenRouteImport.update({
@@ -266,6 +275,11 @@ const NNodIdRoute = NNodIdRouteImport.update({
 const NodsNewRoute = NodsNewRouteImport.update({
   id: '/nods/new',
   path: '/nods/new',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SCodeRoute = SCodeRouteImport.update({
+  id: '/s/$code',
+  path: '/s/$code',
   getParentRoute: () => rootRouteImport,
 } as any)
 const UUsernameRoute = UUsernameRouteImport.update({
@@ -474,20 +488,30 @@ const GiftClaimTokenRoute = GiftClaimTokenRouteImport.update({
   getParentRoute: () => rootRouteImport,
 } as any)
 const GroupInviteCodeIndexRoute = GroupInviteCodeIndexRouteImport.update({
-  id: '/',
-  path: '/',
-  getParentRoute: () => GroupInviteCodeRoute,
+  id: '/group/$inviteCode/',
+  path: '/group/$inviteCode/',
+  getParentRoute: () => rootRouteImport,
 } as any)
 const GroupInviteCodeContributeRoute =
   GroupInviteCodeContributeRouteImport.update({
-    id: '/contribute',
-    path: '/contribute',
-    getParentRoute: () => GroupInviteCodeRoute,
+    id: '/group/$inviteCode/contribute',
+    path: '/group/$inviteCode/contribute',
+    getParentRoute: () => rootRouteImport,
   } as any)
 const NGroupGroupIdRoute = NGroupGroupIdRouteImport.update({
   id: '/n/group/$groupId',
   path: '/n/group/$groupId',
   getParentRoute: () => rootRouteImport,
+} as any)
+const SCodeIndexRoute = SCodeIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => SCodeRoute,
+} as any)
+const SCodeContributeRoute = SCodeContributeRouteImport.update({
+  id: '/contribute',
+  path: '/contribute',
+  getParentRoute: () => SCodeRoute,
 } as any)
 const ProtectedGroupsGroupIdIndexRoute =
   ProtectedGroupsGroupIdIndexRouteImport.update({
@@ -839,12 +863,14 @@ export interface FileRoutesByFullPath {
   '/wallet': typeof ProtectedWalletRoute
   '/wishlist': typeof ProtectedWishlistRoute
   '/admin/$': typeof AdminSplatRoute
+  '/c/$code': typeof CCodeRoute
   '/card/$token': typeof CardTokenRoute
+  '/g/$code': typeof GCodeRoute
   '/gift/$token': typeof GiftTokenRoute
-  '/group/$inviteCode': typeof GroupInviteCodeRouteWithChildren
   '/milestone-card/$token': typeof MilestoneCardTokenRoute
   '/n/$nodId': typeof NNodIdRoute
   '/nods/new': typeof NodsNewRoute
+  '/s/$code': typeof SCodeRouteWithChildren
   '/u/$username': typeof UUsernameRoute
   '/workspace-invite/$token': typeof WorkspaceInviteTokenRoute
   '/workspace-join/$token': typeof WorkspaceJoinTokenRoute
@@ -884,10 +910,12 @@ export interface FileRoutesByFullPath {
   '/gift/claim/$token': typeof GiftClaimTokenRoute
   '/group/$inviteCode/contribute': typeof GroupInviteCodeContributeRoute
   '/n/group/$groupId': typeof NGroupGroupIdRoute
+  '/s/$code/contribute': typeof SCodeContributeRoute
   '/groups/': typeof ProtectedGroupsIndexRoute
   '/nods/': typeof ProtectedNodsIndexRoute
   '/shop/': typeof ProtectedShopIndexRoute
   '/group/$inviteCode/': typeof GroupInviteCodeIndexRoute
+  '/s/$code/': typeof SCodeIndexRoute
   '/groups/$groupId/contribute': typeof ProtectedGroupsGroupIdContributeRoute
   '/groups/$groupId/invite': typeof ProtectedGroupsGroupIdInviteRoute
   '/groups/$groupId/people': typeof ProtectedGroupsGroupIdPeopleRoute
@@ -964,7 +992,9 @@ export interface FileRoutesByTo {
   '/wallet': typeof ProtectedWalletRoute
   '/wishlist': typeof ProtectedWishlistRoute
   '/admin/$': typeof AdminSplatRoute
+  '/c/$code': typeof CCodeRoute
   '/card/$token': typeof CardTokenRoute
+  '/g/$code': typeof GCodeRoute
   '/gift/$token': typeof GiftTokenRoute
   '/milestone-card/$token': typeof MilestoneCardTokenRoute
   '/n/$nodId': typeof NNodIdRoute
@@ -1007,10 +1037,12 @@ export interface FileRoutesByTo {
   '/gift/claim/$token': typeof GiftClaimTokenRoute
   '/group/$inviteCode/contribute': typeof GroupInviteCodeContributeRoute
   '/n/group/$groupId': typeof NGroupGroupIdRoute
+  '/s/$code/contribute': typeof SCodeContributeRoute
   '/groups': typeof ProtectedGroupsIndexRoute
   '/nods': typeof ProtectedNodsIndexRoute
   '/shop': typeof ProtectedShopIndexRoute
   '/group/$inviteCode': typeof GroupInviteCodeIndexRoute
+  '/s/$code': typeof SCodeIndexRoute
   '/groups/$groupId/contribute': typeof ProtectedGroupsGroupIdContributeRoute
   '/groups/$groupId/invite': typeof ProtectedGroupsGroupIdInviteRoute
   '/groups/$groupId/people': typeof ProtectedGroupsGroupIdPeopleRoute
@@ -1086,12 +1118,14 @@ export interface FileRoutesById {
   '/_protected/wallet': typeof ProtectedWalletRoute
   '/_protected/wishlist': typeof ProtectedWishlistRoute
   '/admin/$': typeof AdminSplatRoute
+  '/c/$code': typeof CCodeRoute
   '/card/$token': typeof CardTokenRoute
+  '/g/$code': typeof GCodeRoute
   '/gift/$token': typeof GiftTokenRoute
-  '/group/$inviteCode': typeof GroupInviteCodeRouteWithChildren
   '/milestone-card/$token': typeof MilestoneCardTokenRoute
   '/n/$nodId': typeof NNodIdRoute
   '/nods/new': typeof NodsNewRoute
+  '/s/$code': typeof SCodeRouteWithChildren
   '/u/$username': typeof UUsernameRoute
   '/workspace-invite/$token': typeof WorkspaceInviteTokenRoute
   '/workspace-join/$token': typeof WorkspaceJoinTokenRoute
@@ -1131,10 +1165,12 @@ export interface FileRoutesById {
   '/gift/claim/$token': typeof GiftClaimTokenRoute
   '/group/$inviteCode/contribute': typeof GroupInviteCodeContributeRoute
   '/n/group/$groupId': typeof NGroupGroupIdRoute
+  '/s/$code/contribute': typeof SCodeContributeRoute
   '/_protected/groups/': typeof ProtectedGroupsIndexRoute
   '/_protected/nods/': typeof ProtectedNodsIndexRoute
   '/_protected/shop/': typeof ProtectedShopIndexRoute
   '/group/$inviteCode/': typeof GroupInviteCodeIndexRoute
+  '/s/$code/': typeof SCodeIndexRoute
   '/_protected/groups/$groupId/contribute': typeof ProtectedGroupsGroupIdContributeRoute
   '/_protected/groups/$groupId/invite': typeof ProtectedGroupsGroupIdInviteRoute
   '/_protected/groups/$groupId/people': typeof ProtectedGroupsGroupIdPeopleRoute
@@ -1213,12 +1249,14 @@ export interface FileRouteTypes {
     | '/wallet'
     | '/wishlist'
     | '/admin/$'
+    | '/c/$code'
     | '/card/$token'
+    | '/g/$code'
     | '/gift/$token'
-    | '/group/$inviteCode'
     | '/milestone-card/$token'
     | '/n/$nodId'
     | '/nods/new'
+    | '/s/$code'
     | '/u/$username'
     | '/workspace-invite/$token'
     | '/workspace-join/$token'
@@ -1258,10 +1296,12 @@ export interface FileRouteTypes {
     | '/gift/claim/$token'
     | '/group/$inviteCode/contribute'
     | '/n/group/$groupId'
+    | '/s/$code/contribute'
     | '/groups/'
     | '/nods/'
     | '/shop/'
     | '/group/$inviteCode/'
+    | '/s/$code/'
     | '/groups/$groupId/contribute'
     | '/groups/$groupId/invite'
     | '/groups/$groupId/people'
@@ -1338,7 +1378,9 @@ export interface FileRouteTypes {
     | '/wallet'
     | '/wishlist'
     | '/admin/$'
+    | '/c/$code'
     | '/card/$token'
+    | '/g/$code'
     | '/gift/$token'
     | '/milestone-card/$token'
     | '/n/$nodId'
@@ -1381,10 +1423,12 @@ export interface FileRouteTypes {
     | '/gift/claim/$token'
     | '/group/$inviteCode/contribute'
     | '/n/group/$groupId'
+    | '/s/$code/contribute'
     | '/groups'
     | '/nods'
     | '/shop'
     | '/group/$inviteCode'
+    | '/s/$code'
     | '/groups/$groupId/contribute'
     | '/groups/$groupId/invite'
     | '/groups/$groupId/people'
@@ -1459,12 +1503,14 @@ export interface FileRouteTypes {
     | '/_protected/wallet'
     | '/_protected/wishlist'
     | '/admin/$'
+    | '/c/$code'
     | '/card/$token'
+    | '/g/$code'
     | '/gift/$token'
-    | '/group/$inviteCode'
     | '/milestone-card/$token'
     | '/n/$nodId'
     | '/nods/new'
+    | '/s/$code'
     | '/u/$username'
     | '/workspace-invite/$token'
     | '/workspace-join/$token'
@@ -1504,10 +1550,12 @@ export interface FileRouteTypes {
     | '/gift/claim/$token'
     | '/group/$inviteCode/contribute'
     | '/n/group/$groupId'
+    | '/s/$code/contribute'
     | '/_protected/groups/'
     | '/_protected/nods/'
     | '/_protected/shop/'
     | '/group/$inviteCode/'
+    | '/s/$code/'
     | '/_protected/groups/$groupId/contribute'
     | '/_protected/groups/$groupId/invite'
     | '/_protected/groups/$groupId/people'
@@ -1576,12 +1624,14 @@ export interface RootRouteChildren {
   OpenWorkspaceRoute: typeof OpenWorkspaceRoute
   PrivacyRoute: typeof PrivacyRoute
   WallRoute: typeof WallRoute
+  CCodeRoute: typeof CCodeRoute
   CardTokenRoute: typeof CardTokenRoute
+  GCodeRoute: typeof GCodeRoute
   GiftTokenRoute: typeof GiftTokenRoute
-  GroupInviteCodeRoute: typeof GroupInviteCodeRouteWithChildren
   MilestoneCardTokenRoute: typeof MilestoneCardTokenRoute
   NNodIdRoute: typeof NNodIdRoute
   NodsNewRoute: typeof NodsNewRoute
+  SCodeRoute: typeof SCodeRouteWithChildren
   UUsernameRoute: typeof UUsernameRoute
   WorkspaceInviteTokenRoute: typeof WorkspaceInviteTokenRoute
   WorkspaceJoinTokenRoute: typeof WorkspaceJoinTokenRoute
@@ -1612,7 +1662,9 @@ export interface RootRouteChildren {
   ApiWebhooksBachsRoute: typeof ApiWebhooksBachsRoute
   ApiWebhooksPaystackRoute: typeof ApiWebhooksPaystackRoute
   GiftClaimTokenRoute: typeof GiftClaimTokenRoute
+  GroupInviteCodeContributeRoute: typeof GroupInviteCodeContributeRoute
   NGroupGroupIdRoute: typeof NGroupGroupIdRoute
+  GroupInviteCodeIndexRoute: typeof GroupInviteCodeIndexRoute
   ApiAdminPaymentsRefundRoute: typeof ApiAdminPaymentsRefundRoute
   ApiV1WorkspacesWorkspaceIdAnalyticsRoute: typeof ApiV1WorkspacesWorkspaceIdAnalyticsRoute
   ApiV1WorkspacesWorkspaceIdAuditLogsRoute: typeof ApiV1WorkspacesWorkspaceIdAuditLogsRoute
@@ -1770,6 +1822,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminSplatRouteImport
       parentRoute: typeof AdminRoute
     }
+    '/c/$code': {
+      id: '/c/$code'
+      path: '/c/$code'
+      fullPath: '/c/$code'
+      preLoaderRoute: typeof CCodeRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/card/$token': {
       id: '/card/$token'
       path: '/card/$token'
@@ -1777,18 +1836,18 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof CardTokenRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/g/$code': {
+      id: '/g/$code'
+      path: '/g/$code'
+      fullPath: '/g/$code'
+      preLoaderRoute: typeof GCodeRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/gift/$token': {
       id: '/gift/$token'
       path: '/gift/$token'
       fullPath: '/gift/$token'
       preLoaderRoute: typeof GiftTokenRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/group/$inviteCode': {
-      id: '/group/$inviteCode'
-      path: '/group/$inviteCode'
-      fullPath: '/group/$inviteCode'
-      preLoaderRoute: typeof GroupInviteCodeRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/milestone-card/$token': {
@@ -1810,6 +1869,13 @@ declare module '@tanstack/react-router' {
       path: '/nods/new'
       fullPath: '/nods/new'
       preLoaderRoute: typeof NodsNewRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/s/$code': {
+      id: '/s/$code'
+      path: '/s/$code'
+      fullPath: '/s/$code'
+      preLoaderRoute: typeof SCodeRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/u/$username': {
@@ -2094,17 +2160,17 @@ declare module '@tanstack/react-router' {
     }
     '/group/$inviteCode/': {
       id: '/group/$inviteCode/'
-      path: '/'
+      path: '/group/$inviteCode'
       fullPath: '/group/$inviteCode/'
       preLoaderRoute: typeof GroupInviteCodeIndexRouteImport
-      parentRoute: typeof GroupInviteCodeRoute
+      parentRoute: typeof rootRouteImport
     }
     '/group/$inviteCode/contribute': {
       id: '/group/$inviteCode/contribute'
-      path: '/contribute'
+      path: '/group/$inviteCode/contribute'
       fullPath: '/group/$inviteCode/contribute'
       preLoaderRoute: typeof GroupInviteCodeContributeRouteImport
-      parentRoute: typeof GroupInviteCodeRoute
+      parentRoute: typeof rootRouteImport
     }
     '/n/group/$groupId': {
       id: '/n/group/$groupId'
@@ -2112,6 +2178,20 @@ declare module '@tanstack/react-router' {
       fullPath: '/n/group/$groupId'
       preLoaderRoute: typeof NGroupGroupIdRouteImport
       parentRoute: typeof rootRouteImport
+    }
+    '/s/$code/': {
+      id: '/s/$code/'
+      path: '/'
+      fullPath: '/s/$code/'
+      preLoaderRoute: typeof SCodeIndexRouteImport
+      parentRoute: typeof SCodeRoute
+    }
+    '/s/$code/contribute': {
+      id: '/s/$code/contribute'
+      path: '/contribute'
+      fullPath: '/s/$code/contribute'
+      preLoaderRoute: typeof SCodeContributeRouteImport
+      parentRoute: typeof SCodeRoute
     }
     '/_protected/groups/$groupId/': {
       id: '/_protected/groups/$groupId/'
@@ -2795,19 +2875,17 @@ const AdminRouteChildren: AdminRouteChildren = {
 
 const AdminRouteWithChildren = AdminRoute._addFileChildren(AdminRouteChildren)
 
-interface GroupInviteCodeRouteChildren {
-  GroupInviteCodeContributeRoute: typeof GroupInviteCodeContributeRoute
-  GroupInviteCodeIndexRoute: typeof GroupInviteCodeIndexRoute
+interface SCodeRouteChildren {
+  SCodeContributeRoute: typeof SCodeContributeRoute
+  SCodeIndexRoute: typeof SCodeIndexRoute
 }
 
-const GroupInviteCodeRouteChildren: GroupInviteCodeRouteChildren = {
-  GroupInviteCodeContributeRoute: GroupInviteCodeContributeRoute,
-  GroupInviteCodeIndexRoute: GroupInviteCodeIndexRoute,
+const SCodeRouteChildren: SCodeRouteChildren = {
+  SCodeContributeRoute: SCodeContributeRoute,
+  SCodeIndexRoute: SCodeIndexRoute,
 }
 
-const GroupInviteCodeRouteWithChildren = GroupInviteCodeRoute._addFileChildren(
-  GroupInviteCodeRouteChildren,
-)
+const SCodeRouteWithChildren = SCodeRoute._addFileChildren(SCodeRouteChildren)
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
@@ -2820,12 +2898,14 @@ const rootRouteChildren: RootRouteChildren = {
   OpenWorkspaceRoute: OpenWorkspaceRoute,
   PrivacyRoute: PrivacyRoute,
   WallRoute: WallRoute,
+  CCodeRoute: CCodeRoute,
   CardTokenRoute: CardTokenRoute,
+  GCodeRoute: GCodeRoute,
   GiftTokenRoute: GiftTokenRoute,
-  GroupInviteCodeRoute: GroupInviteCodeRouteWithChildren,
   MilestoneCardTokenRoute: MilestoneCardTokenRoute,
   NNodIdRoute: NNodIdRoute,
   NodsNewRoute: NodsNewRoute,
+  SCodeRoute: SCodeRouteWithChildren,
   UUsernameRoute: UUsernameRoute,
   WorkspaceInviteTokenRoute: WorkspaceInviteTokenRoute,
   WorkspaceJoinTokenRoute: WorkspaceJoinTokenRoute,
@@ -2856,7 +2936,9 @@ const rootRouteChildren: RootRouteChildren = {
   ApiWebhooksBachsRoute: ApiWebhooksBachsRoute,
   ApiWebhooksPaystackRoute: ApiWebhooksPaystackRoute,
   GiftClaimTokenRoute: GiftClaimTokenRoute,
+  GroupInviteCodeContributeRoute: GroupInviteCodeContributeRoute,
   NGroupGroupIdRoute: NGroupGroupIdRoute,
+  GroupInviteCodeIndexRoute: GroupInviteCodeIndexRoute,
   ApiAdminPaymentsRefundRoute: ApiAdminPaymentsRefundRoute,
   ApiV1WorkspacesWorkspaceIdAnalyticsRoute:
     ApiV1WorkspacesWorkspaceIdAnalyticsRoute,

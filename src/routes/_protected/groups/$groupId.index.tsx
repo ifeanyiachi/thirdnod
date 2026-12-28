@@ -5,6 +5,7 @@ import { Spinner } from '@/components/ui/spinner'
 import { getGroupNod, sendNudge } from '@/lib/group-nods.functions'
 import { approveContribution } from '@/lib/group-contributions.functions'
 import { cancelScheduledSend } from '@/lib/group-publish.functions'
+import { allowAddressChange } from '@/lib/group-reveal.functions'
 import { sendTimeLabel } from '@/lib/group-send'
 import { GroupSettingsSheet } from '@/components/nods/group-settings-sheet'
 import { GroupSendSheet } from '@/components/nods/group-send-sheet'
@@ -37,7 +38,7 @@ const panel = 'rounded-2xl border border-gather-seat-dim bg-gather-card'
 function GroupCardDashboard() {
   const loaded = Route.useLoaderData()
   const [data, setData] = useState(loaded)
-  const { isOrganizer, collectiveGift, totalPledged, recipientKey } = data
+  const { isOrganizer, collectiveGift, totalPledged, recipientUrl } = data
 
   const [group, setGroup] = useState(data.group)
   const [contributors, setContributors] = useState(data.contributors)
@@ -149,11 +150,11 @@ function GroupCardDashboard() {
               </button>
             </>
           )}
-          {isOrganizer && sent && (
-            <Link to="/n/group/$groupId" params={{ groupId: group.id }} search={{ for: recipientKey }} aria-label={`See what ${name ?? 'they'} opened`} className={outlineButton}>
+          {recipientUrl && (
+            <a href={recipientUrl} aria-label={`See what ${name ?? 'they'} opened`} className={outlineButton}>
               <Eye className="size-3.5" />
               <span className="hidden sm:inline">See what {name ?? 'they'} opened</span>
-            </Link>
+            </a>
           )}
           {isOrganizer && (
             <button
@@ -240,6 +241,14 @@ function GroupCardDashboard() {
                   Where to send {name ? `${name}’s` : 'their'} gift
                 </h2>
                 <p className="mt-2 whitespace-pre-wrap break-words text-body-lg text-gather-ink">{recipient.giftAddress}</p>
+                <AddressChange
+                  name={name}
+                  allowed={recipient.addressChangeAllowed}
+                  onAllow={async () => {
+                    await allowAddressChange({ data: group.id })
+                    setRecipient((r) => r && { ...r, addressChangeAllowed: true })
+                  }}
+                />
               </section>
             )}
 
@@ -647,5 +656,51 @@ function GiftPool({
         {target ? ` of ${formatPrice(String(target), 'NGN')}` : ''} pledged · pledges, not payments
       </p>
     </section>
+  )
+}
+
+/** The recipient's address is locked once saved, so someone else holding their link can't redirect the gift. */
+function AddressChange({ name, allowed, onAllow }: { name: string | null; allowed: boolean; onAllow: () => Promise<void> }) {
+  const [saving, setSaving] = useState(false)
+  const [failed, setFailed] = useState(false)
+  const who = name ?? 'them'
+
+  if (allowed) {
+    return (
+      <p role="status" className="mt-3 text-caption text-gather-ink-soft">
+        {name ?? 'They'} can change it once from their card. We’ll email you when it changes.
+      </p>
+    )
+  }
+
+  return (
+    <div className="mt-3">
+      <p className="text-caption text-gather-ink-soft">
+        It’s locked. If {name ?? 'they'} asked to change it, check with {who} first.
+      </p>
+      <button
+        type="button"
+        disabled={saving}
+        className={cn(outlineButton, 'mt-2')}
+        onClick={async () => {
+          setSaving(true)
+          setFailed(false)
+          try {
+            await onAllow()
+          } catch {
+            setFailed(true)
+          } finally {
+            setSaving(false)
+          }
+        }}
+      >
+        {saving ? 'Saving…' : 'Let them change it'}
+      </button>
+      {failed && (
+        <p role="alert" className="mt-2 text-caption text-destructive-strong">
+          That didn’t save. Try again.
+        </p>
+      )}
+    </div>
   )
 }
