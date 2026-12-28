@@ -1,6 +1,5 @@
 import { eq } from 'drizzle-orm'
 import { guestAiRateLimit, userAiLimit } from '../ai-agent.types'
-import { decrypt } from '../crypto'
 import { db } from '../db'
 import { aiAgentUsage, type aiAgentSettings } from '../db/schema'
 import { rateLimitByHeaders } from '../rate-limit'
@@ -13,10 +12,8 @@ export const openRouterUrl = () => process.env.OPENROUTER_BASE_URL ?? 'https://o
 /** The key and model to use, or null while the admin hasn't set them. */
 export function aiConnection(settings: Settings | undefined) {
   const model = settings?.activeModelSlot === 'b' ? settings.modelSlotB : settings?.modelSlotA
-  let apiKey = settings?.openrouterApiKey
+  const apiKey = settings?.openrouterApiKey
   if (!apiKey || !model) return null
-  // The encryptedText custom type may silently fail to decrypt in some server contexts, returning ciphertext.
-  if (!apiKey.startsWith('sk-') && apiKey.split(':').length === 3) apiKey = decrypt(apiKey)
   return { apiKey, model }
 }
 

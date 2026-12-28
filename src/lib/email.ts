@@ -1,7 +1,7 @@
 import { eq } from 'drizzle-orm'
 import { db } from './db'
 import { platformSettings, emailTemplates } from './db/schema'
-import { decrypt } from './crypto'
+import { decryptFor } from './crypto'
 import { escapeHtml } from './email-templates'
 
 export { escapeHtml }
@@ -33,7 +33,7 @@ export async function getSmtpConfig(): Promise<SmtpConfig | null> {
 
   return {
     ...stored,
-    password: decrypt(stored.passwordEncrypted),
+    password: decryptFor('smtp.password', stored.passwordEncrypted),
   }
 }
 
