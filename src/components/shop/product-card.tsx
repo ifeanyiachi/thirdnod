@@ -2,6 +2,7 @@ import { useState, memo } from 'react'
 import { Check, Package, CreditCard } from 'lucide-react'
 import { formatPrice } from '@/lib/utils'
 import { cn } from '@/lib/utils'
+import { descriptionText } from '@/lib/product-description'
 import { Button } from '@/components/ui/app-button'
 
 export type ProductCardItem = {
@@ -52,6 +53,7 @@ export const ProductCard = memo(function ProductCard({
   const [added, setAdded] = useState(false)
 
   const isStoreCredit = productType === 'store_credit'
+  const summary = descriptionText(description)
 
   const displayPrice = salePrice && Number(salePrice) < Number(basePrice)
     ? salePrice
@@ -111,9 +113,9 @@ export const ProductCard = memo(function ProductCard({
         </span>
       </div>
 
-      {description && (
+      {summary && (
         <p className="mt-1 line-clamp-2 text-caption leading-relaxed text-muted-foreground">
-          {description}
+          {summary}
         </p>
       )}
 

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { ArrowLeft, Check, AlertTriangle, ShoppingBag, CreditCard } from 'lucide-react'
 import { getShopProduct } from '@/lib/shop.functions'
+import { ProductDescription } from './product-description'
 import { ProductImageGallery } from './product-image-gallery'
 import { CreditAmountInput } from './credit-amount-input'
 import { Badge } from '@/components/ui/badge'
@@ -154,11 +155,7 @@ export function ProductDetail({
             </div>
           )}
 
-          {product.description && (
-            <p className="text-body leading-relaxed text-muted-foreground">
-              {product.description}
-            </p>
-          )}
+          {product.description && <ProductDescription description={product.description} />}
 
           {!isStoreCredit && product.variants.length > 0 && (
             <div className="flex flex-col gap-2">

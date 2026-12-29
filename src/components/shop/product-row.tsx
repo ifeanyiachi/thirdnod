@@ -1,6 +1,7 @@
 import { memo } from 'react'
 import { Check, ChevronRight, CreditCard, Package } from 'lucide-react'
 import { cn, formatPrice } from '@/lib/utils'
+import { descriptionText } from '@/lib/product-description'
 import { Badge } from '@/components/ui/badge'
 
 type ProductRowProps = {
@@ -35,6 +36,7 @@ export const ProductRow = memo(function ProductRow({
   inCart,
   onSelect,
 }: ProductRowProps) {
+  const summary = descriptionText(description)
   const onSale = !!salePrice && Number(salePrice) < Number(basePrice)
   const Placeholder = productType === 'store_credit' ? CreditCard : Package
 
@@ -59,7 +61,7 @@ export const ProductRow = memo(function ProductRow({
       </span>
       <span className="min-w-0 flex-1">
         <span className="line-clamp-1 text-body-lg font-medium text-foreground">{name}</span>
-        {description && <span className="mt-0.5 line-clamp-2 text-caption text-muted-foreground">{description}</span>}
+        {summary && <span className="mt-0.5 line-clamp-2 text-caption text-muted-foreground">{summary}</span>}
         <span className="mt-1.5 flex items-center gap-2 text-body font-semibold text-foreground">
           {isCustomAmount ? 'Custom amount' : formatPrice(onSale ? salePrice : basePrice, currencyCode)}
           {onSale && !isCustomAmount && (

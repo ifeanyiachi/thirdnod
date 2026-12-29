@@ -9,6 +9,7 @@ import { db } from './db'
 import { aiAgentSettings } from './db/schema'
 import { guestAiAllowed, type VisibilityConfig } from './ai-agent.types'
 import { OCCASIONS } from './occasions'
+import { descriptionText } from './product-description'
 import { aiConnection, openRouterUrl, reserveAiMessage } from './services/ai-usage'
 
 export const getAiAgentVisibility = createServerFn({ method: 'GET' }).handler(
@@ -149,7 +150,7 @@ export const recommendGifts = createServerOnlyFn(
           c.name,
           c.category ?? '',
           `${c.currencyCode} ${c.price}`,
-          (c.description ?? '').replace(/\s+/g, ' ').slice(0, 200),
+          descriptionText(c.description).replace(/\s+/g, ' ').slice(0, 200),
         ].join(' | '),
       )
       .join('\n')
