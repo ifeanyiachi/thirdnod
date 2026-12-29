@@ -1,9 +1,10 @@
 import { createFileRoute, Link, useNavigate } from '@tanstack/react-router'
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Search, Package, ShoppingBag, ShoppingCart, ArrowRight, Minus, Plus, X, ChevronDown } from 'lucide-react'
-import { getShopProducts, getShopCategories } from '@/lib/shop.functions'
+import { getShopProductsPage, getShopCategories } from '@/lib/shop.functions'
 import { getUserCountry } from '@/lib/country.functions'
 import { getActiveCart, getCartItemCount, updateCartItemQuantity, removeCartItem, addToCart } from '@/lib/cart.functions'
+import { Pagination } from '@/components/shop/pagination'
 import { ProductCard } from '@/components/shop/product-card'
 import { FloatingChatButton } from '@/components/ai-chat/floating-chat-button'
 import { AppShell } from '@/components/layout/app-shell'
@@ -16,10 +17,26 @@ import { getProfileUrl } from '@/lib/constants'
 import { fieldClass } from '@/components/ui/input'
 import { chipVariants } from '@/components/ui/chip'
 
-type ShopProduct = Awaited<ReturnType<typeof getShopProducts>>[number]
+type ShopProduct = Awaited<ReturnType<typeof getShopProductsPage>>['items'][number]
 type ShopCategory = Awaited<ReturnType<typeof getShopCategories>>[number]
 
+/** Fills whole rows at every width: 2, 3 or 4 to a row. */
+const PAGE_SIZE = 48
+
+/** In the address, so Back from a product returns to the same place. */
+type ShopSearch = { q?: string; category?: string; page?: number }
+
+const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i
+
 export const Route = createFileRoute('/_protected/shop/')({
+  validateSearch: (search: Record<string, unknown>): ShopSearch => {
+    const page = Number(search.page)
+    return {
+      q: ['string', 'number'].includes(typeof search.q) ? String(search.q) || undefined : undefined,
+      category: UUID.test(String(search.category)) ? String(search.category) : undefined,
+      page: Number.isInteger(page) && page > 1 ? page : undefined,
+    }
+  },
   loader: async () => {
     const [countryData, cartCount] = await Promise.all([
       getUserCountry(),
@@ -33,14 +50,21 @@ export const Route = createFileRoute('/_protected/shop/')({
 function ShopPage() {
   const { countryData, cartCount: initialCartCount } = Route.useLoaderData()
   const { user, workspaces, walletBalance, wishlistEnabled } = Route.useRouteContext()
-  const navigate = useNavigate()
+  const { q, category: activeCategoryId = null, page = 1 } = Route.useSearch()
+  const navigate = useNavigate({ from: Route.fullPath })
+  const updateSearch = useCallback(
+    (next: ShopSearch) => navigate({ search: (prev) => ({ ...prev, ...next }), replace: true, resetScroll: false }),
+    [navigate],
+  )
 
   const [products, setProducts] = useState<ShopProduct[]>([])
+  const [total, setTotal] = useState(0)
+  const latestFetch = useRef(0)
+  const gridRef = useRef<HTMLDivElement>(null)
   const [categories, setCategories] = useState<ShopCategory[]>([])
   const [loading, setLoading] = useState(true)
 
-  const [search, setSearch] = useState('')
-  const [activeCategoryId, setActiveCategoryId] = useState<string | null>(null)
+  const [search, setSearch] = useState(q ?? '')
 
   const [countryCode] = useState<string | null>(countryData.countryCode)
   const [countryResolved] = useState(true)
@@ -120,40 +144,60 @@ function ShopPage() {
     return () => document.removeEventListener('mousedown', handleClickOutside)
   }, [showMoreDropdown])
 
-  const fetchProducts = useCallback(
-    async (s: string, catId: string | null, country: string | null) => {
-      setLoading(true)
-      try {
-        const data = await getShopProducts({
-          data: {
-            search: s || undefined,
-            categoryId: catId ?? undefined,
-            country: country ?? undefined,
-          },
-        })
-        setProducts(data)
-      } finally {
-        setLoading(false)
-      }
-    },
-    [],
-  )
-
   useEffect(() => {
     if (!countryResolved) return
     getShopCategories({ data: { country: countryCode ?? undefined } }).then(
       setCategories,
     )
-    fetchProducts('', null, countryCode)
-  }, [countryResolved, countryCode, fetchProducts])
+  }, [countryResolved, countryCode])
+
+  // The address changed without typing, e.g. the Shop link in the menu: the box follows it.
+  const sentSearch = useRef(q)
+  useEffect(() => {
+    if (q === sentSearch.current) return
+    sentSearch.current = q
+    setSearch(q ?? '')
+  }, [q])
+
+  // Only typing waits; a page or category change loads straight away.
+  useEffect(() => {
+    if (search === (sentSearch.current ?? '')) return
+    const timeout = setTimeout(() => {
+      sentSearch.current = search || undefined
+      updateSearch({ q: sentSearch.current, page: undefined })
+    }, 300)
+    return () => clearTimeout(timeout)
+  }, [search, updateSearch])
 
   useEffect(() => {
     if (!countryResolved) return
-    const timeout = setTimeout(() => {
-      fetchProducts(search, activeCategoryId, countryCode)
-    }, 300)
-    return () => clearTimeout(timeout)
-  }, [search, activeCategoryId, countryCode, countryResolved, fetchProducts])
+    const fetchId = ++latestFetch.current
+    setLoading(true)
+    getShopProductsPage({
+      data: { search: q, categoryId: activeCategoryId ?? undefined, country: countryCode ?? undefined, page, pageSize: PAGE_SIZE },
+    })
+      .then((result) => {
+        // A slower, older request must not replace a newer page.
+        if (fetchId !== latestFetch.current) return
+        const lastPage = Math.max(1, Math.ceil(result.total / PAGE_SIZE))
+        if (page > lastPage) {
+          updateSearch({ page: lastPage > 1 ? lastPage : undefined })
+          return
+        }
+        setProducts(result.items)
+        setTotal(result.total)
+      })
+      .finally(() => {
+        if (fetchId === latestFetch.current) setLoading(false)
+      })
+  }, [q, activeCategoryId, page, countryCode, countryResolved, updateSearch])
+
+  const selectCategory = (id: string | null) => updateSearch({ category: id ?? undefined, page: undefined })
+
+  function changePage(next: number) {
+    updateSearch({ page: next > 1 ? next : undefined })
+    gridRef.current?.closest('main')?.scrollTo({ top: 0 })
+  }
 
   const profileUrl = getProfileUrl(user)
 
@@ -225,7 +269,7 @@ function ShopPage() {
                   <button
                     key={chip.id ?? '_all'}
                     type="button"
-                    onClick={() => setActiveCategoryId(chip.id)}
+                    onClick={() => selectCategory(chip.id)}
                     className={chipVariants({ selected: activeCategoryId === chip.id })}
                   >
                     {chip.name}
@@ -255,7 +299,7 @@ function ShopPage() {
                             key={chip.id ?? '_all'}
                             type="button"
                             onClick={() => {
-                              setActiveCategoryId(chip.id)
+                              selectCategory(chip.id)
                               setShowMoreDropdown(false)
                             }}
                             className={cn(
@@ -280,7 +324,7 @@ function ShopPage() {
           </div>
 
           {/* Product Grid */}
-          <div className="mt-6">
+          <div ref={gridRef} className="mt-6">
             {loading ? (
               <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
                 {Array.from({ length: 8 }).map((_, i) => (
@@ -311,6 +355,11 @@ function ShopPage() {
                     onAddToCart={handleAddToCart}
                   />
                 ))}
+              </div>
+            )}
+            {total > PAGE_SIZE && (
+              <div className="mt-8 border-t border-border pt-4">
+                <Pagination page={page} pageSize={PAGE_SIZE} total={total} onPageChange={changePage} />
               </div>
             )}
           </div>

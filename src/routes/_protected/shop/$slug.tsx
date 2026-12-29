@@ -1,4 +1,4 @@
-import { createFileRoute, Link, useNavigate } from '@tanstack/react-router'
+import { createFileRoute, Link, useCanGoBack, useNavigate, useRouter } from '@tanstack/react-router'
 import { useEffect, useRef, useState } from 'react'
 import { ShoppingBag, ShoppingCart, ArrowRight, Minus, Plus, Package, X } from 'lucide-react'
 import { getUserCountry } from '@/lib/country.functions'
@@ -30,6 +30,8 @@ function ShopProductPage() {
   const { countryCode, cartCount: initialCartCount } = Route.useLoaderData()
   const { user, workspaces, walletBalance, wishlistEnabled } = Route.useRouteContext()
   const navigate = useNavigate()
+  const router = useRouter()
+  const canGoBack = useCanGoBack()
 
   const [cartItemCount, setCartItemCount] = useState(initialCartCount)
 
@@ -63,7 +65,8 @@ function ShopProductPage() {
         <div className="flex-1">
           <ProductDetail
             slug={slug}
-            onBack={() => navigate({ to: '/shop' })}
+            // Back to the same page, category and search in the shop.
+            onBack={() => (canGoBack ? router.history.back() : navigate({ to: '/shop' }))}
             onAddItem={handleAddItem}
             country={countryCode ?? undefined}
           />
