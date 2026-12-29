@@ -442,6 +442,20 @@
       "when": 1790611200000,
       "tag": "0062_gift_expiry_30_days",
       "breakpoints": true
+    },
+    {
+      "idx": 65,
+      "version": "7",
+      "when": 1790870400000,
+      "tag": "0065_product_commission",
+      "breakpoints": true
+    },
+    {
+      "idx": 66,
+      "version": "7",
+      "when": 1790956800000,
+      "tag": "0066_commission_levels",
+      "breakpoints": true
     }
   ]
 }
