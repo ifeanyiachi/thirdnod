@@ -183,7 +183,7 @@ const audit = {
   capturedAt: new Date().toISOString(),
   database: {
     host: endpoint.hostname,
-    branch: endpoint.hostname.includes('ep-proud-rain') ? 'staging' : endpoint.hostname.includes('ep-spring-waterfall') ? 'production' : 'unknown',
+    branch: endpoint.hostname.includes('ep-proud-rain') ? 'staging' : /^ep-(hidden-pond|spring-waterfall)/.test(endpoint.hostname) ? 'production' : 'unknown',
     database: endpoint.pathname.replace(/^\//, ''),
   },
   migrationState: {

@@ -14,7 +14,8 @@ import { and, eq, gt, isNotNull } from 'drizzle-orm'
 const databaseUrl = process.env.DATABASE_URL
 if (!databaseUrl) throw new Error('DATABASE_URL is required')
 const host = new URL(databaseUrl).hostname
-if (host.includes('ep-spring-waterfall') && process.env.ALLOW_PRODUCTION !== '1') {
+// thirdnodprod, and the production database before it (project thirdnod).
+if (/^ep-(hidden-pond|spring-waterfall)/.test(host) && process.env.ALLOW_PRODUCTION !== '1') {
   throw new Error(`Refusing to backfill production (${host}) without ALLOW_PRODUCTION=1`)
 }
 
