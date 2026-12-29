@@ -189,7 +189,7 @@ function CreateGroupNodPage() {
 
   const heading = (text: string, sub: string) => (
     <div className="flex flex-col gap-2">
-      <h1 ref={headingRef} tabIndex={-1} className="text-balance text-headline outline-none">
+      <h1 ref={headingRef} tabIndex={-1} className="text-balance text-title-lg sm:text-headline outline-none">
         {text}
       </h1>
       <p className="text-body-lg text-muted-foreground">{sub}</p>

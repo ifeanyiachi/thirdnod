@@ -78,7 +78,7 @@ function Letter({ id, depth, onThrow }: { id: number; depth: number; onThrow: (d
       }}
     >
       <p className="text-body-lg font-semibold text-brand-strong">Dear {n.to},</p>
-      <p className="text-title-lg sm:text-headline">{n.message}</p>
+      <p className="text-title font-medium sm:text-headline sm:font-medium">{n.message}</p>
       <p className="text-body-lg text-ink-soft">{n.later}</p>
     </motion.article>
   )

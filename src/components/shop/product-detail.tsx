@@ -105,7 +105,7 @@ export function ProductDetail({
         >
           <ArrowLeft className="size-5" />
         </button>
-        <h2 className="truncate text-body font-medium">{product.name}</h2>
+        <span className="text-body font-medium">All gifts</span>
       </div>
 
       <div className={cn('grid gap-8 p-6', !stacked && 'md:grid-cols-2')}>

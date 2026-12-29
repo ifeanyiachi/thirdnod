@@ -144,7 +144,7 @@ function InviteStepPage() {
         </>
       }
     >
-      <h1 className="text-balance text-headline">Send this to everyone who should sign</h1>
+      <h1 className="text-balance text-title-lg sm:text-headline">Send this to everyone who should sign</h1>
       <div className="break-words rounded-3xl rounded-bl-md bg-gather-surface-2 px-6 py-6 text-title font-medium text-gather-ink sm:px-8 sm:py-7">
         {message.slice(0, -inviteUrl.length)}
         <span data-testid="invite-link" className="font-bold">

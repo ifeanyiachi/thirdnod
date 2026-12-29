@@ -157,10 +157,10 @@
   --text-display-hero--line-height: 1.05;
   --text-display-hero--letter-spacing: -0.03em;
   --text-display-hero--font-weight: 700;
-  --text-display: clamp(2.25rem, 4vw, 3rem);
-  --text-display--line-height: 1.1;
-  --text-display--letter-spacing: -0.025em;
-  --text-display--font-weight: 700;
+  --text-display: clamp(1.875rem, 1.333rem + 2.22vw, 3rem);
+  --text-display--line-height: 1.15;
+  --text-display--letter-spacing: -0.02em;
+  --text-display--font-weight: 600;
   --text-headline: 1.875rem;
   --text-headline--line-height: 1.2;
   --text-headline--letter-spacing: -0.02em;

@@ -42,7 +42,7 @@ export function FormatsSection() {
                   <f.art />
                 </div>
                 <div className="flex flex-col gap-2 px-6 pb-7 pt-5">
-                  <h3 className="flex flex-wrap items-center gap-2.5 text-title-lg text-foreground">
+                  <h3 className="flex flex-wrap items-center gap-2.5 text-title text-foreground sm:text-title-lg sm:font-semibold">
                     {f.title}
                     {f.soon && (
                       <Badge variant="count" shape="pill" className="bg-foreground text-white">

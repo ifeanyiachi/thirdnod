@@ -73,7 +73,7 @@ migrating is mostly a rename, not a visual change.
 |---|---|---|---|---|---|
 | `text-display-lg` | clamp(48px, 7vw, 84px) | 1.05 | -0.03em | 700 | Landing hero only |
 | `text-display-hero` | clamp(40px, 5.4vw, 64px) | 1.05 | -0.03em | 700 | Home page hero headline |
-| `text-display` | clamp(36px, 4vw, 48px) | 1.1 | -0.025em | 700 | Landing section heads, reveal moments |
+| `text-display` | clamp(30px, 21.3px + 2.22vw, 48px) | 1.15 | -0.02em | 600 | Landing section heads, reveal moments |
 | `text-headline` | 30px | 1.2 | -0.02em | 700 | Page title (one per page) |
 | `text-title-lg` | 24px | 1.25 | -0.015em | 700 | Major section / dialog-hero titles |
 | `text-title` | 20px | 1.35 | -0.01em | 600 | Section titles, card titles, dialog titles |
@@ -187,7 +187,7 @@ single choices, never for actions. Always smaller than a button; on touch screen
 - **Labels:** `text-body font-medium text-foreground`, above the field.
 - **Switches:** `Switch` from `ui/switch.tsx`. **Small tags** ("Sent", "Coming soon"): `<Badge variant="count" shape="pill">` plus a colour.
 - **Cards:** `rounded-2xl border border-border bg-card`, no shadow. Shadows are for things that float.
-- **Page titles:** `text-title-lg` in the app, `text-headline` for sign-in and guided steps, display roles on marketing pages.
+- **Page titles:** `text-title-lg` in the app, `text-headline` for sign-in and guided steps (`text-title-lg` on phones in group card setup), display roles on marketing pages.
   `AppShell` shows `pageTitle` in the top bar from `md` up and above the page on phones; pages don't repeat it.
 
 Applied 2026-12-27 to the app, group cards and public pages. Still hand-made on purpose: icon buttons, list rows, the voice

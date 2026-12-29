@@ -57,7 +57,7 @@ export function Faq() {
             const isOpen = open === i
             return (
               <div key={f.q} className="border-b border-border">
-                <h3 className="text-title-sm">
+                <h3 className="text-body-lg font-semibold sm:text-title-sm">
                   <button
                     type="button"
                     id={`faq-q-${i}`}

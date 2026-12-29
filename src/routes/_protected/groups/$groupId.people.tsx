@@ -171,7 +171,7 @@ function People({
   return (
     <div className="flex w-full min-w-0 flex-1 flex-col gap-4.5">
       <div className="flex flex-col gap-2">
-        <h1 className="text-balance text-headline">{title}</h1>
+        <h1 className="text-balance text-title-lg sm:text-headline">{title}</h1>
         {draft && <p className="text-body-lg text-muted-foreground">Approve a card, nudge someone, or invite one more.</p>}
       </div>
 

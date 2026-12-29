@@ -57,6 +57,7 @@ function ShopProductPage() {
       workspaces={workspaces}
       wishlistEnabled={wishlistEnabled}
       pageTitle="Gift Shop"
+      hidePhoneTitle
     >
       <div className="relative flex flex-1 flex-col">
         <div className="flex-1">

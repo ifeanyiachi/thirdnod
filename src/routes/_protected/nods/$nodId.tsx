@@ -285,21 +285,21 @@ function SenderNodDetailPage() {
   return (
     <div className="flex h-screen flex-col overflow-hidden">
       {/* Top bar */}
-      <div className="flex shrink-0 items-center justify-between border-b border-border bg-white px-6 py-3">
-        <div className="flex items-center gap-3">
+      <div className="flex shrink-0 items-center justify-between gap-2 border-b border-border bg-white px-4 py-3 md:px-6">
+        <div className="flex min-w-0 items-center gap-3">
           <Button
             variant="outline"
             size="sm"
             onClick={() => navigate({ to: '/dashboard' })}
           >
             <ArrowLeft className="size-3.5" />
-            Go back
+            <span className="max-md:sr-only">Go back</span>
           </Button>
-          <h1 className="text-title-sm text-foreground">
+          <h1 className="truncate text-title-sm text-foreground">
             To {nod.recipientName || 'Someone'}
           </h1>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex shrink-0 items-center gap-1.5 md:gap-2">
           <button
             type="button"
             className="flex size-9 items-center justify-center rounded-full border border-border transition-colors hover:bg-muted"
@@ -310,10 +310,10 @@ function SenderNodDetailPage() {
           {/* Share dropdown */}
           <DropdownMenu>
             <DropdownMenuTrigger
-              className="inline-flex h-8 items-center gap-1.5 rounded-full border border-border bg-background px-3 text-caption font-medium text-foreground transition-colors hover:bg-muted"
+              className="relative inline-flex h-9 items-center gap-1.5 rounded-full border border-border bg-background px-3 text-caption font-medium text-foreground transition-colors hover:bg-muted"
             >
               <Share2 className="size-3.5" />
-              Share nod
+              <span className="max-md:sr-only">Share nod</span>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" sideOffset={6} className="w-52 rounded-xl p-1">
               <DropdownMenuItem onClick={handleCopyLink}>
@@ -346,7 +346,7 @@ function SenderNodDetailPage() {
             onClick={handleDuplicate}
           >
             <CopyIcon className="size-3.5" />
-            Duplicate
+            <span className="max-md:sr-only">Duplicate</span>
           </Button>
           <Button
             variant="outline"
@@ -360,7 +360,7 @@ function SenderNodDetailPage() {
             ) : (
               <Archive className="size-3.5" />
             )}
-            {isArchived ? 'Unarchive' : 'Archive'}
+            <span className="max-md:sr-only">{isArchived ? 'Unarchive' : 'Archive'}</span>
           </Button>
         </div>
       </div>
