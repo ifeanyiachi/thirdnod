@@ -21,3 +21,30 @@ export function nodEmailState(status: string | null | undefined, publishedAt: Da
   if (status === 'failed') return 'failed'
   return publishedAt && now.getTime() - publishedAt.getTime() > EMAIL_RESULT_WAIT_MS ? 'failed' : 'sending'
 }
+
+/**
+ * 'sending' covers waiting its turn: WhatsApp messages go out one at a time. 'waiting' is on the
+ * recipient: we ask them to reply YES, and only then send the link. 'limited' is the sender's own
+ * daily limit, 'number-limited' the one for this recipient.
+ */
+export type WhatsAppState = 'sent' | 'sending' | 'waiting' | 'failed' | 'limited' | 'number-limited'
+
+/** How a nod's WhatsApp message went, from its nod_deliveries row. Null when we didn't send one. */
+export function whatsAppState(delivery: { status: string | null; awaitingReply: boolean } | null | undefined): WhatsAppState | null {
+  if (!delivery) return null
+  if (delivery.status === 'failed') return 'failed'
+  if (delivery.awaitingReply) return 'waiting'
+  return delivery.status === 'pending' ? 'sending' : 'sent'
+}
+
+export type WhatsAppProgress = 'sent' | 'delivered' | 'read' | 'opened'
+
+/** How far a nod got once its link went out on WhatsApp. Null before that, or when it failed. */
+export function whatsAppProgress(
+  delivery: { status: string | null; awaitingReply: boolean; readAt: Date | null; openedAt: Date | null } | null | undefined,
+): WhatsAppProgress | null {
+  if (!delivery || whatsAppState(delivery) !== 'sent') return null
+  if (delivery.openedAt) return 'opened'
+  if (delivery.readAt) return 'read'
+  return delivery.status === 'delivered' ? 'delivered' : 'sent'
+}

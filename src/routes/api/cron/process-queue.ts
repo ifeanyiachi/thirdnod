@@ -7,6 +7,7 @@ import { getApplicationComposition } from '@/modules/composition-root'
 import { processEventQueue } from '@/lib/event-queue'
 import { processOutboxQueue } from '@/lib/outbox'
 import { processNotificationDeliveries } from '@/lib/notification-worker'
+import { checkWhatsAppDeliveries, processWhatsAppDeliveries } from '@/lib/services/whatsapp-dispatch'
 import { recordOperationalMetric } from '@/lib/operational-metrics'
 
 export const Route = createFileRoute('/api/cron/process-queue')({
@@ -59,12 +60,16 @@ export const Route = createFileRoute('/api/cron/process-queue')({
             notificationsDelivered: notifications.delivered,
           },
         })
+        // Last, because it waits between messages.
+        const whatsAppChecked = await checkWhatsAppDeliveries()
+        const whatsAppSent = await processWhatsAppDeliveries()
         return Response.json({
           ...events,
           events,
           outbox,
           notifications,
           commerceReconciliation,
+          whatsApp: { checked: whatsAppChecked, sent: whatsAppSent },
           timestamp: new Date().toISOString(),
         })
       },

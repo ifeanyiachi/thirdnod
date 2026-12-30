@@ -4,11 +4,14 @@ import { getRequestHeaders } from '@tanstack/react-start/server'
 import { eq, and, or, desc, isNull, sql, inArray, notInArray } from 'drizzle-orm'
 import { ensureSession, getSession } from './auth.functions'
 import { db } from './db'
+import { nodHasGift } from './db/query-helpers'
 import { env } from './env'
 import { rateLimitByHeaders } from './rate-limit'
 import { canViewNod, findViewableNod } from './services/nod-access'
 import {
+  featureFlags,
   nods,
+  nodDeliveries,
   nodRecipients,
   nodTags,
   designAssets,
@@ -23,7 +26,9 @@ import {
 } from './db/schema'
 
 import { readNodCustomization } from './nod.types'
+import { whatsAppProgress, whatsAppState } from './nod-order-state'
 import { getOrderGifts } from './services/order-gifts'
+import { recordWhatsAppOpen } from './services/whatsapp-dispatch'
 import { loadSenderGift } from './services/sender-gift'
 import { copyTypeFromNote } from './physical-copy'
 import type { PhysicalDeliveryType } from './schemas/enums'
@@ -57,10 +62,7 @@ export const getPublicNod = createServerFn({ method: 'GET' })
         sentAs: nods.senderName,
         senderDisplayName: users.displayName,
         // Only that a gift exists is public; what it is stays with the sender.
-        hasGift: sql<boolean>`EXISTS (
-          SELECT 1 FROM gift_card_transactions
-          WHERE gift_card_transactions.nod_id = ${nods.id}
-        )`,
+        hasGift: nodHasGift,
       })
       .from(nods)
       .leftJoin(users, eq(users.id, nods.senderId))
@@ -140,6 +142,13 @@ export const getPublicNod = createServerFn({ method: 'GET' })
       font: font,
       appUrl,
     }
+  })
+
+/** Someone opened the link in our WhatsApp message. Public: the recipient may not have an account. */
+export const markWhatsAppOpened = createServerFn({ method: 'POST' })
+  .inputValidator((data: unknown) => z.union([z.object({ nodId: z.uuid() }), z.object({ groupNodId: z.uuid() })]).parse(data))
+  .handler(async ({ data }) => {
+    await recordWhatsAppOpen(data, (await getSession())?.user.id ?? null)
   })
 
 const reportPublicNodSchema = z.object({
@@ -232,8 +241,21 @@ export const getSenderNod = createServerFn({ method: 'GET' })
 
     const cust = readNodCustomization(nod.customization)
 
-    const [gift, bg, swatch, font, hasAttachments] = await Promise.all([
+    const [gift, whatsApp, [openDetails], bg, swatch, font, hasAttachments] = await Promise.all([
       loadNodGift(nod.id, userId),
+      db
+        .select({
+          status: nodDeliveries.status,
+          awaitingReply: nodDeliveries.awaitingReply,
+          readAt: nodDeliveries.readAt,
+          openedAt: nodDeliveries.openedAt,
+        })
+        .from(nodDeliveries)
+        .where(and(eq(nodDeliveries.nodId, nod.id), eq(nodDeliveries.channel, 'whatsapp'), isNull(nodDeliveries.giftLinkId)))
+        .limit(1)
+        .then((r) => r[0] ?? null),
+      // Set by an admin: whether senders see how far their nod got.
+      db.select({ enabled: featureFlags.enabled }).from(featureFlags).where(eq(featureFlags.key, 'whatsapp_open_details_enabled')).limit(1),
       cust.backgroundId
         ? db.select({ colorHex: designAssets.colorHex, fileUrl: designAssets.fileUrl })
             .from(designAssets).where(eq(designAssets.id, cust.backgroundId)).then((r) => r[0] ?? null)
@@ -278,6 +300,9 @@ export const getSenderNod = createServerFn({ method: 'GET' })
       swatch: swatch,
       font: font,
       gift,
+      whatsAppState: whatsAppState(whatsApp),
+      whatsAppProgress: openDetails?.enabled ? whatsAppProgress(whatsApp) : null,
+      whatsAppOpenedAt: openDetails?.enabled ? (whatsApp?.openedAt ?? null) : null,
       hasAttachments,
     }
   })

@@ -4,6 +4,7 @@ import { giftLinks, orderItems, orders, payments, products, users } from '../db/
 import { formatGiftPassword } from '../gift-password'
 import { giftStatus, type GiftStatus } from '../gift-status'
 import { isStoreCreditLine } from '../store-credit-value'
+import { loadPasswordSends, type PasswordSend } from './gift-password-send'
 
 export type SenderGift = {
   id: string
@@ -17,6 +18,8 @@ export type SenderGift = {
   emailed: boolean
   /** The recipient adds the delivery address when they claim it. */
   needsAddress: boolean
+  /** Null when it wasn't sent with a nod, so we don't know who it is for. */
+  passwordSend: PasswordSend | null
 }
 
 /**
@@ -27,7 +30,7 @@ export type SenderGift = {
 export async function loadSenderGift(orderId: string, userId: string): Promise<SenderGift | 'preparing' | null> {
   const [[order], items, [deposit], [link]] = await Promise.all([
     db
-      .select({ status: orders.status, paymentStatus: orders.paymentStatus, awaitingAddress: orders.awaitingAddress })
+      .select({ status: orders.status, paymentStatus: orders.paymentStatus, awaitingAddress: orders.awaitingAddress, nodId: orders.nodId })
       .from(orders)
       .where(and(eq(orders.id, orderId), eq(orders.userId, userId))),
     db
@@ -70,5 +73,6 @@ export async function loadSenderGift(orderId: string, userId: string): Promise<S
     password: status === 'pending' && claimPassword ? formatGiftPassword(claimPassword) : null,
     emailed: !!linkEmailedAt,
     needsAddress: order.awaitingAddress,
+    passwordSend: (await loadPasswordSends([{ id: link.id, nodId: order.nodId }])).get(link.id) ?? null,
   }
 }

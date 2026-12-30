@@ -26,6 +26,7 @@ import { VoiceNotePanel } from '@/components/nods/composer/voice-note-panel'
 import { HelpMeWrite } from '@/components/nods/composer/help-me-write'
 import { NodCheckout } from '@/components/nods/nod-checkout'
 import { SuccessModal } from '@/components/nods/success-modal'
+import type { WhatsAppState } from '@/lib/nod-order-state'
 import { ThemeCustomizer, ThemeList, sameTheme, type CardTheme, type ThemeOption } from '@/components/nods/composer/theme-picker'
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet'
 import { CardEditor } from '@/components/nods/composer/card-editor'
@@ -224,6 +225,7 @@ function NewNotePage() {
     slug: string
     contactSaved: boolean
     emailState: 'sent' | 'failed' | 'limited'
+    whatsAppState: WhatsAppState | null
   } | null>(null)
   const navigate = useNavigate()
 
@@ -468,7 +470,7 @@ ${message.trim()}`
         if (paidOrderId) {
           navigate({ to: '/nods/sent/$orderId', params: { orderId: paidOrderId } })
         } else {
-          setSuccessData({ slug: result.slug ?? result.nodId, contactSaved: result.contactSaved, emailState: result.emailLimited ? 'limited' : result.emailed ? 'sent' : 'failed' })
+          setSuccessData({ slug: result.slug ?? result.nodId, contactSaved: result.contactSaved, emailState: result.emailLimited ? 'limited' : result.emailed ? 'sent' : 'failed', whatsAppState: result.whatsApp })
         }
       } else {
         lastAutosaveKey.current = autosaveKey
@@ -1112,6 +1114,7 @@ ${message.trim()}`
           email={emailedTo(recipient)}
           emailState={successData.emailState}
           phoneNumber={recipient.phoneNumber}
+          whatsAppState={successData.whatsAppState}
           contactSaved={successData.contactSaved}
           copyNote={recipient.sendPhysicalCopy && recipient.physicalType
             ? `A ${recipient.physicalType} copy is on its way to ${recipient.deliveryAddress.state.trim() || recipient.deliveryAddress.country.trim()}`

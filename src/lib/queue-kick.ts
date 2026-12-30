@@ -16,6 +16,18 @@ async function drain() {
 }
 
 /**
+ * Lets work outlive the response. Vercel freezes the function once the response is sent
+ * unless the work is registered with waitUntil (read from the same global @vercel/functions
+ * uses). On the VPS (node-server) the process keeps running, so the promise just finishes.
+ */
+export function keepAlive(work: Promise<unknown>) {
+  const context = (globalThis as Record<symbol, { get?: () => VercelRequestContext } | undefined>)[
+    VERCEL_REQUEST_CONTEXT
+  ]?.get?.()
+  context?.waitUntil?.(work)
+}
+
+/**
  * Process queued outbox events and notification deliveries now, without delaying
  * the response, instead of waiting for the next process-queue run (every 15
  * minutes, to fit Neon's Free compute budget). Call it only after the transaction
@@ -42,11 +54,5 @@ export function kickQueue() {
     }
   })()
 
-  // Vercel freezes the function once the response is sent unless the work is
-  // registered with waitUntil (read from the same global @vercel/functions uses).
-  // On the VPS (node-server) the process keeps running, so the promise just finishes.
-  const context = (globalThis as Record<symbol, { get?: () => VercelRequestContext } | undefined>)[
-    VERCEL_REQUEST_CONTEXT
-  ]?.get?.()
-  context?.waitUntil?.(work)
+  keepAlive(work)
 }

@@ -8,7 +8,7 @@ import { whatsappReminderUrl } from '@/lib/group-invite-links'
 import { useLoadFont } from '@/lib/hooks/use-load-fonts'
 import { cn, formatPrice } from '@/lib/utils'
 import type { GiftItem } from '@/lib/gift-cart.types'
-import type { NodEmailState } from '@/lib/nod-order-state'
+import type { NodEmailState, WhatsAppState } from '@/lib/nod-order-state'
 import { SenderGiftPanel } from '@/components/gifts/gift-share'
 import type { SenderGift } from '@/lib/services/sender-gift'
 import { SendingBird } from './illustrations'
@@ -32,8 +32,8 @@ export type PaidOrder = {
 }
 
 /**
- * Shown once a nod is out: the card beside how it's getting there. With no email, or one
- * that failed, nothing reached the recipient, so it asks the sender to share the link instead.
+ * Shown once a nod is out: the card beside how it's getting there. When neither an email nor
+ * our WhatsApp message is on its way, it asks the sender to share the link instead.
  */
 export function SuccessModal({
   recipientName,
@@ -42,6 +42,7 @@ export function SuccessModal({
   email,
   emailState,
   phoneNumber,
+  whatsAppState,
   contactSaved = false,
   copyNote,
   noteUrl,
@@ -56,6 +57,8 @@ export function SuccessModal({
   /** How that email went; ignored without an email. */
   emailState: NodEmailState | 'limited'
   phoneNumber: string
+  /** How our WhatsApp message is going; null when we don't send one. */
+  whatsAppState: WhatsAppState | null
   /** The recipient was added to (or updated in) the sender's contacts. */
   contactSaved?: boolean
   /** The physical copy on its way, e.g. "A printed copy is on its way to Lagos". */
@@ -69,7 +72,9 @@ export function SuccessModal({
   const firstName = recipientName.split(/\s+/)[0] || 'them'
   const hasEmail = email.trim().length > 0
   const emailed = hasEmail && (emailState === 'sent' || emailState === 'sending')
-  const whatsApp = emailed ? null : whatsappReminderUrl(phoneNumber, `I sent you a nod: ${noteUrl}`)
+  const onWhatsApp = whatsAppState === 'sent' || whatsAppState === 'sending'
+  const delivered = emailed || onWhatsApp
+  const whatsApp = delivered ? null : whatsappReminderUrl(phoneNumber, `I sent you a nod: ${noteUrl}`)
   const shownUrl = noteUrl.replace(/^https?:\/\//, '')
 
   const copyLink = () => {
@@ -81,7 +86,7 @@ export function SuccessModal({
 
   return (
     <Dialog open={true} onOpenChange={() => {}}>
-      <DialogContent className="flex max-h-[calc(100dvh-2rem)] flex-col overflow-y-auto bg-card p-0 md:max-w-[860px] md:flex-row">
+      <DialogContent className="flex max-h-[calc(100dvh-2rem)] flex-col overflow-y-auto bg-card p-0 md:max-w-[860px] md:flex-row md:overflow-hidden">
         <div className="hidden w-[380px] shrink-0 flex-col items-center justify-center gap-5 bg-brand-soft px-9 py-10 md:flex">
           <SentCard message={message} theme={theme} noteUrl={noteUrl} />
           <SendingBird className="h-36" />
@@ -91,13 +96,14 @@ export function SuccessModal({
           <p className="line-clamp-2 min-w-0 break-words text-body-sm text-ink-soft">“{message.trim()}”</p>
         </div>
 
-        <div className="flex min-w-0 flex-1 flex-col justify-center gap-5 p-6 md:p-10">
+        {/* From md up only this side scrolls, so the card stays in view. */}
+        <div className="flex min-w-0 flex-1 flex-col justify-center-safe gap-5 p-6 *:shrink-0 md:overflow-y-auto md:p-10">
           <div>
             <DialogTitle className="text-title-lg md:text-headline">
-              {emailed ? `Sent to ${firstName}` : `Your nod is ready for ${firstName}`}
+              {delivered ? `Sent to ${firstName}` : `Your nod is ready for ${firstName}`}
             </DialogTitle>
             <DialogDescription className="mt-1">
-              {emailed ? 'Here’s how your nod is getting there.' : `Share the link so ${firstName} can open it.`}
+              {delivered ? 'Here’s how your nod is getting there.' : `Share the link so ${firstName} can open it.`}
             </DialogDescription>
           </div>
 
@@ -107,14 +113,37 @@ export function SuccessModal({
               <Detail
                 icon={Mail}
                 title={emailState === 'limited' ? 'You’ve reached today’s email limit' : `We couldn’t email ${email.trim()}`}
-                note="Share the link below instead"
+                note={delivered ? undefined : 'Share the link below instead'}
+              />
+            )}
+            {onWhatsApp && (
+              <Detail icon={MessageCircle} title={`${whatsAppState === 'sending' ? 'Sending to' : 'Sent to'} ${phoneNumber} on WhatsApp`} note="It comes from Thirdnod’s number" />
+            )}
+            {whatsAppState === 'waiting' && (
+              <Detail
+                icon={MessageCircle}
+                title={`We’re asking ${firstName} on WhatsApp if they’d like to read it`}
+                note="They get the link when they reply YES. You can share it yourself too"
+              />
+            )}
+            {(whatsAppState === 'failed' || whatsAppState === 'limited' || whatsAppState === 'number-limited') && (
+              <Detail
+                icon={MessageCircle}
+                title={
+                  whatsAppState === 'limited'
+                    ? 'You’ve reached today’s WhatsApp limit'
+                    : whatsAppState === 'number-limited'
+                    ? `You can’t send ${firstName} any more WhatsApp nods today`
+                    : `We couldn’t message ${phoneNumber} on WhatsApp`
+                }
+                note={delivered ? undefined : 'Share the link below instead'}
               />
             )}
             {copyNote && <Detail icon={Printer} title={copyNote} />}
             {contactSaved && (
               <Detail icon={UserCheck} title={`${recipientName} saved to your contacts`} note="Pick the name next time, no retyping" />
             )}
-            {emailed && !order && <Detail icon={LinkIcon} title="You can share the link too" note="It works in any chat" />}
+            {delivered && !order && <Detail icon={LinkIcon} title="You can share the link too" note="It works in any chat" />}
           </ul>
 
           {order && (
@@ -164,7 +193,7 @@ export function SuccessModal({
           <div className="flex flex-col gap-2.5">
             <div className="flex h-11 items-center gap-2 rounded-full border border-border bg-muted/40 pl-4 pr-1.5">
               <span className="min-w-0 flex-1 truncate text-body text-muted-foreground">{shownUrl}</span>
-              {(emailed || whatsApp) && (
+              {(delivered || whatsApp) && (
                 <button
                   type="button"
                   onClick={copyLink}
@@ -174,16 +203,16 @@ export function SuccessModal({
                 </button>
               )}
             </div>
-            {!emailed && !whatsApp && (
+            {!delivered && !whatsApp && (
               <Button variant="brand" className="w-full" onClick={copyLink}>{copyLabel}</Button>
             )}
           </div>
 
           <div className="flex flex-col gap-2.5">
-            <Button variant={emailed ? 'brand' : 'outline'} className="w-full" onClick={onSendAnother}>
+            <Button variant={delivered ? 'brand' : 'outline'} className="w-full" onClick={onSendAnother}>
               Send another nod
             </Button>
-            {emailed ? (
+            {delivered ? (
               <Button variant="outline" className="w-full" onClick={onGoHome}>Continue to home</Button>
             ) : (
               <button type="button" onClick={onGoHome} className="h-11 text-body font-semibold text-ink-soft underline underline-offset-4 hover:text-foreground">

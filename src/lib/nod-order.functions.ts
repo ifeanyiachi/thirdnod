@@ -1,6 +1,6 @@
 import { z } from 'zod/v4'
 import { createServerFn } from '@tanstack/react-start'
-import { and, desc, eq, ne } from 'drizzle-orm'
+import { and, desc, eq, isNull, ne } from 'drizzle-orm'
 import { ensureSession } from './auth.functions'
 import { db } from './db'
 import {
@@ -14,7 +14,7 @@ import {
   orders,
 } from './db/schema'
 import { emailedTo, type DeliveryAddress } from './recipient.types'
-import { nodEmailState, nodOrderState } from './nod-order-state'
+import { nodEmailState, nodOrderState, whatsAppState } from './nod-order-state'
 import { readNodCustomization } from './nod.types'
 import { elsewhereLabel } from './shipping-zones'
 import { getPlatformSettingValue } from './services/platform-settings'
@@ -66,7 +66,7 @@ export const getNodOrder = createServerFn({ method: 'GET' })
     if (!row) return null
 
     const { backgroundId, swatchId, fontId } = readNodCustomization(row.customization)
-    const [gift, gifts, copies, delivery, background, swatch, font] = await Promise.all([
+    const [gift, gifts, copies, delivery, whatsApp, background, swatch, font] = await Promise.all([
       loadSenderGift(orderId, session.user.id),
       getOrderGifts(orderId, row.currencyCode),
       db
@@ -76,7 +76,14 @@ export const getNodOrder = createServerFn({ method: 'GET' })
       db
         .select({ status: nodDeliveries.status })
         .from(nodDeliveries)
-        .where(and(eq(nodDeliveries.nodId, row.nodId), eq(nodDeliveries.channel, 'email')))
+        .where(and(eq(nodDeliveries.nodId, row.nodId), eq(nodDeliveries.channel, 'email'), isNull(nodDeliveries.giftLinkId)))
+        .orderBy(desc(nodDeliveries.createdAt))
+        .limit(1)
+        .then((r) => r[0] ?? null),
+      db
+        .select({ status: nodDeliveries.status, awaitingReply: nodDeliveries.awaitingReply })
+        .from(nodDeliveries)
+        .where(and(eq(nodDeliveries.nodId, row.nodId), eq(nodDeliveries.channel, 'whatsapp'), isNull(nodDeliveries.giftLinkId)))
         .orderBy(desc(nodDeliveries.createdAt))
         .limit(1)
         .then((r) => r[0] ?? null),
@@ -113,6 +120,7 @@ export const getNodOrder = createServerFn({ method: 'GET' })
       email: emailedTo({ email: row.email ?? '', recipientUserId: row.recipientUserId }),
       emailState: nodEmailState(delivery?.status, row.publishedAt),
       phoneNumber: row.phoneNumber ?? '',
+      whatsAppState: whatsAppState(whatsApp),
       total: row.total,
       currencyCode: row.currencyCode,
       // Once it's claimed, the address can be the recipient's own, which isn't the sender's to see.

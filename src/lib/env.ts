@@ -32,6 +32,9 @@ export const envSchema = z.object({
   QSTASH_TOKEN: z.string().min(1).optional(),
   QSTASH_CURRENT_SIGNING_KEY: z.string().min(1).optional(),
   QSTASH_NEXT_SIGNING_KEY: z.string().min(1).optional(),
+  // WasenderAPI: sends nods on WhatsApp from our own number (src/lib/wasender.ts). Off without the key.
+  WASENDER_API_KEY: z.string().min(1).optional(),
+  WASENDER_WEBHOOK_SECRET: z.string().min(1).optional(),
 }).superRefine((input, context) => {
   if (input.PAYMENT_PROVIDER === 'paystack') {
     if (!input.PAYSTACK_SECRET_KEY) {

@@ -45,6 +45,7 @@ import { cn } from '@/lib/utils'
 import { FALLBACK_BG_COLOR } from '@/lib/constants'
 import { PHYSICAL_COPY_LABELS } from '@/lib/physical-copy'
 import { chipVariants } from '@/components/ui/chip'
+import type { WhatsAppProgress } from '@/lib/nod-order-state'
 const FALLBACK_SWATCH_COLOR = color.paper
 
 export const Route = createFileRoute('/_protected/nods/$nodId')({
@@ -64,6 +65,19 @@ const SHARE_TEMPLATES = [
   { key: 'x', label: 'X (Twitter)', width: 1200, height: 675 },
   { key: 'linkedin', label: 'LinkedIn', width: 1200, height: 627 },
 ] as const
+
+function whatsAppProgressText(progress: WhatsAppProgress, name: string, openedAt: Date | null) {
+  switch (progress) {
+    case 'opened':
+      return `Opened by ${name} from WhatsApp${openedAt ? ` on ${new Date(openedAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'long' })}` : ''}.`
+    case 'read':
+      return `Read by ${name} on WhatsApp.`
+    case 'delivered':
+      return `Delivered to ${name} on WhatsApp.`
+    case 'sent':
+      return `Sent to ${name} on WhatsApp.`
+  }
+}
 
 function SenderNodDetailPage() {
   const { nod, defaults } = Route.useLoaderData()
@@ -394,6 +408,20 @@ function SenderNodDetailPage() {
             </p>
           )}
         </div>
+
+        {(nod.whatsAppState === 'failed' || nod.whatsAppState === 'waiting') && (
+          <p className="mx-auto mt-6 w-full max-w-lg rounded-2xl bg-card p-5 text-body text-foreground shadow-sm">
+            {nod.whatsAppState === 'failed'
+              ? `We couldn’t message ${nod.recipientName || 'them'} on WhatsApp. Copy the link and send it to them yourself.`
+              : `Waiting for ${nod.recipientName || 'them'} to reply YES on WhatsApp. They get the link then, or you can copy it and send it yourself.`}
+          </p>
+        )}
+
+        {nod.whatsAppProgress && (
+          <p className="mx-auto mt-6 w-full max-w-lg rounded-2xl bg-card p-5 text-body text-foreground shadow-sm">
+            {whatsAppProgressText(nod.whatsAppProgress, nod.recipientName || 'them', nod.whatsAppOpenedAt)}
+          </p>
+        )}
 
         {nod.gift && <NodGift gift={nod.gift} recipientName={nod.recipientName} />}
 

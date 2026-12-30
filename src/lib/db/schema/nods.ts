@@ -12,6 +12,7 @@ import {
   uniqueIndex,
   check,
   foreignKey,
+  type AnyPgColumn,
 } from 'drizzle-orm/pg-core'
 import { sql } from 'drizzle-orm'
 import {
@@ -24,6 +25,7 @@ import {
 } from './enums'
 import { users } from './users'
 import { groupNods } from './group-nods'
+import { giftLinks } from './gift-links'
 import { workspaces, workspaceMembers } from './workspaces'
 import { tsvector, encryptedText } from './custom-types'
 
@@ -182,6 +184,20 @@ export const nodDeliveries = pgTable(
     status: deliveryStatusEnum().default('pending'),
     deliveredAt: timestamp('delivered_at'),
     errorMessage: text('error_message'),
+    // WhatsApp only (services/whatsapp-dispatch.ts): the provider's id for the message, and when the
+    // worker looks at this next, to send it or to ask how it went. Null when nothing is left to do.
+    providerMessageId: varchar('provider_message_id', { length: 64 }),
+    attempts: integer().default(0).notNull(),
+    runAt: timestamp('run_at'),
+    phoneHash: varchar('phone_hash', { length: 64 }),
+    // They get the link once they reply YES to our first message.
+    awaitingReply: boolean('awaiting_reply').default(false).notNull(),
+    repliedAt: timestamp('replied_at'),
+    // Read only shows up when their read receipts are on. Opened is the link in our message.
+    readAt: timestamp('read_at'),
+    openedAt: timestamp('opened_at'),
+    // Set when the message is the password of this gift, not the nod itself.
+    giftLinkId: uuid('gift_link_id').references((): AnyPgColumn => giftLinks.id, { onDelete: 'cascade' }),
     createdAt: timestamp('created_at').defaultNow(),
     updatedAt: timestamp('updated_at').defaultNow(),
   },
@@ -190,12 +206,27 @@ export const nodDeliveries = pgTable(
     index('idx_nod_deliveries_group_nod_id').on(t.groupNodId),
     index('idx_nod_deliveries_channel').on(t.channel),
     index('idx_nod_deliveries_status').on(t.status),
+    index('idx_nod_deliveries_run_at').on(t.runAt).where(sql`${t.runAt} IS NOT NULL`),
+    index('idx_nod_deliveries_gift_link').on(t.giftLinkId).where(sql`${t.giftLinkId} IS NOT NULL`),
+    index('idx_nod_deliveries_awaiting').on(t.phoneHash).where(sql`${t.awaitingReply}`),
     check(
       'delivery_nod_or_group_required',
       sql`${t.nodId} IS NOT NULL OR ${t.groupNodId} IS NOT NULL`,
     ),
   ],
 )
+
+/** Numbers that replied STOP: never messaged again, whoever the sender is. Only a keyed hash is kept. */
+export const whatsappOptOuts = pgTable('whatsapp_opt_outs', {
+  phoneHash: varchar('phone_hash', { length: 64 }).primaryKey(),
+  createdAt: timestamp('created_at').defaultNow(),
+})
+
+/** Numbers that replied YES to a nod: their later nods come with the link straight away. */
+export const whatsappOptIns = pgTable('whatsapp_opt_ins', {
+  phoneHash: varchar('phone_hash', { length: 64 }).primaryKey(),
+  createdAt: timestamp('created_at').defaultNow(),
+})
 
 export const nodReactions = pgTable(
   'nod_reactions',

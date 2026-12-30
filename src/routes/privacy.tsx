@@ -111,7 +111,8 @@ function PrivacyPage() {
               address, a WhatsApp number or, for a printed copy or a gift, a postal address and phone number. We
               save the people you send to as your contacts so you can reach them again. Only give us details of
               people you know and believe would be happy to hear from you. We use them only to deliver your nod and
-              anything that comes with it.
+              anything that comes with it. When we send a nod on WhatsApp, we record whether it was delivered, read
+              and opened, and may show this to the person who sent it.
             </P>
 
             <H3>Gifts, orders and payments</H3>
@@ -277,6 +278,7 @@ function PrivacyPage() {
               <li><strong>Hosting and databases:</strong> Vercel (application hosting) and Neon (database).</li>
               <li><strong>File storage:</strong> Cloudflare R2, for voice notes, photos and images.</li>
               <li><strong>Email:</strong> third-party email services, for sign-in codes, nods and receipts.</li>
+              <li><strong>WhatsApp messages:</strong> WasenderAPI and WhatsApp, which receive the recipient&rsquo;s number, the names of the sender and recipient, the first lines of the nod, its link and, if the sender asks us to send it, the password of its gift.</li>
               <li><strong>Payments:</strong> Bachs and Paystack.</li>
               <li><strong>AI features:</strong> OpenRouter.</li>
               <li><strong>Analytics:</strong> a third-party analytics tool, to understand how Thirdnod is used.</li>
