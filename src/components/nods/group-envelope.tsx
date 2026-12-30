@@ -13,7 +13,7 @@ import { color } from '@/lib/design/tokens'
 import { fontStack, useLoadFonts } from '@/lib/hooks/use-load-fonts'
 import { GiftMark } from '@/components/pinboard/board'
 import { fontStyle, paperInk, paperStyle, resolvePaper } from '@/components/pinboard/design'
-import { CoverBackground, occasionLabel, useCoverFont } from './group-cover'
+import { CoverBackground, TITLE_ROOM, cardLabel, longestWordFit, useCoverFont } from './group-cover'
 import { EndScreen, GiftScreen } from './group-envelope-end'
 import { NodTiles, darkButton, lightButton, lineButton, type EnvelopeCard, type EnvelopeData, type EnvelopeNod } from './group-envelope-parts'
 import { cn } from '@/lib/utils'
@@ -399,6 +399,7 @@ function Envelope({ data, opened }: { data: EnvelopeData; opened: boolean }) {
   useCoverFont(cover?.font ?? null)
   const occasion = getOccasion(data.occasion)
   const onPhoto = !!cover?.photoUrl
+  const title = data.title || `For ${data.recipientName ?? 'you'}`
   const slide = 'transition-all delay-300 duration-700 ease-out motion-reduce:transition-none'
 
   return (
@@ -431,19 +432,20 @@ function Envelope({ data, opened }: { data: EnvelopeData; opened: boolean }) {
         <CoverBackground cover={cover} veil />
         <div className="flex flex-col items-center gap-[3cqw] px-[6cqw] pt-[9cqw] text-center">
           <span className="inline-flex items-center gap-2 text-body-sm font-semibold">
-            {occasion ? occasionLabel(occasion.label) : 'A group nod'}
+            {cardLabel(occasion, 'A group nod')}
             {data.hasGift && !data.isRecipient && <GiftMark />}
           </span>
           <span
-            className={cn('line-clamp-3 max-w-full text-balance break-words', cover?.font ? 'font-normal' : 'font-bold')}
+            className={cn('line-clamp-3 text-balance break-words', TITLE_ROOM, cover?.font ? 'font-normal' : 'font-bold')}
             style={{
-              fontSize: '10.5cqw',
-              lineHeight: 1.1,
+              // The title's line is 77cqw: the card's 89%, less its padding.
+              fontSize: `min(10.5cqw, ${77 * longestWordFit(title, cover?.font ?? null)}cqw)`,
+              lineHeight: 1.2,
               letterSpacing: '-0.02em',
               fontFamily: cover?.font ? fontStack(cover.font) : undefined,
             }}
           >
-            {data.title || `For ${data.recipientName ?? 'you'}`}
+            {title}
           </span>
           {data.description && <span className="line-clamp-3 max-w-full text-balance break-words text-body-lg">{data.description}</span>}
         </div>
