@@ -9,6 +9,7 @@ import { rateLimitByHeaders } from './rate-limit'
 import { canViewNod, findViewableNod } from './services/nod-access'
 import {
   nods,
+  nodDeliveries,
   nodRecipients,
   nodTags,
   designAssets,
@@ -23,6 +24,7 @@ import {
 } from './db/schema'
 
 import { readNodCustomization } from './nod.types'
+import { whatsAppState } from './nod-order-state'
 import { getOrderGifts } from './services/order-gifts'
 import { loadSenderGift } from './services/sender-gift'
 import { copyTypeFromNote } from './physical-copy'
@@ -232,8 +234,12 @@ export const getSenderNod = createServerFn({ method: 'GET' })
 
     const cust = readNodCustomization(nod.customization)
 
-    const [gift, bg, swatch, font, hasAttachments] = await Promise.all([
+    const [gift, whatsApp, bg, swatch, font, hasAttachments] = await Promise.all([
       loadNodGift(nod.id, userId),
+      db.select({ status: nodDeliveries.status, awaitingReply: nodDeliveries.awaitingReply }).from(nodDeliveries)
+        .where(and(eq(nodDeliveries.nodId, nod.id), eq(nodDeliveries.channel, 'whatsapp')))
+        .limit(1)
+        .then((r) => whatsAppState(r[0])),
       cust.backgroundId
         ? db.select({ colorHex: designAssets.colorHex, fileUrl: designAssets.fileUrl })
             .from(designAssets).where(eq(designAssets.id, cust.backgroundId)).then((r) => r[0] ?? null)
@@ -278,6 +284,7 @@ export const getSenderNod = createServerFn({ method: 'GET' })
       swatch: swatch,
       font: font,
       gift,
+      whatsAppState: whatsApp,
       hasAttachments,
     }
   })

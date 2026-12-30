@@ -37,6 +37,7 @@ Requires Node.js >= 22.12.0. Uses **pnpm** (not npm).
 - **Auth**: Better Auth with Drizzle adapter, email/password + Google OAuth, session cookie caching
 - **Storage**: Cloudflare R2 via AWS S3 SDK (`src/lib/r2.ts`)
 - **Email**: AWS SES with nodemailer SMTP fallback (`src/lib/email.ts`)
+- **WhatsApp**: WasenderAPI (`src/lib/wasender.ts`), off without `WASENDER_API_KEY`. Queued in `nod_deliveries` and sent one at a time by `src/lib/services/whatsapp-dispatch.ts`
 - **Styling**: Tailwind CSS v4 + shadcn/ui + Base UI. "Soft Luxe" warm palette (hex, light mode only). Plus Jakarta Sans for body and headings (one family; headings differ by type role: `text-title`, `text-headline`, …). Never use `text-sm`/`text-[11px]`-style sizes. Colours are tokens too: status text uses the `-strong` shade (`text-success-strong`, `text-destructive-strong`), small brand text uses `text-brand-strong`; no Tailwind palette colours or `[#hex]` for UI. Brand color: `#c2553a` (coral). **All tokens (colours, fonts, radius, type scale) are set in `src/lib/design/tokens.ts`**; `tokens.gen.css` is generated from it (`pnpm tokens:gen`, never edit by hand, and don't add colour vars to `styles.css`). `pnpm design:check` fails if off-system classes (`text-[11px]`, `[#hex]`, palette colours…) grow past `design-baseline.json`. See `DESIGN.md` for the full spec
 - **Data fetching**: TanStack Query (staleTime: 60s, retry: 1)
 

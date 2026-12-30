@@ -102,6 +102,7 @@ function NodSentPage() {
           email={order.email}
           emailState={order.emailState}
           phoneNumber={order.phoneNumber}
+          whatsAppState={order.whatsAppState}
           copyNote={order.hasCopy ? `A copy is on its way${order.deliveryPlace ? ` to ${order.deliveryPlace}` : ''}` : null}
           noteUrl={order.nodUrl}
           order={{

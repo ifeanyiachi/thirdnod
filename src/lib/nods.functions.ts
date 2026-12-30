@@ -13,6 +13,7 @@ import { generateCode } from './slug'
 import { findNodEmailAddress, saveRecipientAsContact } from './nod-publish'
 import { deliverNodEmail } from './services/email-dispatch'
 import { claimEmail } from './services/email-limits'
+import { queueWhatsApp } from './services/whatsapp-dispatch'
 import { validateThemeSelection } from './theme-validation'
 
 const deliveryAddressSchema = z.object({
@@ -214,6 +215,10 @@ export const saveNod = createServerFn({ method: 'POST' })
       }
     })
 
+    const whatsApp = data.publish
+      ? await queueWhatsApp({ nodId }, { phone: recipientData.phoneNumber, senderId: userId, paid: recipientData.sendPhysicalCopy })
+      : null
+
     const emailAddress = data.publish ? await findNodEmailAddress(recipientData) : null
     // A nod with a physical copy was paid for, so it doesn't count.
     const emailLimited =
@@ -242,7 +247,7 @@ export const saveNod = createServerFn({ method: 'POST' })
     }
 
     // Awaited: Vercel can freeze the function once the response is sent.
-    return { nodId, slug: slug ?? null, status, contactSaved, emailed: await emailing, emailLimited }
+    return { nodId, slug: slug ?? null, status, contactSaved, emailed: await emailing, emailLimited, whatsApp }
   })
 
 import { readNodCustomization } from './nod.types'

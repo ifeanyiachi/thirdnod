@@ -395,6 +395,14 @@ function SenderNodDetailPage() {
           )}
         </div>
 
+        {(nod.whatsAppState === 'failed' || nod.whatsAppState === 'waiting') && (
+          <p className="mx-auto mt-6 w-full max-w-lg rounded-2xl bg-card p-5 text-body text-foreground shadow-sm">
+            {nod.whatsAppState === 'failed'
+              ? `We couldn’t message ${nod.recipientName || 'them'} on WhatsApp. Copy the link and send it to them yourself.`
+              : `Waiting for ${nod.recipientName || 'them'} to reply YES on WhatsApp. They get the link then, or you can copy it and send it yourself.`}
+          </p>
+        )}
+
         {nod.gift && <NodGift gift={nod.gift} recipientName={nod.recipientName} />}
 
         {/* Reactions + View gifts */}

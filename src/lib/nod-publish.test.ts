@@ -1,7 +1,11 @@
 import { expect, it, vi } from 'vitest'
 
 // Each awaited db query chain resolves to the next queued result, in call order.
-const { results, deliverNodEmail } = vi.hoisted(() => ({ results: [] as unknown[], deliverNodEmail: vi.fn() }))
+const { results, deliverNodEmail, queueWhatsApp } = vi.hoisted(() => ({
+  results: [] as unknown[],
+  deliverNodEmail: vi.fn(),
+  queueWhatsApp: vi.fn(),
+}))
 vi.mock('./db', () => {
   const chain = (): unknown =>
     new Proxy({}, {
@@ -14,6 +18,7 @@ vi.mock('./db', () => {
   return { db: { select: chain, update: chain, insert: chain } }
 })
 vi.mock('./services/email-dispatch', () => ({ deliverNodEmail }))
+vi.mock('./services/whatsapp-dispatch', () => ({ queueWhatsApp }))
 
 import { publishNodForPaidOrder } from './nod-publish'
 
@@ -24,7 +29,7 @@ it('finishes only once the email has been handed over', async () => {
     [{ id: 'n1' }], // publish claim
     [], // copy item
     undefined, // recipient copy update
-    [{ recipientName: 'Jane', email: 'jane@example.com', phoneNumber: null, deliveryAddress: null }], // recipient
+    [{ recipientName: 'Jane', email: 'jane@example.com', phoneNumber: '+234 803 555 0142', deliveryAddress: null }], // recipient
     [], // contacts
     undefined, // contact insert
   )
@@ -38,4 +43,5 @@ it('finishes only once the email has been handed over', async () => {
   expect(done).toBe(false)
   emailSent(true)
   await expect(publishing).resolves.toBe(true)
+  expect(queueWhatsApp).toHaveBeenCalledWith({ nodId: 'n1' }, { phone: '+234 803 555 0142', senderId: 'u1', paid: true })
 })

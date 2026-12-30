@@ -456,6 +456,20 @@
       "when": 1790956800000,
       "tag": "0066_commission_levels",
       "breakpoints": true
+    },
+    {
+      "idx": 67,
+      "version": "7",
+      "when": 1791043200000,
+      "tag": "0067_whatsapp_deliveries",
+      "breakpoints": true
+    },
+    {
+      "idx": 68,
+      "version": "7",
+      "when": 1791129600000,
+      "tag": "0068_whatsapp_replies",
+      "breakpoints": true
     }
   ]
 }

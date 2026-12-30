@@ -77,6 +77,7 @@ import { Route as ApiTestLastOtpRouteImport } from './routes/api/test/last-otp'
 import { Route as ApiV1HealthRouteImport } from './routes/api/v1/health'
 import { Route as ApiWebhooksBachsRouteImport } from './routes/api/webhooks/bachs'
 import { Route as ApiWebhooksPaystackRouteImport } from './routes/api/webhooks/paystack'
+import { Route as ApiWebhooksWasenderRouteImport } from './routes/api/webhooks/wasender'
 import { Route as GiftClaimTokenRouteImport } from './routes/gift/claim.$token'
 import { Route as GroupInviteCodeIndexRouteImport } from './routes/group/$inviteCode.index'
 import { Route as GroupInviteCodeContributeRouteImport } from './routes/group/$inviteCode.contribute'
@@ -481,6 +482,11 @@ const ApiWebhooksBachsRoute = ApiWebhooksBachsRouteImport.update({
 const ApiWebhooksPaystackRoute = ApiWebhooksPaystackRouteImport.update({
   id: '/api/webhooks/paystack',
   path: '/api/webhooks/paystack',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiWebhooksWasenderRoute = ApiWebhooksWasenderRouteImport.update({
+  id: '/api/webhooks/wasender',
+  path: '/api/webhooks/wasender',
   getParentRoute: () => rootRouteImport,
 } as any)
 const GiftClaimTokenRoute = GiftClaimTokenRouteImport.update({
@@ -913,6 +919,7 @@ export interface FileRoutesByFullPath {
   '/api/v1/health': typeof ApiV1HealthRoute
   '/api/webhooks/bachs': typeof ApiWebhooksBachsRoute
   '/api/webhooks/paystack': typeof ApiWebhooksPaystackRoute
+  '/api/webhooks/wasender': typeof ApiWebhooksWasenderRoute
   '/gift/claim/$token': typeof GiftClaimTokenRoute
   '/group/$inviteCode/contribute': typeof GroupInviteCodeContributeRoute
   '/n/group/$groupId': typeof NGroupGroupIdRoute
@@ -1041,6 +1048,7 @@ export interface FileRoutesByTo {
   '/api/v1/health': typeof ApiV1HealthRoute
   '/api/webhooks/bachs': typeof ApiWebhooksBachsRoute
   '/api/webhooks/paystack': typeof ApiWebhooksPaystackRoute
+  '/api/webhooks/wasender': typeof ApiWebhooksWasenderRoute
   '/gift/claim/$token': typeof GiftClaimTokenRoute
   '/group/$inviteCode/contribute': typeof GroupInviteCodeContributeRoute
   '/n/group/$groupId': typeof NGroupGroupIdRoute
@@ -1170,6 +1178,7 @@ export interface FileRoutesById {
   '/api/v1/health': typeof ApiV1HealthRoute
   '/api/webhooks/bachs': typeof ApiWebhooksBachsRoute
   '/api/webhooks/paystack': typeof ApiWebhooksPaystackRoute
+  '/api/webhooks/wasender': typeof ApiWebhooksWasenderRoute
   '/gift/claim/$token': typeof GiftClaimTokenRoute
   '/group/$inviteCode/contribute': typeof GroupInviteCodeContributeRoute
   '/n/group/$groupId': typeof NGroupGroupIdRoute
@@ -1302,6 +1311,7 @@ export interface FileRouteTypes {
     | '/api/v1/health'
     | '/api/webhooks/bachs'
     | '/api/webhooks/paystack'
+    | '/api/webhooks/wasender'
     | '/gift/claim/$token'
     | '/group/$inviteCode/contribute'
     | '/n/group/$groupId'
@@ -1430,6 +1440,7 @@ export interface FileRouteTypes {
     | '/api/v1/health'
     | '/api/webhooks/bachs'
     | '/api/webhooks/paystack'
+    | '/api/webhooks/wasender'
     | '/gift/claim/$token'
     | '/group/$inviteCode/contribute'
     | '/n/group/$groupId'
@@ -1558,6 +1569,7 @@ export interface FileRouteTypes {
     | '/api/v1/health'
     | '/api/webhooks/bachs'
     | '/api/webhooks/paystack'
+    | '/api/webhooks/wasender'
     | '/gift/claim/$token'
     | '/group/$inviteCode/contribute'
     | '/n/group/$groupId'
@@ -1673,6 +1685,7 @@ export interface RootRouteChildren {
   ApiV1HealthRoute: typeof ApiV1HealthRoute
   ApiWebhooksBachsRoute: typeof ApiWebhooksBachsRoute
   ApiWebhooksPaystackRoute: typeof ApiWebhooksPaystackRoute
+  ApiWebhooksWasenderRoute: typeof ApiWebhooksWasenderRoute
   GiftClaimTokenRoute: typeof GiftClaimTokenRoute
   GroupInviteCodeContributeRoute: typeof GroupInviteCodeContributeRoute
   NGroupGroupIdRoute: typeof NGroupGroupIdRoute
@@ -2162,6 +2175,13 @@ declare module '@tanstack/react-router' {
       path: '/api/webhooks/paystack'
       fullPath: '/api/webhooks/paystack'
       preLoaderRoute: typeof ApiWebhooksPaystackRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/webhooks/wasender': {
+      id: '/api/webhooks/wasender'
+      path: '/api/webhooks/wasender'
+      fullPath: '/api/webhooks/wasender'
+      preLoaderRoute: typeof ApiWebhooksWasenderRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/gift/claim/$token': {
@@ -2955,6 +2975,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiV1HealthRoute: ApiV1HealthRoute,
   ApiWebhooksBachsRoute: ApiWebhooksBachsRoute,
   ApiWebhooksPaystackRoute: ApiWebhooksPaystackRoute,
+  ApiWebhooksWasenderRoute: ApiWebhooksWasenderRoute,
   GiftClaimTokenRoute: GiftClaimTokenRoute,
   GroupInviteCodeContributeRoute: GroupInviteCodeContributeRoute,
   NGroupGroupIdRoute: NGroupGroupIdRoute,

@@ -5,6 +5,7 @@ import { copyTypeFromNote } from './physical-copy'
 import { generateCode } from './slug'
 import { contactFillUpdate, findMatchingContact, newContactValues, type RecipientForContact } from './contact-match'
 import { deliverNodEmail } from './services/email-dispatch'
+import { queueWhatsApp } from './services/whatsapp-dispatch'
 
 /**
  * Where to email a nod: the address typed, else the account of the person picked by @username.
@@ -55,7 +56,7 @@ export async function saveRecipientAsContact(userId: string, recipient: Recipien
  * Publishes the draft nod an order was paid for: a nod with a gift stays a
  * draft through checkout and goes out only once the payment succeeds. Called
  * from the payment webhooks and again by the payment.completed.v1 consumer;
- * only the call that moves the nod out of draft emails the recipient and saves
+ * only the call that moves the nod out of draft messages the recipient and saves
  * the contact, so replays do nothing. Returns whether this call published it.
  */
 export async function publishNodForPaidOrder(orderId: string): Promise<boolean> {
@@ -112,6 +113,7 @@ export async function publishNodForPaidOrder(orderId: string): Promise<boolean> 
     .where(eq(nodRecipients.nodId, published.id))
     .limit(1)
 
+  if (recipient) await queueWhatsApp({ nodId: published.id }, { phone: recipient.phoneNumber, senderId, paid: true })
   const emailAddress = recipient ? await findNodEmailAddress(recipient) : null
   const emailing = recipient && emailAddress
     ? deliverNodEmail(published.id, slug, emailAddress, recipient.recipientName, senderId).catch(console.error)

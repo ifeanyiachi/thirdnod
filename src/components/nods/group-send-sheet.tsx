@@ -6,6 +6,7 @@ import { cn, formatPrice } from '@/lib/utils'
 import { sendGroupCard } from '@/lib/group-publish.functions'
 import { defaultSendTime, sendProblem, sendTimeLabel, type SendDelivery, type SendWhen } from '@/lib/group-send'
 import { fieldClass } from '@/components/ui/input'
+import type { WhatsAppState } from '@/lib/nod-order-state'
 import { flow } from './group-flow'
 
 type Person = { contributorName: string }
@@ -65,7 +66,7 @@ export function GroupSendSheet({
   const [at, setAt] = useState(() => toLocalInput(scheduledAt ? new Date(scheduledAt) : defaultSendTime(deadline)))
   const [sending, setSending] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const [sent, setSent] = useState<{ revealUrl: string; whatsappUrl: string | null; emailed: boolean; emailLimited: boolean } | null>(null)
+  const [sent, setSent] = useState<{ revealUrl: string; whatsappUrl: string | null; whatsApp: WhatsAppState | null; emailed: boolean; emailLimited: boolean } | null>(null)
   const [copied, setCopied] = useState(false)
 
   const atDate = at ? new Date(at) : null
@@ -104,7 +105,7 @@ export function GroupSendSheet({
         onScheduled(result.scheduledAt!, { email: emailValue.trim() })
         onOpenChange(false)
       } else {
-        setSent({ revealUrl: result.revealUrl!, whatsappUrl: result.whatsappUrl, emailed: result.emailed, emailLimited: result.emailLimited })
+        setSent({ revealUrl: result.revealUrl!, whatsappUrl: result.whatsappUrl, whatsApp: result.whatsApp, emailed: result.emailed, emailLimited: result.emailLimited })
         onSent()
       }
     } catch (err) {
@@ -171,9 +172,18 @@ export function GroupSendSheet({
                   : `${sent.emailLimited ? 'You’ve reached today’s email limit' : `We couldn’t email ${who}`}. Share this link with them instead.`}
               </p>
             )}
+            {sent.whatsApp === 'sending' && (
+              <p className="text-body text-gather-ink">We’re sending {who} their card on WhatsApp, from Thirdnod’s number.</p>
+            )}
             {delivery === 'whatsapp' && sent.whatsappUrl && (
               <>
-                <p className="text-body text-gather-ink">One last tap: send {who} the link on WhatsApp.</p>
+                <p className="text-body text-gather-ink">
+                  {sent.whatsApp === null
+                    ? `One last tap: send ${who} the link on WhatsApp.`
+                    : sent.whatsApp === 'waiting'
+                    ? `We’re asking ${who} on WhatsApp if they’d like to open it. They get the link when they reply YES. You can send it yourself too.`
+                    : `${sent.whatsApp === 'limited' ? 'You’ve reached today’s WhatsApp limit' : `We couldn’t message ${who} on WhatsApp`}. Send them the link yourself instead.`}
+                </p>
                 <a
                   href={sent.whatsappUrl}
                   target="_blank"
