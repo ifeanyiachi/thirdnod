@@ -125,10 +125,16 @@ export function SuccessModal({
                 note="They get the link when they reply YES. You can share it yourself too"
               />
             )}
-            {(whatsAppState === 'failed' || whatsAppState === 'limited') && (
+            {(whatsAppState === 'failed' || whatsAppState === 'limited' || whatsAppState === 'number-limited') && (
               <Detail
                 icon={MessageCircle}
-                title={whatsAppState === 'limited' ? 'You’ve reached today’s WhatsApp limit' : `We couldn’t message ${phoneNumber} on WhatsApp`}
+                title={
+                  whatsAppState === 'limited'
+                    ? 'You’ve reached today’s WhatsApp limit'
+                    : whatsAppState === 'number-limited'
+                    ? `You can’t send ${firstName} any more WhatsApp nods today`
+                    : `We couldn’t message ${phoneNumber} on WhatsApp`
+                }
                 note={delivered ? undefined : 'Share the link below instead'}
               />
             )}

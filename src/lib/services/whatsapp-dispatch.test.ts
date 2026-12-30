@@ -7,7 +7,7 @@ const { results, writes, sendWhatsAppText, getWhatsAppStatus, whatsAppEnabled, c
   sendWhatsAppText: vi.fn(),
   getWhatsAppStatus: vi.fn(),
   whatsAppEnabled: vi.fn(() => true),
-  claimWhatsApp: vi.fn(() => Promise.resolve(true)),
+  claimWhatsApp: vi.fn(() => Promise.resolve('ok')),
   bookQueueWake: vi.fn(),
 }))
 vi.mock('../db', () => {
@@ -46,7 +46,7 @@ beforeEach(() => {
   writes.length = 0
   vi.clearAllMocks()
   whatsAppEnabled.mockReturnValue(true)
-  claimWhatsApp.mockResolvedValue(true)
+  claimWhatsApp.mockResolvedValue('ok')
 })
 
 describe('whatsAppText', () => {
@@ -54,19 +54,25 @@ describe('whatsAppText', () => {
 
   it('asks first, with the excerpt and no link', () => {
     expect(whatsAppText({ ...nod, url: null })).toBe(
-      'Hi Jane, Ada sent you a nod on Thirdnod:\n\n“Happy birthday!”\n\nReply YES to read it, or STOP to stop getting these messages.',
+      'Hi Jane, Ada sent you a nod on Thirdnod.\n\n“Happy birthday!”\n\nReply YES to open it.\n\nReply STOP to stop these messages.',
     )
   })
 
   it('carries the link once they said YES', () => {
     const text = whatsAppText({ ...nod, url: 'https://thirdnod.test/n/abc' })
-    expect(text).toContain('Read it here: https://thirdnod.test/n/abc')
+    expect(text).toContain('Open it here: https://thirdnod.test/n/abc')
     expect(text).toContain('Reply STOP')
+  })
+
+  it('offers the rest of a nod that was cut short', () => {
+    const long = { ...nod, message: 'wonderful '.repeat(40) }
+    expect(whatsAppText({ ...long, url: null })).toContain('…”\n\nReply YES to read the rest.')
+    expect(whatsAppText({ ...long, url: 'https://thirdnod.test/n/abc' })).toContain('Read the rest here: https://thirdnod.test/n/abc')
   })
 
   it('has no excerpt for a group nod', () => {
     expect(whatsAppText({ recipientName: 'Jane', from: 'Ada', url: null, isGroup: true })).toBe(
-      'Hi Jane, Ada and others signed a card for you on Thirdnod.\n\nReply YES to open it, or STOP to stop getting these messages.',
+      'Hi Jane, Ada and others signed a card for you on Thirdnod.\n\nReply YES to open it.\n\nReply STOP to stop these messages.',
     )
   })
 
@@ -115,8 +121,10 @@ describe('queueWhatsApp', () => {
     await expect(queueWhatsApp({ nodId: 'n1' }, { phone: 'n/a', senderId: 'u1' })).resolves.toBe('failed')
     results.push([{ phoneHash: 'h' }])
     await expect(queueWhatsApp({ nodId: 'n1' }, { phone: PHONE, senderId: 'u1' })).resolves.toBe('failed')
-    claimWhatsApp.mockResolvedValueOnce(false)
-    await expect(queueWhatsApp({ nodId: 'n1' }, { phone: PHONE, senderId: 'u1' })).resolves.toBe('limited')
+    for (const limit of ['limited', 'number-limited']) {
+      claimWhatsApp.mockResolvedValueOnce(limit)
+      await expect(queueWhatsApp({ nodId: 'n1' }, { phone: PHONE, senderId: 'u1' })).resolves.toBe(limit)
+    }
     expect(writes).toHaveLength(0)
   })
 

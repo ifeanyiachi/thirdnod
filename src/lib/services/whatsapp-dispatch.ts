@@ -100,7 +100,8 @@ export async function queueWhatsApp(
   let awaitingReply: boolean
   try {
     if (await isListed(whatsappOptOuts, phoneHash)) return 'failed'
-    if (!paid && !(await claimWhatsApp(senderId, phoneHash))) return 'limited'
+    const claim = paid ? 'ok' : await claimWhatsApp(senderId, phoneHash)
+    if (claim !== 'ok') return claim
     awaitingReply = !(await isListed(whatsappOptIns, phoneHash))
     await db.insert(nodDeliveries).values({ ...target, channel: 'whatsapp', status: 'pending', runAt: new Date(), phoneHash, awaitingReply })
   } catch (error) {
@@ -184,12 +185,13 @@ export function whatsAppText({
   // Names are typed by senders, so links in them are broken up, as in our emails.
   const sender = nameForEmail(from ?? '') || 'Someone'
   const excerpt = message ? nodExcerpt(message) : ''
-  const news = `Hi ${nameForEmail(recipientName) || 'there'}, ${isGroup ? `${sender} and others signed a card for you` : `${sender} sent you a nod`} on Thirdnod`
+  const news = `Hi ${nameForEmail(recipientName) || 'there'}, ${isGroup ? `${sender} and others signed a card for you` : `${sender} sent you a nod`} on Thirdnod.`
+  const openIt = excerpt.endsWith('…') ? 'Read the rest' : 'Open it'
   return [
-    excerpt ? `${news}:\n\n“${excerpt}”` : `${news}.`,
-    url
-      ? `${isGroup ? 'Open it' : 'Read it'} here: ${url}\n\nReply STOP to stop getting these messages.`
-      : `Reply YES to ${isGroup ? 'open' : 'read'} it, or STOP to stop getting these messages.`,
+    news,
+    ...(excerpt ? [`“${excerpt}”`] : []),
+    url ? `${openIt} here: ${url}` : `Reply YES to ${openIt.toLowerCase()}.`,
+    'Reply STOP to stop these messages.',
   ].join('\n\n')
 }
 

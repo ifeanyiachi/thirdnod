@@ -24,9 +24,10 @@ export function nodEmailState(status: string | null | undefined, publishedAt: Da
 
 /**
  * 'sending' covers waiting its turn: WhatsApp messages go out one at a time. 'waiting' is on the
- * recipient: we ask them to reply YES, and only then send the link.
+ * recipient: we ask them to reply YES, and only then send the link. 'limited' is the sender's own
+ * daily limit, 'number-limited' the one for this recipient.
  */
-export type WhatsAppState = 'sent' | 'sending' | 'waiting' | 'failed' | 'limited'
+export type WhatsAppState = 'sent' | 'sending' | 'waiting' | 'failed' | 'limited' | 'number-limited'
 
 /** How a nod's WhatsApp message went, from its nod_deliveries row. Null when we didn't send one. */
 export function whatsAppState(delivery: { status: string | null; awaitingReply: boolean } | null | undefined): WhatsAppState | null {

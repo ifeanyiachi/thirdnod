@@ -182,7 +182,7 @@ export function GroupSendSheet({
                     ? `One last tap: send ${who} the link on WhatsApp.`
                     : sent.whatsApp === 'waiting'
                     ? `We’re asking ${who} on WhatsApp if they’d like to open it. They get the link when they reply YES. You can send it yourself too.`
-                    : `${sent.whatsApp === 'limited' ? 'You’ve reached today’s WhatsApp limit' : `We couldn’t message ${who} on WhatsApp`}. Send them the link yourself instead.`}
+                    : `${sent.whatsApp === 'limited' ? 'You’ve reached today’s WhatsApp limit' : sent.whatsApp === 'number-limited' ? `You can’t send ${who} any more WhatsApp nods today` : `We couldn’t message ${who} on WhatsApp`}. Send them the link yourself instead.`}
                 </p>
                 <a
                   href={sent.whatsappUrl}

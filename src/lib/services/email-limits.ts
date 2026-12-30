@@ -29,8 +29,11 @@ export async function claimEmail(senderId: string, kind: keyof typeof PER_DAY, t
   return (await rateLimit({ name: `email-${kind}`, key: senderId, limit: allowance(PER_DAY[kind]), windowMs: DAY_MS })).ok
 }
 
-/** The same for WhatsApp, by hashed number. One number also gets only so many a day from everyone together. */
-export async function claimWhatsApp(senderId: string, phoneHash: string): Promise<boolean> {
+/**
+ * The same for WhatsApp, by hashed number. One number also gets only so many a day from everyone
+ * together. Says whether it's the number or the sender that has had enough.
+ */
+export async function claimWhatsApp(senderId: string, phoneHash: string): Promise<'ok' | 'limited' | 'number-limited'> {
   const allowance = await allowanceFor(senderId)
   const toNumber = await rateLimit({
     name: 'whatsapp-to-number',
@@ -38,10 +41,11 @@ export async function claimWhatsApp(senderId: string, phoneHash: string): Promis
     limit: allowance(PER_ADDRESS),
     windowMs: DAY_MS,
   })
-  if (!toNumber.ok) return false
+  if (!toNumber.ok) return 'number-limited'
   const fromSender = await rateLimit({ name: 'whatsapp-nod', key: senderId, limit: allowance(PER_DAY.nod), windowMs: DAY_MS })
-  if (!fromSender.ok) return false
-  return (await rateLimit({ name: 'whatsapp-number', key: phoneHash, limit: PER_NUMBER, windowMs: DAY_MS })).ok
+  if (!fromSender.ok) return 'limited'
+  const fromEveryone = await rateLimit({ name: 'whatsapp-number', key: phoneHash, limit: PER_NUMBER, windowMs: DAY_MS })
+  return fromEveryone.ok ? 'ok' : 'number-limited'
 }
 
 /** Accounts get a third of each limit on their first day. */
