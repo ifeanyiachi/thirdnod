@@ -86,7 +86,7 @@ export function SuccessModal({
 
   return (
     <Dialog open={true} onOpenChange={() => {}}>
-      <DialogContent className="flex max-h-[calc(100dvh-2rem)] flex-col overflow-y-auto bg-card p-0 md:max-w-[860px] md:flex-row">
+      <DialogContent className="flex max-h-[calc(100dvh-2rem)] flex-col overflow-y-auto bg-card p-0 md:max-w-[860px] md:flex-row md:overflow-hidden">
         <div className="hidden w-[380px] shrink-0 flex-col items-center justify-center gap-5 bg-brand-soft px-9 py-10 md:flex">
           <SentCard message={message} theme={theme} noteUrl={noteUrl} />
           <SendingBird className="h-36" />
@@ -96,7 +96,8 @@ export function SuccessModal({
           <p className="line-clamp-2 min-w-0 break-words text-body-sm text-ink-soft">“{message.trim()}”</p>
         </div>
 
-        <div className="flex min-w-0 flex-1 flex-col justify-center gap-5 p-6 md:p-10">
+        {/* From md up only this side scrolls, so the card stays in view. */}
+        <div className="flex min-w-0 flex-1 flex-col justify-center-safe gap-5 p-6 *:shrink-0 md:overflow-y-auto md:p-10">
           <div>
             <DialogTitle className="text-title-lg md:text-headline">
               {delivered ? `Sent to ${firstName}` : `Your nod is ready for ${firstName}`}
