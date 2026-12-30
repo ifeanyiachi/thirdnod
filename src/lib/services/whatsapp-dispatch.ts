@@ -198,7 +198,7 @@ export function whatsAppText({
     news,
     ...(excerpt ? [`“${excerpt}”`] : []),
     url ? `${openIt} here: ${url}` : `Reply YES to ${openIt.toLowerCase()}.`,
-    'Send someone a heartfelt message, add or receive gifts and create wishlists on Thirdnod.',
+    'Thirdnod is where people send heartfelt messages and gifts to people they care about.',
   ].join('\n\n')
 }
 
