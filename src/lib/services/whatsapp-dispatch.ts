@@ -12,6 +12,8 @@ import { recipientLink } from '../recipient-link'
 import { getWhatsAppStatus, sendWhatsAppText, whatsAppEnabled } from '../wasender'
 import { toWhatsAppNumber } from '../whatsapp-number'
 import { claimWhatsApp } from './email-limits'
+import { resolveRecipientGifts } from './group-gifts'
+import { findGiftForRecipient, type NodGift } from './nod-gift'
 
 /**
  * Sends nods on WhatsApp from our own number. Each one waits in nod_deliveries, and a worker
@@ -34,6 +36,9 @@ const INTERRUPTED_AFTER_MS = 10 * 60_000
 /** Asked this recently, a number isn't asked again: its new nods wait for the same YES. */
 const ASK_AGAIN_AFTER_MS = 24 * 60 * 60_000
 const EXCERPT_LENGTH = 120
+/** How long a link message waits for its gift's claim link, made moments after the payment. */
+const WAIT_FOR_GIFT_MS = 5 * 60_000
+const GIFT_CHECK_MS = 10_000
 
 type Target = { nodId: string } | { groupNodId: string }
 
@@ -137,7 +142,9 @@ async function composeMessage(delivery: { nodId: string | null; groupNodId: stri
       .where(and(eq(groupNods.id, delivery.groupNodId), eq(groupNods.status, 'published')))
       .limit(1)
     if (!group) return null
-    return { phone: group.phone, text: whatsAppText({ ...group, url: ask ? null : trackedLink(recipientLink(group)), isGroup: true }) }
+    // Its gifts, and where to deliver them, are in the card itself.
+    const gift: NodGift | null = (await resolveRecipientGifts(group.id)).length > 0 ? { kind: 'inside' } : null
+    return { phone: group.phone, gift, text: whatsAppText({ ...group, gift, url: ask ? null : trackedLink(recipientLink(group)), isGroup: true }) }
   }
 
   const [nod] = await db
@@ -155,7 +162,8 @@ async function composeMessage(delivery: { nodId: string | null; groupNodId: stri
     .where(and(eq(nods.id, delivery.nodId!), eq(nods.status, 'published'), isNull(nods.deletedAt)))
     .limit(1)
   if (!nod) return null
-  return { phone: nod.phone, text: whatsAppText({ ...nod, url: ask ? null : trackedLink(`${env.APP_URL}/n/${nod.slug ?? nod.id}`), isGroup: false }) }
+  const gift = await findGiftForRecipient(nod.id)
+  return { phone: nod.phone, gift, text: whatsAppText({ ...nod, gift, url: ask ? null : trackedLink(`${env.APP_URL}/n/${nod.slug ?? nod.id}`), isGroup: false }) }
 }
 
 /**
@@ -179,6 +187,7 @@ export function whatsAppText({
   recipientName,
   from,
   message,
+  gift = null,
   url,
   isGroup,
 }: {
@@ -186,20 +195,33 @@ export function whatsAppText({
   from: string | null
   /** The nod's text, quoted in part. A group nod has many, so it has none here. */
   message?: string
+  gift?: NodGift | null
   url: string | null
   isGroup: boolean
 }) {
   // Names are typed by senders, so links in them are broken up, as in our emails.
   const sender = nameForEmail(from ?? '') || 'Someone'
   const excerpt = message ? nodExcerpt(message) : ''
-  const news = `Hi ${nameForEmail(recipientName) || 'there'}, ${isGroup ? `${sender} and others signed a card for you` : `${sender} wrote something for you`} on Thirdnod.`
+  const wrote = isGroup ? `${sender} and others signed a card for you` : `${sender} wrote something for you`
+  const news = `Hi ${nameForEmail(recipientName) || 'there'}, ${wrote}${gift ? ' and sent you a gift' : ''} on Thirdnod.`
   const openIt = excerpt.endsWith('…') ? 'Read the rest' : 'Open it'
   return [
     news,
     ...(excerpt ? [`“${excerpt}”`] : []),
-    url ? `${openIt} here: ${url}` : `Reply YES to ${openIt.toLowerCase()}.`,
+    url ? `${openIt} here: ${url}` : `Reply YES to ${openIt.toLowerCase()}${gift?.kind === 'claim' ? ' and claim your gift' : ''}.`,
+    ...giftLines(gift, sender, !!url),
     'Thirdnod is where people send heartfelt messages and gifts to people they care about.',
   ].join('\n\n')
+}
+
+/**
+ * What to do about the gift. The claim link comes with the nod's, never before the YES. Its password
+ * is never in here, as in our emails: a mistyped number would then have both.
+ */
+function giftLines(gift: NodGift | null, sender: string, withLinks: boolean): string[] {
+  if (gift?.kind === 'delivery') return ['Your gift will be delivered to you.']
+  if (gift?.kind !== 'claim' || !withLinks || !gift.url) return []
+  return [`${gift.needsAddress ? 'Claim your gift and add your delivery address' : 'Claim your gift'} here: ${gift.url}\nYou’ll need its password. ${sender} has it, so ask them for it.`]
 }
 
 const isDue = (statuses: ('pending' | 'sent' | 'delivered')[], now: Date) =>
@@ -226,6 +248,7 @@ async function claimNext() {
       attempts: nodDeliveries.attempts,
       phoneHash: nodDeliveries.phoneHash,
       awaitingReply: nodDeliveries.awaitingReply,
+      createdAt: nodDeliveries.createdAt,
     })
   return claimed
 }
@@ -286,6 +309,14 @@ export async function processWhatsAppDeliveries(): Promise<{ sent: number; faile
     if (delivery.awaitingReply && (await wasJustAsked(delivery.id, delivery.phoneHash!))) {
       // No attempts tells it apart from a send that was cut off.
       await record(delivery.id, { attempts: 0 })
+      continue
+    }
+
+    const claimLinkMissing = !delivery.awaitingReply && message.gift?.kind === 'claim' && !message.gift.url
+    if (claimLinkMissing && Date.now() - (delivery.createdAt?.getTime() ?? 0) < WAIT_FOR_GIFT_MS) {
+      const runAt = new Date(Date.now() + GIFT_CHECK_MS)
+      await record(delivery.id, { attempts: 0, runAt })
+      await bookQueueWake(`whatsapp-gift-${delivery.id}-${runAt.getTime()}`, runAt)
       continue
     }
 

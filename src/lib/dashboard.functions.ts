@@ -4,6 +4,7 @@ import { eq, ne, and, or, desc, count, sql, isNull, isNotNull } from 'drizzle-or
 import { ensureSession } from './auth.functions'
 import { readNodCustomization } from './nod.types'
 import { db } from './db'
+import { nodHasGift } from './db/query-helpers'
 import { summarize } from './utils'
 import {
   nods,
@@ -95,10 +96,7 @@ async function getSentNods(userId: string) {
       publishedAt: nods.publishedAt,
       createdAt: nods.createdAt,
       recipientName: nodRecipients.recipientName,
-      hasGiftCard: sql<boolean>`EXISTS (
-        SELECT 1 FROM gift_card_transactions
-        WHERE gift_card_transactions.nod_id = ${nods.id}
-      )`,
+      hasGiftCard: nodHasGift,
       reactionCount: sql<number>`(
         SELECT count(*) FROM nod_reactions
         WHERE nod_reactions.nod_id = ${nods.id}
@@ -238,10 +236,7 @@ async function getArchivedNods(userId: string) {
       publishedAt: nods.publishedAt,
       archivedAt: nods.archivedAt,
       recipientName: nodRecipients.recipientName,
-      hasGiftCard: sql<boolean>`EXISTS (
-        SELECT 1 FROM gift_card_transactions
-        WHERE gift_card_transactions.nod_id = ${nods.id}
-      )`,
+      hasGiftCard: nodHasGift,
     })
     .from(nods)
     .leftJoin(nodRecipients, eq(nodRecipients.nodId, nods.id))

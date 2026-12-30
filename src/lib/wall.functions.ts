@@ -7,7 +7,7 @@ import { db } from './db'
 import { rateLimitByHeaders } from './rate-limit'
 import { getOrSetCached } from './cache'
 import { decodeCursor, encodeCursor } from './cursor-pagination'
-import { timeFilterCondition, reactionCountSubquery } from './db/query-helpers'
+import { nodHasGift, timeFilterCondition, reactionCountSubquery } from './db/query-helpers'
 import { resolveGroupCovers } from './services/group-cover'
 import type { GroupCoverData } from './group-cover'
 import {
@@ -369,10 +369,7 @@ export const getWallNods = createServerFn({ method: 'GET' })
           fontId: fonts.id,
           fontFamilyName: fonts.familyName,
           fontFileUrl: fonts.fileUrl,
-          hasGiftCard: sql<boolean>`EXISTS (
-            SELECT 1 FROM gift_card_transactions
-            WHERE gift_card_transactions.nod_id = ${nods.id}
-          )`,
+          hasGiftCard: nodHasGift,
           reactionCount: sql<number>`coalesce(${rcDetail.count}, 0)`,
           commentCount: sql<number>`(
             SELECT count(*)::int FROM nod_responses

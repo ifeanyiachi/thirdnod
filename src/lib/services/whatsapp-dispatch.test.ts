@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 // Each awaited db query chain resolves to the next queued result, in call order.
-const { results, writes, sendWhatsAppText, getWhatsAppStatus, whatsAppEnabled, claimWhatsApp, bookQueueWake } = vi.hoisted(() => ({
+const { results, writes, sendWhatsAppText, getWhatsAppStatus, whatsAppEnabled, claimWhatsApp, bookQueueWake, findGiftForRecipient } = vi.hoisted(() => ({
   results: [] as unknown[],
   writes: [] as Record<string, unknown>[],
   sendWhatsAppText: vi.fn(),
@@ -9,6 +9,7 @@ const { results, writes, sendWhatsAppText, getWhatsAppStatus, whatsAppEnabled, c
   whatsAppEnabled: vi.fn(() => true),
   claimWhatsApp: vi.fn(() => Promise.resolve('ok')),
   bookQueueWake: vi.fn(),
+  findGiftForRecipient: vi.fn(),
 }))
 vi.mock('../db', () => {
   const chain = (): unknown =>
@@ -31,6 +32,7 @@ vi.mock('../wasender', () => ({ sendWhatsAppText, getWhatsAppStatus, whatsAppEna
 vi.mock('../rate-limit', () => ({ rateLimit: vi.fn(() => Promise.resolve({ ok: true, remaining: 0, resetAfterMs: 6000 })) }))
 vi.mock('../queue-wake', () => ({ bookQueueWake }))
 vi.mock('./email-limits', () => ({ claimWhatsApp }))
+vi.mock('./nod-gift', () => ({ findGiftForRecipient }))
 
 import { checkWhatsAppDeliveries, handleWhatsAppReply, nodExcerpt, processWhatsAppDeliveries, queueWhatsApp, recordWhatsAppOpen, whatsAppText } from './whatsapp-dispatch'
 
@@ -47,6 +49,7 @@ beforeEach(() => {
   vi.clearAllMocks()
   whatsAppEnabled.mockReturnValue(true)
   claimWhatsApp.mockResolvedValue('ok')
+  findGiftForRecipient.mockResolvedValue(null)
 })
 
 describe('whatsAppText', () => {
@@ -73,6 +76,34 @@ describe('whatsAppText', () => {
   it('has no excerpt for a group nod', () => {
     expect(whatsAppText({ recipientName: 'Jane', from: 'Ada', url: null, isGroup: true })).toBe(
       'Hi Jane, Ada and others signed a card for you on Thirdnod.\n\nReply YES to open it.\n\nThirdnod is where people send heartfelt messages and gifts to people they care about.',
+    )
+  })
+
+  it('says there is a gift, and holds its claim link back until the YES', () => {
+    const gift = { kind: 'claim' as const, url: 'https://thirdnod.test/gift/tok', needsAddress: true }
+    const ask = whatsAppText({ ...nod, gift, url: null })
+    expect(ask).toContain('Hi Jane, Ada wrote something for you and sent you a gift on Thirdnod.')
+    expect(ask).toContain('Reply YES to open it and claim your gift.')
+    expect(ask).not.toContain('http')
+
+    const text = whatsAppText({ ...nod, gift, url: 'https://thirdnod.test/n/abc' })
+    expect(text).toContain('Open it here: https://thirdnod.test/n/abc\n\nClaim your gift and add your delivery address here: https://thirdnod.test/gift/tok\n')
+    expect(text).toContain('You’ll need its password. Ada has it, so ask them for it.')
+    expect(whatsAppText({ ...nod, gift: { ...gift, needsAddress: false }, url: 'https://x.test' })).toContain('Claim your gift here: ')
+  })
+
+  it('has nothing to claim when the sender gave the address', () => {
+    for (const url of [null, 'https://thirdnod.test/n/abc']) {
+      const text = whatsAppText({ ...nod, gift: { kind: 'delivery' }, url })
+      expect(text).toContain('sent you a gift on Thirdnod.')
+      expect(text).toContain('Your gift will be delivered to you.')
+      expect(text).not.toContain('laim')
+    }
+  })
+
+  it('mentions the gift inside a group card', () => {
+    expect(whatsAppText({ recipientName: 'Jane', from: 'Ada', gift: { kind: 'inside' }, url: null, isGroup: true })).toContain(
+      'Hi Jane, Ada and others signed a card for you and sent you a gift on Thirdnod.\n\nReply YES to open it.\n',
     )
   })
 
@@ -158,6 +189,21 @@ describe('processWhatsAppDeliveries', () => {
     await expect(processWhatsAppDeliveries()).resolves.toEqual({ sent: 0, failed: 0 })
     expect(sendWhatsAppText).not.toHaveBeenCalled()
     expect(writes.at(-1)).toMatchObject({ attempts: 0 })
+  })
+
+  it('waits for a claim link that is still being made, but not for ever', async () => {
+    findGiftForRecipient.mockResolvedValue({ kind: 'claim', url: null, needsAddress: true })
+    const waiting = (createdAt: Date) => [{ ...claimed()[0], createdAt }]
+    results.push(due, waiting(new Date()), [nodRow], [], undefined, [])
+    await expect(processWhatsAppDeliveries()).resolves.toEqual({ sent: 0, failed: 0 })
+    expect(sendWhatsAppText).not.toHaveBeenCalled()
+    expect(writes.at(-1)).toMatchObject({ attempts: 0, runAt: expect.any(Date) })
+    expect(bookQueueWake).toHaveBeenCalledTimes(1)
+
+    results.push(due, waiting(new Date(Date.now() - 10 * 60_000)), [nodRow], [], undefined, [])
+    sendWhatsAppText.mockResolvedValue({ ok: true, messageId: '77' })
+    await expect(processWhatsAppDeliveries()).resolves.toEqual({ sent: 1, failed: 0 })
+    expect(sendWhatsAppText).toHaveBeenCalledWith('+2348035550142', expect.stringContaining('sent you a gift'))
   })
 
   it('does not message someone who said STOP while it waited', async () => {

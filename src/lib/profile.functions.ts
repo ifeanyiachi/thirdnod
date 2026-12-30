@@ -4,6 +4,7 @@ import { getRequestHeaders } from '@tanstack/react-start/server'
 import { eq, and, desc, isNull, or, sql } from 'drizzle-orm'
 import { getSession } from './auth.functions'
 import { db } from './db'
+import { nodHasGift } from './db/query-helpers'
 import { rateLimitByHeaders } from './rate-limit'
 import { getOrSetCached } from './cache'
 import { summarize } from './utils'
@@ -135,10 +136,7 @@ async function getProfileReceivedNods(userId: string, userEmail: string) {
       backgroundColorHex: designAssets.colorHex,
       backgroundFileUrl: designAssets.fileUrl,
       swatchPreviewUrl: nodSwatches.previewUrl,
-      hasGiftCard: sql<boolean>`EXISTS (
-        SELECT 1 FROM gift_card_transactions
-        WHERE gift_card_transactions.nod_id = ${nods.id}
-      )`,
+      hasGiftCard: nodHasGift,
       reactionCount: sql<number>`(
         SELECT count(*) FROM nod_reactions
         WHERE nod_reactions.nod_id = ${nods.id}
@@ -200,10 +198,7 @@ async function getProfileSentNods(userId: string) {
       backgroundColorHex: designAssets.colorHex,
       backgroundFileUrl: designAssets.fileUrl,
       swatchPreviewUrl: nodSwatches.previewUrl,
-      hasGiftCard: sql<boolean>`EXISTS (
-        SELECT 1 FROM gift_card_transactions
-        WHERE gift_card_transactions.nod_id = ${nods.id}
-      )`,
+      hasGiftCard: nodHasGift,
       reactionCount: sql<number>`(
         SELECT count(*) FROM nod_reactions
         WHERE nod_reactions.nod_id = ${nods.id}

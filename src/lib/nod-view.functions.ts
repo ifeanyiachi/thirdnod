@@ -4,6 +4,7 @@ import { getRequestHeaders } from '@tanstack/react-start/server'
 import { eq, and, or, desc, isNull, sql, inArray, notInArray } from 'drizzle-orm'
 import { ensureSession, getSession } from './auth.functions'
 import { db } from './db'
+import { nodHasGift } from './db/query-helpers'
 import { env } from './env'
 import { rateLimitByHeaders } from './rate-limit'
 import { canViewNod, findViewableNod } from './services/nod-access'
@@ -61,10 +62,7 @@ export const getPublicNod = createServerFn({ method: 'GET' })
         sentAs: nods.senderName,
         senderDisplayName: users.displayName,
         // Only that a gift exists is public; what it is stays with the sender.
-        hasGift: sql<boolean>`EXISTS (
-          SELECT 1 FROM gift_card_transactions
-          WHERE gift_card_transactions.nod_id = ${nods.id}
-        )`,
+        hasGift: nodHasGift,
       })
       .from(nods)
       .leftJoin(users, eq(users.id, nods.senderId))
