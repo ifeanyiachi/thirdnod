@@ -251,7 +251,7 @@ export const getSenderNod = createServerFn({ method: 'GET' })
           openedAt: nodDeliveries.openedAt,
         })
         .from(nodDeliveries)
-        .where(and(eq(nodDeliveries.nodId, nod.id), eq(nodDeliveries.channel, 'whatsapp')))
+        .where(and(eq(nodDeliveries.nodId, nod.id), eq(nodDeliveries.channel, 'whatsapp'), isNull(nodDeliveries.giftLinkId)))
         .limit(1)
         .then((r) => r[0] ?? null),
       // Set by an admin: whether senders see how far their nod got.

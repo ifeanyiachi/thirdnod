@@ -1,9 +1,10 @@
-import { and, asc, eq, gt, inArray, isNotNull, isNull, lt, lte, ne, sql } from 'drizzle-orm'
+import { and, asc, eq, gt, inArray, isNotNull, isNull, lt, lte, ne, notInArray, sql } from 'drizzle-orm'
 import { hashContributorEmail } from '../contributor-email-hash'
 import { db } from '../db'
-import { groupNods, nodDeliveries, nodRecipients, nods, users, whatsappOptIns, whatsappOptOuts } from '../db/schema'
+import { giftLinks, groupNods, nodDeliveries, nodRecipients, nods, orders, users, whatsappOptIns, whatsappOptOuts } from '../db/schema'
 import { nameForEmail } from '../email-templates'
 import { env } from '../env'
+import { formatGiftPassword } from '../gift-password'
 import type { WhatsAppState } from '../nod-order-state'
 import { keepAlive } from '../queue-kick'
 import { bookQueueWake } from '../queue-wake'
@@ -117,6 +118,22 @@ export async function queueWhatsApp(
   return awaitingReply ? 'waiting' : 'sending'
 }
 
+/**
+ * Queues the password of a nod's gift, replacing one that hasn't gone out. Until they say YES to the
+ * nod it waits with it, and isn't asked about separately.
+ */
+export async function queueGiftPassword({ giftLinkId, nodId, phone }: { giftLinkId: string; nodId: string; phone: string }): Promise<'waiting' | 'sending' | 'failed'> {
+  const number = toWhatsAppNumber(phone)
+  if (!number || !whatsAppEnabled()) return 'failed'
+  const phoneHash = hashNumber(number)
+  if (await isListed(whatsappOptOuts, phoneHash)) return 'failed'
+  const awaitingReply = !(await isListed(whatsappOptIns, phoneHash))
+  await db.delete(nodDeliveries).where(eq(nodDeliveries.giftLinkId, giftLinkId))
+  await db.insert(nodDeliveries).values({ nodId, giftLinkId, channel: 'whatsapp', status: 'pending', runAt: awaitingReply ? null : new Date(), phoneHash, awaitingReply })
+  if (!awaitingReply) startWorker()
+  return awaitingReply ? 'waiting' : 'sending'
+}
+
 /** Marks a link as the one in our message, so opening it can be told apart (useWhatsAppOpened). */
 function trackedLink(link: string) {
   const url = new URL(link)
@@ -125,7 +142,8 @@ function trackedLink(link: string) {
 }
 
 /** Who a queued message goes to and what it says, or null when the nod is gone. */
-async function composeMessage(delivery: { nodId: string | null; groupNodId: string | null; awaitingReply: boolean }) {
+async function composeMessage(delivery: { nodId: string | null; groupNodId: string | null; giftLinkId: string | null; awaitingReply: boolean }) {
+  if (delivery.giftLinkId) return composePassword(delivery.giftLinkId)
   const ask = delivery.awaitingReply
   if (delivery.groupNodId) {
     const [group] = await db
@@ -164,6 +182,33 @@ async function composeMessage(delivery: { nodId: string | null; groupNodId: stri
   if (!nod) return null
   const gift = await findGiftForRecipient(nod.id)
   return { phone: nod.phone, gift, text: whatsAppText({ ...nod, gift, url: ask ? null : trackedLink(`${env.APP_URL}/n/${nod.slug ?? nod.id}`), isGroup: false }) }
+}
+
+/** The password as it is now, or null once there is nothing left to claim with it. */
+async function composePassword(giftLinkId: string) {
+  const [gift] = await db
+    .select({
+      password: giftLinks.claimPassword,
+      from: users.name,
+      recipientName: nodRecipients.recipientName,
+      phone: nodRecipients.phoneNumber,
+    })
+    .from(giftLinks)
+    .innerJoin(orders, eq(orders.id, giftLinks.orderId))
+    .innerJoin(nodRecipients, eq(nodRecipients.nodId, orders.nodId))
+    .innerJoin(users, eq(users.id, giftLinks.createdByUserId))
+    .where(and(eq(giftLinks.id, giftLinkId), eq(giftLinks.status, 'pending'), gt(giftLinks.expiresAt, new Date()), notInArray(orders.status, ['cancelled', 'refunded'])))
+    .limit(1)
+  if (!gift?.password) return null
+  return { phone: gift.phone, gift: null, text: giftPasswordText({ ...gift, password: gift.password }) }
+}
+
+export function giftPasswordText({ recipientName, from, password }: { recipientName: string; from: string; password: string }) {
+  return [
+    `Hi ${nameForEmail(recipientName) || 'there'}, here’s the password for the gift ${nameForEmail(from) || 'someone'} sent you on Thirdnod:`,
+    `*${formatGiftPassword(password)}*`,
+    'Open your claim link and enter it there.',
+  ].join('\n\n')
 }
 
 /**
@@ -221,7 +266,7 @@ export function whatsAppText({
 function giftLines(gift: NodGift | null, sender: string, withLinks: boolean): string[] {
   if (gift?.kind === 'delivery') return ['Your gift will be delivered to you.']
   if (gift?.kind !== 'claim' || !withLinks || !gift.url) return []
-  return [`${gift.needsAddress ? 'Claim your gift and add your delivery address' : 'Claim your gift'} here: ${gift.url}\nYou’ll need its password. ${sender} has it, so ask them for it.`]
+  return [`${gift.needsAddress ? 'Claim your gift and add your delivery address' : 'Claim your gift'} here: ${gift.url}\n${gift.passwordComing ? 'We’re sending you its password separately.' : `You’ll need its password. If you don’t get it, ask ${sender}.`}`]
 }
 
 const isDue = (statuses: ('pending' | 'sent' | 'delivered')[], now: Date) =>
@@ -234,7 +279,8 @@ async function claimNext() {
     .select({ id: nodDeliveries.id })
     .from(nodDeliveries)
     .where(isDue(['pending'], now))
-    .orderBy(asc(nodDeliveries.runAt))
+    // A YES makes a nod and its gift's password due together: the nod goes first.
+    .orderBy(asc(nodDeliveries.runAt), asc(nodDeliveries.createdAt))
     .limit(1)
     .for('update', { skipLocked: true })
   const [claimed] = await db
@@ -245,6 +291,7 @@ async function claimNext() {
       id: nodDeliveries.id,
       nodId: nodDeliveries.nodId,
       groupNodId: nodDeliveries.groupNodId,
+      giftLinkId: nodDeliveries.giftLinkId,
       attempts: nodDeliveries.attempts,
       phoneHash: nodDeliveries.phoneHash,
       awaitingReply: nodDeliveries.awaitingReply,
@@ -424,6 +471,7 @@ export async function recordWhatsAppOpen(target: Target, viewerId: string | null
       and(
         'nodId' in target ? eq(nodDeliveries.nodId, target.nodId) : eq(nodDeliveries.groupNodId, target.groupNodId),
         eq(nodDeliveries.channel, 'whatsapp'),
+        isNull(nodDeliveries.giftLinkId),
         eq(nodDeliveries.awaitingReply, false),
         inArray(nodDeliveries.status, ['sent', 'delivered']),
         isNull(nodDeliveries.openedAt),

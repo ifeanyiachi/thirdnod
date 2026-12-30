@@ -1,6 +1,6 @@
 /**
  * A gift bought with a nod shows as an icon on the nod and on the wall, never as what it is. Its
- * claim link takes someone without an account to sign up, and lets them add their address.
+ * claim link takes the password first, then an account, then the address, which is saved to the profile.
  *
  * Writes to the database: run only against STAGING or the local CI database. Seeds its own accounts,
  * nods and orders (two nods are on the wall while it runs) and deletes them afterwards.
@@ -76,24 +76,34 @@ test('the nod and the wall show that there is a gift', async ({ page }) => {
   await onWall(withGift.text).screenshot({ path: 'test-results/wall-gift.png' })
 })
 
-test('the claim link leads to sign up, and back to the gift', async ({ page }) => {
-  await page.goto(`/gift/${token}`)
-  await page.screenshot({ path: 'test-results/gift-claim-signed-out.png' })
-  await page.getByRole('link', { name: 'Sign up' }).click()
-  await expect(page).toHaveURL(new RegExp(`/signup\\?redirect=.*gift.*${token}`))
-})
-
-test('the recipient claims it with the password and their address', async ({ page, baseURL }) => {
-  await apiSignIn(page, baseURL!, { email: recipient.email, password })
+test('the claim link asks for the password, then for an account, then for the address', async ({ page, baseURL }) => {
   await page.goto(`/gift/${token}`)
   await page.waitForLoadState('networkidle')
+  await expect(page.getByRole('link', { name: 'Sign up to claim' })).toHaveCount(0)
+  await page.screenshot({ path: 'test-results/gift-1-password.png' })
   await page.getByLabel('Gift password').fill('K7M-4XQ')
   await page.getByRole('button', { name: 'Verify' }).click()
+  await expect(page.getByRole('link', { name: 'Sign in to claim' })).toBeVisible()
+  await page.screenshot({ path: 'test-results/gift-2-account.png' })
+  await page.getByRole('link', { name: 'Sign up to claim' }).click()
+  await expect(page).toHaveURL(new RegExp(`/signup\\?redirect=.*gift.*${token}`))
+
+  // Back with an account: straight to the address, without the password again.
+  await apiSignIn(page, baseURL!, { email: recipient.email, password })
+  await page.goto(`/gift/${token}`)
+  await expect(page.getByText('Where should we deliver it?')).toBeVisible({ timeout: 20_000 })
+  await expect(page.getByLabel('Gift password')).toHaveCount(0)
+  await expect(page.getByText('We’ll save this address to your profile')).toBeVisible()
+  await page.screenshot({ path: 'test-results/gift-3-address.png', fullPage: true })
   await page.getByLabel('Address', { exact: true }).fill('12 Test Street, Yaba')
   await page.getByLabel('State').selectOption('Lagos')
   await page.locator('#gift-phone').fill('8035550142')
   await page.getByRole('button', { name: 'Claim gift' }).click()
   await expect(page.getByText('Gift Claimed!')).toBeVisible({ timeout: 20_000 })
+
   const [order] = await sql`select awaiting_address, shipping_address from orders where id = ${withGift.order}`
   expect(order).toMatchObject({ awaiting_address: false, shipping_address: { address: '12 Test Street, Yaba', state: 'Lagos' } })
+  const [user] = await sql`select shipping_address from users where id = ${recipient.id}`
+  expect(user!.shipping_address).toEqual({ street: '12 Test Street, Yaba', state: 'Lagos', country: 'Nigeria' })
+  expect(await page.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith('gift-password:')))).toEqual([])
 })

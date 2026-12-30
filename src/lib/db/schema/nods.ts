@@ -12,6 +12,7 @@ import {
   uniqueIndex,
   check,
   foreignKey,
+  type AnyPgColumn,
 } from 'drizzle-orm/pg-core'
 import { sql } from 'drizzle-orm'
 import {
@@ -24,6 +25,7 @@ import {
 } from './enums'
 import { users } from './users'
 import { groupNods } from './group-nods'
+import { giftLinks } from './gift-links'
 import { workspaces, workspaceMembers } from './workspaces'
 import { tsvector, encryptedText } from './custom-types'
 
@@ -194,6 +196,8 @@ export const nodDeliveries = pgTable(
     // Read only shows up when their read receipts are on. Opened is the link in our message.
     readAt: timestamp('read_at'),
     openedAt: timestamp('opened_at'),
+    // Set when the message is the password of this gift, not the nod itself.
+    giftLinkId: uuid('gift_link_id').references((): AnyPgColumn => giftLinks.id, { onDelete: 'cascade' }),
     createdAt: timestamp('created_at').defaultNow(),
     updatedAt: timestamp('updated_at').defaultNow(),
   },
@@ -203,6 +207,7 @@ export const nodDeliveries = pgTable(
     index('idx_nod_deliveries_channel').on(t.channel),
     index('idx_nod_deliveries_status').on(t.status),
     index('idx_nod_deliveries_run_at').on(t.runAt).where(sql`${t.runAt} IS NOT NULL`),
+    index('idx_nod_deliveries_gift_link').on(t.giftLinkId).where(sql`${t.giftLinkId} IS NOT NULL`),
     index('idx_nod_deliveries_awaiting').on(t.phoneHash).where(sql`${t.awaitingReply}`),
     check(
       'delivery_nod_or_group_required',

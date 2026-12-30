@@ -1,6 +1,6 @@
 import { z } from 'zod/v4'
 import { createServerFn } from '@tanstack/react-start'
-import { and, desc, eq, ne } from 'drizzle-orm'
+import { and, desc, eq, isNull, ne } from 'drizzle-orm'
 import { ensureSession } from './auth.functions'
 import { db } from './db'
 import {
@@ -76,14 +76,14 @@ export const getNodOrder = createServerFn({ method: 'GET' })
       db
         .select({ status: nodDeliveries.status })
         .from(nodDeliveries)
-        .where(and(eq(nodDeliveries.nodId, row.nodId), eq(nodDeliveries.channel, 'email')))
+        .where(and(eq(nodDeliveries.nodId, row.nodId), eq(nodDeliveries.channel, 'email'), isNull(nodDeliveries.giftLinkId)))
         .orderBy(desc(nodDeliveries.createdAt))
         .limit(1)
         .then((r) => r[0] ?? null),
       db
         .select({ status: nodDeliveries.status, awaitingReply: nodDeliveries.awaitingReply })
         .from(nodDeliveries)
-        .where(and(eq(nodDeliveries.nodId, row.nodId), eq(nodDeliveries.channel, 'whatsapp')))
+        .where(and(eq(nodDeliveries.nodId, row.nodId), eq(nodDeliveries.channel, 'whatsapp'), isNull(nodDeliveries.giftLinkId)))
         .orderBy(desc(nodDeliveries.createdAt))
         .limit(1)
         .then((r) => r[0] ?? null),

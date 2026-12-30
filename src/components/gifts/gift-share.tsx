@@ -3,7 +3,8 @@ import { useRouter } from '@tanstack/react-router'
 import { Check, Copy, Gift } from 'lucide-react'
 import { Button } from '@/components/ui/app-button'
 import { Spinner } from '@/components/ui/spinner'
-import { resetGiftPassword } from '@/lib/gift-link.functions'
+import { resetGiftPassword, sendGiftPasswordForMe } from '@/lib/gift-link.functions'
+import type { PasswordChannel, PasswordSend } from '@/lib/services/gift-password-send'
 import type { SenderGift } from '@/lib/services/sender-gift'
 import { cn } from '@/lib/utils'
 
@@ -67,6 +68,7 @@ export function GiftShare({ gift, onNewPassword }: { gift: SenderGift; onNewPass
 
   const password = reset ?? gift.password
   const link = `${origin}/gift/${gift.token}`
+  const linkSent = gift.emailed || gift.passwordSend?.linkOnWhatsApp
 
   const newPassword = async () => {
     if (saving) return
@@ -89,8 +91,8 @@ export function GiftShare({ gift, onNewPassword }: { gift: SenderGift; onNewPass
       <div>
         <p className="text-body font-semibold text-foreground">Send them their gift</p>
         <p className="mt-0.5 text-caption text-muted-foreground">
-          {password && gift.emailed
-            ? 'We emailed them the link. Send them the password yourself: it isn’t in the email.'
+          {password && linkSent
+            ? 'We send them the link, but without the password. Send them that yourself, or have us do it.'
             : password
             ? 'They need both to claim it. Send the password separately from the link.'
             : 'Anyone with this link can claim the gift. Add a password to protect it.'}
@@ -99,6 +101,7 @@ export function GiftShare({ gift, onNewPassword }: { gift: SenderGift; onNewPass
       </div>
       <CopyRow label="Gift link" value={link} shown={link.replace(/^https?:\/\//, '')} />
       {password && <CopyRow label="Password" value={password} strong />}
+      {password && gift.passwordSend && <SendPassword key={password} giftLinkId={gift.id} send={gift.passwordSend} isNew={reset !== null} />}
 
       {confirming ? (
         <div className="flex flex-col gap-2.5 rounded-lg bg-muted/50 p-3">
@@ -118,6 +121,81 @@ export function GiftShare({ gift, onNewPassword }: { gift: SenderGift; onNewPass
         <Button size="sm" variant="ghost" className="-ml-4 self-start" onClick={() => setConfirming(true)}>
           {password ? 'Get a new password' : 'Add a password'}
         </Button>
+      )}
+      {error && (
+        <p role="alert" className="text-caption text-destructive-strong">
+          {error}
+        </p>
+      )}
+    </div>
+  )
+}
+
+/** Has us send the password, for senders who'd rather not contact them. Asks first: a wrong number would get it. */
+function SendPassword({ giftLinkId, send, isNew }: { giftLinkId: string; send: PasswordSend; /** Just made here, so what was sent before is out of date. */ isNew: boolean }) {
+  const [last, setLast] = useState(isNew ? null : send.last)
+  const [choosing, setChoosing] = useState(false)
+  const [sending, setSending] = useState<PasswordChannel | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  if (!send.whatsApp && !send.email) return null
+
+  const sendBy = async (via: PasswordChannel) => {
+    if (sending) return
+    setSending(via)
+    setError(null)
+    try {
+      setLast(await sendGiftPasswordForMe({ data: { giftLinkId, via } }))
+      setChoosing(false)
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'That didn’t work. Try again.')
+    } finally {
+      setSending(null)
+    }
+  }
+
+  const onItsWay = last?.state === 'waiting' || last?.state === 'sending'
+  return (
+    <div className="flex flex-col gap-2.5">
+      {last && (
+        <p role="status" className="text-body-sm text-foreground">
+          {last.state === 'failed'
+            ? 'We couldn’t send the password on WhatsApp.'
+            : last.state === 'waiting'
+              ? 'We’ll send the password on WhatsApp once they reply YES to your nod.'
+              : last.via === 'email'
+                ? 'We emailed them the password.'
+                : last.state === 'sending'
+                  ? 'We’re sending the password on WhatsApp.'
+                  : 'We sent the password on WhatsApp.'}
+        </p>
+      )}
+      {choosing ? (
+        <div className="flex flex-col gap-2.5 rounded-lg bg-muted/50 p-3">
+          <p className="text-body-sm text-foreground">
+            Where should we send it? Whoever gets it can claim the gift, so check it’s theirs.
+          </p>
+          <div className="flex flex-col items-start gap-2">
+            {send.whatsApp && (
+              <Button size="sm" variant="brand" disabled={!!sending} onClick={() => sendBy('whatsapp')} className="max-w-full">
+                <span className="truncate">{sending === 'whatsapp' ? 'Sending…' : `WhatsApp ${send.whatsApp}`}</span>
+              </Button>
+            )}
+            {send.email && (
+              <Button size="sm" variant={send.whatsApp ? 'outline' : 'brand'} disabled={!!sending} onClick={() => sendBy('email')} className="max-w-full">
+                <span className="truncate">{sending === 'email' ? 'Sending…' : `Email ${send.email}`}</span>
+              </Button>
+            )}
+            <Button size="sm" variant="ghost" disabled={!!sending} onClick={() => setChoosing(false)}>
+              Cancel
+            </Button>
+          </div>
+        </div>
+      ) : (
+        !onItsWay && (
+          <Button size="sm" variant={last ? 'ghost' : 'outline'} className={cn('self-start', last && '-ml-4')} onClick={() => setChoosing(true)}>
+            {last ? 'Send the password again' : 'Send the password for me'}
+          </Button>
+        )
       )}
       {error && (
         <p role="alert" className="text-caption text-destructive-strong">

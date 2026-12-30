@@ -36,6 +36,30 @@ export const Route = createFileRoute('/gift/$token')({
   component: GiftClaimPage,
 })
 
+/**
+ * The password typed before signing in or up, so they aren't asked again when they come back. In
+ * localStorage because the link that confirms a new account's email opens another tab.
+ */
+const passwordKey = (token: string) => `gift-password:${token}`
+function rememberPassword(token: string, password: string | null) {
+  try {
+    if (password === null) localStorage.removeItem(passwordKey(token))
+    else localStorage.setItem(passwordKey(token), password)
+  } catch {
+    // Storage is blocked: they type it again.
+  }
+}
+function rememberedPassword(token: string): string | null {
+  try {
+    return localStorage.getItem(passwordKey(token))
+  } catch {
+    return null
+  }
+}
+
+/** "Lagos State" or "lagos", typed in Settings, is the list's "Lagos". */
+const stateKey = (name: string) => name.trim().toLowerCase().replace(/\s+state$/, '')
+
 type GiftContents = NonNullable<Awaited<ReturnType<typeof getGiftLink>>['contents']>
 
 function GiftClaimPage() {
@@ -46,16 +70,40 @@ function GiftClaimPage() {
   const [unlocked, setUnlocked] = useState<GiftContents | null>(null)
   const [passwordError, setPasswordError] = useState<string | null>(null)
   const [verifying, setVerifying] = useState(false)
+  // Back from signing in: the form waits until we know whether the password was typed before.
+  const [restoring, setRestoring] = useState(!!session && !!link?.hasPassword && link.status === 'pending')
 
   const [shippingAddress, setShippingAddress] = useState({
-    address: '',
+    address: link?.savedAddress?.street ?? '',
     state: '',
-    phone: '',
+    phone: link?.savedPhone ?? '',
   })
   const [states, setStates] = useState<string[]>([])
   useEffect(() => {
-    void import('country-state-city').then(({ State }) => setStates(State.getStatesOfCountry(UNKNOWN_ADDRESS_COUNTRY).map((s) => s.name)))
-  }, [])
+    void import('country-state-city').then(({ State }) => {
+      const names = State.getStatesOfCountry(UNKNOWN_ADDRESS_COUNTRY).map((s) => s.name)
+      setStates(names)
+      const saved = link?.savedAddress?.state
+      const match = saved && names.find((name) => stateKey(name) === stateKey(saved))
+      if (match) setShippingAddress((s) => (s.state ? s : { ...s, state: match }))
+    })
+  }, [link])
+
+  useEffect(() => {
+    const typed = link?.hasPassword && link.status === 'pending' ? rememberedPassword(token) : null
+    if (!typed) return setRestoring(false)
+    let current = true
+    validateClaimPassword({ data: { token, password: typed } })
+      .then((result) => {
+        if (!current) return
+        if (!result.valid) return rememberPassword(token, null)
+        setPassword(typed)
+        setUnlocked(result.contents)
+      })
+      .catch((e) => current && setPasswordError(e instanceof Error ? e.message : 'Failed to verify password'))
+      .finally(() => current && setRestoring(false))
+    return () => { current = false }
+  }, [link, token])
 
   const [claiming, setClaiming] = useState(false)
   const [claimed, setClaimed] = useState(false)
@@ -156,7 +204,7 @@ function GiftClaimPage() {
           Gift Claimed!
         </h1>
         <p className="mt-2 text-body text-muted-foreground">
-          {needsAddress ? 'We have your address and will deliver it to you.' : 'The gift has been added to your account.'}
+          {needsAddress ? 'We’ll deliver it to the address you gave us, which is now saved in your profile.' : 'The gift has been added to your account.'}
         </p>
         <Link
           to="/"
@@ -187,6 +235,7 @@ function GiftClaimPage() {
       })
       if (result.valid) {
         setUnlocked(result.contents)
+        rememberPassword(token, password.trim())
       } else {
         setPasswordError('Incorrect password')
       }
@@ -212,6 +261,7 @@ function GiftClaimPage() {
           shippingAddress: needsAddress ? { address: shippingAddress.address.trim(), state: shippingAddress.state, phone: shippingAddress.phone } : undefined,
         },
       })
+      rememberPassword(token, null)
       setClaimed(true)
     } catch (e) {
       setClaimError(e instanceof Error ? e.message : 'Failed to claim gift')
@@ -298,8 +348,10 @@ function GiftClaimPage() {
               ))}
             </div>}
 
-            {/* Password gate. Signing in first: it reloads the page, and the password would be asked for twice. */}
-            {needsPassword && !needsAuth && (
+            {needsPassword && restoring && <Spinner className="mx-auto" />}
+
+            {/* The password comes first; signing in follows, and brings them back here. */}
+            {needsPassword && !restoring && (
               <div className="flex flex-col gap-3">
                 <p className="flex items-start gap-2 text-body text-foreground">
                   <Lock className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
@@ -334,32 +386,34 @@ function GiftClaimPage() {
                 {passwordError && (
                   <p role="alert" className="text-caption text-destructive-strong">{passwordError}</p>
                 )}
-                <p className="text-caption text-muted-foreground">Don’t have it? Ask {link.senderName}.</p>
+                <p className="text-caption text-muted-foreground">
+                  {link.passwordSentBy
+                    ? `We sent it to you ${link.passwordSentBy === 'whatsapp' ? 'on WhatsApp' : 'by email'}. Can’t find it? Ask ${link.senderName}.`
+                    : `Don’t have it? Ask ${link.senderName}.`}
+                </p>
               </div>
             )}
 
             {/* Auth gate */}
-            {needsAuth && (
+            {!needsPassword && needsAuth && (
               <div className="flex flex-col items-center gap-3 rounded-lg border border-border bg-muted/30 p-4">
-                <p className="text-body text-muted-foreground">
-                  {needsPassword
-                    ? `This gift is from ${link.senderName}. Sign in or create an account, then enter the password to claim it.`
-                    : 'Sign in or create an account to claim this gift'}
+                <p className="text-center text-body text-muted-foreground">
+                  Sign in or create an account to claim it. You’ll come straight back here{needsAddress ? ' to add your address' : ''}.
                 </p>
-                <div className="flex gap-3">
+                <div className="flex flex-wrap justify-center gap-3">
                   <Link
                     to="/login"
                     search={{ redirect: `/gift/${token}` }}
                     className={cn(buttonVariants({ variant: 'brand' }))}
                   >
-                    Sign in
+                    Sign in to claim
                   </Link>
                   <Link
                     to="/signup"
                     search={{ redirect: `/gift/${token}` }}
                     className={cn(buttonVariants({ variant: 'outline' }))}
                   >
-                    Sign up
+                    Sign up to claim
                   </Link>
                 </div>
               </div>
@@ -407,6 +461,9 @@ function GiftClaimPage() {
                   />
                   <p className="mt-1.5 text-caption text-muted-foreground">So the courier can reach you.</p>
                 </div>
+                <p className="rounded-lg bg-muted px-3.5 py-3 text-body-sm text-ink-soft">
+                  We’ll save this address to your profile and use it any time you receive a gift on Thirdnod. You can change it in Settings.
+                </p>
               </div>
             )}
 

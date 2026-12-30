@@ -1,9 +1,10 @@
 import { z } from 'zod/v4'
 import { createServerFn, createServerOnlyFn } from '@tanstack/react-start'
-import { eq, and, desc, lt, gt, ne, sql } from 'drizzle-orm'
+import { eq, and, desc, inArray, lt, gt, ne, sql } from 'drizzle-orm'
 import { db } from './db'
 import {
   giftLinks,
+  nodDeliveries,
   orders,
   orderItems,
   products,
@@ -12,7 +13,7 @@ import {
   payments,
   platformSettings,
 } from './db/schema'
-import { ensureSession } from './auth.functions'
+import { ensureSession, getSession } from './auth.functions'
 import { formatGiftPassword, GIFT_PASSWORD_LENGTH, readGiftPassword } from './gift-password'
 import { findByLink } from './link-guesses'
 import { TOO_MANY_TRIES } from './link-tries'
@@ -24,7 +25,7 @@ import { isStoreCreditLine, storeCreditValue } from './store-credit-value'
 import { isRefundUnderway } from './payment-refund'
 import { giftStatus } from './gift-status'
 import { returnUnclaimedOrder } from './services/unclaimed-order'
-import { UNKNOWN_ADDRESS_COUNTRY } from './unknown-address'
+import { SAVED_ADDRESS_COUNTRY, UNKNOWN_ADDRESS_COUNTRY } from './unknown-address'
 
 async function getNodeCrypto() {
   return import('node:crypto')
@@ -214,10 +215,20 @@ export const getGiftLink = createServerFn({ method: 'GET' })
       .where(eq(orders.id, link.orderId))
     const status = giftStatus(link.status, order)
 
-    const [[sender], contents] = await Promise.all([
+    const session = await getSession()
+    const [[sender], contents, [passwordSent], [viewer]] = await Promise.all([
       db.select({ name: users.name }).from(users).where(eq(users.id, link.createdByUserId)).limit(1),
       // What's inside a protected gift comes with the right password (validateClaimPassword).
       status === 'pending' && !hasPassword ? loadGiftContents(link.orderId) : null,
+      db
+        .select({ channel: nodDeliveries.channel })
+        .from(nodDeliveries)
+        .where(and(eq(nodDeliveries.giftLinkId, link.id), eq(nodDeliveries.awaitingReply, false), inArray(nodDeliveries.status, ['sent', 'delivered'])))
+        .orderBy(desc(nodDeliveries.createdAt))
+        .limit(1),
+      session
+        ? db.select({ address: users.shippingAddress, phone: users.whatsappNumber }).from(users).where(eq(users.id, session.user.id)).limit(1)
+        : [],
     ])
 
     return {
@@ -226,6 +237,11 @@ export const getGiftLink = createServerFn({ method: 'GET' })
       hasPassword,
       senderName: sender?.name ?? 'Someone',
       contents,
+      /** How we sent the password, when its sender had us do it. */
+      passwordSentBy: passwordSent ? (passwordSent.channel === 'whatsapp' ? ('whatsapp' as const) : ('email' as const)) : null,
+      /** The viewer's own, to start the address form with. */
+      savedAddress: viewer?.address ?? null,
+      savedPhone: viewer?.phone ?? null,
     }
   })
 
@@ -270,7 +286,18 @@ export const resetGiftPassword = createServerFn({ method: 'POST' })
       )
       .returning({ id: giftLinks.id })
     if (!updated) throw new Error('This gift has already been claimed or has expired')
+    // Any message with the old one is out of date, so the sender is offered to send this one.
+    await db.delete(nodDeliveries).where(eq(nodDeliveries.giftLinkId, updated.id))
     return { password: formatGiftPassword(password.claimPassword) }
+  })
+
+/** Sends the password to the nod's recipient, for a sender who'd rather not do it themselves. */
+export const sendGiftPasswordForMe = createServerFn({ method: 'POST' })
+  .inputValidator((input: unknown) => z.object({ giftLinkId: z.uuid(), via: z.enum(['whatsapp', 'email']) }).parse(input))
+  .handler(async ({ data }) => {
+    const session = await ensureSession()
+    const { sendGiftPassword } = await import('./services/gift-password-send')
+    return sendGiftPassword(data.giftLinkId, session.user.id, data.via)
   })
 
 export const claimGiftLink = createServerFn({ method: 'POST' })
@@ -386,6 +413,14 @@ export const claimGiftLink = createServerFn({ method: 'POST' })
             updatedAt: new Date(),
           })
           .where(eq(orders.id, claimed.orderId))
+        // The page tells them it is kept for their next gifts.
+        await tx
+          .update(users)
+          .set({
+            shippingAddress: { street: data.shippingAddress.address, state: data.shippingAddress.state, country: SAVED_ADDRESS_COUNTRY },
+            updatedAt: new Date(),
+          })
+          .where(eq(users.id, userId))
       }
     })
 
@@ -508,6 +543,7 @@ export const getUserGiftLinks = createServerFn({ method: 'GET' })
         linkEmailedAt: giftLinks.linkEmailedAt,
         orderStatus: orders.status,
         awaitingAddress: orders.awaitingAddress,
+        nodId: orders.nodId,
       })
       .from(giftLinks)
       .innerJoin(orders, eq(giftLinks.orderId, orders.id))
@@ -517,8 +553,11 @@ export const getUserGiftLinks = createServerFn({ method: 'GET' })
       .limit(pageSize)
       .offset(offset)
 
+    const { loadPasswordSends } = await import('./services/gift-password-send')
+    const passwordSends = await loadPasswordSends(links)
+
     return {
-      links: links.map(({ claimPassword, linkEmailedAt, orderStatus, awaitingAddress, ...link }) => {
+      links: links.map(({ claimPassword, linkEmailedAt, orderStatus, awaitingAddress, nodId: _nodId, ...link }) => {
         const status = giftStatus(link.status, { status: orderStatus, awaitingAddress })
         return {
           ...link,
@@ -526,6 +565,7 @@ export const getUserGiftLinks = createServerFn({ method: 'GET' })
           password: status === 'pending' && claimPassword ? formatGiftPassword(claimPassword) : null,
           emailed: !!linkEmailedAt,
           needsAddress: awaitingAddress,
+          passwordSend: passwordSends.get(link.id) ?? null,
         }
       }),
       total: countResult?.count ?? 0,

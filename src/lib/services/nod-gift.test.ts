@@ -29,9 +29,9 @@ it.each([
   ['nothing was bought', undefined, [], null],
   ['only a printed copy was bought', order(), [], null],
   ['the sender gave the address', order(), [goods], { kind: 'delivery' }],
-  ['the address is missing', link('pending', { awaitingAddress: true }), [goods], { kind: 'claim', url: 'https://thirdnod.test/gift/tok', needsAddress: true }],
-  ['it is store credit', link('pending'), [credit], { kind: 'claim', url: 'https://thirdnod.test/gift/tok', needsAddress: false }],
-  ['its link is still being made', order({ awaitingAddress: true }), [goods], { kind: 'claim', url: null, needsAddress: true }],
+  ['the address is missing', link('pending', { awaitingAddress: true }), [goods], { kind: 'claim', url: 'https://thirdnod.test/gift/tok', needsAddress: true, passwordComing: false }],
+  ['it is store credit', link('pending'), [credit], { kind: 'claim', url: 'https://thirdnod.test/gift/tok', needsAddress: false, passwordComing: false }],
+  ['its link is still being made', order({ awaitingAddress: true }), [goods], { kind: 'claim', url: null, needsAddress: true, passwordComing: false }],
   ['they already claimed the goods', link('claimed'), [goods], { kind: 'delivery' }],
   ['they already claimed the store credit', link('claimed'), [credit], null],
   ['nobody claimed it in time', link('pending', { awaitingAddress: true, expiresAt: new Date(0) }), [goods], null],
@@ -39,4 +39,9 @@ it.each([
 ])('when %s', async (_case, row, items, expected) => {
   results.push(row ? [row] : [], items)
   await expect(findGiftForRecipient('n1')).resolves.toEqual(expected)
+})
+
+it('knows when the sender had us send the password', async () => {
+  results.push([link('pending')], [credit], [{ id: 'd1' }])
+  await expect(findGiftForRecipient('n1')).resolves.toMatchObject({ kind: 'claim', passwordComing: true })
 })

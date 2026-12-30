@@ -278,7 +278,7 @@ function PrivacyPage() {
               <li><strong>Hosting and databases:</strong> Vercel (application hosting) and Neon (database).</li>
               <li><strong>File storage:</strong> Cloudflare R2, for voice notes, photos and images.</li>
               <li><strong>Email:</strong> third-party email services, for sign-in codes, nods and receipts.</li>
-              <li><strong>WhatsApp messages:</strong> WasenderAPI and WhatsApp, which receive the recipient&rsquo;s number, the names of the sender and recipient, the first lines of the nod, and its link.</li>
+              <li><strong>WhatsApp messages:</strong> WasenderAPI and WhatsApp, which receive the recipient&rsquo;s number, the names of the sender and recipient, the first lines of the nod, its link and, if the sender asks us to send it, the password of its gift.</li>
               <li><strong>Payments:</strong> Bachs and Paystack.</li>
               <li><strong>AI features:</strong> OpenRouter.</li>
               <li><strong>Analytics:</strong> a third-party analytics tool, to understand how Thirdnod is used.</li>

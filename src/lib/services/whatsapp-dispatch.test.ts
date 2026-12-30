@@ -25,7 +25,8 @@ vi.mock('../db', () => {
         return () => chain()
       },
     })
-  return { db: { select: chain, update: chain, insert: chain } }
+  // Nothing reads what a delete returns, so it takes no queued result.
+  return { db: { select: chain, update: chain, insert: chain, delete: () => ({ where: () => Promise.resolve() }) } }
 })
 vi.mock('../env', () => ({ env: { APP_URL: 'https://thirdnod.test', BETTER_AUTH_SECRET: 'x'.repeat(32) } }))
 vi.mock('../wasender', () => ({ sendWhatsAppText, getWhatsAppStatus, whatsAppEnabled }))
@@ -34,7 +35,7 @@ vi.mock('../queue-wake', () => ({ bookQueueWake }))
 vi.mock('./email-limits', () => ({ claimWhatsApp }))
 vi.mock('./nod-gift', () => ({ findGiftForRecipient }))
 
-import { checkWhatsAppDeliveries, handleWhatsAppReply, nodExcerpt, processWhatsAppDeliveries, queueWhatsApp, recordWhatsAppOpen, whatsAppText } from './whatsapp-dispatch'
+import { checkWhatsAppDeliveries, handleWhatsAppReply, nodExcerpt, processWhatsAppDeliveries, queueGiftPassword, queueWhatsApp, recordWhatsAppOpen, whatsAppText } from './whatsapp-dispatch'
 
 const PHONE = '+234 0803 555 0142'
 const nodRow = { id: 'n1', slug: 'abc', from: 'Ada', recipientName: 'Jane', phone: PHONE, message: 'Happy birthday' }
@@ -80,7 +81,7 @@ describe('whatsAppText', () => {
   })
 
   it('says there is a gift, and holds its claim link back until the YES', () => {
-    const gift = { kind: 'claim' as const, url: 'https://thirdnod.test/gift/tok', needsAddress: true }
+    const gift = { kind: 'claim' as const, url: 'https://thirdnod.test/gift/tok', needsAddress: true, passwordComing: false }
     const ask = whatsAppText({ ...nod, gift, url: null })
     expect(ask).toContain('Hi Jane, Ada wrote something for you and sent you a gift on Thirdnod.')
     expect(ask).toContain('Reply YES to open it and claim your gift.')
@@ -88,7 +89,8 @@ describe('whatsAppText', () => {
 
     const text = whatsAppText({ ...nod, gift, url: 'https://thirdnod.test/n/abc' })
     expect(text).toContain('Open it here: https://thirdnod.test/n/abc\n\nClaim your gift and add your delivery address here: https://thirdnod.test/gift/tok\n')
-    expect(text).toContain('You’ll need its password. Ada has it, so ask them for it.')
+    expect(text).toContain('You’ll need its password. If you don’t get it, ask Ada.')
+    expect(whatsAppText({ ...nod, gift: { ...gift, passwordComing: true }, url: 'https://x.test' })).toContain('We’re sending you its password separately.')
     expect(whatsAppText({ ...nod, gift: { ...gift, needsAddress: false }, url: 'https://x.test' })).toContain('Claim your gift here: ')
   })
 
@@ -192,7 +194,7 @@ describe('processWhatsAppDeliveries', () => {
   })
 
   it('waits for a claim link that is still being made, but not for ever', async () => {
-    findGiftForRecipient.mockResolvedValue({ kind: 'claim', url: null, needsAddress: true })
+    findGiftForRecipient.mockResolvedValue({ kind: 'claim', url: null, needsAddress: true, passwordComing: false })
     const waiting = (createdAt: Date) => [{ ...claimed()[0], createdAt }]
     results.push(due, waiting(new Date()), [nodRow], [], undefined, [])
     await expect(processWhatsAppDeliveries()).resolves.toEqual({ sent: 0, failed: 0 })
@@ -231,6 +233,44 @@ describe('processWhatsAppDeliveries', () => {
     sendWhatsAppText.mockResolvedValue({ ok: false, error: 'x', retryInMs })
     await expect(processWhatsAppDeliveries()).resolves.toEqual({ sent: 0, failed: 1 })
     expect(writes.at(-1)).toMatchObject({ status: 'failed', runAt: null })
+  })
+})
+
+describe('a gift’s password', () => {
+  const gift = { giftLinkId: 'g1', nodId: 'n1', phone: PHONE }
+
+  it('waits with the nod for a YES, without asking again', async () => {
+    await expect(queueGiftPassword(gift)).resolves.toBe('waiting')
+    expect(writes).toHaveLength(1)
+    expect(writes[0]).toMatchObject({ giftLinkId: 'g1', awaitingReply: true, runAt: null })
+    expect(sendWhatsAppText).not.toHaveBeenCalled()
+  })
+
+  it('goes out at once to someone who said YES before, and never after a STOP', async () => {
+    results.push([], [{ phoneHash: 'h' }]) // opted out, opted in
+    await expect(queueGiftPassword(gift)).resolves.toBe('sending')
+    expect(writes[0]).toMatchObject({ awaitingReply: false, runAt: expect.any(Date) })
+    writes.length = 0
+    results.length = 0
+    results.push([{ phoneHash: 'h' }])
+    await expect(queueGiftPassword(gift)).resolves.toBe('failed')
+    expect(writes).toHaveLength(0)
+  })
+
+  it('is sent on its own, with no link', async () => {
+    const row = [{ ...claimed()[0], giftLinkId: 'g1' }]
+    results.push(due, row, [{ password: 'k7m4xq', from: 'Ada', recipientName: 'Jane', phone: PHONE }], [], undefined, [])
+    sendWhatsAppText.mockResolvedValue({ ok: true, messageId: '77' })
+    await expect(processWhatsAppDeliveries()).resolves.toEqual({ sent: 1, failed: 0 })
+    const text = sendWhatsAppText.mock.calls[0]![1]
+    expect(text).toContain('Hi Jane, here’s the password for the gift Ada sent you on Thirdnod:\n\n*K7M-4XQ*')
+    expect(text).not.toContain('http')
+  })
+
+  it('is not sent once the gift is claimed', async () => {
+    results.push(due, [{ ...claimed()[0], giftLinkId: 'g1' }], [], undefined, [])
+    await expect(processWhatsAppDeliveries()).resolves.toEqual({ sent: 0, failed: 1 })
+    expect(sendWhatsAppText).not.toHaveBeenCalled()
   })
 })
 
