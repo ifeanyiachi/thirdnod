@@ -54,14 +54,14 @@ describe('whatsAppText', () => {
 
   it('asks first, with the excerpt and no link', () => {
     expect(whatsAppText({ ...nod, url: null })).toBe(
-      'Hi Jane, Ada wrote something for you on Thirdnod.\n\n“Happy birthday!”\n\nReply YES to open it.\n\nReply STOP to stop these messages.',
+      'Hi Jane, Ada wrote something for you on Thirdnod.\n\n“Happy birthday!”\n\nReply YES to open it.\n\nSend someone a heartfelt message, add or receive gifts and create wishlists on Thirdnod.',
     )
   })
 
   it('carries the link once they said YES', () => {
     const text = whatsAppText({ ...nod, url: 'https://thirdnod.test/n/abc' })
     expect(text).toContain('Open it here: https://thirdnod.test/n/abc')
-    expect(text).toContain('Reply STOP')
+    expect(text).toContain('Send someone a heartfelt message')
   })
 
   it('offers the rest of a nod that was cut short', () => {
@@ -72,7 +72,7 @@ describe('whatsAppText', () => {
 
   it('has no excerpt for a group nod', () => {
     expect(whatsAppText({ recipientName: 'Jane', from: 'Ada', url: null, isGroup: true })).toBe(
-      'Hi Jane, Ada and others signed a card for you on Thirdnod.\n\nReply YES to open it.\n\nReply STOP to stop these messages.',
+      'Hi Jane, Ada and others signed a card for you on Thirdnod.\n\nReply YES to open it.\n\nSend someone a heartfelt message, add or receive gifts and create wishlists on Thirdnod.',
     )
   })
 
