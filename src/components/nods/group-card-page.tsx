@@ -2,6 +2,7 @@ import { Link } from '@tanstack/react-router'
 import type { ResolvedDefaults } from '@/lib/assets.functions'
 import { GroupEnvelope } from '@/components/nods/group-envelope'
 import type { EnvelopeData } from '@/components/nods/group-envelope-parts'
+import { useWhatsAppOpened } from '@/components/nods/use-whatsapp-opened'
 import { PinboardPage } from '@/components/pinboard/board'
 import { buttonVariants } from '@/components/ui/app-button'
 import { cn } from '@/lib/utils'
@@ -36,6 +37,7 @@ export function GroupCardPage({
   recipientKey?: string
   tooManyTries?: boolean
 }) {
+  useWhatsAppOpened('groupNodId', data?.id)
   if (!data) {
     return (
       <PinboardPage>

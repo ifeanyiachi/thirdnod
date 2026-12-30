@@ -111,7 +111,8 @@ function PrivacyPage() {
               address, a WhatsApp number or, for a printed copy or a gift, a postal address and phone number. We
               save the people you send to as your contacts so you can reach them again. Only give us details of
               people you know and believe would be happy to hear from you. We use them only to deliver your nod and
-              anything that comes with it.
+              anything that comes with it. When we send a nod on WhatsApp, we record whether it was delivered, read
+              and opened, and may show this to the person who sent it.
             </P>
 
             <H3>Gifts, orders and payments</H3>

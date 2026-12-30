@@ -8,6 +8,7 @@ import { env } from './env'
 import { rateLimitByHeaders } from './rate-limit'
 import { canViewNod, findViewableNod } from './services/nod-access'
 import {
+  featureFlags,
   nods,
   nodDeliveries,
   nodRecipients,
@@ -24,8 +25,9 @@ import {
 } from './db/schema'
 
 import { readNodCustomization } from './nod.types'
-import { whatsAppState } from './nod-order-state'
+import { whatsAppProgress, whatsAppState } from './nod-order-state'
 import { getOrderGifts } from './services/order-gifts'
+import { recordWhatsAppOpen } from './services/whatsapp-dispatch'
 import { loadSenderGift } from './services/sender-gift'
 import { copyTypeFromNote } from './physical-copy'
 import type { PhysicalDeliveryType } from './schemas/enums'
@@ -144,6 +146,13 @@ export const getPublicNod = createServerFn({ method: 'GET' })
     }
   })
 
+/** Someone opened the link in our WhatsApp message. Public: the recipient may not have an account. */
+export const markWhatsAppOpened = createServerFn({ method: 'POST' })
+  .inputValidator((data: unknown) => z.union([z.object({ nodId: z.uuid() }), z.object({ groupNodId: z.uuid() })]).parse(data))
+  .handler(async ({ data }) => {
+    await recordWhatsAppOpen(data, (await getSession())?.user.id ?? null)
+  })
+
 const reportPublicNodSchema = z.object({
   nodId: z.uuid(),
   reason: z.enum(['inappropriate', 'harassment', 'spam', 'other']),
@@ -234,12 +243,21 @@ export const getSenderNod = createServerFn({ method: 'GET' })
 
     const cust = readNodCustomization(nod.customization)
 
-    const [gift, whatsApp, bg, swatch, font, hasAttachments] = await Promise.all([
+    const [gift, whatsApp, [openDetails], bg, swatch, font, hasAttachments] = await Promise.all([
       loadNodGift(nod.id, userId),
-      db.select({ status: nodDeliveries.status, awaitingReply: nodDeliveries.awaitingReply }).from(nodDeliveries)
+      db
+        .select({
+          status: nodDeliveries.status,
+          awaitingReply: nodDeliveries.awaitingReply,
+          readAt: nodDeliveries.readAt,
+          openedAt: nodDeliveries.openedAt,
+        })
+        .from(nodDeliveries)
         .where(and(eq(nodDeliveries.nodId, nod.id), eq(nodDeliveries.channel, 'whatsapp')))
         .limit(1)
-        .then((r) => whatsAppState(r[0])),
+        .then((r) => r[0] ?? null),
+      // Set by an admin: whether senders see how far their nod got.
+      db.select({ enabled: featureFlags.enabled }).from(featureFlags).where(eq(featureFlags.key, 'whatsapp_open_details_enabled')).limit(1),
       cust.backgroundId
         ? db.select({ colorHex: designAssets.colorHex, fileUrl: designAssets.fileUrl })
             .from(designAssets).where(eq(designAssets.id, cust.backgroundId)).then((r) => r[0] ?? null)
@@ -284,7 +302,9 @@ export const getSenderNod = createServerFn({ method: 'GET' })
       swatch: swatch,
       font: font,
       gift,
-      whatsAppState: whatsApp,
+      whatsAppState: whatsAppState(whatsApp),
+      whatsAppProgress: openDetails?.enabled ? whatsAppProgress(whatsApp) : null,
+      whatsAppOpenedAt: openDetails?.enabled ? (whatsApp?.openedAt ?? null) : null,
       hasAttachments,
     }
   })

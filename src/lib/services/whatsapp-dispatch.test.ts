@@ -32,7 +32,7 @@ vi.mock('../rate-limit', () => ({ rateLimit: vi.fn(() => Promise.resolve({ ok: t
 vi.mock('../queue-wake', () => ({ bookQueueWake }))
 vi.mock('./email-limits', () => ({ claimWhatsApp }))
 
-import { checkWhatsAppDeliveries, handleWhatsAppReply, nodExcerpt, processWhatsAppDeliveries, queueWhatsApp, whatsAppText } from './whatsapp-dispatch'
+import { checkWhatsAppDeliveries, handleWhatsAppReply, nodExcerpt, processWhatsAppDeliveries, queueWhatsApp, recordWhatsAppOpen, whatsAppText } from './whatsapp-dispatch'
 
 const PHONE = '+234 0803 555 0142'
 const nodRow = { id: 'n1', slug: 'abc', from: 'Ada', recipientName: 'Jane', phone: PHONE, message: 'Happy birthday' }
@@ -54,7 +54,7 @@ describe('whatsAppText', () => {
 
   it('asks first, with the excerpt and no link', () => {
     expect(whatsAppText({ ...nod, url: null })).toBe(
-      'Hi Jane, Ada sent you a nod on Thirdnod.\n\n“Happy birthday!”\n\nReply YES to open it.\n\nReply STOP to stop these messages.',
+      'Hi Jane, Ada wrote something for you on Thirdnod.\n\n“Happy birthday!”\n\nReply YES to open it.\n\nReply STOP to stop these messages.',
     )
   })
 
@@ -139,7 +139,7 @@ describe('processWhatsAppDeliveries', () => {
     results.push(due, claimed(), [nodRow], [], undefined, [])
     sendWhatsAppText.mockResolvedValue({ ok: true, messageId: '77' })
     await expect(processWhatsAppDeliveries()).resolves.toEqual({ sent: 1, failed: 0 })
-    expect(sendWhatsAppText).toHaveBeenCalledWith('+2348035550142', expect.stringContaining('https://thirdnod.test/n/abc'))
+    expect(sendWhatsAppText).toHaveBeenCalledWith('+2348035550142', expect.stringContaining('https://thirdnod.test/n/abc?w=1'))
     expect(writes.at(-1)).toMatchObject({ status: 'sent', providerMessageId: '77', runAt: expect.any(Date) })
   })
 
@@ -195,7 +195,33 @@ describe('checkWhatsAppDeliveries', () => {
     getWhatsAppStatus.mockResolvedValueOnce(0).mockResolvedValueOnce(4).mockResolvedValueOnce(2)
     await expect(checkWhatsAppDeliveries()).resolves.toEqual({ delivered: 1, failed: 1 })
     expect(writes.slice(1).map((w) => w.status)).toEqual(['failed', 'delivered', undefined])
+    expect(writes[2]).toMatchObject({ deliveredAt: expect.any(Date), readAt: expect.any(Date), runAt: null })
     expect(writes.at(-1)!.runAt).toBeInstanceOf(Date)
+  })
+
+  it('keeps asking about a delivered message until it is read', async () => {
+    const deliveredAt = new Date(Date.now() - 60_000)
+    results.push(undefined, [{ id: '1', messageId: '1', createdAt: new Date(), deliveredAt }])
+    getWhatsAppStatus.mockResolvedValueOnce(3)
+    await expect(checkWhatsAppDeliveries()).resolves.toEqual({ delivered: 0, failed: 0 })
+    expect(writes[1]).toMatchObject({ status: 'delivered', deliveredAt, runAt: expect.any(Date) })
+    expect(writes[1]).not.toHaveProperty('readAt')
+  })
+})
+
+describe('recordWhatsAppOpen', () => {
+  it('records an open by the recipient, signed in or not', async () => {
+    await recordWhatsAppOpen({ nodId: 'n1' }, null)
+    results.push([{ id: 'sender' }])
+    await recordWhatsAppOpen({ nodId: 'n1' }, 'someone-else')
+    expect(writes).toHaveLength(2)
+    expect(writes[0]).toMatchObject({ status: 'delivered', openedAt: expect.any(Date), runAt: null })
+  })
+
+  it('does not count the sender', async () => {
+    results.push([{ id: 'sender' }])
+    await recordWhatsAppOpen({ groupNodId: 'g1' }, 'sender')
+    expect(writes).toHaveLength(0)
   })
 })
 
@@ -203,7 +229,7 @@ describe('handleWhatsAppReply', () => {
   it.each(['YES', 'yes please', ' Yeah!', 'y'])('sends the waiting links on "%s"', async (text) => {
     results.push([], [{ id: 'd1' }]) // opted out, released
     await handleWhatsAppReply('+2348035550142', text)
-    expect(writes[0]).toMatchObject({ status: 'pending', awaitingReply: false, attempts: 0, runAt: expect.any(Date) })
+    expect(writes[0]).toMatchObject({ status: 'pending', awaitingReply: false, attempts: 0, repliedAt: expect.any(Date), runAt: expect.any(Date) })
     expect(writes[1]).toHaveProperty('phoneHash')
   })
 

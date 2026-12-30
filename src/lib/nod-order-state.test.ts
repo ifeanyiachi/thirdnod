@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { nodEmailState, nodOrderState } from './nod-order-state'
+import { nodEmailState, nodOrderState, whatsAppProgress } from './nod-order-state'
 
 describe('nodOrderState', () => {
   it('waits while the payment is unconfirmed', () => {
@@ -28,5 +28,23 @@ describe('nodEmailState', () => {
   it('waits a minute for a result, then counts the email as not sent', () => {
     expect(nodEmailState(undefined, publishedAt, after(5))).toBe('sending')
     expect(nodEmailState(undefined, publishedAt, after(61))).toBe('failed')
+  })
+})
+
+describe('whatsAppProgress', () => {
+  const row = { status: 'sent', awaitingReply: false, readAt: null, openedAt: null }
+
+  it('goes as far as the nod got', () => {
+    const at = new Date()
+    expect(whatsAppProgress(row)).toBe('sent')
+    expect(whatsAppProgress({ ...row, status: 'delivered' })).toBe('delivered')
+    expect(whatsAppProgress({ ...row, status: 'delivered', readAt: at })).toBe('read')
+    expect(whatsAppProgress({ ...row, status: 'delivered', readAt: at, openedAt: at })).toBe('opened')
+  })
+
+  it('says nothing before the link goes out, or when it failed', () => {
+    expect(whatsAppProgress(null)).toBeNull()
+    expect(whatsAppProgress({ ...row, status: 'delivered', awaitingReply: true })).toBeNull()
+    expect(whatsAppProgress({ ...row, status: 'failed' })).toBeNull()
   })
 })

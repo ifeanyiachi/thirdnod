@@ -470,6 +470,13 @@
       "when": 1791129600000,
       "tag": "0068_whatsapp_replies",
       "breakpoints": true
+    },
+    {
+      "idx": 69,
+      "version": "7",
+      "when": 1791216000000,
+      "tag": "0069_whatsapp_tracking",
+      "breakpoints": true
     }
   ]
 }

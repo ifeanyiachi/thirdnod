@@ -36,3 +36,15 @@ export function whatsAppState(delivery: { status: string | null; awaitingReply: 
   if (delivery.awaitingReply) return 'waiting'
   return delivery.status === 'pending' ? 'sending' : 'sent'
 }
+
+export type WhatsAppProgress = 'sent' | 'delivered' | 'read' | 'opened'
+
+/** How far a nod got once its link went out on WhatsApp. Null before that, or when it failed. */
+export function whatsAppProgress(
+  delivery: { status: string | null; awaitingReply: boolean; readAt: Date | null; openedAt: Date | null } | null | undefined,
+): WhatsAppProgress | null {
+  if (!delivery || whatsAppState(delivery) !== 'sent') return null
+  if (delivery.openedAt) return 'opened'
+  if (delivery.readAt) return 'read'
+  return delivery.status === 'delivered' ? 'delivered' : 'sent'
+}

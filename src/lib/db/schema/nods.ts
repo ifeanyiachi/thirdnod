@@ -190,6 +190,10 @@ export const nodDeliveries = pgTable(
     phoneHash: varchar('phone_hash', { length: 64 }),
     // They get the link once they reply YES to our first message.
     awaitingReply: boolean('awaiting_reply').default(false).notNull(),
+    repliedAt: timestamp('replied_at'),
+    // Read only shows up when their read receipts are on. Opened is the link in our message.
+    readAt: timestamp('read_at'),
+    openedAt: timestamp('opened_at'),
     createdAt: timestamp('created_at').defaultNow(),
     updatedAt: timestamp('updated_at').defaultNow(),
   },

@@ -11,6 +11,7 @@ import { getPublicNod, reportPublicNod } from '@/lib/nod-view.functions'
 import { getDesignDefaults } from '@/lib/assets.functions'
 import { getGuestKey } from '@/lib/guest-key'
 import { useCoverFont } from '@/components/nods/group-cover'
+import { useWhatsAppOpened } from '@/components/nods/use-whatsapp-opened'
 import { GiftMark, PinboardPage, StaffPick, Tape } from '@/components/pinboard/board'
 import { backgroundStyle, fontStyle, paperInk, paperStyle, resolvePaper } from '@/components/pinboard/design'
 import { CommentThread, SendANodCard, ReactionsPanel, useInteractions } from '@/components/pinboard/interactions'
@@ -69,6 +70,7 @@ type PublicNod = NonNullable<ReturnType<typeof Route.useLoaderData>['nod']>
 
 function NoteViewPage() {
   const { nod, defaults } = Route.useLoaderData()
+  useWhatsAppOpened('nodId', nod?.id)
   const font = nod ? (nod.font ?? defaults.font) : null
   useCoverFont(font)
 

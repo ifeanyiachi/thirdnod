@@ -73,7 +73,7 @@ export async function handleWhatsAppReply(from: string, text: string): Promise<v
   const now = new Date()
   const released = await db
     .update(nodDeliveries)
-    .set({ status: 'pending', awaitingReply: false, attempts: 0, providerMessageId: null, errorMessage: null, runAt: now, updatedAt: now })
+    .set({ status: 'pending', awaitingReply: false, attempts: 0, providerMessageId: null, errorMessage: null, repliedAt: now, deliveredAt: null, readAt: null, runAt: now, updatedAt: now })
     .where(isWaitingFor(phoneHash))
     .returning({ id: nodDeliveries.id })
   if (released.length === 0) return
@@ -112,6 +112,13 @@ export async function queueWhatsApp(
   return awaitingReply ? 'waiting' : 'sending'
 }
 
+/** Marks a link as the one in our message, so opening it can be told apart (useWhatsAppOpened). */
+function trackedLink(link: string) {
+  const url = new URL(link)
+  url.searchParams.set('w', '1')
+  return url.toString()
+}
+
 /** Who a queued message goes to and what it says, or null when the nod is gone. */
 async function composeMessage(delivery: { nodId: string | null; groupNodId: string | null; awaitingReply: boolean }) {
   const ask = delivery.awaitingReply
@@ -130,7 +137,7 @@ async function composeMessage(delivery: { nodId: string | null; groupNodId: stri
       .where(and(eq(groupNods.id, delivery.groupNodId), eq(groupNods.status, 'published')))
       .limit(1)
     if (!group) return null
-    return { phone: group.phone, text: whatsAppText({ ...group, url: ask ? null : recipientLink(group), isGroup: true }) }
+    return { phone: group.phone, text: whatsAppText({ ...group, url: ask ? null : trackedLink(recipientLink(group)), isGroup: true }) }
   }
 
   const [nod] = await db
@@ -148,7 +155,7 @@ async function composeMessage(delivery: { nodId: string | null; groupNodId: stri
     .where(and(eq(nods.id, delivery.nodId!), eq(nods.status, 'published'), isNull(nods.deletedAt)))
     .limit(1)
   if (!nod) return null
-  return { phone: nod.phone, text: whatsAppText({ ...nod, url: ask ? null : `${env.APP_URL}/n/${nod.slug ?? nod.id}`, isGroup: false }) }
+  return { phone: nod.phone, text: whatsAppText({ ...nod, url: ask ? null : trackedLink(`${env.APP_URL}/n/${nod.slug ?? nod.id}`), isGroup: false }) }
 }
 
 /**
@@ -185,7 +192,7 @@ export function whatsAppText({
   // Names are typed by senders, so links in them are broken up, as in our emails.
   const sender = nameForEmail(from ?? '') || 'Someone'
   const excerpt = message ? nodExcerpt(message) : ''
-  const news = `Hi ${nameForEmail(recipientName) || 'there'}, ${isGroup ? `${sender} and others signed a card for you` : `${sender} sent you a nod`} on Thirdnod.`
+  const news = `Hi ${nameForEmail(recipientName) || 'there'}, ${isGroup ? `${sender} and others signed a card for you` : `${sender} wrote something for you`} on Thirdnod.`
   const openIt = excerpt.endsWith('…') ? 'Read the rest' : 'Open it'
   return [
     news,
@@ -195,8 +202,8 @@ export function whatsAppText({
   ].join('\n\n')
 }
 
-const isDue = (status: 'pending' | 'sent', now: Date) =>
-  and(eq(nodDeliveries.channel, 'whatsapp'), eq(nodDeliveries.status, status), lte(nodDeliveries.runAt, now))
+const isDue = (statuses: ('pending' | 'sent' | 'delivered')[], now: Date) =>
+  and(eq(nodDeliveries.channel, 'whatsapp'), inArray(nodDeliveries.status, statuses), lte(nodDeliveries.runAt, now))
 
 /** Takes the next message. Clearing run_at means a crash mid-send can't send it a second time. */
 async function claimNext() {
@@ -204,7 +211,7 @@ async function claimNext() {
   const next = db
     .select({ id: nodDeliveries.id })
     .from(nodDeliveries)
-    .where(isDue('pending', now))
+    .where(isDue(['pending'], now))
     .orderBy(asc(nodDeliveries.runAt))
     .limit(1)
     .for('update', { skipLocked: true })
@@ -252,7 +259,7 @@ export async function processWhatsAppDeliveries(): Promise<{ sent: number; faile
   const stopAt = Date.now() + RUN_MS
 
   for (;;) {
-    const [due] = await db.select({ id: nodDeliveries.id }).from(nodDeliveries).where(isDue('pending', new Date())).limit(1)
+    const [due] = await db.select({ id: nodDeliveries.id }).from(nodDeliveries).where(isDue(['pending'], new Date())).limit(1)
     if (!due) return totals
 
     const slot = await rateLimit({ name: 'whatsapp-send', key: 'session', limit: 1, windowMs: GAP_MS })
@@ -307,7 +314,7 @@ export async function processWhatsAppDeliveries(): Promise<{ sent: number; faile
 
 /**
  * Asks how sent messages ended up: a number that isn't on WhatsApp only fails after it was
- * accepted. Run by the hourly process-queue, so it never wakes the database by itself.
+ * accepted. A delivered one is asked about again, in case they read it. Run by the hourly process-queue, so it never wakes the database by itself.
  */
 export async function checkWhatsAppDeliveries(limit = 20): Promise<{ delivered: number; failed: number }> {
   const totals = { delivered: 0, failed: 0 }
@@ -332,11 +339,12 @@ export async function checkWhatsAppDeliveries(limit = 20): Promise<{ delivered: 
       id: nodDeliveries.id,
       messageId: nodDeliveries.providerMessageId,
       createdAt: nodDeliveries.createdAt,
+      deliveredAt: nodDeliveries.deliveredAt,
       phoneHash: nodDeliveries.phoneHash,
       awaitingReply: nodDeliveries.awaitingReply,
     })
     .from(nodDeliveries)
-    .where(and(isDue('sent', now), isNotNull(nodDeliveries.providerMessageId)))
+    .where(and(isDue(['sent', 'delivered'], now), isNotNull(nodDeliveries.providerMessageId)))
     .orderBy(asc(nodDeliveries.runAt))
     .limit(limit)
 
@@ -347,13 +355,47 @@ export async function checkWhatsAppDeliveries(limit = 20): Promise<{ delivered: 
       // Nods waiting on the same question won't get an answer either.
       if (row.awaitingReply && row.phoneHash) await failWaiting(row.phoneHash, 'WhatsApp could not deliver it')
       totals.failed++
-    } else if (status !== null && status >= 3) {
-      await record(row.id, { status: 'delivered', deliveredAt: now, runAt: null })
-      totals.delivered++
     } else {
+      const delivered = status !== null && status >= 3
+      const read = status !== null && status >= 4
       const tooOld = now.getTime() - (row.createdAt?.getTime() ?? 0) > STOP_CHECKING_AFTER_MS
-      await record(row.id, { runAt: tooOld ? null : new Date(now.getTime() + NEXT_CHECK_MS) })
+      await record(row.id, {
+        ...(delivered && { status: 'delivered' as const, deliveredAt: row.deliveredAt ?? now }),
+        ...(read && { readAt: now }),
+        runAt: read || tooOld ? null : new Date(now.getTime() + NEXT_CHECK_MS),
+      })
+      if (delivered && !row.deliveredAt) totals.delivered++
     }
   }
   return totals
+}
+
+/**
+ * Records the first time the link in our message was opened, so it was also delivered and read.
+ * The sender looking at their own nod doesn't count.
+ */
+export async function recordWhatsAppOpen(target: Target, viewerId: string | null): Promise<void> {
+  if (viewerId) {
+    const [owner] =
+      'nodId' in target
+        ? await db.select({ id: nods.senderId }).from(nods).where(eq(nods.id, target.nodId)).limit(1)
+        : await db.select({ id: groupNods.organizerId }).from(groupNods).where(eq(groupNods.id, target.groupNodId)).limit(1)
+    if (owner?.id === viewerId) return
+  }
+
+  const now = new Date()
+  const orNow = (column: typeof nodDeliveries.deliveredAt | typeof nodDeliveries.readAt) =>
+    sql`coalesce(${column}, ${now.toISOString()}::timestamp)`
+  await db
+    .update(nodDeliveries)
+    .set({ status: 'delivered', deliveredAt: orNow(nodDeliveries.deliveredAt), readAt: orNow(nodDeliveries.readAt), openedAt: now, runAt: null, updatedAt: now })
+    .where(
+      and(
+        'nodId' in target ? eq(nodDeliveries.nodId, target.nodId) : eq(nodDeliveries.groupNodId, target.groupNodId),
+        eq(nodDeliveries.channel, 'whatsapp'),
+        eq(nodDeliveries.awaitingReply, false),
+        inArray(nodDeliveries.status, ['sent', 'delivered']),
+        isNull(nodDeliveries.openedAt),
+      ),
+    )
 }
