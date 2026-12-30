@@ -1,5 +1,5 @@
 import { z } from 'zod/v4'
-import { createServerFn } from '@tanstack/react-start'
+import { createServerFn, createServerOnlyFn } from '@tanstack/react-start'
 import { eq, and, desc, lt, gt, ne, sql } from 'drizzle-orm'
 import { db } from './db'
 import {
@@ -30,7 +30,9 @@ async function getNodeCrypto() {
   return import('node:crypto')
 }
 
-export async function hashClaimPassword(password: string): Promise<string> {
+// Pages import this file, so its plain server helpers are server-only: otherwise the browser keeps
+// everything they import (node:crypto, the payment providers) and its JavaScript fails to start.
+export const hashClaimPassword = createServerOnlyFn(async (password: string): Promise<string> => {
   const { randomBytes } = await getNodeCrypto()
   const salt = randomBytes(16)
   const derivedKey = await deriveClaimPassword(password, salt, 16384, 8, 1)
@@ -42,7 +44,7 @@ export async function hashClaimPassword(password: string): Promise<string> {
     salt.toString('base64url'),
     derivedKey.toString('base64url'),
   ].join('$')
-}
+})
 
 async function deriveClaimPassword(
   password: string,
@@ -60,10 +62,10 @@ async function deriveClaimPassword(
   })
 }
 
-export async function verifyClaimPassword(
+export const verifyClaimPassword = createServerOnlyFn(async (
   password: string,
   hash: string,
-): Promise<boolean> {
+): Promise<boolean> => {
   const { createHash, timingSafeEqual } = await getNodeCrypto()
   const parts = hash.split('$')
   if (parts.length === 6 && parts[0] === 'scrypt') {
@@ -86,7 +88,7 @@ export async function verifyClaimPassword(
   const expected = Buffer.from(hash)
   const actual = Buffer.from(legacyHash)
   return actual.length === expected.length && timingSafeEqual(actual, expected)
-}
+})
 
 async function getExpiryDays(): Promise<number> {
   const [row] = await db
@@ -108,12 +110,12 @@ async function passwordMatches(typed: string, hash: string): Promise<boolean> {
   return (await verifyClaimPassword(typed, hash)) || (await verifyClaimPassword(readGiftPassword(typed), hash))
 }
 
-export async function createGiftLink(params: {
+export const createGiftLink = createServerOnlyFn(async (params: {
   orderId: string
   createdByUserId: string
   /** The buyer's own wallet: claimed for them straight away, so nobody needs a password. */
   selfDeposit?: boolean
-}) {
+}) => {
   // Fulfillment is an outbox consumer and may be replayed after a crash. A
   // single order must therefore resolve to the same gift link on every run.
   const [existing] = await db
@@ -158,7 +160,7 @@ export async function createGiftLink(params: {
   }, 3, link!.id)
 
   return link!
-}
+})
 
 const HOUR_MS = 60 * 60_000
 
@@ -390,12 +392,12 @@ export const claimGiftLink = createServerFn({ method: 'POST' })
     return { success: true }
   })
 
-export async function claimGiftLinkInternal(params: {
+export const claimGiftLinkInternal = createServerOnlyFn(async (params: {
   token: string
   claimedByUserId: string
   password?: string
   shippingAddress?: { address: string; state: string; country: string }
-}) {
+}) => {
   await db.transaction(async (tx) => {
     const [link] = await tx
       .select()
@@ -474,7 +476,7 @@ export async function claimGiftLinkInternal(params: {
   })
 
   return { success: true }
-}
+})
 
 export const getUserGiftLinks = createServerFn({ method: 'GET' })
   .inputValidator(
@@ -536,7 +538,7 @@ export const getUserGiftLinks = createServerFn({ method: 'GET' })
  * Returns the value of gifts nobody claimed in time: the store credit, or for goods still waiting for
  * an address, everything that was paid. Each link is settled once, however often this runs.
  */
-export async function expireGiftLinks() {
+export const expireGiftLinks = createServerOnlyFn(async () => {
   const due = await db
     .select({ id: giftLinks.id, orderId: giftLinks.orderId, awaitingAddress: orders.awaitingAddress })
     .from(giftLinks)
@@ -596,4 +598,4 @@ export async function expireGiftLinks() {
   }
 
   return { expiredCount }
-}
+})
