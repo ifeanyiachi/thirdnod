@@ -88,10 +88,12 @@ function SignupPage() {
       art="bud"
       name={name}
     >
+      <GoogleSignIn onClick={handleGoogleSignIn} />
+
       <form onSubmit={handleSubmit} className="grid gap-4">
         {error && <FormError>{error}</FormError>}
         <div className="grid gap-1.5">
-          <label htmlFor="name" className={authLabelClass}>Full name</label>
+          <label htmlFor="name" className={authLabelClass}>Display name</label>
           <Input
             id="name"
             type="text"
@@ -101,7 +103,11 @@ function SignupPage() {
             onChange={(e) => setName(e.target.value)}
             required
             autoComplete="name"
+            aria-describedby="name-hint"
           />
+          <p id="name-hint" className="text-body-sm text-muted-foreground">
+            This is what will show up on your nods
+          </p>
         </div>
         <div className="grid gap-1.5">
           <label htmlFor="email" className={authLabelClass}>Email</label>
@@ -133,8 +139,6 @@ function SignupPage() {
           {loading ? 'Creating account…' : 'Create account'}
         </Button>
       </form>
-
-      <GoogleSignIn onClick={handleGoogleSignIn} />
 
       <p className="text-body text-ink-soft">
         Already have an account?{' '}

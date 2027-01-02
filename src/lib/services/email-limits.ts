@@ -30,25 +30,24 @@ export async function claimEmail(senderId: string, kind: keyof typeof PER_DAY, t
 }
 
 /**
- * The same for WhatsApp, by hashed number. One number also gets only so many a day from everyone
+ * The same for WhatsApp, by hashed number, with no lower limit on the first day. One number also gets only so many a day from everyone
  * together. Says whether it's the number or the sender that has had enough.
  */
 export async function claimWhatsApp(senderId: string, phoneHash: string): Promise<'ok' | 'limited' | 'number-limited'> {
-  const allowance = await allowanceFor(senderId)
   const toNumber = await rateLimit({
     name: 'whatsapp-to-number',
     key: `${senderId}:${phoneHash}`,
-    limit: allowance(PER_ADDRESS),
+    limit: PER_ADDRESS,
     windowMs: DAY_MS,
   })
   if (!toNumber.ok) return 'number-limited'
-  const fromSender = await rateLimit({ name: 'whatsapp-nod', key: senderId, limit: allowance(PER_DAY.nod), windowMs: DAY_MS })
+  const fromSender = await rateLimit({ name: 'whatsapp-nod', key: senderId, limit: PER_DAY.nod, windowMs: DAY_MS })
   if (!fromSender.ok) return 'limited'
   const fromEveryone = await rateLimit({ name: 'whatsapp-number', key: phoneHash, limit: PER_NUMBER, windowMs: DAY_MS })
   return fromEveryone.ok ? 'ok' : 'number-limited'
 }
 
-/** Accounts get a third of each limit on their first day. */
+/** Accounts get a third of each email limit on their first day. */
 async function allowanceFor(senderId: string) {
   const [sender] = await db.select({ createdAt: users.createdAt }).from(users).where(eq(users.id, senderId)).limit(1)
   const isNew = !sender?.createdAt || Date.now() - sender.createdAt.getTime() < DAY_MS

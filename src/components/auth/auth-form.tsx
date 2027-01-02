@@ -111,13 +111,10 @@ export function PasswordRules({ id, password }: { id: string; password: string }
   )
 }
 
-/** "or" divider and the Google button. */
+/** The Google button and an "or" divider; goes above the form. */
 export function GoogleSignIn({ onClick }: { onClick: () => void }) {
   return (
     <>
-      <div className="flex items-center gap-3.5 text-body text-muted-foreground before:h-px before:flex-1 before:bg-border after:h-px after:flex-1 after:bg-border">
-        or
-      </div>
       <Button variant="outline" className="w-full" onClick={onClick}>
         <svg aria-hidden="true" className="size-4.5" viewBox="0 0 24 24">
           <path
@@ -139,6 +136,9 @@ export function GoogleSignIn({ onClick }: { onClick: () => void }) {
         </svg>
         Continue with Google
       </Button>
+      <div className="flex items-center gap-3.5 text-body text-muted-foreground before:h-px before:flex-1 before:bg-border after:h-px after:flex-1 after:bg-border">
+        or
+      </div>
     </>
   )
 }

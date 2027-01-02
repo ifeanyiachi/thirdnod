@@ -72,6 +72,8 @@ function LoginPage() {
       description="Sign in to send a nod or read the ones you’ve kept."
       art="bouquet"
     >
+      <GoogleSignIn onClick={handleGoogleSignIn} />
+
       <form onSubmit={handleSubmit} className="grid gap-4">
         {error && <FormError>{error}</FormError>}
         <div className="grid gap-1.5">
@@ -109,8 +111,6 @@ function LoginPage() {
           {loading ? 'Signing in…' : 'Sign in'}
         </Button>
       </form>
-
-      <GoogleSignIn onClick={handleGoogleSignIn} />
 
       <p className="text-body text-ink-soft">
         New to thirdnod?{' '}
